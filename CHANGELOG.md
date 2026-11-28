@@ -1,5 +1,16 @@
 # jpm-format
 
+## 0.8.0
+
+### Minor Changes
+
+- The format config is read only from `jpm-format.jsonc` (at the project root, and in folders below it for the files there); `"extensions": { "format": … }` in `project.jsonc` is no longer read, and `extends` targets are plain configs. Move an existing `extensions.format` section into `jpm-format.jsonc`.
+
+### Patch Changes
+
+- The results cache in `.cache/format/` is also keyed by jpm-format's own code, so a build of jpm-format with the same version as another (a local build, a branch) no longer reuses its results. jpm-format's own `project.jsonc` is formatted by the new JSON line-width rule.
+- JSON and JSONC: in the default `"keep"` style, an object or array that makes a line end past `lineWidth` (120) gets every value on a line of its own and its closing bracket too, the outermost first, as IntelliJ's "chop down if long" does; lines within the width keep their breaks.
+
 ## 0.7.3
 
 ### Patch Changes
