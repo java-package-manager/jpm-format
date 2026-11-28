@@ -240,7 +240,7 @@ jpm-intellij does.
 
 `jpm format --check` in CI. `--reporter github` gives pull-request annotations and is picked automatically
 in GitHub Actions; `--reporter sarif` feeds code scanning; `--reporter json` is for scripts. Results are
-cached in `.cache/format/`, keyed by file content, config, tool version and, for type-aware rules, the
+cached in `.cache/format/`, keyed by file content, config, tool version and build (a local build of the same version starts afresh) and, for type-aware rules, the
 classpath, so unchanged files are skipped; restore that folder between CI runs to keep the speed-up. With
 [setup-jpm](https://github.com/java-package-manager/setup-jpm) 1.1 or newer that is one input:
 

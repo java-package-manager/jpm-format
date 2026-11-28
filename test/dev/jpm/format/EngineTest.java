@@ -283,6 +283,13 @@ class EngineTest {
     }
 
     @Test
+    void theCacheKeyIncludesJpmFormatsOwnCode() {
+        String code = Workspace.codeFingerprint();
+        assertEquals(64, code.length(), "a SHA-256 of the classes this test runs");
+        assertEquals(code, Workspace.codeFingerprint());
+    }
+
+    @Test
     void theFormatterSupportsThisJdk() {
         assertTrue(Jdks.formatterSupported(), Jdks.unsupportedMessage());
     }

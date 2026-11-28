@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Results of earlier runs, in {@code .cache/format/results.json}, so unchanged files are skipped. An entry is
- * keyed by the file's content; the whole cache by the tool version, the config (with custom rules) and, when
+ * keyed by the file's content; the whole cache by the tool version and its code ({@link Workspace#codeFingerprint}), the config (with custom rules) and, when
  * type-aware rules run, the classpath. Any change to those starts afresh.
  */
 final class Cache {
