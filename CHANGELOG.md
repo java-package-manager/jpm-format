@@ -1,5 +1,11 @@
 # jpm-format
 
+## 0.8.1
+
+### Patch Changes
+
+- jpm-format's own `project.jsonc` holds no extension settings, so jpm versions that refuse settings in `"extensions"` can build it.
+
 ## 0.8.0
 
 ### Minor Changes
