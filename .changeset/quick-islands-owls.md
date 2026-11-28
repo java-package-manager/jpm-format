@@ -1,4 +1,5 @@
 ---
+"jpm-format": patch
 ---
 
-jpm-changeset's settings move to jpm-changeset.jsonc
+jpm-format's own `project.jsonc` holds no extension settings, so jpm versions that refuse settings in `"extensions"` can build it.
