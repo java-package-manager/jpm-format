@@ -1,6 +1,7 @@
 package dev.jpm.format;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
@@ -30,8 +31,37 @@ public final class Workspace {
         this.registry = registry;
         this.config = config;
         this.engine = engine;
-        this.cacheKey = Hashing.sha256(
-                Main.VERSION + "\n" + config.hash + "\n" + (project.typed() ? project.classpathKey() : "untyped"));
+        this.cacheKey = Hashing.sha256(Main.VERSION + "\n" + CODE + "\n" + config.hash + "\n"
+                + (project.typed() ? project.classpathKey() : "untyped"));
+    }
+
+    /**
+     * jpm-format's own code, so a build of it with the same version does not reuse results of another.
+     */
+    private static final String CODE = codeFingerprint();
+
+    /**
+     * A hash of the jar jpm-format runs from, or of the size and modification time of every file in the folder it runs
+     * from; the version alone if neither can be read.
+     */
+    static String codeFingerprint() {
+        try {
+            var source = Main.class.getProtectionDomain().getCodeSource();
+            if (source == null) return "";
+            Path p = Path.of(source.getLocation().toURI());
+            if (Files.isRegularFile(p)) return Hashing.sha256(Files.readAllBytes(p));
+            if (!Files.isDirectory(p)) return "";
+            StringBuilder b = new StringBuilder();
+            try (var walk = Files.walk(p)) {
+                for (Path f : (Iterable<Path>) walk.filter(Files::isRegularFile).sorted()::iterator) {
+                    b.append(p.relativize(f)).append(' ').append(Files.size(f)).append(' ')
+                            .append(Files.getLastModifiedTime(f).toMillis()).append('\n');
+                }
+            }
+            return Hashing.sha256(b.toString());
+        } catch (IOException | RuntimeException | URISyntaxException e) {
+            return "";
+        }
     }
 
     public static Workspace open(Path root, boolean debug, Consumer<String> warn) {
