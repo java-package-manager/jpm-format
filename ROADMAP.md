@@ -81,3 +81,5 @@ on a JVM: Kotlin, Scala, JSON, YAML, SQL, Markdown, Gherkin, Groovy, `pom.xml` s
   - javac's message bundles and classes such as `Log$DeferredDiagnosticHandler` are missing from the image. The
     configuration `jpm start --trace -- --check` records is not enough; javac's classes probably need to be
     initialized at run time (`--initialize-at-run-time=com.sun.tools.javac`) and its resources listed by hand.
+- [ ] **Release jpm-format as a native image, which jpm consumes**: once the binary works, each release publishes
+  one per platform, and jpm downloads and runs it instead of starting jpm-format on a JVM.
