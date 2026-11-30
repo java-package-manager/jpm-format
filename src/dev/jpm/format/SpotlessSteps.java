@@ -339,6 +339,7 @@ final class SpotlessSteps {
             default -> {
             }
         }
+        if (NativeImage.active()) return SpotlessWorker.fn(root, s);
         ClassLoader loader = s.name().equals("greclipse") ? ExternalFormatter.spotlessExtra(root) : ExternalFormatter.spotless(root);
         Object provisioner = ExternalFormatter.provisioner(loader, root);
         Class<?> prov;

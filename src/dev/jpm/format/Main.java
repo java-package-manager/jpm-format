@@ -90,26 +90,26 @@ public final class Main {
             System.out.println("jpm-format " + VERSION);
             return 0;
         }
-        boolean nativeImage = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
+        if (args.size() == 1 && args.get(0).equals(SpotlessWorker.FLAG)) {
+            try {
+                return SpotlessWorker.serve();
+            } catch (IOException e) {
+                throw new FormatException("the Spotless worker failed: " + e.getMessage());
+            }
+        }
+        if (NativeImage.active()) {
+            String jvm = needsJvm(args);
+            if (jvm != null) return relaunch(args, NativeImage.classpath(jvm), NativeImage.jdk().java());
+            NativeImage.useJdk();
+        }
         boolean child = System.getenv("JPM_FORMAT_CHILD") != null;
-        boolean javac = !nativeImage && otherStyle();
+        boolean javac = !NativeImage.active() && otherStyle();
         if (javac && !Jdks.formatterSupported()) {
             if (child) throw new FormatException(Jdks.unsupportedMessage());
             return relaunch(args, System.getProperty("java.class.path"), Jdks.supportedJava());
         }
         if (javac && !Exports.open() && !child) {
             return relaunch(args, System.getProperty("java.class.path"), javaExecutable());
-        }
-        if (nativeImage && System.getenv("JPM_FORMAT_CHILD") == null) {
-            Path root = Project.findRoot(Path.of(""));
-            if (!CustomRules.sources(root).isEmpty()) {
-                String cp = System.getenv("JPM_FORMAT_CLASSPATH");
-                if (cp == null || cp.isBlank()) {
-                    throw new FormatException(
-                            "this project has custom rules, which need a JVM; set JPM_FORMAT_CLASSPATH to jpm-format's jar classpath");
-                }
-                return relaunch(args, cp, javaExecutable());
-            }
         }
         String cmd = args.isEmpty() ? "" : args.get(0);
         return switch (cmd) {
@@ -121,9 +121,42 @@ public final class Main {
     }
 
     /**
+     * Why the native image runs this command on a JVM instead ({@link NativeImage}), or null if it runs it itself.
+     */
+    private static String needsJvm(List<String> args) {
+        if (!args.isEmpty() && args.get(0).equals("test")) return "jpm format test";
+        if (otherStyle()) return "a java.style other than intellij";
+        try {
+            if (!CustomRules.sources(Project.findRoot(Path.of(""))).isEmpty()) return "this project's custom rules";
+        } catch (FormatException | IllegalArgumentException e) {
+            return null;
+        }
+        return null;
+    }
+
+    /**
      * Runs this command again on the JVM {@code java} (JDK 19 or newer) with javac's internals exported.
      */
     static int relaunch(List<String> args, String classpath, String java) {
+        List<String> cmd = jvm(classpath, java);
+        cmd.addAll(args);
+        ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
+        pb.environment().put("JPM_FORMAT_CHILD", "1");
+        try {
+            return pb.start().waitFor();
+        } catch (IOException e) {
+            throw new FormatException("could not start " + java + ": " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return 130;
+        }
+    }
+
+    /**
+     * The command that starts {@code Main} on the JVM {@code java} from {@code classpath}, before its arguments:
+     * {@code -jar} for a bundle, from the bundle itself or from the native image.
+     */
+    static List<String> jvm(String classpath, String java) {
         List<String> cmd = new ArrayList<>();
         cmd.add(java);
         cmd.addAll(Exports.flags());
@@ -143,8 +176,9 @@ public final class Main {
             }
         }
         cmd.add("-Xshare:auto");
-        if (Main.class.getClassLoader() != ClassLoader.getSystemClassLoader() && classpath.endsWith(".jar")
-                && !classpath.contains(File.pathSeparator)) {
+        boolean bundle = Main.class.getClassLoader() != ClassLoader.getSystemClassLoader()
+                || (NativeImage.active() && classpath.endsWith("-bundle.jar"));
+        if (bundle && classpath.endsWith(".jar") && !classpath.contains(File.pathSeparator)) {
             cmd.add("-jar");
             cmd.add(classpath);
         } else {
@@ -152,17 +186,7 @@ public final class Main {
             cmd.add(classpath);
             cmd.add(Main.class.getName());
         }
-        cmd.addAll(args);
-        ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
-        pb.environment().put("JPM_FORMAT_CHILD", "1");
-        try {
-            return pb.start().waitFor();
-        } catch (IOException e) {
-            throw new FormatException("could not start " + java + ": " + e.getMessage());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return 130;
-        }
+        return cmd;
     }
 
     /**
@@ -178,12 +202,9 @@ public final class Main {
     }
 
     private static String javaExecutable() {
-        String home = System.getenv("JPM_JAVA_HOME");
-        if (System.getProperty("org.graalvm.nativeimage.imagecode") == null) {
-            var cmd = ProcessHandle.current().info().command();
-            if (cmd.isPresent()) return cmd.get();
-            home = System.getProperty("java.home");
-        }
+        var cmd = ProcessHandle.current().info().command();
+        if (cmd.isPresent()) return cmd.get();
+        String home = System.getProperty("java.home");
         if (home == null || home.isBlank()) return "java";
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
         return Path.of(home, "bin", win ? "java.exe" : "java").toString();

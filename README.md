@@ -212,8 +212,8 @@ set is shared across projects like ESLint plugins: list the `RuleSet` class in
 `src/assets/META-INF/services/dev.jpm.format.api.RuleSet`.
 
 **Where rules run.** Custom rules are loaded into the JVM jpm-format runs on. The rule API does not depend
-on where rules run: when jpm-format is a native binary (see [ROADMAP.md](ROADMAP.md)), a command in a project with
-custom rules is handed to a JVM, so projects without them never pay that cost.
+on where rules run: the native binary (see [How it works](#how-it-works)) hands a command in a project with custom
+rules to a JVM, so projects without them never pay that cost.
 
 ### Testing rules
 
@@ -362,6 +362,13 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
 - Newer JDKs changed javac's internal tree in a way Palantir Java Format cannot read yet. With another
   `java.style`, when jpm starts jpm-format on such a JDK, it moves the run to JDK 21 (`jpm java home 21`, which installs it if needed);
   `JPM_FORMAT_JAVA_HOME` picks the JDK instead.
+- `jpm build --native` builds `dist/jpm-format`, a native binary with javac inside it (jpm still starts jpm-format
+  on a JVM; see [ROADMAP.md](ROADMAP.md)). javac reads the platform classes (`java.base` and the rest) from a JDK
+  on disk: `JPM_JAVA_HOME` or `JAVA_HOME` when it is JDK 21, else `jpm java home 21`. What loads jars at run time
+  runs on that JDK's JVM, from `jpm-format-<version>-bundle.jar` next to the binary (`jpm build --bundle --native`
+  writes both) or the classpath in `JPM_FORMAT_CLASSPATH`: custom rules, another `java.style` and
+  `jpm format test` move the whole command there, and Spotless's steps (Markdown, Gherkin, `"files"`) run in one
+  JVM the binary starts only when a file needs them. The output is the same as on the JVM.
 
 ## Status
 

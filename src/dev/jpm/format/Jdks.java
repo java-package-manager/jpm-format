@@ -57,18 +57,21 @@ public final class Jdks {
      */
     static String supportedJava() {
         String home = System.getenv("JPM_FORMAT_JAVA_HOME");
-        if (home == null || home.isBlank()) home = fromJpm();
+        if (home == null || home.isBlank()) home = fromJpm(SUPPORTED);
         if (home == null) throw new FormatException(unsupportedMessage());
         Path java = Path.of(home, "bin", windows() ? "java.exe" : "java");
         if (!Files.isRegularFile(java)) throw new FormatException(java + " does not exist; " + unsupportedMessage());
         return java.toString();
     }
 
-    private static String fromJpm() {
+    /**
+     * The folder of the JDK {@code jpm java home <java>} names (jpm installs it if missing), or null.
+     */
+    static String fromJpm(String java) {
         String jpm = System.getenv("JPM_EXE");
         if (jpm == null || jpm.isBlank()) jpm = "jpm";
         try {
-            Process p = new ProcessBuilder(jpm, "java", "home", SUPPORTED)
+            Process p = new ProcessBuilder(jpm, "java", "home", java)
                     .redirectError(ProcessBuilder.Redirect.INHERIT)
                     .start();
             p.getOutputStream().close();
