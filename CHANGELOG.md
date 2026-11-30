@@ -1,5 +1,15 @@
 # jpm-format
 
+## 0.9.0
+
+### Minor Changes
+
+- `jpm build --native` builds a working native binary: javac runs inside it and reads the platform classes from a JDK 21 on disk (`JPM_JAVA_HOME`, `JAVA_HOME` or `jpm java home 21`). Custom rules, another `java.style` and `jpm format test` run on a JVM from the bundle jar next to the binary (or `JPM_FORMAT_CLASSPATH`), and Spotless's steps (Markdown, Gherkin, `"files"`) in one JVM the binary starts only when a file needs them. Its output is the same as on the JVM.
+
+### Patch Changes
+
+- JSON: always a space inside braces on one line (`{"a": 1}` becomes `{ "a": 1 }`) and never inside brackets (`[ "a" ]` becomes `["a"]`), as IntelliJ writes them; both used to stay as written. An object or array whose first value is on a later line than its opening bracket now gets its closing bracket on a line of its own, and one whose closing bracket is on a line of its own gets its first value on one
+
 ## 0.8.1
 
 ### Patch Changes
