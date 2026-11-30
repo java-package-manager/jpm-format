@@ -71,6 +71,9 @@ on a JVM: Kotlin, Scala, JSON, YAML, SQL, Markdown, Gherkin, Groovy, `pom.xml` s
 ## Lint
 
 - [ ] IntelliJ's default inspections for null checks and data flow.
+- [ ] **Consistent nullness annotations**: warn about nullness annotations other than the preferred ones (JSpecify's
+  by default, configurable), such as `javax.annotation`, SpotBugs, FindBugs, Checker Framework or JetBrains
+  annotations, and about mixing several in one project.
 
 ## Running
 
