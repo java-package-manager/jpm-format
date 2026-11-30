@@ -76,13 +76,45 @@ class FileFormatsTest {
                 {"a":1,"b":[1,2,{"c":null}],
                 "d" : {  },
                     "e": [],
-                "f":"x"  ,"g": { "h": true}
+                "f":"x"  ,"g": { "h": true}, "i": [ "j"], "k": {"l": 1 }
                 }
                 """, """
-                {"a": 1, "b": [1, 2, {"c": null}],
+                {
+                  "a": 1, "b": [1, 2, { "c": null }],
                   "d": {},
                   "e": [],
-                  "f": "x", "g": { "h": true}
+                  "f": "x", "g": { "h": true }, "i": ["j"], "k": { "l": 1 }
+                }
+                """);
+    }
+
+    @Test
+    void jsonClosesOnALineOfItsOwnWhatOpensWithALineBreak() {
+        json("""
+                {
+                  "a": {
+                    "b": 1 },
+                  "c": [
+                    1, 2], "d": {"e":
+                    1},
+                  "f": { "g": 1, "h": [2
+                  ]
+                  }
+                }
+                """, """
+                {
+                  "a": {
+                    "b": 1
+                  },
+                  "c": [
+                    1, 2
+                  ], "d": { "e":
+                    1 },
+                  "f": {
+                    "g": 1, "h": [
+                      2
+                    ]
+                  }
                 }
                 """);
     }
@@ -104,8 +136,8 @@ class FileFormatsTest {
                     1,
                     2
                   ],
-                  "b": {"c":
-                    {"d": 1}}
+                  "b": { "c":
+                    { "d": 1 } }
                 }]
                 """);
     }
