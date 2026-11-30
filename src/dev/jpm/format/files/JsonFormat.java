@@ -11,8 +11,10 @@ import java.util.List;
  * every value of every object and array on a line of its own, which would turn compact files such as jpm's
  * {@code project.jsonc} inside out. A colon has a space after it and none before, a comma the same; a line is one
  * indent in from the line its object or array opens on, and a closing bracket that starts a line lines up with that
- * line. Inside braces and brackets on one line, a space stays where the file has one ({@code { "a": 1 }} and
- * {@code {"a": 1}} both stay), and empty ones become {@code {}} and {@code []}. A line that would end past the line
+ * line. Inside braces on one line there is always a space ({@code {"a": 1}} becomes {@code { "a": 1 }}), inside
+ * brackets never ({@code [ "a" ]} becomes {@code ["a"]}), and empty ones become {@code {}} and {@code []}. An object or
+ * array whose first value is on a later line than its opening bracket gets its closing bracket on a line of its own,
+ * and one whose closing bracket is on a line of its own gets its first value on a line of its own. A line that would end past the line
  * width is split as IntelliJ's "chop down if long" does: the outermost object or array that starts or separates
  * elements on it gets every element on a line of its own and its closing bracket too, and the lines that makes are
  * measured again.
@@ -122,7 +124,12 @@ public final class JsonFormat {
             if (prev != null && prev.kind() == Kind.LINE_COMMENT) newlines = Math.max(newlines, 1);
             boolean trailing = t.comment() && newlines == 0;
             if (pending && !trailing) newlines = Math.max(newlines, 1);
-            if (t.closes() && owner[i] >= 0 && chopped[owner[i]] && close[owner[i]] != owner[i] + 1) {
+            if (prev != null && prev.opens() && !t.closes() && !trailing
+                    && count(text.substring(tokens.get(close[i - 1] - 1).end(), tokens.get(close[i - 1]).start()), '\n') > 0) {
+                newlines = Math.max(newlines, 1);
+            }
+            if (t.closes() && owner[i] >= 0 && close[owner[i]] != owner[i] + 1
+                    && (chopped[owner[i]] || lineOf[owner[i] + 1] != lineOf[owner[i]])) {
                 newlines = Math.max(newlines, 1);
             }
             if (t.closes() && !bases.isEmpty()) {
@@ -247,6 +254,8 @@ public final class JsonFormat {
         if (b.is(',') || b.is(':')) return 0;
         if (a.is(',') || a.is(':')) return 1;
         if (a.opens() && b.closes()) return 0;
+        if (a.is('[') || b.is(']') && !a.comment()) return 0;
+        if (a.is('{') || b.is('}') && !a.comment()) return 1;
         return original > 0 ? 1 : 0;
     }
 

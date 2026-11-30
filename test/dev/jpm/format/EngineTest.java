@@ -575,7 +575,7 @@ class EngineTest {
         assertEquals(List.of("data.json", "jpm-format.jsonc", "pom.xml", "src/app.properties"),
                 ws.files(List.of()).stream().map(p -> Config.rel(dir, p)).filter(r -> !r.endsWith(".java")).toList());
         assertEquals("a=1\n", ws.engine.run("src/app.properties", "a = 1\n", Engine.Mode.FORMAT).output());
-        assertEquals("{\"a\": 1}\n", ws.engine.run("data.json", "{\"a\":1}\n", Engine.Mode.FORMAT).output());
+        assertEquals("{ \"a\": 1 }\n", ws.engine.run("data.json", "{\"a\":1}\n", Engine.Mode.FORMAT).output());
         assertEquals("<project>\r\n    <a/>\r\n</project>\r\n",
                 ws.engine.run("pom.xml", "<project>\r\n<a/>\r\n</project>\r\n", Engine.Mode.FORMAT).output());
         Engine.Result check = ws.engine.run("pom.xml", "<project>\n<a/>\n</project>\n", Engine.Mode.CHECK);
@@ -589,7 +589,7 @@ class EngineTest {
     void theDefaultSectionAppliesToEveryTypeThatDoesNotSetItsOwn() throws IOException {
         write("project.jsonc", "{}");
         Workspace plain = open();
-        assertEquals("{\n  \"a\": [\n    1]\n}\n", plain.engine.run("d.json", "{\n\"a\": [\n1]\n}\n", Engine.Mode.FORMAT).output(),
+        assertEquals("{\n  \"a\": [\n    1\n  ]\n}\n", plain.engine.run("d.json", "{\n\"a\": [\n1]\n}\n", Engine.Mode.FORMAT).output(),
                 "no default section: each type its own default");
         assertEquals("a:\n  b: 1\n", plain.engine.run("c.yml", "a:\n    b: 1\n", Engine.Mode.FORMAT).output());
         write("jpm-format.jsonc", "{ \"default\": { \"indentWidth\": 3 },"
