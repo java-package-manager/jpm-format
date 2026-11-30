@@ -9,6 +9,14 @@
   "url": "https://github.com/java-package-manager/jpm-format",
   "java": "21",
   "main": "dev.jpm.format.Main",
+  // `jpm build --native`: javac in the image, reading the platform classes from a JDK's lib/modules (NativeImage);
+  // the reflection and resources it needs are in src/assets/META-INF/native-image/
+  "nativeArgs": [
+    "--add-modules=jdk.compiler",
+    "-H:+UnlockExperimentalVMOptions",
+    "-H:+AllowJRTFileSystem",
+    "-H:-UnlockExperimentalVMOptions"
+  ],
   // what IDEs show for `jpm format` (jpm's extensions/list), and the check `jpm check` runs
   "extension": {
     "description": "Format and lint Java code",

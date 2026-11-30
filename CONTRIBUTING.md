@@ -30,6 +30,22 @@ The IntelliJ home is the folder with `bin/format.sh` (or `IDEA_HOME`); IntelliJ'
 `.cache/parity/`. Work on parity by picking what differs most, changing the IntelliJ rules or the layout engine,
 and lowering the baseline in the same commit.
 
+**The native binary** (`NativeImage`, `SpotlessWorker`): build it with Mandrel 21, whose javac is a current JDK 21
+update. jpm takes any GraalVM 21 it finds, and GraalVM Community for JDK 21 stopped at 21.0.2, whose javac gives
+record patterns other positions, so `Patterns` in the layout tests comes out differently. When both are installed,
+the `Native` line of `jpm build --native` names the one it took.
+
+```sh
+jpm java install mandrel-21
+jpm build --bundle --native                   # dist/jpm-format and the bundle its JVM fallbacks run
+dist/jpm-format --check                       # the self-check, natively
+```
+
+`nativeArgs` in `project.jsonc` and `src/assets/META-INF/native-image/` hold what the image needs: javac, its
+message bundles, the reflection it does, and the `jrt:` file system it reads a JDK's platform classes through.
+After adding reflection or resource loading, run `jpm start --trace -- --check` and keep what it records for
+jpm-format and javac.
+
 The IntelliJ style's layout engine is `src/dev/jpm/format/intellij/Layout.java`, with `Tokens` and `Syntax` beside
 it ([ADR 0006](docs/adr/0006-intellij-style-without-palantir.md)). Its cases in `test/assets/intellij/layout` are
 unformatted code (`.input`) and what IntelliJ's `format.sh -allowDefaults` makes of it (`.output`); `LayoutTest`

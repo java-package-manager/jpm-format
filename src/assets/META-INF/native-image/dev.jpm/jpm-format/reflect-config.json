@@ -1,0 +1,9 @@
+[
+  {
+    "name": "com.sun.tools.javac.api.JavacTrees",
+    "methods": [{ "name": "instance", "parameterTypes": ["javax.tools.JavaCompiler$CompilationTask"] }]
+  },
+  { "name": "javax.tools.JavaCompiler$CompilationTask" },
+  { "name": "sun.security.provider.SHA", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+  { "name": "sun.security.provider.SHA2$SHA256", "methods": [{ "name": "<init>", "parameterTypes": [] }] }
+]

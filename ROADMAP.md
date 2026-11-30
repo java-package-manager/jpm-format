@@ -77,12 +77,12 @@ on a JVM: Kotlin, Scala, JSON, YAML, SQL, Markdown, Gherkin, Groovy, `pom.xml` s
 
 ## Running
 
-- [ ] **Native binary.** jpm starts extensions on a JVM today. `jpm build --native` builds `dist/jpm-format` (42 MB,
-  26 s with GraalVM 21.0.2), but it fails on the first file, inside javac:
-  - javac's file manager reads `java.home`, which a native image does not set (NullPointerException in
-    `BaseFileManager.createLocations`); `-Djava.home=<a JDK>` gets past it, so the binary would need a JDK anyway;
-  - javac's message bundles and classes such as `Log$DeferredDiagnosticHandler` are missing from the image. The
-    configuration `jpm start --trace -- --check` records is not enough; javac's classes probably need to be
-    initialized at run time (`--initialize-at-run-time=com.sun.tools.javac`) and its resources listed by hand.
-- [ ] **Release jpm-format as a native image, which jpm consumes**: once the binary works, each release publishes
-  one per platform, and jpm downloads and runs it instead of starting jpm-format on a JVM.
+- [ ] **Release jpm-format as a native image, which jpm consumes**: the binary works (`jpm build --native`); what is
+  left:
+  - here, a release job that builds it with Mandrel 21 on Linux, macOS and Windows (x64 and arm64), and attaches
+    the binaries, `jpm-format-<version>-bundle.jar` and `SHA256SUMS` to the tag's GitHub release;
+  - in jpm, which today builds every extension from its Git tag and runs it on a JVM (the `jpm add -g` launcher in
+    `~/.jpm/bin` is `exec java -cp ... Main`): when the tag's release has a binary for the platform, download it,
+    check it against `SHA256SUMS` (as `jpm upgrade` does for jpm), write a launcher that runs it with
+    `JPM_JAVA_HOME` (the extension's JDK) and `JPM_FORMAT_CLASSPATH` (the classpath it builds today, for the JVM
+    fallbacks), and keep building from source when there is none.

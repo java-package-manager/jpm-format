@@ -41,6 +41,33 @@ jobs:
         # (NonJavadocComment, turned on in project.jsonc).
         run: jpm start -- --check
 
+  # The native binary (NativeImage, CONTRIBUTING.md): it builds with Mandrel 21, checks jpm-format's own sources (its
+  # Markdown through the JVM worker), and formats every layout test input as the JVM does.
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: java-package-manager/setup-jpm@v1
+        with:
+          java: "21"
+
+      - name: Build
+        run: |
+          jpm java install mandrel-21
+          jpm build --bundle --native
+
+      - name: Format check of itself, natively
+        run: dist/jpm-format --check
+
+      - name: Same output as on the JVM
+        run: |
+          jar=$(ls dist/jpm-format-*-bundle.jar)
+          for f in test/assets/intellij/layout/*.input; do
+            diff <(java -jar "$jar" --stdin X.java < "$f" 2>&1) <(dist/jpm-format --stdin X.java < "$f" 2>&1) \
+              || { echo "::error file=$f::the native binary formats this differently"; exit 1; }
+          done
+
   # How far the formatter is from IntelliJ's on real projects (checks/Parity.java, CONTRIBUTING.md): the count may only
   # go down. The IntelliJ build is the one checks/parity/baseline.txt was measured with; it is cached between runs,
   # and so is its output for the corpus.
