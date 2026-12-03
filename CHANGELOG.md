@@ -1,5 +1,11 @@
 # jpm-format
 
+## 0.10.0
+
+### Minor Changes
+
+- warnings no longer fail `jpm format --check`; only errors do
+
 ## 0.9.1
 
 ### Patch Changes
