@@ -36,7 +36,7 @@ public final class Main {
             Usage:
               jpm format [paths...]          Format every file and apply every safe fix (such as removing unused imports)
               jpm format --check [paths...]  Change nothing; report formatting differences and lint findings,
-                                             and exit 1 if there are any (for CI)
+                                             and exit 1 if any is an error (for CI)
               jpm format --stdin <path>      Format standard input as if it were <path>; print the result
               jpm format lsp                 Run the language server (stdio)
               jpm format test [--update]     Run the rule tests in rules/test/ (input .java files with
@@ -326,14 +326,17 @@ public final class Main {
             System.err.println("Checked " + files.size() + " file" + (files.size() == 1 ? "" : "s") + " in " + time
                     + ": "
                     + (all.isEmpty() ? "no problems" : (changed > 0 ? changed + " not formatted, " : "") + counts));
-            return all.isEmpty() ? 0 : 1;
+            return errors > 0 || broken(results) ? 1 : 0;
         }
         System.err.println("Formatted " + changed + " of " + files.size() + " file" + (files.size() == 1 ? "" : "s")
                 + " in " + time + (all.isEmpty() ? "" : "; " + counts + " left"));
-        boolean broken = results.stream()
+        return broken(results) ? 1 : 0;
+    }
+
+    private static boolean broken(List<Engine.Result> results) {
+        return results.stream()
                 .anyMatch(r -> r.syntaxError()
                         || r.findings().stream().anyMatch(f -> f.category().equals("internal")));
-        return broken ? 1 : 0;
     }
 
     private static boolean hasFormatFinding(Engine.Result r, Workspace ws) {

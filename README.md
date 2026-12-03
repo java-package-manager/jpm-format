@@ -6,7 +6,7 @@ with an opinionated IntelliJ-style default and your own rules.
 ```sh
 jpm add -g github:java-package-manager/jpm-format   # needs jpm 0.12.0 or newer
 jpm format            # format every file and apply every safe fix
-jpm format --check    # change nothing; report problems and exit 1 if there are any (for CI)
+jpm format --check    # change nothing; report problems and exit 1 if any is an error (for CI)
 ```
 
 It is a jpm extension: jpm runs `jpm format` as `jpm-format`. It works like Spotless: `jpm format` is
@@ -17,7 +17,7 @@ It is a jpm extension: jpm runs `jpm format` as `jpm-format`. It works like Spot
 |            Command            |                                                                                                                        |
 |-------------------------------|------------------------------------------------------------------------------------------------------------------------|
 | `jpm format [paths…]`         | Formats every file and applies every safe fix, such as removing unused imports. Lint findings that remain are printed. |
-| `jpm format --check [paths…]` | Changes nothing. Reports formatting differences and lint findings together and exits 1 if there are any.               |
+| `jpm format --check [paths…]` | Changes nothing. Reports formatting differences and lint findings together and exits 1 if any is an error.             |
 | `jpm format --stdin <path>`   | Formats standard input as if it were `<path>` and prints the result (for editor integrations).                         |
 | `jpm format lsp`              | Runs the language server over stdio (also `jpm-format lsp`).                                                           |
 | `jpm format test [--update]`  | Runs the rule tests in `rules/test/` (see [Testing rules](#testing-rules)).                                            |
@@ -26,7 +26,7 @@ It is a jpm extension: jpm runs `jpm format` as `jpm-format`. It works like Spot
 Options: `--reporter pretty|json|sarif|github`, `--debug` (runs every formatter twice and reports any whose
 output changes), `--no-cache`, `--threads <n>`.
 
-Exit codes: 0 when clean, 1 for findings (`--check`) or files that do not parse, 2 for a bad config or option.
+Exit codes: 0 when clean, 1 for errors (`--check`; warnings are only reported) or files that do not parse, 2 for a bad config or option.
 
 Safe fixes are only ones that cannot change behaviour, and they are applied by formatters. Riskier findings
 are reported, with their fix offered in the editor and in the JSON and SARIF reports, but never applied
