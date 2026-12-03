@@ -17,7 +17,10 @@ when it fits; statements get a line each, block contents and the `}` lines of th
 classes, methods, fields and modules go on their own lines, and the modifiers, keyword or type and name of a
 class, method or variable join one line (IntelliJ keeps a break between them, which formatted code never has); except a type-use nullness annotation IntelliJ knows
 (JSpecify's `@Nullable` and `@NonNull`, JetBrains' `@Nullable` and `@NotNull`) written right before the type on its
-line (`@Nullable String name()`). The body of an `if`, a loop or a switch rule that would end
+line (`@Nullable String name()`). An `else` after a statement without braces goes on its own line, and so does the
+body of a `for` without braces when it spans several lines (the body of an `if` or `while` stays).
+When the body of an `if`, `else` or loop starts with a label, the label and its statement stay on one line
+(`if (a) label:foo();`). The body of an `if`, a loop or a switch rule that would end
 past `java.lineWidth` moves to the next line, and so does a record component, as IntelliJ's "wrap if long" does: the
 first one whose line would end past `java.lineWidth` before its comma (for the last one, before the end of the line,
 a comment at its end included), lined up with the first component, or one continuation indent in if that is the one
@@ -70,7 +73,8 @@ the layout engine, in the order they register, each on the previous one's output
 IntelliJ's "Keep when reformatting: simple methods / classes / blocks in one line", off by default: an empty body is
 written `{` and `}` on two lines, the closing brace under the first line of the declaration or statement (the
 line of the brace for `else`, `catch`, `finally` and `do`). Applies to methods and constructors, named
-classes, initializer blocks and the blocks of `if`, `else`, loops, `try`, `catch`, `finally` and `synchronized`.
+classes, initializer blocks and the blocks of `if`, `else`, loops, `try`, `catch`, `finally` and `synchronized`,
+labeled blocks and a `switch` without cases.
 Lambdas, anonymous classes, `switch` cases and array initializers keep `{}`. Runs after `JavaFormat`; off with
 `java.style: "palantir"`.
 
