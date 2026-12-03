@@ -8,9 +8,12 @@ import com.sun.source.tree.DoWhileLoopTree;
 import com.sun.source.tree.EnhancedForLoopTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IfTree;
+import com.sun.source.tree.LabeledStatementTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.SwitchExpressionTree;
+import com.sun.source.tree.SwitchTree;
 import com.sun.source.tree.SynchronizedTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
@@ -32,7 +35,8 @@ import java.util.List;
  * <p>Method and constructor bodies, named classes, initializer blocks and the blocks of {@code if}, {@code else},
  * loops, {@code try}, {@code catch}, {@code finally} and {@code synchronized}, and those of lambdas and anonymous
  * classes, whose {@code }} goes under the line the lambda or the {@code new} starts on, and the blocks of
- * {@code switch} cases, whose {@code }} goes under the {@code case}. Array initializers and empty enums keep
+ * {@code switch} cases, whose {@code }} goes under the {@code case}, labeled blocks and a {@code switch} without
+ * cases. Array initializers and empty enums keep
  * {@code {}}.
  */
 public final class EmptyBodies implements IntelliJRule {
@@ -146,6 +150,29 @@ public final class EmptyBodies implements IntelliJRule {
                 if (t.getCaseKind() == CaseTree.CaseKind.RULE) block(t.getBody(), t);
                 else if (!t.getStatements().isEmpty()) block(t.getStatements().getFirst(), t);
                 return super.visitCase(t, v);
+            }
+
+            private void emptySwitch(Tree t, List<? extends CaseTree> cases) {
+                int end = ctx.end(t);
+                if (cases.isEmpty() && end >= 2) braces.add(new int[]{end - 2, ctx.start(t)});
+            }
+
+            @Override
+            public Void visitSwitch(SwitchTree t, Void v) {
+                emptySwitch(t, t.getCases());
+                return super.visitSwitch(t, v);
+            }
+
+            @Override
+            public Void visitSwitchExpression(SwitchExpressionTree t, Void v) {
+                emptySwitch(t, t.getCases());
+                return super.visitSwitchExpression(t, v);
+            }
+
+            @Override
+            public Void visitLabeledStatement(LabeledStatementTree t, Void v) {
+                block(t.getStatement());
+                return super.visitLabeledStatement(t, v);
             }
 
             @Override

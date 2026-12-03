@@ -1,0 +1,93 @@
+class E {
+    void a() {
+        a: foo();
+        a: b: foo();
+        a:
+        b: for (;;) foo();
+        if (x) b: foo();
+        if (x)
+            b: foo();
+        if (x)
+            b:
+            foo();
+        if (x) b:
+            foo();
+        if (x) foo(); else c: foo();
+        if (x) { foo(); } else c: for (;;) { foo(); }
+        while (x) c: for (;;) { foo(); }
+        while (x) c: d: foo();
+        do c: foo(); while (x);
+        do c: for (;;) { foo(); } while (x);
+        if (x) d: { foo(); }
+        if (x) d: {}
+        d: {}
+        d: { foo(); }
+        d:
+        { foo(); }
+        for (var x : y) inner: foo();
+        for (var x : y) inner: for (var z : x) { foo(); }
+        for (var x : y)
+            e: for (var z : x) { foo(); }
+        for (var x : y)
+            e: for (var z : x) foo();
+        for (var x : y)
+            e:
+            for (var z : x) { foo(); }
+        for (var x : y) e:
+            for (var z : x) { foo(); }
+        for (var x : y)
+            e:
+            foo(a,
+                b);
+        for (var x : y) e: { foo(); }
+        for (var x : y) e: /* c */ foo();
+        for (var x : y) e: // c
+            foo();
+        while (x)
+            e:
+            while (z) { foo(); if (q) { bar(); } }
+        switch (x) { case 1: f: foo(); case 2: for (;;) f: foo(); }
+        switch (x) {}
+        switch (x) { }
+        switch (x) { /* c */ }
+        switch (x) {
+        }
+        if (x) switch (x) {}
+        if (x) switch (x) {} else foo();
+        for (var x : y) switch (x) {}
+        int i = switch (x) {};
+        foo(switch (x) {}, 1);
+        foo(a,
+            switch (x) {});
+        var longer = a +
+            switch (x) {};
+        Runnable r = () -> { switch (x) {} };
+        Runnable q = () -> switch (x) {};
+        l: switch (x) {}
+        switch (foo(a,
+            b)) {}
+        for (var x : y) v = switch (x) {};
+    }
+}
+
+class F {
+    void a() {
+        if (a) for (var x : y) { b(); } else c();
+        if (a) try { b(); } finally { c(); } else d();
+        if (a) synchronized (b) { c(); } else { d(); }
+        if (a) while (b) { c(); }
+        else d();
+        if (a) while (b) { c(); } /* c */ else d();
+        if (a) l: { b(); } else d();
+        if (a) l:
+        { b(); }
+        if (a)
+            l:
+            { b(); }
+        if (a) switch (b) { case 1: c(); } else d();
+        do switch (b) { case 1: c(); } while (a);
+        do l: { b(); } while (a);
+        if (a) l : foo();
+        if (a) callSomethingWithLongName(argumentNumberOne, argumentTwo, argumentNumberThree); else l: callSomething(aaaaaaaaaaaa, bbb);
+    }
+}

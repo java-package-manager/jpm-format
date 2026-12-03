@@ -16,7 +16,8 @@ import java.util.Set;
  * lines: one statement or member per line, block contents on lines of their own, declaration annotations on lines
  * of their own (not a type-use nullness annotation IntelliJ knows, right before the type on its line),
  * {@code {} at the end of the line it opens from, and {@code } else}, {@code } catch},
- * {@code } finally} and {@code } while}.
+ * {@code } finally} and {@code } while}. An {@code else} after a statement without braces starts a line, and so does
+ * a {@code for} body without braces that spans several lines.
  *
  * <p>Indents follow IntelliJ's model: a block's contents are one indent in from the line its statement starts on,
  * a lambda's or array initializer's from the line the brace is on, an anonymous class's from the line its
@@ -160,6 +161,25 @@ public final class Layout {
                 else if (!prev.comment() && join(i)) n = 0;
                 lines[i] = n;
             }
+            for (int i = 1; i < toks.size(); i++) {
+                if (lines[i] == 0 && syn.forBodyEnd[i] >= 0 && spansLines(i, syn.forBodyEnd[i])) lines[i] = 1;
+            }
+        }
+
+        private boolean spansLines(int first, int last) {
+            for (int k = first; k <= last; k++) {
+                if (k > first && lines[k] > 0 || toks.get(k).text().indexOf('\n') >= 0) return true;
+                if (k < last && emptyBody(k)) return true;
+            }
+            return false;
+        }
+
+        /**
+         * Whether {@code {}} starts at {@code k}, which {@link EmptyBodies} writes on two lines after the layout.
+         */
+        private boolean emptyBody(int k) {
+            return toks.get(k).op("{") && syn.match[k] == k + 1 && syn.brace[k] != Syntax.ARRAY
+                    && syn.brace[k] != Syntax.SIMPLE_ENUM;
         }
 
         private boolean leadingComment(int k) {
@@ -170,7 +190,11 @@ public final class Layout {
         private boolean fits(int i) {
             int k = toks.get(i).start();
             int end = text.indexOf('\n', k);
-            String rest = text.substring(k, end < 0 ? text.length() : end).strip();
+            if (end < 0) end = text.length();
+            for (int n = i + 1; n < toks.size() && toks.get(n).start() < end; n++) {
+                if (lines[n] > 0) end = toks.get(n - 1).end();
+            }
+            String rest = text.substring(k, end).strip();
             return column + 1 + rest.length() <= width;
         }
 
@@ -539,6 +563,7 @@ public final class Layout {
             if (closes(t, f)) return f.base;
             int o = syn.owner[i];
             if (o >= 0 && prevCode >= 0 && toks.get(prevCode).op("->")) return lineIndent[o] + continuation;
+            if (o >= 0 && syn.start[i] == Syntax.LABELED) return lineIndent[o] + continuation;
             if (o >= 0 && syn.start[i] != Syntax.BODY) return lineIndent[o];
             if (syn.alignTo[i] >= 0 && columns[syn.alignTo[i]] >= 0) return columns[syn.alignTo[i]];
             return switch (f.kind) {
@@ -676,6 +701,7 @@ public final class Layout {
         private int rule(int ia, int ib) {
             Tokens.Token a = toks.get(ia), b = toks.get(ib);
             byte ra = syn.role[ia], rb = syn.role[ib];
+            if (ra == Syntax.LABEL_COLON) return 0;
             String x = a.text(), y = b.text();
             if (nonSealed(ia) || nonSealed(ib)) return 0;
             boolean aop = a.kind() == Tokens.Kind.OP, bop = b.kind() == Tokens.Kind.OP;
@@ -738,7 +764,7 @@ public final class Layout {
             if (aop && x.equals("<") && ra != Syntax.BIN) return 0;
             if (bop && y.equals(">") && rb != Syntax.BIN) return 0;
             if (bop && y.equals("?") && rb != Syntax.BIN && aop && x.equals("<")) return 0;
-            if (ra == Syntax.CASE_COLON || ra == Syntax.LABEL_COLON) return 1;
+            if (ra == Syntax.CASE_COLON) return 1;
             if (bop && spaced(y, rb) || aop && spaced(x, ra)) return 1;
             if (aop && x.equals(">") && ra != Syntax.BIN) {
                 return bop && !y.equals("@") && !y.equals("?") && !y.equals("{") ? 0 : 1;

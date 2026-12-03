@@ -64,9 +64,10 @@ final class Syntax {
     /**
      * Where a line starts. {@code CASE_LEVEL}: a statement of a {@code case} group at the label's indent, as
      * IntelliJ puts a block of the group that is not on the label's line and every statement from a block on.
+     * {@code LABELED}: the statement of a label that is itself a body without braces, which stays on the label's line.
      */
     static final byte STATEMENT = 1, CASE = 2, CASE_STATEMENT = 3, BODY = 4, ANNOTATED = 5, ENUM_CONSTANT = 6,
-            CASE_LEVEL = 7;
+            CASE_LEVEL = 7, LABELED = 8;
 
     /**
      * What IntelliJ does with a line comment after a method's or constructor's annotation (on a field, a class or
@@ -106,6 +107,11 @@ final class Syntax {
     int[] nodeParent;
     boolean[] nodeBinary;
     final boolean[] joinIfFits;
+    /**
+     * For the first token of a {@code for} body without braces, the body's last token, else -1: IntelliJ puts such a
+     * body on the next line when it spans several lines.
+     */
+    final int[] forBodyEnd;
     final int[] match;
 
     private Syntax(List<Tokens.Token> tokens) {
@@ -125,8 +131,10 @@ final class Syntax {
         alignTo = new int[n];
         inner = new int[n];
         joinIfFits = new boolean[n];
+        forBodyEnd = new int[n];
         match = new int[n];
         Arrays.fill(owner, -1);
+        Arrays.fill(forBodyEnd, -1);
         Arrays.fill(match, -1);
         Arrays.fill(alignTo, -1);
         Arrays.fill(inner, -1);
@@ -171,6 +179,12 @@ final class Syntax {
             if (a >= 0) s.alignTo[i] = index[a];
             s.inner[i] = facts.inner[split.get(i).start()];
             s.joinIfFits[i] = facts.joinIfFits[split.get(i).start()];
+            int end = facts.forBodyEnd[split.get(i).start()];
+            if (end > 0) {
+                int last = i;
+                while (last + 1 < split.size() && split.get(last + 1).start() < end) last++;
+                s.forBodyEnd[i] = last;
+            }
         }
         s.nodeStart = new int[facts.nodeStart.size()];
         s.nodeParent = new int[facts.nodeStart.size()];
@@ -235,6 +249,7 @@ final class Syntax {
         final boolean[] joinBefore;
         final boolean[] blankBefore;
         final boolean[] joinIfFits;
+        final int[] forBodyEnd;
         final int[] alignTo;
         final int[] inner;
         final List<Integer> nodeStart = new ArrayList<>();
@@ -264,6 +279,7 @@ final class Syntax {
             blankBefore = new boolean[length + 1];
             alignTo = new int[length + 1];
             joinIfFits = new boolean[length + 1];
+            forBodyEnd = new int[length + 1];
             inner = new int[length + 1];
             Arrays.fill(owner, -1);
             Arrays.fill(alignTo, -1);
@@ -516,6 +532,18 @@ final class Syntax {
             int at = at(i);
             start[at] = BODY;
             this.owner[at] = s(owner) < 0 ? -1 : at(code(s(owner)));
+            if (body instanceof LabeledStatementTree l) {
+                int labeled = at(code(s(l.getStatement())));
+                start[labeled] = LABELED;
+                this.owner[labeled] = at;
+            }
+        }
+
+        private void forBody(StatementTree body, Tree owner) {
+            body(body, owner);
+            if (body == null || body instanceof BlockTree) return;
+            int i = code(s(body));
+            if (i < tokens.size()) forBodyEnd[at(i)] = e(body);
         }
 
         private void continuation(int keyword, Tree owner) {
@@ -603,7 +631,7 @@ final class Syntax {
         public Void visitLabeledStatement(LabeledStatementTree t, Void v) {
             int i = find(s(t), ":");
             if (i >= 0) mark(i, LABEL_COLON);
-            statement(t.getStatement(), true);
+            if (start[at(code(s(t.getStatement())))] != LABELED) statement(t.getStatement(), true);
             return super.visitLabeledStatement(t, v);
         }
 
@@ -763,13 +791,13 @@ final class Syntax {
         public Void visitForLoop(ForLoopTree t, Void v) {
             int p = find(s(t), "(");
             if (p >= 0) align[at(p)] = true;
-            body(t.getStatement(), t);
+            forBody(t.getStatement(), t);
             return super.visitForLoop(t, v);
         }
 
         @Override
         public Void visitEnhancedForLoop(EnhancedForLoopTree t, Void v) {
-            body(t.getStatement(), t);
+            forBody(t.getStatement(), t);
             return super.visitEnhancedForLoop(t, v);
         }
 
@@ -791,7 +819,12 @@ final class Syntax {
             body(t.getThenStatement(), t);
             if (t.getElseStatement() != null) {
                 body(t.getElseStatement(), t);
-                continuation(word(e(t.getThenStatement()), "else"), t);
+                int keyword = word(e(t.getThenStatement()), "else");
+                continuation(keyword, t);
+                if (keyword >= 0 && !(t.getThenStatement() instanceof BlockTree)) {
+                    breakBefore[at(keyword)] = true;
+                    joinBefore[at(keyword)] = false;
+                }
             }
             return super.visitIf(t, v);
         }
