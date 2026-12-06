@@ -1,5 +1,12 @@
 # jpm-format
 
+## 0.13.0
+
+### Minor Changes
+
+- A JSON Schema of jpm-format.jsonc, jpm-format.schema.json, comes with every release (https://github.com/java-package-manager/jpm-format/releases/latest/download/jpm-format.schema.json): with "$schema" pointing to it, editors complete and check the settings, among them every built-in rule in its category and its levels
+- Declares `jpm-format.schema.json` as the schema of `jpm-format.jsonc` (jpm ADR 0026), so editors that ask jpm 0.26.0 or newer use it without a `"$schema"` line. Needs jpm 0.26.0.
+
 ## 0.12.0
 
 ### Minor Changes
