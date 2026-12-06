@@ -43,8 +43,8 @@ output changes), `--no-cache`, `--threads <n>`; `jpm format` also takes `--stdin
 Exit codes: 0 when clean, 1 for errors (`check`; warnings are only reported) or files that do not parse, 2 for a bad config or option.
 
 Safe fixes are only ones that cannot change behaviour, and they are applied by formatters. Riskier findings
-are reported, with their fix offered in the editor and in the JSON and SARIF reports, but never applied
-automatically.
+are reported, with their fix offered in the editor and in the JSON and SARIF reports, and applied by
+`jpm format` only for the rules named in `linter.quickFix` (see [Configuration](#configuration)).
 
 ## Formatting style
 
@@ -112,7 +112,8 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
       "correctness": { "UnusedPrivateMember": "error" },
       "style": { "MissingOverrideAnnotation": "off" },
       "custom": { "MyRule": { "level": "warn", "options": { "max": 3 } } }
-    }
+    },
+    "quickFix": { "style": ["SequencedCollectionMethodCanBeUsed"] }   // rules whose fixes `jpm format` applies
   },
   "overrides": [
     { "include": ["test/**"], "linter": { "rules": { "correctness": { "UnusedLocalVariable": "off" } } } }
@@ -121,7 +122,11 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
 ```
 
 Each rule is `off`, `warn` or `error`, or `{ "level": …, "options": { … } }`. Rules are grouped by category,
-and naming an unknown rule or the wrong category is an error. `wildcardThreshold` is off by default because
+and naming an unknown rule or the wrong category is an error. `quickFix` names rules by category in the same
+way; `jpm format` applies the fixes of their findings, then formats the file again and lints it, so that a fix's
+code is laid out like the rest. A rule must be on to have findings to fix, a suppressed finding is not fixed, and a
+formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. `--check` applies no
+fixes; it reports the findings. `wildcardThreshold` is off by default because
 merging imports into a wildcard can make names ambiguous.
 
 `"$schema"` names the settings' JSON Schema, `jpm-format.schema.json`, which every release carries: editors that read
@@ -132,26 +137,29 @@ line.
 
 ## Rules
 
-|             Rule             |  Category   |         Kind         |                                                                                                          |
-|------------------------------|-------------|----------------------|----------------------------------------------------------------------------------------------------------|
-| `JavaFormat`                 | format      | formatter            | Layout (IntelliJ's default Java code style)                                                              |
-| `EmptyBodies`                | format      | formatter            | IntelliJ: empty bodies on two lines                                                                      |
-| `MemberBlankLines`           | format      | formatter            | IntelliJ: a blank line around methods, classes and initializers                                          |
-| `KeepBlankLines`             | format      | formatter            | IntelliJ: blank lines kept, up to `maxBlankLines`                                                        |
-| `JavadocLayout`              | format      | formatter            | IntelliJ: aligned `@param` and `@throws` descriptions, a blank line before the tags, `<p>`               |
-| `LineCommentSpacing`         | format      | formatter            | IntelliJ: `//comment` keeps its text right after the slashes                                             |
-| `ImportOrder`                | format      | formatter            | Import groups and order                                                                                  |
-| `LicenseHeader`              | format      | formatter            | Header from `java.licenseHeader`                                                                         |
-| `UnusedImport`               | style       | formatter            | Unused, redundant and duplicate imports                                                                  |
-| `UnnecessaryModifier`        | style       | formatter            | Modifiers the language implies, such as `public` on interface methods                                    |
-| `MissingOverrideAnnotation`  | style       | lint, needs types    | Overriding methods without `@Override`                                                                   |
-| `NonJavadocComment`          | style       | lint, off by default | `//` and `/* */` comments                                                                                |
-| `StringEquality`             | correctness | lint, needs types    | Strings compared with `==`                                                                               |
-| `UnusedLocalVariable`        | correctness | lint                 | Unused locals and private-method parameters                                                              |
-| `UnusedPrivateMember`        | correctness | lint                 | Unused private fields and methods                                                                        |
-| `PointlessBooleanExpression` | complexity  | lint                 | `x == true`, `x && true` …                                                                               |
-| `EmptyCatchBlock`            | suspicious  | lint                 | Catch blocks that hide the exception                                                                     |
-| 149 IntelliJ inspections     | all         | lint                 | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
+|                 Rule                 |  Category   |          Kind           |                                                                                                          |
+|--------------------------------------|-------------|-------------------------|----------------------------------------------------------------------------------------------------------|
+| `JavaFormat`                         | format      | formatter               | Layout (IntelliJ's default Java code style)                                                              |
+| `EmptyBodies`                        | format      | formatter               | IntelliJ: empty bodies on two lines                                                                      |
+| `MemberBlankLines`                   | format      | formatter               | IntelliJ: a blank line around methods, classes and initializers                                          |
+| `KeepBlankLines`                     | format      | formatter               | IntelliJ: blank lines kept, up to `maxBlankLines`                                                        |
+| `JavadocLayout`                      | format      | formatter               | IntelliJ: aligned `@param` and `@throws` descriptions, a blank line before the tags, `<p>`               |
+| `LineCommentSpacing`                 | format      | formatter               | IntelliJ: `//comment` keeps its text right after the slashes                                             |
+| `ImportOrder`                        | format      | formatter               | Import groups and order                                                                                  |
+| `LicenseHeader`                      | format      | formatter               | Header from `java.licenseHeader`                                                                         |
+| `UnusedImport`                       | style       | formatter               | Unused, redundant and duplicate imports                                                                  |
+| `UnnecessaryModifier`                | style       | formatter               | Modifiers the language implies, such as `public` on interface methods                                    |
+| `MissingOverrideAnnotation`          | style       | lint, needs types       | Overriding methods without `@Override`                                                                   |
+| `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments                                                                                |
+| `BareJavadocUrl`                     | style       | lint, warn              | URLs in Javadoc that are not in `<a href>`                                                               |
+| `SequencedCollectionMethodCanBeUsed` | style       | lint, needs types, warn | `get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` …     |
+| `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |
+| `UnusedLocalVariable`                | correctness | lint                    | Unused locals and private-method parameters                                                              |
+| `UnusedPrivateMember`                | correctness | lint                    | Unused private fields and methods                                                                        |
+| `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                               |
+| `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                     |
+| `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
+| 149 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
 
 Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspection names, so existing
 `@SuppressWarnings` and `//noinspection` suppressions carry over.
@@ -280,13 +288,13 @@ classpath, so unchanged files are skipped; restore that folder between CI runs t
 downloaded), as IntelliJ IDEA's default code style does, with a few differences that keep files the way they were
 meant:
 
-|                          Files                          |                                                       Formatting                                                        |                                                                                                                                                                                Unlike IntelliJ                                                                                                                                                                                |
-|---------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `*.properties`                                          | `key=value` without spaces around `=` or `:`, no leading whitespace; values and continuation lines as written           | blank lines are kept (up to 2)                                                                                                                                                                                                                                                                                                                                                |
-| `*.json`, `*.jsonc`                                     | indent 2; `"a": 1`, `[1, 2]`; a line one indent in from the line its object or array opens on; comments stay            | line breaks are kept, except that an object or array that makes a line end past `lineWidth` (120) gets every value on a line of its own; IntelliJ does that to every one; a space inside braces on one line (`{"a": 1}` becomes `{ "a": 1 }`), none inside brackets (`[ "a" ]` becomes `["a"]`); an opening bracket ends its line exactly when its closing bracket starts one |
-| `*.yml`, `*.yaml`                                       | each level 2 in, a sequence under a key one level in, one space after `key:` and `-`; a block scalar moves with its key | flow collections (`[a, b]`) stay as written, where IntelliJ writes `[ a, b ]`; a file whose structure is not plain enough to be sure of (tabs, multi-line flow collections or quoted values, indentation indicators) is left as it is                                                                                                                                         |
-| `*.toml` (Gradle's `libs.versions.toml`)                | `key = value`, `{ a = 1 }`, the lines of a multi-line array 4 in; strings and comments as written                       |                                                                                                                                                                                                                                                                                                                                                                               |
-| `*.xml`, `*.xsd`, `*.xsl`, `*.xslt`, `*.wsdl`, `*.fxml` | indent 4; one child element per line; attributes one space apart, those on lines of their own lined up with the first   | text, CDATA and `xml:space="preserve"` content are never changed, and long lines are not wrapped                                                                                                                                                                                                                                                                              |
+|                          Files                          |                                                       Formatting                                                        |                                                                                                                                                                                                                                                                                              Unlike IntelliJ                                                                                                                                                                                                                                                                                              |
+|---------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `*.properties`                                          | `key=value` without spaces around `=` or `:`, no leading whitespace; values and continuation lines as written           | blank lines are kept (up to 2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `*.json`, `*.jsonc`                                     | indent 2; `"a": 1`, `[1, 2]`; a line one indent in from the line its object or array opens on; comments stay            | line breaks are kept, except that an object or array that makes a line end past `lineWidth` (120) gets every value on a line of its own; IntelliJ does that to every one; a space inside braces on one line (`{"a": 1}` becomes `{ "a": 1 }`), none inside brackets (`[ "a" ]` becomes `["a"]`); an opening bracket ends its line exactly when its closing bracket starts one; a line break between a key and its object or array moves to before the key; an object that opens and closes on the lines of its first and last values but breaks between two entries gets every entry on a line of its own |
+| `*.yml`, `*.yaml`                                       | each level 2 in, a sequence under a key one level in, one space after `key:` and `-`; a block scalar moves with its key | flow collections (`[a, b]`) stay as written, where IntelliJ writes `[ a, b ]`; a file whose structure is not plain enough to be sure of (tabs, multi-line flow collections or quoted values, indentation indicators) is left as it is                                                                                                                                                                                                                                                                                                                                                                     |
+| `*.toml` (Gradle's `libs.versions.toml`)                | `key = value`, `{ a = 1 }`, the lines of a multi-line array 4 in; strings and comments as written                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `*.xml`, `*.xsd`, `*.xsl`, `*.xslt`, `*.wsdl`, `*.fxml` | indent 4; one child element per line; attributes one space apart, those on lines of their own lined up with the first   | text, CDATA and `xml:space="preserve"` content are never changed, and long lines are not wrapped                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 A file that does not parse is left as it is.
 

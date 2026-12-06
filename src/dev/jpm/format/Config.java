@@ -35,7 +35,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *                "wildcardThreshold": 0 },
  *   "linter": { "enabled": true, "recommended": true,
  *               "rules": { "style": { "MissingOverrideAnnotation": "error" },
- *                          "custom": { "MyRule": { "level": "warn", "options": { "max": 3 } } } } },
+ *                          "custom": { "MyRule": { "level": "warn", "options": { "max": 3 } } } },
+ *               "quickFix": { "style": ["MissingOverrideAnnotation"] } },
  *   "overrides": [ { "include": ["test/**"], "linter": { "rules": { "correctness": { "UnusedPrivateMember": "off" } } } } ]
  * }
  * </pre>
@@ -86,6 +87,7 @@ public final class Config {
             boolean linterEnabled,
             boolean recommended,
             Map<String, RuleSetting> rules,
+            Set<String> quickFix,
             String key,
             ExternalFormatter.Spec externalFormatter) {
 
@@ -112,6 +114,13 @@ public final class Config {
                 return Severity.OFF;
             }
             return on ? rule.severity() : Severity.OFF;
+        }
+
+        /**
+         * True if {@code jpm format} applies the fixes of {@code id}'s findings ({@code linter.quickFix}).
+         */
+        public boolean quickFix(String id) {
+            return quickFix.contains(id);
         }
 
         public Map<String, Object> options(String id) {
@@ -425,6 +434,11 @@ public final class Config {
                 rs.put(r.getKey(), new RuleSetting(level, opts));
             }
         }
+        Set<String> quickFix = new LinkedHashSet<>();
+        for (Map.Entry<String, Object> cat : obj(li.get("quickFix"), "linter.quickFix").entrySet()) {
+            for (Object id : list(cat.getValue(), "linter.quickFix." + cat.getKey()))
+                quickFix.add(str(id, "linter.quickFix." + cat.getKey()));
+        }
         return new Settings(
                 bool(f.getOrDefault("enabled", true), "java.enabled"),
                 width,
@@ -441,6 +455,7 @@ public final class Config {
                 bool(li.getOrDefault("enabled", true), "linter.enabled"),
                 bool(li.getOrDefault("recommended", true), "linter.recommended"),
                 rs,
+                Set.copyOf(quickFix),
                 Hashing.sha256(key),
                 external);
     }
@@ -459,7 +474,17 @@ public final class Config {
             "useTabs",
             "licenseHeader");
     static final Set<String> IMPORTS = Set.of("removeUnused", "sort", "groups", "wildcardThreshold");
-    static final Set<String> LINTER = Set.of("enabled", "recommended", "rules");
+    static final Set<String> LINTER = Set.of("enabled", "recommended", "rules", "quickFix");
+
+    private void known(String id, String category, String where) {
+        Lint r = rules.get(id);
+        if (r == null)
+            throw new FormatException(where + ": no rule named " + id + " (run `jpm format rules` to list them)");
+        if (!r.category().equals(category)) {
+            throw new FormatException(
+                    where + ": " + id + " is in category \"" + r.category() + "\", not \"" + category + "\"");
+        }
+    }
 
     @SuppressWarnings("unchecked")
     private void validate(Map<String, Object> c, String where) {
@@ -478,17 +503,12 @@ public final class Config {
         keys(li, LINTER, where + ": linter");
         for (Map.Entry<String, Object> cat :
                 obj(li.get("rules"), "linter.rules").entrySet()) {
-            for (String id : obj(cat.getValue(), "linter.rules." + cat.getKey()).keySet()) {
-                Lint r = rules.get(id);
-                if (r == null) {
-                    throw new FormatException(
-                            where + ": no rule named " + id + " (run `jpm format rules` to list them)");
-                }
-                if (!r.category().equals(cat.getKey())) {
-                    throw new FormatException(where + ": " + id + " is in category \"" + r.category() + "\", not \""
-                            + cat.getKey() + "\"");
-                }
-            }
+            for (String id : obj(cat.getValue(), "linter.rules." + cat.getKey()).keySet())
+                known(id, cat.getKey(), where);
+        }
+        for (Map.Entry<String, Object> cat : obj(li.get("quickFix"), "linter.quickFix").entrySet()) {
+            for (Object id : list(cat.getValue(), "linter.quickFix." + cat.getKey()))
+                known(str(id, "linter.quickFix." + cat.getKey()), cat.getKey(), where + ": linter.quickFix");
         }
         for (Object o : list(c.get("overrides"), "overrides")) {
             if (o instanceof Map<?, ?> m) {

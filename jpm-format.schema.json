@@ -373,6 +373,19 @@
         },
         "rules": {
           "$ref": "#/definitions/rules"
+        },
+        "quickFix": {
+          "description": "Rules by category whose fixes `jpm format` applies, such as { \"style\": [\"MissingOverrideAnnotation\"] }; naming an unknown rule or the wrong category is an error",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-zA-Z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -588,6 +601,24 @@
             }
           ],
           "default": "off"
+        },
+        "BareJavadocUrl": {
+          "description": "URLs in Javadoc that are not in `<a href>` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#barejavadocurl",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SequencedCollectionMethodCanBeUsed": {
+          "description": "`get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` … https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#sequencedcollectionmethodcanbeused",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
         },
         "ConditionalBreakInInfiniteLoop": {
           "description": "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#conditionalbreakininfiniteloop",
@@ -1536,6 +1567,15 @@
       "properties": {
         "EmptyCatchBlock": {
           "description": "Catch blocks that hide the exception https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#emptycatchblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SameReturnValue": {
+          "description": "Methods whose returns all return the same literal https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#samereturnvalue",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

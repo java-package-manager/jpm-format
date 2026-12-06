@@ -180,6 +180,35 @@ with its line and a trailing one with the space before it; it is offered, not ap
 `"linter": { "rules": { "style": { "NonJavadocComment": "error" } } }`, and leave out vendored code with
 `ignore` or `overrides`.
 
+### BareJavadocUrl
+
+A warning by default. An `http` or `https` URL in Javadoc that is not a link, which Javadoc shows as plain
+text. URLs inside an HTML tag (such as `<a href="…">`), between `<a>` and `</a>`, in `{@code}` and
+`{@literal}`, and in `<code>` and `<pre>` are left alone, as are punctuation after the URL and a closing
+parenthesis it did not open. The fix wraps the URL in `<a href="…">…</a>`; it is offered, not applied.
+
+### SequencedCollectionMethodCanBeUsed
+
+*Needs types.* A warning by default. A `java.util.List` used by index where Java 21's sequenced-collection
+methods say it directly:
+
+|              Call              |     Becomes     |
+|--------------------------------|-----------------|
+| `list.get(0)`                  | `getFirst()`    |
+| `list.get(list.size() - 1)`    | `getLast()`     |
+| `list.remove(0)`               | `removeFirst()` |
+| `list.remove(list.size() - 1)` | `removeLast()`  |
+| `list.add(0, x)`               | `addFirst(x)`   |
+| `list.add(list.size(), x)`     | `addLast(x)`    |
+
+Only the overloads that take an index count, so `remove(Object)` is left alone, and so is `list.add(x)`, which
+already adds at the end. jpm-format does not know which Java release a project targets, so turn the rule off
+for code that targets a release before Java 21:
+`"linter": { "rules": { "style": { "SequencedCollectionMethodCanBeUsed": "off" } } }`. For the `Last` methods,
+the list before `.size()` must be the same expression, as written, as the one before the call. The fix is
+offered, and applied only if the rule is in `linter.quickFix`: on an empty list the new `get` and `remove`
+methods throw `NoSuchElementException`, not `IndexOutOfBoundsException`.
+
 ## correctness
 
 ### StringEquality
@@ -213,6 +242,14 @@ simpler form has a different static type.
 
 A catch block with nothing in it hides the exception. A comment in the block, or a parameter named
 `ignored`, `ignore`, `expected` or `_`, marks it as deliberate. Reported only.
+
+### SameReturnValue
+
+A warning by default. A method with two or more `return` statements that all return the same literal, such as
+`true`, `-1`, `"x"` or `null`: its branches decide nothing about the result, which is either a bug or a value no
+caller needs. A method that is a single `return` of a constant, as overrides and defaults are, is left alone,
+and so are methods returning `Void` (a visitor's `return null`) and returns of anything but a literal. Returns in lambdas and in nested and local classes count for
+them, not for the method around them. Reported only.
 
 ## suppressions
 

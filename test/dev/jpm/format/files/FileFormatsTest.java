@@ -136,9 +136,65 @@ class FileFormatsTest {
                     1,
                     2
                   ],
-                  "b": { "c":
-                    { "d": 1 } }
+                  "b": {
+                    "c": { "d": 1 }
+                  }
                 }]
+                """);
+    }
+
+    @Test
+    void jsonPutsEveryEntryOfAnObjectBrokenBetweenEntriesOnALineOfItsOwn() {
+        json("""
+                {
+                  "files": [
+                    { "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"],
+                      "steps": [] },
+                    { "a": 1, "b": 2 }
+                  ],
+                  "list": ["a", "b",
+                    "c"]
+                }
+                """, """
+                {
+                  "files": [
+                    {
+                      "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"],
+                      "steps": []
+                    },
+                    { "a": 1, "b": 2 }
+                  ],
+                  "list": ["a", "b",
+                    "c"]
+                }
+                """);
+    }
+
+    @Test
+    void jsonMovesALineBreakAfterAKeyToBeforeIt() {
+        json("""
+                {
+                  "linter": { "rules": { "style":
+                    { "NonJavadocComment": "error" } } },
+                  "a": 1, "b":
+                    [1, 2],
+                  "c": // comment
+                    { "d": 1 },
+                  "e":
+                    "a long string on a line of its own"
+                }
+                """, """
+                {
+                  "linter": { "rules": {
+                    "style": { "NonJavadocComment": "error" }
+                  } },
+                  "a": 1,
+                  "b": [1, 2],
+                  "c": // comment
+                  { "d": 1 },
+                  "e":
+                  "a long string on a line of its own"
+                }
                 """);
     }
 
