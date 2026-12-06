@@ -122,6 +122,9 @@ Each only reports what is certain, with a fix where one is mechanical.
 
 ## Running
 
+- [ ] **A readable `jpm format rules`**: its columns are indented unevenly and the list is hard to read; line the
+  columns up and add color (category, level, off rules dimmed).
+
 - [ ] **Prebuilt native binaries**: jpm 0.25.0 builds jpm-format natively when it installs it (ADR 0008), which
   takes a minute and a few GB of memory on every machine, once per version. A release job could build it with
   Mandrel 21 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub
