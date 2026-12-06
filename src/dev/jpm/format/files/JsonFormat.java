@@ -14,8 +14,12 @@ import java.util.List;
  * line. Inside braces on one line there is always a space ({@code {"a": 1}} becomes {@code { "a": 1 }}), inside
  * brackets never ({@code [ "a" ]} becomes {@code ["a"]}), and empty ones become {@code {}} and {@code []}. An object or
  * array whose first value is on a later line than its opening bracket gets its closing bracket on a line of its own,
- * and one whose closing bracket is on a line of its own gets its first value on a line of its own. A line that would end past the line
- * width is split as IntelliJ's "chop down if long" does: the outermost object or array that starts or separates
+ * and one whose closing bracket is on a line of its own gets its first value on a line of its own. A line break
+ * between a key and an object or array as its value moves to before the key, so {@code { "a":} then
+ * {@code { "b": 1 } }} on the next line becomes {@code {}, then {@code "a": { "b": 1 }} and {@code }} on lines of
+ * their own. An object with its first key on the line of its opening brace and its closing brace on the line of its
+ * last value, but a line break between two of its entries, gets every entry on a line of its own, and its closing
+ * brace too. A line that would end past the line width is split as IntelliJ's "chop down if long" does: the outermost object or array that starts or separates
  * elements on it gets every element on a line of its own and its closing bracket too, and the lines that makes are
  * measured again.
  *
@@ -62,6 +66,11 @@ public final class JsonFormat {
     public static String format(String text, int indent, int maxBlankLines, int width) {
         List<Token> tokens = lex(text);
         if (tokens == null || !balanced(tokens)) return text;
+        String moved = breaksBeforeKeys(text, tokens);
+        if (!moved.equals(text)) {
+            text = moved;
+            tokens = lex(text);
+        }
         int n = tokens.size();
         int[] close = new int[n];
         int[] owner = new int[n];
@@ -80,6 +89,16 @@ public final class JsonFormat {
             if (t.opens()) open.push(i);
         }
         boolean[] chopped = new boolean[n];
+        for (int i = 0; i + 1 < n; i++) {
+            if (!tokens.get(i).is(',') || owner[i] < 0) continue;
+            int o = owner[i];
+            Token first = tokens.get(o + 1);
+            boolean firstOnItsLine = count(text.substring(tokens.get(o).end(), first.start()), '\n') == 0;
+            boolean broken = count(text.substring(tokens.get(i).end(), tokens.get(i + 1).start()), '\n') > 0
+                    || count(text.substring(tokens.get(i - 1).end(), tokens.get(i).start()), '\n') > 0;
+            boolean lastOnItsLine = count(text.substring(tokens.get(close[o] - 1).end(), tokens.get(close[o]).start()), '\n') == 0;
+            if (tokens.get(o).is('{') && firstOnItsLine && lastOnItsLine && broken) chopped[o] = true;
+        }
         int[] lineOf = new int[n];
         while (true) {
             String out = keep(text, tokens, close, owner, chopped, lineOf, indent, maxBlankLines);
@@ -107,6 +126,29 @@ public final class JsonFormat {
             }
             if (!changed) return out;
         }
+    }
+
+    /**
+     * The text with each line break between a key's colon and its object or array value moved to before the key,
+     * unless a comment is in either gap.
+     */
+    private static String breaksBeforeKeys(String text, List<Token> tokens) {
+        StringBuilder out = new StringBuilder(text.length());
+        int at = 0;
+        for (int i = 2; i + 1 < tokens.size(); i++) {
+            Token colon = tokens.get(i);
+            Token key = tokens.get(i - 1);
+            Token before = tokens.get(i - 2);
+            Token value = tokens.get(i + 1);
+            if (!colon.is(':') || !value.opens() || before.comment() || key.kind() != Kind.STRING) continue;
+            if (count(text.substring(colon.end(), value.start()), '\n') == 0) continue;
+            out.append(text, at, before.end());
+            String gap = text.substring(before.end(), key.start());
+            out.append(count(gap, '\n') > 0 ? gap : "\n");
+            out.append(text, key.start(), colon.end()).append(' ');
+            at = value.start();
+        }
+        return at == 0 ? text : out.append(text, at, text.length()).toString();
     }
 
     private static String keep(String text, List<Token> tokens, int[] close, int[] owner, boolean[] chopped,

@@ -3,6 +3,8 @@ package dev.jpm.format;
 import dev.jpm.format.api.Finding;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.RuleTester;
+import dev.jpm.format.api.Severity;
+import dev.jpm.format.rules.BareJavadocUrl;
 import dev.jpm.format.rules.EmptyCatchBlock;
 import dev.jpm.format.rules.ImportOrder;
 import dev.jpm.format.rules.JavaFormat;
@@ -10,6 +12,8 @@ import dev.jpm.format.rules.LicenseHeader;
 import dev.jpm.format.rules.MissingOverrideAnnotation;
 import dev.jpm.format.rules.NonJavadocComment;
 import dev.jpm.format.rules.PointlessBooleanExpression;
+import dev.jpm.format.rules.SameReturnValue;
+import dev.jpm.format.rules.SequencedCollectionMethodCanBeUsed;
 import dev.jpm.format.rules.StringEquality;
 import dev.jpm.format.rules.UnnecessaryModifier;
 import dev.jpm.format.rules.UnusedImport;
@@ -328,6 +332,135 @@ class RulesTest {
     }
 
     @Test
+    void bareJavadocUrls() {
+        String source = """
+                /**
+                 * From OSV (https://osv.dev): see https://example.com/a_(b). Or http://x.org/c.
+                 * Kept: <a href="https://api.osv.dev">api.osv.dev</a>, <a href="https://a.dev">https://a.dev</a>,
+                 * {@code https://b.dev}, {@literal {https://c.dev}}, <code>https://d.dev</code>, https://
+                 * <pre>
+                 * https://e.dev
+                 * </pre>
+                 */
+                class A {
+                    // https://not-javadoc.dev
+                    String s = "https://string.dev";
+                }
+                """;
+        RuleTester t = RuleTester.of(new BareJavadocUrl());
+        List<Finding> found = t.check(source).stream().filter(f -> f.rule().equals("BareJavadocUrl")).toList();
+        assertEquals(
+                List.of(
+                        "2:14 style/BareJavadocUrl URL in Javadoc that is not a link",
+                        "2:36 style/BareJavadocUrl URL in Javadoc that is not a link",
+                        "2:66 style/BareJavadocUrl URL in Javadoc that is not a link"),
+                found.stream().map(Finding::brief).toList());
+        assertTrue(found.stream().allMatch(f -> f.severity() == Severity.WARN));
+        List<Fix.Edit> edits = found.stream().flatMap(f -> f.fix().edits().stream()).toList();
+        assertTrue(Fix.apply(source, edits).contains(
+                " * From OSV (<a href=\"https://osv.dev\">https://osv.dev</a>): see "
+                        + "<a href=\"https://example.com/a_(b)\">https://example.com/a_(b)</a>. "
+                        + "Or <a href=\"http://x.org/c\">http://x.org/c</a>.\n"));
+    }
+
+    @Test
+    void sequencedCollectionMethods() {
+        String source = """
+                import java.util.*;
+                class A {
+                    List<String> list() { return List.of(); }
+                    void f(List<String> a, ArrayList<Integer> b, String[] c, Map<Integer, String> m) {
+                        a.get(0); b.get(b.size() - 1); list().get(list().size() - 1); a.get((a.size() - 1));
+                        a.get(1); a.get(b.size() - 1); a.get(a.size() - 2); c[0].length(); m.get(0);
+                    }
+                }
+                """;
+        RuleTester off = RuleTester.of(new SequencedCollectionMethodCanBeUsed())
+                .withTypes()
+                .config("{\"linter\": {\"rules\": {\"style\": {\"SequencedCollectionMethodCanBeUsed\": \"off\"}}}}");
+        assertTrue(off.findings(source).stream().noneMatch(f -> f.contains("SequencedCollectionMethodCanBeUsed")));
+        RuleTester t = RuleTester.of(new SequencedCollectionMethodCanBeUsed()).withTypes();
+        List<Finding> found = t.check(source).stream()
+                .filter(f -> f.rule().equals("SequencedCollectionMethodCanBeUsed"))
+                .toList();
+        assertTrue(found.stream().allMatch(f -> f.severity() == Severity.WARN));
+        assertEquals(
+                List.of(
+                        "5:9 style/SequencedCollectionMethodCanBeUsed 'a.get(0)' can be replaced with 'getFirst()'",
+                        "5:19 style/SequencedCollectionMethodCanBeUsed 'b.get(b.size() - 1)' can be replaced with 'getLast()'",
+                        "5:40 style/SequencedCollectionMethodCanBeUsed 'list().get(list().size() - 1)' can be replaced with 'getLast()'",
+                        "5:71 style/SequencedCollectionMethodCanBeUsed 'a.get((a.size() - 1))' can be replaced with 'getLast()'"),
+                found.stream().map(Finding::brief).toList());
+        List<Fix.Edit> edits = found.stream().flatMap(f -> f.fix().edits().stream()).toList();
+        assertTrue(Fix.apply(source, edits)
+                .contains("a.getFirst(); b.getLast(); list().getLast(); a.getLast();\n"));
+    }
+
+    @Test
+    void sequencedCollectionRemoveAndAddMethods() {
+        String source = """
+                import java.util.*;
+                class A {
+                    void f(List<String> a, List<Integer> b, Collection<Integer> c, Deque<String> d) {
+                        a.remove(0); b.remove(b.size() - 1); String s = a.remove(a.size() - 1);
+                        b.remove(Integer.valueOf(0)); b.remove((Object) 0); c.remove(0); a.remove(1); d.remove();
+                        a.add(0, "x"); b.add(b.size(), 1);
+                        a.add(1, "x"); a.add(a.size() - 1, "x"); c.add(0); a.add("x");
+                    }
+                }
+                """;
+        RuleTester t = RuleTester.of(new SequencedCollectionMethodCanBeUsed()).withTypes();
+        List<Finding> found = t.check(source).stream()
+                .filter(f -> f.rule().equals("SequencedCollectionMethodCanBeUsed"))
+                .toList();
+        assertEquals(
+                List.of(
+                        "4:9 style/SequencedCollectionMethodCanBeUsed 'a.remove(0)' can be replaced with 'removeFirst()'",
+                        "4:22 style/SequencedCollectionMethodCanBeUsed 'b.remove(b.size() - 1)' can be replaced with 'removeLast()'",
+                        "4:57 style/SequencedCollectionMethodCanBeUsed 'a.remove(a.size() - 1)' can be replaced with 'removeLast()'",
+                        "6:9 style/SequencedCollectionMethodCanBeUsed 'a.add(0, \"x\")' can be replaced with 'addFirst(\"x\")'",
+                        "6:24 style/SequencedCollectionMethodCanBeUsed 'b.add(b.size(), 1)' can be replaced with 'addLast(1)'"),
+                found.stream().map(Finding::brief).toList());
+        List<Fix.Edit> edits = found.stream().flatMap(f -> f.fix().edits().stream()).toList();
+        assertTrue(Fix.apply(source, edits)
+                .contains("a.removeFirst(); b.removeLast(); String s = a.removeLast();\n"));
+        assertTrue(Fix.apply(source, edits).contains("a.addFirst(\"x\"); b.addLast(1);\n"));
+    }
+
+    @Test
+    void sameReturnValues() {
+        String source = """
+                class A {
+                    boolean same(int x) { if (x > 0) return true; return (true); }
+                    int minusOne(int x) { switch (x) { case 1: return -1; default: return -1; } }
+                    String none(int x) { if (x > 0) return null; return null; }
+                    boolean single() { return true; }
+                    boolean differ(int x) { if (x > 0) return true; return false; }
+                    long kinds(int x) { if (x > 0) return 1; return 1L; }
+                    int signs(int x) { if (x > 0) return 1; return -1; }
+                    int computed(int x) { if (x > 0) return x; return x; }
+                    Runnable inner(int x) {
+                        if (x > 0) return () -> { return; };
+                        java.util.function.IntSupplier s = () -> { if (x > 1) return 1; return 1; };
+                        return new Runnable() { public void run() {} };
+                    }
+                    @SuppressWarnings("SameReturnValue")
+                    boolean kept(int x) { if (x > 0) return true; return true; }
+                    Void visit(int x) { if (x > 0) return null; return null; }
+                }
+                """;
+        RuleTester t = RuleTester.of(new SameReturnValue());
+        List<Finding> found = t.check(source).stream().filter(f -> f.rule().equals("SameReturnValue")).toList();
+        assertEquals(
+                List.of(
+                        "2:13 suspicious/SameReturnValue Method 'same' always returns 'true'",
+                        "3:9 suspicious/SameReturnValue Method 'minusOne' always returns '-1'",
+                        "4:12 suspicious/SameReturnValue Method 'none' always returns 'null'"),
+                found.stream().map(Finding::brief).toList());
+        assertTrue(found.stream().allMatch(f -> f.severity() == Severity.WARN && f.fix() == null));
+    }
+
+    @Test
     void emptyCatchBlocks() {
         RuleTester t = RuleTester.of(new EmptyCatchBlock());
         assertEquals(
@@ -403,6 +536,67 @@ class RulesTest {
         var fixes = t.check(in);
         assertTrue(fixes.get(0).fix().apply(in).contains("\n    @Override\n    public int compareTo(A o)"));
         assertTrue(fixes.get(2).fix().apply(in).contains("return a.equals(b) || a != null;"));
+    }
+
+    @Test
+    void quickFixAppliesTheFixesOfTheRulesItNames() {
+        String in = """
+                import java.util.List;
+
+                class A implements Comparable<A> {
+                    public int compareTo(A o) { return 0; }
+                    public String toString() { return ""; }
+                    String first(List<String> l) { return l.get(0); }
+                    String last(List<String> l) { return l.get(l.size() - 1); }
+                    boolean eq(String a, String b) { return a == b; }
+                }
+                """;
+        RuleTester t = RuleTester.withBuiltins().withTypes().config("""
+                { "linter": { "quickFix": {
+                  "style": ["MissingOverrideAnnotation", "SequencedCollectionMethodCanBeUsed", "UnusedImport"]
+                } } }
+                """);
+        t.assertFormats(in, """
+                import java.util.List;
+
+                class A implements Comparable<A> {
+                    @Override
+                    public int compareTo(A o) {
+                        return 0;
+                    }
+
+                    @Override
+                    public String toString() {
+                        return "";
+                    }
+
+                    String first(List<String> l) {
+                        return l.getFirst();
+                    }
+
+                    String last(List<String> l) {
+                        return l.getLast();
+                    }
+
+                    boolean eq(String a, String b) {
+                        return a == b;
+                    }
+                }
+                """);
+        String without = RuleTester.withBuiltins().withTypes().format(in);
+        assertTrue(without.contains("return l.get(0);") && !without.contains("@Override"), "off without quickFix");
+    }
+
+    @Test
+    void quickFixNamesAreChecked() {
+        RuntimeException e = assertThrows(RuntimeException.class, () -> RuleTester.withBuiltins()
+                .config("{ \"linter\": { \"quickFix\": { \"correctness\": [\"MissingOverrideAnnotation\"] } } }")
+                .format("class A {}\n"));
+        assertTrue(e.getMessage().contains("MissingOverrideAnnotation is in category \"style\""), e.getMessage());
+        e = assertThrows(RuntimeException.class, () -> RuleTester.withBuiltins()
+                .config("{ \"linter\": { \"quickFix\": { \"style\": [\"NoSuchRule\"] } } }")
+                .format("class A {}\n"));
+        assertTrue(e.getMessage().contains("no rule named NoSuchRule"), e.getMessage());
     }
 
     @Test

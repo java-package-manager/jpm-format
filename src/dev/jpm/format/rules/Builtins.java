@@ -25,9 +25,12 @@ public final class Builtins {
 
         rules.add(new MissingOverrideAnnotation());
         rules.add(new NonJavadocComment());
+        rules.add(new BareJavadocUrl());
         rules.add(new StringEquality());
+        rules.add(new SequencedCollectionMethodCanBeUsed());
         rules.add(new PointlessBooleanExpression());
         rules.add(new EmptyCatchBlock());
+        rules.add(new SameReturnValue());
         rules.add(new UnusedLocalVariable());
         rules.add(new UnusedPrivateMember());
         for (Inspection i : Inspections.all()) rules.add(i);

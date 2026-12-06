@@ -25,7 +25,9 @@ import java.util.function.Supplier;
 /**
  * Runs the rules on one file. {@link Mode#FORMAT} runs every formatter in order, each on the previous one's
  * output, then lints the result. {@link Mode#CHECK} changes nothing: it runs {@code check} on every rule, so
- * formatters report where their output would differ.
+ * formatters report where their output would differ. In {@link Mode#FORMAT}, the fixes of findings by the rules in
+ * {@code linter.quickFix} are applied too, and the file is formatted and linted again, until none is left that
+ * can be applied (at most {@value #QUICK_FIX_ROUNDS} rounds).
  */
 public final class Engine {
     public enum Mode {
@@ -41,6 +43,8 @@ public final class Engine {
             return !original.equals(output);
         }
     }
+
+    static final int QUICK_FIX_ROUNDS = 5;
 
     final Project project;
     final Config config;
@@ -83,8 +87,41 @@ public final class Engine {
     }
 
     public Result run(String rel, String text, Mode mode) {
+        Result r = once(rel, text, mode);
+        return mode == Mode.FORMAT ? quickFix(r) : r;
+    }
+
+    private Result once(String rel, String text, Mode mode) {
         Pending p = prepare(rel, text, mode);
         return p.done() != null ? p.done() : finish(p, typesFor(p.cur()));
+    }
+
+    /**
+     * Applies the fixes of the findings whose rules are in {@code linter.quickFix}, and formats and lints the result
+     * again, for as long as that changes the file. A fix that overlaps one applied before it waits for the next
+     * round; one that leaves code that does not parse is dropped. {@code r} is a {@link Mode#FORMAT} result or
+     * returned as it is.
+     */
+    private Result quickFix(Result r) {
+        if (r.syntaxError() || r.findings().isEmpty() || !r.path().endsWith(".java")) return r;
+        Config.Settings settings = config.settings(r.path());
+        Result cur = r;
+        for (int round = 0; round < QUICK_FIX_ROUNDS; round++) {
+            List<Fix.Edit> edits = new ArrayList<>();
+            for (Finding f : cur.findings()) {
+                if (f.fix() == null || !settings.quickFix(f.rule())) continue;
+                List<Fix.Edit> all = new ArrayList<>(edits);
+                all.addAll(f.fix().edits());
+                if (disjoint(all)) edits.addAll(f.fix().edits());
+            }
+            if (edits.isEmpty()) return cur;
+            String fixed = Fix.apply(cur.output(), edits);
+            if (fixed.equals(cur.output()) || !new Source(r.path(), fixed).errors().isEmpty()) return cur;
+            Result next = once(r.path(), fixed, Mode.FORMAT);
+            if (next.syntaxError()) return cur;
+            cur = new Result(r.path(), r.original(), next.output(), next.findings(), false);
+        }
+        return cur;
     }
 
     /**
@@ -120,7 +157,8 @@ public final class Engine {
                 TypeInfo t = attributed.computeIfAbsent(key, k -> project.attributeAll(batch)).get(abs);
                 return t != null ? t : single.get();
             };
-            out.add(finish(p, types));
+            Result result = finish(p, types);
+            out.add(mode == Mode.FORMAT ? quickFix(result) : result);
         }
         return out;
     }
