@@ -21,8 +21,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
 
 /**
- * {@code jpm format}: formats and lints jpm projects. jpm runs it as an extension ({@code jpm format} runs
- * {@code jpm-format}).
+ * {@code jpm format}: formats and lints jpm projects. jpm runs it as an extension: the {@code "extension"} block in
+ * project.jsonc maps each command onto this class, {@code jpm format check} onto {@code --check} and the other
+ * subcommands onto their first argument.
  */
 public final class Main {
     /**
@@ -35,8 +36,8 @@ public final class Main {
 
             Usage:
               jpm format [paths...]          Format every file and apply every safe fix (such as removing unused imports)
-              jpm format --check [paths...]  Change nothing; report formatting differences and lint findings,
-                                             and exit 1 if any is an error (for CI)
+              jpm format check [paths...]    Change nothing; report formatting differences and lint findings,
+                                             and exit 1 if any is an error (for CI; also jpm format --check)
               jpm format --stdin <path>      Format standard input as if it were <path>; print the result
               jpm format lsp                 Run the language server (stdio)
               jpm format test [--update]     Run the rule tests in rules/test/ (input .java files with
