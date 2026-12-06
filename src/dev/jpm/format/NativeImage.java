@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * What differs when jpm-format runs as a native image ({@code jpm build --native}).
@@ -16,10 +17,9 @@ import java.util.List;
  * {@code jpm java home} names (jpm installs it if needed), else {@code JPM_JAVA_HOME} or {@code JAVA_HOME} of an
  * older version. The image cannot read the class files of a newer JDK.
  *
- * <p>A native image cannot load jars at run time, so what does runs on that JDK's JVM from jpm-format's jar:
- * {@code JPM_FORMAT_CLASSPATH}, else {@code jpm-format-<version>-bundle.jar} next to the binary (what
- * {@code jpm build --bundle --native} writes to {@code dist/}). {@link Main} moves the whole command there for
- * custom rules and another {@code java.style}; Spotless's steps run in a {@link SpotlessWorker}.
+ * <p>A native image cannot load jars at run time, so what does runs on a JVM with jpm-format's jars
+ * ({@link #jvm(String, Function, Path)}): {@link Main} moves the whole command there for custom rules, another
+ * {@code java.style} and {@code jpm format test}; Spotless's steps run in a {@link SpotlessWorker}.
  */
 final class NativeImage {
     /**
@@ -99,19 +99,48 @@ final class NativeImage {
     }
 
     /**
-     * jpm-format's jar classpath for a JVM, for {@code what}, which needs one. Throws if there is none.
+     * A JVM to hand work to: jpm-format's classpath, and the {@code java} to start it with, or null for the JDK the
+     * binary reads javac's platform classes from ({@link #jdk()}).
      */
-    static String classpath(String what) {
-        String cp = System.getenv("JPM_FORMAT_CLASSPATH");
-        if (cp != null && !cp.isBlank()) return cp;
-        Path bundle = ProcessHandle.current()
-                .info()
-                .command()
-                .map(c -> Path.of(c).toAbsolutePath().resolveSibling("jpm-format-" + Main.VERSION + "-bundle.jar"))
-                .orElse(null);
-        if (bundle != null && Files.isRegularFile(bundle)) return bundle.toString();
-        throw new FormatException(what + ": this runs on a JVM, which jpm-format's native binary starts from jpm-format-"
-                + Main.VERSION + "-bundle.jar next to it or from the classpath in JPM_FORMAT_CLASSPATH; neither is there");
+    record Jvm(String classpath, String java) {
+        /**
+         * The {@code java} to start: {@link #java} or the one of {@link #jdk()}.
+         */
+        String javaOrJdk() {
+            return java != null ? java : jdk().java();
+        }
+    }
+
+    /**
+     * The JVM for {@code what}, which needs one ({@link #jvm(String, Function, Path)}). Throws if there is none.
+     */
+    static Jvm jvm(String what) {
+        Path self = ProcessHandle.current().info().command().map(c -> Path.of(c).toAbsolutePath()).orElse(null);
+        return jvm(what, System::getenv, self);
+    }
+
+    /**
+     * The JVM for {@code what}, from the environment {@code env} and the binary {@code self} (null if unknown):
+     * {@code JPM_FORMAT_CLASSPATH}; else {@code JPM_EXTENSION_CLASSPATH} with {@code JPM_EXTENSION_JAVA}, which jpm
+     * 0.25.0 and newer set when they start a {@code java:} class of an extension, natively too; else
+     * {@code jpm-format-<version>-bundle.jar} next to the binary, which {@code jpm build --bundle --native} writes to
+     * {@code dist/}. Throws if there is none.
+     */
+    static Jvm jvm(String what, Function<String, String> env, Path self) {
+        String cp = env.apply("JPM_FORMAT_CLASSPATH");
+        if (cp != null && !cp.isBlank()) return new Jvm(cp, null);
+        String extension = env.apply("JPM_EXTENSION_CLASSPATH");
+        if (extension != null && !extension.isBlank()) {
+            String java = env.apply("JPM_EXTENSION_JAVA");
+            return new Jvm(extension, java == null || java.isBlank() ? null : java);
+        }
+        if (self != null) {
+            Path bundle = self.resolveSibling("jpm-format-" + Main.VERSION + "-bundle.jar");
+            if (Files.isRegularFile(bundle)) return new Jvm(bundle.toString(), null);
+        }
+        throw new FormatException(what + ": this runs on a JVM, and jpm-format's native binary has no classpath for"
+                + " one: jpm 0.25.0 or newer passes it in JPM_EXTENSION_CLASSPATH, `jpm build --bundle --native` puts"
+                + " jpm-format-" + Main.VERSION + "-bundle.jar next to the binary, and JPM_FORMAT_CLASSPATH names one");
     }
 
     private static boolean windows() {

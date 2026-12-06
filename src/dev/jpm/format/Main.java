@@ -100,17 +100,20 @@ public final class Main {
         }
         if (NativeImage.active()) {
             String jvm = needsJvm(args);
-            if (jvm != null) return relaunch(args, NativeImage.classpath(jvm), NativeImage.jdk().java());
+            if (jvm != null) {
+                NativeImage.Jvm to = NativeImage.jvm(jvm);
+                return relaunch(args, to.classpath(), to.javaOrJdk(), false);
+            }
             NativeImage.useJdk();
         }
         boolean child = System.getenv("JPM_FORMAT_CHILD") != null;
         boolean javac = !NativeImage.active() && otherStyle();
         if (javac && !Jdks.formatterSupported()) {
             if (child) throw new FormatException(Jdks.unsupportedMessage());
-            return relaunch(args, System.getProperty("java.class.path"), Jdks.supportedJava());
+            return relaunch(args, System.getProperty("java.class.path"), Jdks.supportedJava(), true);
         }
         if (javac && !Exports.open() && !child) {
-            return relaunch(args, System.getProperty("java.class.path"), javaExecutable());
+            return relaunch(args, System.getProperty("java.class.path"), javaExecutable(), true);
         }
         String cmd = args.isEmpty() ? "" : args.get(0);
         return switch (cmd) {
@@ -136,13 +139,14 @@ public final class Main {
     }
 
     /**
-     * Runs this command again on the JVM {@code java} (JDK 19 or newer) with javac's internals exported.
+     * Runs this command again on the JVM {@code java} (JDK 19 or newer) with javac's internals exported. A
+     * {@code child} may not move to another JDK again; the native binary's JVM may, as a JVM jpm starts does.
      */
-    static int relaunch(List<String> args, String classpath, String java) {
+    static int relaunch(List<String> args, String classpath, String java, boolean child) {
         List<String> cmd = jvm(classpath, java);
         cmd.addAll(args);
         ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
-        pb.environment().put("JPM_FORMAT_CHILD", "1");
+        if (child) pb.environment().put("JPM_FORMAT_CHILD", "1");
         try {
             return pb.start().waitFor();
         } catch (IOException e) {

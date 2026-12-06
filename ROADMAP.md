@@ -77,12 +77,8 @@ on a JVM: Kotlin, Scala, JSON, YAML, SQL, Markdown, Gherkin, Groovy, `pom.xml` s
 
 ## Running
 
-- [ ] **Release jpm-format as a native image, which jpm consumes**: the binary works (`jpm build --native`); what is
-  left:
-  - here, a release job that builds it with Mandrel 21 on Linux, macOS and Windows (x64 and arm64), and attaches
-    the binaries, `jpm-format-<version>-bundle.jar` and `SHA256SUMS` to the tag's GitHub release;
-  - in jpm, which today builds every extension from its Git tag and runs it on a JVM (the `jpm add -g` launcher in
-    `~/.jpm/bin` is `exec java -cp ... Main`): when the tag's release has a binary for the platform, download it,
-    check it against `SHA256SUMS` (as `jpm upgrade` does for jpm), write a launcher that runs it with
-    `JPM_JAVA_HOME` (the extension's JDK) and `JPM_FORMAT_CLASSPATH` (the classpath it builds today, for the JVM
-    fallbacks), and keep building from source when there is none.
+- [ ] **Prebuilt native binaries**: jpm 0.25.0 builds jpm-format natively when it installs it (ADR 0008), which
+  takes a minute and a few GB of memory on every machine, once per version. A release job could build it with
+  Mandrel 21 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub
+  release; jpm would need to download such a binary, check it as `jpm upgrade` does for jpm, and fall back to
+  building it.

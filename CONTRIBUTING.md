@@ -46,6 +46,12 @@ message bundles, the reflection it does, and the `jrt:` file system it reads a J
 After adding reflection or resource loading, run `jpm start --trace -- --check` and keep what it records for
 jpm-format and javac.
 
+jpm 0.25.0 and newer build the same binary, with the same `nativeArgs`, when they install jpm-format (`"native": true`,
+[ADR 0008](docs/adr/0008-native-jpm-extension.md)). To try a branch that way, push it to a bare repository and point
+jpm at it: `JPM_GIT_BASE_GITHUB=file:///path/to/repos/` and, in a scratch project, the extension
+`"github:java-package-manager/jpm-format": "#<branch>"`; `jpm install` builds it, `jpm -v format check` names the
+binary it runs, and `JPM_NATIVE_EXTENSIONS=0` runs the JVM instead, to compare.
+
 The IntelliJ style's layout engine is `src/dev/jpm/format/intellij/Layout.java`, with `Tokens` and `Syntax` beside
 it ([ADR 0006](docs/adr/0006-intellij-style-without-palantir.md)). Its cases in `test/assets/intellij/layout` are
 unformatted code (`.input`) and what IntelliJ's `format.sh -allowDefaults` makes of it (`.output`); `LayoutTest`

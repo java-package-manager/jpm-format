@@ -1,5 +1,7 @@
 // jpm-format: the `jpm format` extension. Install with `jpm add -g github:java-package-manager/jpm-format`.
-// Building it needs jpm 0.14.0 or newer, which builds an extension with its own "java" (21), so "javacArgs" can open javac.
+// Installing it needs jpm 0.25.0 or newer, which knows "native" below and gives the binary its JVM classpath.
+// Building it needs jpm 0.14.0 or newer, which builds an extension with its own "java" (21), so "javacArgs" can
+// open javac.
 {
   "name": "jpm-format",
   "group": "dev.jpm",
@@ -9,8 +11,9 @@
   "url": "https://github.com/java-package-manager/jpm-format",
   "java": "21",
   "main": "dev.jpm.format.Main",
-  // `jpm build --native`: javac in the image, reading the platform classes from a JDK's lib/modules (NativeImage);
-  // the reflection and resources it needs are in src/assets/META-INF/native-image/
+  // native-image's options, for `jpm build --native` and for jpm's native build of the extension ("native" below):
+  // javac in the image, reading the platform classes from a JDK's lib/modules (NativeImage); the reflection and
+  // resources it needs are in src/assets/META-INF/native-image/
   "nativeArgs": [
     "--add-modules=jdk.compiler",
     "-H:+UnlockExperimentalVMOptions",
@@ -21,6 +24,9 @@
   "extension": {
     "id": "java-package-manager/jpm-format",
     "description": "Format and lint Java code",
+    // jpm 0.25.0 and newer build dev.jpm.format.Main natively when they install the extension, with "nativeArgs",
+    // and run that, passing it the JVM classpath for what still needs a JVM (jpm's ADR 0024; docs/adr/0008)
+    "native": true,
     "commands": {
       "format": {
         "description": "Format every file and apply every safe fix",
@@ -95,6 +101,6 @@
     "org.junit.jupiter:junit-jupiter": "6.1.3"
   },
   "extensions": {
-    "github:java-package-manager/jpm-changeset": "^0.6.0"
+    "github:java-package-manager/jpm-changeset": "^0.7.0"
   }
 }
