@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -78,7 +79,7 @@ final class Cache {
     void save() {
         if (!dirty) return;
         Map<String, Object> files = new LinkedHashMap<>();
-        new java.util.TreeMap<>(entries).forEach((rel, e) -> {
+        new TreeMap<>(entries).forEach((rel, e) -> {
             Map<String, Object> v = new LinkedHashMap<>();
             v.put("hash", e.hash());
             v.put("formatted", e.formatted());

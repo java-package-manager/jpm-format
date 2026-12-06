@@ -7,8 +7,11 @@ import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
+import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Modifier;
 import java.net.MalformedURLException;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -127,7 +130,7 @@ final class CustomRules {
             } catch (ClassNotFoundException | LinkageError e) {
                 throw new FormatException(root.relativize(p) + ": could not load " + name + " (" + e + ")");
             }
-            if (c.isInterface() || java.lang.reflect.Modifier.isAbstract(c.getModifiers())) continue;
+            if (c.isInterface() || Modifier.isAbstract(c.getModifiers())) continue;
             boolean isSet = RuleSet.class.isAssignableFrom(c), isRule = Lint.class.isAssignableFrom(c);
             if (!isSet && !isRule) continue;
             Object o;
@@ -208,11 +211,11 @@ final class CustomRules {
         try {
             var src = Lint.class.getProtectionDomain().getCodeSource();
             if (src != null) cp.add(Path.of(src.getLocation().toURI()).toString());
-        } catch (java.net.URISyntaxException | RuntimeException ignored) {
+        } catch (URISyntaxException | RuntimeException ignored) {
         }
         String jvm = System.getProperty("java.class.path");
         if (jvm != null && !jvm.isBlank()) cp.add(jvm);
-        return String.join(java.io.File.pathSeparator, cp);
+        return String.join(File.pathSeparator, cp);
     }
 
     private static URL url(Path p) {

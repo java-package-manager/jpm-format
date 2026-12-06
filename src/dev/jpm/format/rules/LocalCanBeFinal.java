@@ -192,6 +192,6 @@ public final class LocalCanBeFinal implements Lint {
     private static Fix fix(Context ctx, VariableTree var) {
         var annotations = var.getModifiers().getAnnotations();
         if (annotations.isEmpty()) return Fix.insert("Make final", ctx.start(var), "final ");
-        return Fix.insert("Make final", ctx.end(annotations.get(annotations.size() - 1)), " final");
+        return Fix.insert("Make final", ctx.end(annotations.getLast()), " final");
     }
 }

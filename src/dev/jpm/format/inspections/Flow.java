@@ -5,6 +5,7 @@ import com.sun.source.tree.BreakTree;
 import com.sun.source.tree.CaseTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ContinueTree;
+import com.sun.source.tree.DefaultCaseLabelTree;
 import com.sun.source.tree.DoWhileLoopTree;
 import com.sun.source.tree.EnhancedForLoopTree;
 import com.sun.source.tree.ExpressionTree;
@@ -24,6 +25,7 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
 import com.sun.source.tree.WhileLoopTree;
 import com.sun.source.util.TreePath;
+import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 
 import java.util.function.Predicate;
@@ -120,7 +122,7 @@ final class Flow {
      */
     static boolean exits(TreePath loopPath) {
         Tree loop = loopPath.getLeaf();
-        Boolean found = new com.sun.source.util.TreePathScanner<Boolean, Void>() {
+        Boolean found = new TreePathScanner<Boolean, Void>() {
             @Override
             public Boolean scan(Tree t, Void v) {
                 if (t instanceof ClassTree || t instanceof LambdaExpressionTree) return false;
@@ -165,7 +167,7 @@ final class Flow {
     static StatementTree last(StatementTree t) {
         while (t instanceof BlockTree b) {
             if (b.getStatements().isEmpty()) return b;
-            t = b.getStatements().get(b.getStatements().size() - 1);
+            t = b.getStatements().getLast();
         }
         return t;
     }
@@ -190,6 +192,6 @@ final class Flow {
      * True if {@code c} is the {@code default} case.
      */
     static boolean isDefault(CaseTree c) {
-        return c.getLabels().stream().anyMatch(l -> l instanceof com.sun.source.tree.DefaultCaseLabelTree);
+        return c.getLabels().stream().anyMatch(l -> l instanceof DefaultCaseLabelTree);
     }
 }

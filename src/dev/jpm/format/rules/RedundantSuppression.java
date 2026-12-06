@@ -139,7 +139,7 @@ public final class RedundantSuppression implements Lint {
      */
     private static List<ExpressionTree> values(AnnotationTree a) {
         if (a.getArguments().size() != 1) return null;
-        ExpressionTree arg = a.getArguments().get(0);
+        ExpressionTree arg = a.getArguments().getFirst();
         if (arg instanceof AssignmentTree as) {
             if (!as.getVariable().toString().equals("value")) return null;
             arg = as.getExpression();

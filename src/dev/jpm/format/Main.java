@@ -85,7 +85,7 @@ public final class Main {
     static int start(List<String> args) {
         if (args.contains("--help")
                 || args.contains("-h")
-                || (!args.isEmpty() && args.get(0).equals("help"))) {
+                || (!args.isEmpty() && args.getFirst().equals("help"))) {
             System.out.print(HELP);
             return 0;
         }
@@ -93,7 +93,7 @@ public final class Main {
             System.out.println("jpm-format " + VERSION);
             return 0;
         }
-        if (args.size() == 1 && args.get(0).equals(SpotlessWorker.FLAG)) {
+        if (args.size() == 1 && args.getFirst().equals(SpotlessWorker.FLAG)) {
             try {
                 return SpotlessWorker.serve();
             } catch (IOException e) {
@@ -117,7 +117,7 @@ public final class Main {
         if (javac && !Exports.open() && !child) {
             return relaunch(args, System.getProperty("java.class.path"), javaExecutable(), true);
         }
-        String cmd = args.isEmpty() ? "" : args.get(0);
+        String cmd = args.isEmpty() ? "" : args.getFirst();
         return switch (cmd) {
             case "lsp" -> new Lsp(System.in, System.out).run();
             case "test" -> SnapshotTests.run(args.subList(1, args.size()));
@@ -130,7 +130,7 @@ public final class Main {
      * Why the native image runs this command on a JVM instead ({@link NativeImage}), or null if it runs it itself.
      */
     private static String needsJvm(List<String> args) {
-        if (!args.isEmpty() && args.get(0).equals("test")) return "jpm format test";
+        if (!args.isEmpty() && args.getFirst().equals("test")) return "jpm format test";
         if (otherStyle()) return "a java.style other than intellij";
         try {
             if (!CustomRules.sources(Project.findRoot(Path.of(""))).isEmpty()) return "this project's custom rules";

@@ -78,7 +78,7 @@ public final class SequencedCollectionMethodCanBeUsed implements Lint {
                     if (add || (name.equals("get") || name.equals("remove")) && args == 1) {
                         ExpressionTree receiver = select.getExpression();
                         Function<Tree, String> text = t -> text(ctx, pos, ti, t);
-                        String which = position(text, receiver, unparen(call.getArguments().get(0)), add ? 0 : 1);
+                        String which = position(text, receiver, unparen(call.getArguments().getFirst()), add ? 0 : 1);
                         TypeMirror type = which == null ? null : ti.typeOf(receiver);
                         if (type != null
                                 && ti.types().isSubtype(ti.types().erasure(type), listType)
@@ -108,7 +108,7 @@ public final class SequencedCollectionMethodCanBeUsed implements Lint {
     private static boolean byIndex(Element method, int args) {
         return method instanceof ExecutableElement e
                 && e.getParameters().size() == args
-                && e.getParameters().get(0).asType().getKind() == TypeKind.INT;
+                && e.getParameters().getFirst().asType().getKind() == TypeKind.INT;
     }
 
     private static String oneLine(String s) {

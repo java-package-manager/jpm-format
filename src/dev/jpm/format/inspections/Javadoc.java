@@ -1,5 +1,6 @@
 package dev.jpm.format.inspections;
 
+import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
@@ -9,6 +10,7 @@ import com.sun.source.util.TreeScanner;
 import dev.jpm.format.Comments;
 import dev.jpm.format.Source;
 
+import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,7 +47,7 @@ final class Javadoc {
                 for (Tree m : c.getMembers()) {
                     if (m instanceof VariableTree f) out.put(s.start(f), f);
                     if (m instanceof MethodTree mt && s.start(mt) >= 0) out.put(s.start(mt), mt);
-                    if (m instanceof com.sun.source.tree.BlockTree b) out.put(s.start(b), b);
+                    if (m instanceof BlockTree b) out.put(s.start(b), b);
                 }
                 return super.visitClass(c, v);
             }
@@ -123,7 +125,7 @@ final class Javadoc {
                     for (TypeParameterTree t : ct.getTypeParameters()) names.add("<" + t.getName() + ">");
                     if (ct.getKind() == Tree.Kind.RECORD) {
                         for (Tree m : ct.getMembers()) {
-                            if (m instanceof VariableTree f && !f.getModifiers().getFlags().contains(javax.lang.model.element.Modifier.STATIC)) {
+                            if (m instanceof VariableTree f && !f.getModifiers().getFlags().contains(Modifier.STATIC)) {
                                 names.add(f.getName().toString());
                             }
                         }
@@ -170,8 +172,8 @@ final class Javadoc {
             for (Comments.Comment c : cs) {
                 if (isJavadoc(c)) continue;
                 if (c.line() && !groups.isEmpty()) {
-                    List<Comments.Comment> last = groups.get(groups.size() - 1);
-                    Comments.Comment prev = last.get(last.size() - 1);
+                    List<Comments.Comment> last = groups.getLast();
+                    Comments.Comment prev = last.getLast();
                     if (prev.line() && onNextLine(src, prev.end(), c.start())) {
                         last.add(c);
                         continue;
@@ -189,7 +191,7 @@ final class Javadoc {
                 if (code.strip().lines().count() < 2 || !CODE_HINT.matcher(code).find() || code.contains("TODO") || code.contains("http"))
                     continue;
                 if (parses("class X { void m() {\n" + code + "\n} }") || parses("class X {\n" + code + "\n}") || parses(code)) {
-                    Comments.Comment first = g.get(0), last = g.get(g.size() - 1);
+                    Comments.Comment first = g.getFirst(), last = g.getLast();
                     s.report(first.start(), last.end(), "Commented out code (" + code.strip().lines().count() + " lines)", null);
                 }
             }

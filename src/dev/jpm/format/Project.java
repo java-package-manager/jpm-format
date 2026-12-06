@@ -9,6 +9,7 @@ import dev.jpm.api.client.JpmNotInstalled;
 import dev.jpm.api.client.LoadOptions;
 import dev.jpm.api.client.ProtocolMismatch;
 import dev.jpm.api.model.Classpaths;
+import dev.jpm.api.model.Package;
 import dev.jpm.api.model.Problem;
 import dev.jpm.format.api.TypeInfo;
 
@@ -147,7 +148,7 @@ public final class Project {
             srcs.addAll(m.folders().tests());
             srcs.addAll(m.folders().generatedSources());
             List<Path> cp = new ArrayList<>();
-            for (dev.jpm.api.model.Package pkg : c.testCompile()) {
+            for (Package pkg : c.testCompile()) {
                 if (pkg.classes() != null) cp.add(pkg.classes());
                 cp.addAll(pkg.jars());
             }

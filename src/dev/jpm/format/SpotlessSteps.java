@@ -10,6 +10,7 @@ import dev.jpm.format.files.XmlFormat;
 import dev.jpm.format.files.YamlFormat;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
@@ -19,7 +20,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * Spotless's steps for files other than Java, from {@code "files"} in the config: each entry names the files it
@@ -140,7 +144,7 @@ final class SpotlessSteps {
     /**
      * How a step is made; tests replace it.
      */
-    static volatile java.util.function.BiFunction<Path, Step, Fn> factory = SpotlessSteps::create;
+    static volatile BiFunction<Path, Step, Fn> factory = SpotlessSteps::create;
 
     private static final Map<String, Fn> MADE = new ConcurrentHashMap<>();
 
@@ -206,7 +210,7 @@ final class SpotlessSteps {
         }
         Set<String> allowed = STEPS.get(name);
         if (allowed == null) {
-            throw new FormatException("files.steps: no step named \"" + name + "\"; the steps are " + String.join(", ", new java.util.TreeSet<>(STEPS.keySet())));
+            throw new FormatException("files.steps: no step named \"" + name + "\"; the steps are " + String.join(", ", new TreeSet<>(STEPS.keySet())));
         }
         if (version != null && (version.isBlank() || NO_VERSION.contains(name))) {
             throw new FormatException("files.steps: " + name + (NO_VERSION.contains(name) ? " takes no version" : " needs a version after @"));
@@ -214,7 +218,7 @@ final class SpotlessSteps {
         for (String k : options.keySet()) {
             if (!allowed.contains(k)) {
                 throw new FormatException("files.steps: " + name + " has no option \"" + k + "\"" + (allowed.isEmpty() ? "" : " (" + String.join(", ",
-                        new java.util.TreeSet<>(allowed)) + ")"));
+                        new TreeSet<>(allowed)) + ")"));
             }
         }
         return new Step(name, version, Map.copyOf(options));
@@ -231,7 +235,7 @@ final class SpotlessSteps {
      * The same, with the options of jpm-format's own formats from their config sections under a step's own.
      */
     static List<Step> stepsFor(List<Entry> entries, String rel,
-                               java.util.function.Function<String, Map<String, Object>> formats) {
+                               Function<String, Map<String, Object>> formats) {
         if (rel.endsWith(".java")) return List.of();
         Path p = Path.of(rel);
         List<Step> out = new ArrayList<>();
@@ -251,7 +255,7 @@ final class SpotlessSteps {
         return step == null ? List.of() : List.of(withFormat(new Step(step, null, Map.of()), formats));
     }
 
-    private static Step withFormat(Step s, java.util.function.Function<String, Map<String, Object>> formats) {
+    private static Step withFormat(Step s, Function<String, Map<String, Object>> formats) {
         if (!FORMAT_OPTIONS.containsKey(s.name())) return s;
         Map<String, Object> options = new LinkedHashMap<>(formats.apply(s.name()));
         options.putAll(s.options());
@@ -444,7 +448,7 @@ final class SpotlessSteps {
      * Sets one of SortPom's options, which are the fields of Spotless's {@code SortPomCfg}, checked against the
      * field's type; {@code sortOrderFile} is a path relative to the project root.
      */
-    private static void sortPomOption(Path root, java.lang.reflect.Field field, Object config, Object value) throws IllegalAccessException {
+    private static void sortPomOption(Path root, Field field, Object config, Object value) throws IllegalAccessException {
         String name = field.getName();
         if (field.getType() == boolean.class) {
             if (!(value instanceof Boolean b))

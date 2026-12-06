@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -120,10 +121,10 @@ class EngineTest {
         String in = "class A {\n    // todo one\n    int x;\n}\n";
         List<Finding> fs = t.check(in);
         assertEquals(1, fs.size());
-        assertEquals("2:1 custom/UpperTodo Code is not formatted", fs.get(0).brief());
-        assertEquals(Severity.ERROR, fs.get(0).severity());
+        assertEquals("2:1 custom/UpperTodo Code is not formatted", fs.getFirst().brief());
+        assertEquals(Severity.ERROR, fs.getFirst().severity());
         assertEquals(
-                "class A {\n    // TODO one\n    int x;\n}\n", fs.get(0).fix().apply(in));
+                "class A {\n    // TODO one\n    int x;\n}\n", fs.getFirst().fix().apply(in));
         assertEquals("class A {\n    // TODO one\n    int x;\n}\n", t.format(in));
     }
 
@@ -299,7 +300,7 @@ class EngineTest {
     void syntaxErrorsAreReported() {
         List<String> fs = RuleTester.of(new JavaFormat()).findings("class A { void f( }");
         assertEquals(1, fs.size());
-        assertTrue(fs.get(0).contains("syntax/ParseError"), fs.toString());
+        assertTrue(fs.getFirst().contains("syntax/ParseError"), fs.toString());
     }
 
     @Test
@@ -443,7 +444,7 @@ class EngineTest {
         };
         List<String> found = RuleTester.of(broken).findings("class A {}\n");
         assertEquals(1, found.size(), found.toString());
-        assertTrue(found.get(0).contains("internal/RuleCrash Broken failed: java.lang.IllegalStateException: no jars"), found.get(0));
+        assertTrue(found.getFirst().contains("internal/RuleCrash Broken failed: java.lang.IllegalStateException: no jars"), found.getFirst());
     }
 
     @Test
@@ -551,8 +552,8 @@ class EngineTest {
                     .map(p -> Config.rel(dir, p)).filter(r -> !r.endsWith(".java") && !r.equals(Config.FILE)).toList());
             Engine.Result check = ws.engine.run("src/app/Main.kt", "fun main() {}  \r\nval x = 1", Engine.Mode.CHECK);
             assertEquals(1, check.findings().size(), check.findings().toString());
-            assertEquals("Not formatted by ktfmt, trimTrailingWhitespace, endWithNewline", check.findings().get(0).message());
-            assertEquals(2, check.findings().get(0).endLine());
+            assertEquals("Not formatted by ktfmt, trimTrailingWhitespace, endWithNewline", check.findings().getFirst().message());
+            assertEquals(2, check.findings().getFirst().endLine());
             assertFalse(check.changed());
             Engine.Result fmt = ws.engine.run("src/app/Main.kt", "fun main() {}  \r\nval x = 1", Engine.Mode.FORMAT);
             assertEquals("FUN MAIN() {}\r\nVAL X = 1\r\n", fmt.output(), "steps see \\n and the file keeps its line endings");
@@ -580,7 +581,7 @@ class EngineTest {
         assertEquals("<project>\r\n    <a/>\r\n</project>\r\n",
                 ws.engine.run("pom.xml", "<project>\r\n<a/>\r\n</project>\r\n", Engine.Mode.FORMAT).output());
         Engine.Result check = ws.engine.run("pom.xml", "<project>\n<a/>\n</project>\n", Engine.Mode.CHECK);
-        assertEquals("Not formatted by xml", check.findings().get(0).message());
+        assertEquals("Not formatted by xml", check.findings().getFirst().message());
         assertEquals(List.of("flexmark"), SpotlessSteps.stepsFor(List.of(), "README.md").stream().map(SpotlessSteps.Step::name).toList());
         assertEquals(List.of("gherkinUtils"), SpotlessSteps.stepsFor(List.of(), "a.feature").stream().map(SpotlessSteps.Step::name).toList());
         assertEquals(List.of(), SpotlessSteps.stepsFor(List.of(), "build.gradle"));
@@ -626,10 +627,10 @@ class EngineTest {
         Engine.Result json = ws.engine.run("d.json", "{ \"a\": 1, }\n", Engine.Mode.CHECK);
         assertEquals(List.of("1:9 style/TrailingComma Trailing comma: JSON does not allow one"),
                 json.findings().stream().map(Finding::brief).toList());
-        assertEquals(Severity.ERROR, json.findings().get(0).severity());
+        assertEquals(Severity.ERROR, json.findings().getFirst().severity());
         assertEquals("{ \"a\": 1 }\n", ws.engine.run("d.json", "{ \"a\": 1, }\n", Engine.Mode.FORMAT).output());
         write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"TrailingComma\": \"warn\" } } } }");
-        assertEquals(Severity.ERROR, open().engine.run("d.json", "[1,]\n", Engine.Mode.CHECK).findings().get(0).severity(),
+        assertEquals(Severity.ERROR, open().engine.run("d.json", "[1,]\n", Engine.Mode.CHECK).findings().getFirst().severity(),
                 "a level other than off does not make it legal JSON");
         write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"TrailingComma\": \"off\" } } } }");
         Workspace off = open();
@@ -667,7 +668,7 @@ class EngineTest {
     @Test
     void spotlessStepErrors() {
         assertEquals(new SpotlessSteps.Step("jsonSimple", null, Map.of("indent", 2L)),
-                SpotlessSteps.parse(List.of(Map.of("include", List.of("*.json"), "steps", List.of(Map.of("step", "jsonSimple", "indent", 2L))))).get(0).steps().get(0));
+                SpotlessSteps.parse(List.of(Map.of("include", List.of("*.json"), "steps", List.of(Map.of("step", "jsonSimple", "indent", 2L))))).getFirst().steps().getFirst());
         for (Object bad : List.of(
                 List.of(Map.of("include", List.of("*.kt"), "steps", List.of("ktfmtt"))),
                 List.of(Map.of("include", List.of("*.kt"), "steps", List.of("trimTrailingWhitespace@1"))),
@@ -715,8 +716,8 @@ class EngineTest {
                 .config(
                         "{ \"linter\": { \"rules\": { \"custom\": { \"Opts\": { \"level\": \"error\", \"options\": { \"max\": 3 } } } } } }");
         List<Finding> fs = t.check("class A {}");
-        assertEquals("max=3", fs.get(0).message());
-        assertEquals(Severity.ERROR, fs.get(0).severity());
+        assertEquals("max=3", fs.getFirst().message());
+        assertEquals(Severity.ERROR, fs.getFirst().severity());
     }
 
     @Test
@@ -765,7 +766,7 @@ class EngineTest {
         assertEquals(
                 List.of("4:9 custom/NoPrintln No println"),
                 r.findings().stream().map(Finding::brief).toList());
-        assertEquals(Severity.ERROR, r.findings().get(0).severity());
+        assertEquals(Severity.ERROR, r.findings().getFirst().severity());
         assertTrue(Files.isDirectory(dir.resolve(".cache/format/rules")));
     }
 
@@ -910,7 +911,7 @@ class EngineTest {
         Files.writeString(manifest, text);
         String uri = manifest.toUri().toString();
         List<Path> asked = new ArrayList<>();
-        java.util.function.Function<Path, List<Problem>> checker = d -> {
+        Function<Path, List<Problem>> checker = d -> {
             asked.add(d);
             return List.of(
                     new Problem("warning", "g:a is not pinned", manifest, 3, null, "use a range", "dependencies"),

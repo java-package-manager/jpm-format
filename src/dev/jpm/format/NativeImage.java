@@ -61,7 +61,7 @@ final class NativeImage {
         }
         j = env.stream().filter(e -> e.major() == JAVAC).findFirst().orElse(null);
         if (j == null) j = read(Jdks.fromJpm(Integer.toString(JAVAC)));
-        if (j == null && !env.isEmpty()) j = env.get(0);
+        if (j == null && !env.isEmpty()) j = env.getFirst();
         if (j == null) {
             throw new FormatException("jpm-format's native binary needs a JDK " + JAVAC
                     + " (or older, from 9 on) for javac's platform classes; set JAVA_HOME to one");

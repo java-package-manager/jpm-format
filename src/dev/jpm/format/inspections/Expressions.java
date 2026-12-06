@@ -1,8 +1,10 @@
 package dev.jpm.format.inspections;
 
+import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.AssertTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.CatchTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.ConditionalExpressionTree;
@@ -10,11 +12,13 @@ import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.InstanceOfTree;
+import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.SynchronizedTree;
 import com.sun.source.tree.Tree;
@@ -27,6 +31,7 @@ import dev.jpm.format.api.Fix;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.math.BigInteger;
@@ -102,7 +107,7 @@ final class Expressions {
         ExpressionTree x = Scan.strip(e);
         String t = s.text(x);
         return x instanceof IdentifierTree || x instanceof LiteralTree || x instanceof MethodInvocationTree
-                || x instanceof MemberSelectTree || x instanceof com.sun.source.tree.ArrayAccessTree
+                || x instanceof MemberSelectTree || x instanceof ArrayAccessTree
                 || x instanceof NewClassTree ? t : "(" + t + ")";
     }
 
@@ -556,7 +561,7 @@ final class Expressions {
             new Visitor(s) {
                 @Override
                 public Void visitBinary(BinaryTree b, Void v) {
-                    if (parent() instanceof BinaryTree || parent() instanceof com.sun.source.tree.ParenthesizedTree
+                    if (parent() instanceof BinaryTree || parent() instanceof ParenthesizedTree
                             && getCurrentPath().getParentPath().getParentPath().getLeaf() instanceof BinaryTree) {
                         return super.visitBinary(b, v);
                     }
@@ -668,10 +673,10 @@ final class Expressions {
                     boolean self = false;
                     if ((n.equals("equals") || n.equals("compareTo") || n.equals("equalsIgnoreCase") || n.equals("compareToIgnoreCase"))
                             && m.getArguments().size() == 1 && r != null) {
-                        self = Scan.pure(r) && Scan.same(r, m.getArguments().get(0));
+                        self = Scan.pure(r) && Scan.same(r, m.getArguments().getFirst());
                     } else if ((Scan.callsStatic(m, "Objects", "equals") || Scan.callsStatic(m, "Objects", "deepEquals")
                             || Scan.callsStatic(m, "Arrays", "equals")) && m.getArguments().size() == 2) {
-                        self = Scan.pure(m.getArguments().get(0)) && Scan.same(m.getArguments().get(0), m.getArguments().get(1));
+                        self = Scan.pure(m.getArguments().getFirst()) && Scan.same(m.getArguments().getFirst(), m.getArguments().get(1));
                     }
                     if (self) s.report(m, "'" + n + "()' compares an object with itself");
                     return super.visitMethodInvocation(m, v);
@@ -919,7 +924,7 @@ final class Expressions {
                     ExpressionTree r = Scan.receiver(m);
                     if (m.getArguments().size() == 1 && r instanceof MemberSelectTree ms && ms.getIdentifier().contentEquals("class")
                             && !ms.getExpression().toString().contains("[")) {
-                        String type = s.text(ms.getExpression()), arg = operand(s, m.getArguments().get(0));
+                        String type = s.text(ms.getExpression()), arg = operand(s, m.getArguments().getFirst());
                         if (Scan.name(m).equals("isInstance") && !(parent() instanceof UnaryTree)) {
                             s.report(m, "Redundant 'isInstance()' call", s.replace("Use instanceof", m, arg + " instanceof " + type));
                         } else if (Scan.name(m).equals("cast") && !(parent() instanceof MemberSelectTree)) {
@@ -996,7 +1001,7 @@ final class Expressions {
                     String rs = r == null ? "" : r.toString();
                     if ((rs.equals("System.out") || rs.equals("System.err")) && (Scan.name(m).equals("println") || Scan.name(m).equals("print"))
                             && m.getArguments().size() == 1) {
-                        ExpressionTree a = Scan.strip(m.getArguments().get(0));
+                        ExpressionTree a = Scan.strip(m.getArguments().getFirst());
                         boolean isThrowable = s.typed() ? s.isA(a, "java.lang.Throwable") : a instanceof IdentifierTree i && caught(i.getName().toString());
                         if (isThrowable) s.report(a, "Exception printed to '" + rs + "'");
                     }
@@ -1005,7 +1010,7 @@ final class Expressions {
 
                 private boolean caught(String name) {
                     for (TreePath p = getCurrentPath(); p != null; p = p.getParentPath()) {
-                        if (p.getLeaf() instanceof com.sun.source.tree.CatchTree c && c.getParameter().getName().contentEquals(name))
+                        if (p.getLeaf() instanceof CatchTree c && c.getParameter().getName().contentEquals(name))
                             return true;
                     }
                     return false;
@@ -1100,7 +1105,7 @@ final class Expressions {
                 private boolean inLoop() {
                     for (TreePath p = getCurrentPath().getParentPath(); p != null; p = p.getParentPath()) {
                         Tree t = p.getLeaf();
-                        if (t instanceof ClassTree || t instanceof com.sun.source.tree.LambdaExpressionTree || t instanceof MethodTree)
+                        if (t instanceof ClassTree || t instanceof LambdaExpressionTree || t instanceof MethodTree)
                             return false;
                         if (Flow.loop(t)) return true;
                     }
@@ -1316,7 +1321,7 @@ final class Expressions {
                 public Void visitReturn(ReturnTree r, Void x) {
                     if (r.getExpression() != null && Scan.isNull(r.getExpression())) {
                         for (TreePath p = getCurrentPath(); p != null; p = p.getParentPath()) {
-                            if (p.getLeaf() instanceof com.sun.source.tree.LambdaExpressionTree) break;
+                            if (p.getLeaf() instanceof LambdaExpressionTree) break;
                             if (p.getLeaf() instanceof MethodTree m) {
                                 if (optionalType(m.getReturnType()))
                                     s.report(r.getExpression(), "'null' returned from a method that returns Optional");
@@ -1343,7 +1348,7 @@ final class Expressions {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     if (Scan.callsStatic(m, "Optional", "ofNullable") && m.getArguments().size() == 1) {
-                        ExpressionTree a = Scan.strip(m.getArguments().get(0));
+                        ExpressionTree a = Scan.strip(m.getArguments().getFirst());
                         if (Scan.isNull(a)) {
                             s.report(m, "'Optional.ofNullable(null)' is 'Optional.empty()'", s.replace("Use Optional.empty()", m, "Optional.empty()"));
                         } else if (a instanceof LiteralTree || a instanceof NewClassTree) {
@@ -1400,7 +1405,7 @@ final class Expressions {
                     ExpressionTree r = Scan.receiver(m);
                     if (Scan.calls(m, "equals", 1) && r != null && s.isArray(r)) {
                         s.report(m, "'equals()' between arrays", s.replace("Use Arrays.equals()", m,
-                                "java.util.Arrays.equals(" + s.text(r) + ", " + s.text(m.getArguments().get(0)) + ")"));
+                                "java.util.Arrays.equals(" + s.text(r) + ", " + s.text(m.getArguments().getFirst()) + ")"));
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -1458,7 +1463,7 @@ final class Expressions {
                     boolean appender = n.equals("append") && r != null && s.isA(r, "java.lang.AbstractStringBuilder");
                     boolean valueOf = Scan.callsStatic(m, "String", "valueOf");
                     if ((printer || appender || valueOf) && m.getArguments().size() == 1) {
-                        ExpressionTree a = m.getArguments().get(0);
+                        ExpressionTree a = m.getArguments().getFirst();
                         if (s.isArray(a) && !charArray(s, a)) report(a);
                     }
                     return super.visitMethodInvocation(m, v);
@@ -1473,7 +1478,7 @@ final class Expressions {
 
         private static boolean charArray(Scan s, ExpressionTree e) {
             TypeMirror t = s.type(e);
-            return t instanceof javax.lang.model.type.ArrayType a && a.getComponentType().getKind() == TypeKind.CHAR;
+            return t instanceof ArrayType a && a.getComponentType().getKind() == TypeKind.CHAR;
         }
     }
 
@@ -1502,7 +1507,7 @@ final class Expressions {
 
                 private boolean floatingContext() {
                     TreePath p = getCurrentPath().getParentPath();
-                    while (p != null && p.getLeaf() instanceof com.sun.source.tree.ParenthesizedTree)
+                    while (p != null && p.getLeaf() instanceof ParenthesizedTree)
                         p = p.getParentPath();
                     if (p == null) return false;
                     Tree t = p.getLeaf();
@@ -1551,7 +1556,7 @@ final class Expressions {
 
                 private boolean longContext() {
                     TreePath p = getCurrentPath().getParentPath();
-                    while (p != null && p.getLeaf() instanceof com.sun.source.tree.ParenthesizedTree)
+                    while (p != null && p.getLeaf() instanceof ParenthesizedTree)
                         p = p.getParentPath();
                     if (p == null) return false;
                     Tree t = p.getLeaf();
@@ -1581,7 +1586,7 @@ final class Expressions {
                     String n = Scan.name(m);
                     if ((n.equals("round") || n.equals("ceil") || n.equals("floor") || n.equals("rint"))
                             && (Scan.callsStatic(m, "Math", n) || Scan.callsStatic(m, "StrictMath", n))
-                            && m.getArguments().size() == 1 && integralKind(s.primitive(m.getArguments().get(0)))) {
+                            && m.getArguments().size() == 1 && integralKind(s.primitive(m.getArguments().getFirst()))) {
                         s.report(m, "'Math." + n + "()' with an integer argument");
                     }
                     return super.visitMethodInvocation(m, v);

@@ -5,6 +5,7 @@ import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompoundAssignmentTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LambdaExpressionTree;
@@ -14,14 +15,18 @@ import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
+import com.sun.source.util.TreePathScanner;
 import dev.jpm.format.api.Fix;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.List;
@@ -72,7 +77,7 @@ final class Strings {
      */
     static boolean inConcatenation(Scan s, TreePath path) {
         TreePath p = path.getParentPath();
-        while (p != null && p.getLeaf() instanceof com.sun.source.tree.ParenthesizedTree) p = p.getParentPath();
+        while (p != null && p.getLeaf() instanceof ParenthesizedTree) p = p.getParentPath();
         if (p == null || !(p.getLeaf() instanceof BinaryTree b) || b.getKind() != Tree.Kind.PLUS) return false;
         if (s.typed()) return s.is(b, "java.lang.String");
         return hasStringLiteral(b);
@@ -94,7 +99,7 @@ final class Strings {
         if (!(e instanceof TypeElement te)) return false;
         for (Element m : s.elementUtils().getAllMembers(te)) {
             if (m.getKind() == ElementKind.METHOD && m.getSimpleName().contentEquals(name)
-                    && ((javax.lang.model.element.ExecutableElement) m).getParameters().isEmpty()) {
+                    && ((ExecutableElement) m).getParameters().isEmpty()) {
                 return true;
             }
         }
@@ -113,7 +118,7 @@ final class Strings {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     ExpressionTree r = Scan.receiver(m);
-                    if (Scan.calls(m, "equals", 1) && r != null && "".equals(Scan.string(m.getArguments().get(0)))
+                    if (Scan.calls(m, "equals", 1) && r != null && "".equals(Scan.string(m.getArguments().getFirst()))
                             && Scan.string(r) == null) {
                         s.report(m, "'equals(\"\")' can be 'isEmpty()'", s.replace("Use isEmpty()", m, Expressions.operand(s, r) + ".isEmpty()"));
                     }
@@ -185,7 +190,7 @@ final class Strings {
                     if (Scan.strip(b.getLeftOperand()) instanceof MethodInvocationTree m && Scan.calls(m, "indexOf", 1)) {
                         ExpressionTree r = Scan.receiver(m);
                         Long k = Scan.integer(b.getRightOperand());
-                        ExpressionTree arg0 = Scan.strip(m.getArguments().get(0));
+                        ExpressionTree arg0 = Scan.strip(m.getArguments().getFirst());
                         boolean charArg = s.primitive(arg0) == TypeKind.CHAR
                                 || arg0 instanceof LiteralTree cl && cl.getKind() == Tree.Kind.CHAR_LITERAL;
                         boolean known = r != null && !charArg && (s.typed() ? s.isA(r, "java.lang.String") || s.isA(r, "java.util.List")
@@ -198,7 +203,7 @@ final class Strings {
                             if (k == -1 && op == Tree.Kind.EQUAL_TO || k == 0 && op == Tree.Kind.LESS_THAN)
                                 contains = false;
                             if (contains != null) {
-                                String arg = s.text(m.getArguments().get(0));
+                                String arg = s.text(m.getArguments().getFirst());
                                 String repl = (contains ? "" : "!") + Expressions.operand(s, r) + ".contains(" + arg + ")";
                                 s.report(b, "'" + s.text(b) + "' can be '" + repl + "'", s.replace("Use contains()", b, repl));
                             }
@@ -226,7 +231,7 @@ final class Strings {
                         if (m.getArguments().isEmpty()) {
                             s.report(m, "'Arrays.asList()' with no arguments", s.replace("Use Collections.emptyList()", m, "java.util.Collections.emptyList()"));
                         } else if (m.getArguments().size() == 1) {
-                            ExpressionTree a = Scan.strip(m.getArguments().get(0));
+                            ExpressionTree a = Scan.strip(m.getArguments().getFirst());
                             boolean single = s.typed() ? s.type(a) != null && !s.isArray(a)
                                     : a instanceof LiteralTree && !Scan.isNull(a) || a instanceof NewClassTree;
                             if (single) {
@@ -264,7 +269,7 @@ final class Strings {
                 private boolean unnecessary(MethodInvocationTree call) {
                     if (inConcatenation(s, getCurrentPath()) && otherIsString(call)) return true;
                     Tree p = parent();
-                    if (p instanceof MethodInvocationTree outer && outer.getArguments().size() == 1 && outer.getArguments().get(0) == call) {
+                    if (p instanceof MethodInvocationTree outer && outer.getArguments().size() == 1 && outer.getArguments().getFirst() == call) {
                         String n = Scan.name(outer);
                         ExpressionTree r = Scan.receiver(outer);
                         String rs = r == null ? "" : r.toString();
@@ -279,7 +284,7 @@ final class Strings {
 
                 private boolean otherIsString(MethodInvocationTree call) {
                     TreePath p = getCurrentPath().getParentPath();
-                    while (p.getLeaf() instanceof com.sun.source.tree.ParenthesizedTree) p = p.getParentPath();
+                    while (p.getLeaf() instanceof ParenthesizedTree) p = p.getParentPath();
                     BinaryTree b = (BinaryTree) p.getLeaf();
                     ExpressionTree other = Scan.strip(b.getLeftOperand()) == call ? b.getRightOperand() : b.getLeftOperand();
                     if (s.typed()) return s.is(other, "java.lang.String") || Scan.strip(b.getLeftOperand()) != call;
@@ -302,9 +307,9 @@ final class Strings {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     if (Scan.callsStatic(m, "String", "valueOf") && m.getArguments().size() == 1) {
-                        ExpressionTree a = m.getArguments().get(0);
+                        ExpressionTree a = m.getArguments().getFirst();
                         TypeMirror t = s.type(a);
-                        boolean chars = t instanceof javax.lang.model.type.ArrayType at && at.getComponentType().getKind() == TypeKind.CHAR;
+                        boolean chars = t instanceof ArrayType at && at.getComponentType().getKind() == TypeKind.CHAR;
                         if (t != null && !chars && unnecessary(m)) {
                             s.report(m, "Unnecessary 'String.valueOf()' call", s.replace("Remove the call", m, s.text(a)));
                         }
@@ -314,10 +319,10 @@ final class Strings {
 
                 private boolean unnecessary(MethodInvocationTree call) {
                     TreePath pp = getCurrentPath().getParentPath();
-                    while (pp.getLeaf() instanceof com.sun.source.tree.ParenthesizedTree) pp = pp.getParentPath();
+                    while (pp.getLeaf() instanceof ParenthesizedTree) pp = pp.getParentPath();
                     if (pp.getLeaf() instanceof BinaryTree b && b.getKind() == Tree.Kind.PLUS && s.is(b, "java.lang.String")) {
                         ExpressionTree other = Scan.strip(b.getLeftOperand()) == call ? b.getRightOperand() : b.getLeftOperand();
-                        return s.is(other, "java.lang.String") && !(s.primitive(call.getArguments().get(0)) == TypeKind.CHAR
+                        return s.is(other, "java.lang.String") && !(s.primitive(call.getArguments().getFirst()) == TypeKind.CHAR
                                 && s.primitive(other) == TypeKind.CHAR);
                     }
                     if (parent() instanceof MethodInvocationTree outer && outer.getArguments().size() == 1) {
@@ -374,7 +379,7 @@ final class Strings {
                  */
                 private boolean local(BlockTree body, String name) {
                     boolean[] escapes = {false};
-                    new com.sun.source.util.TreePathScanner<Void, Void>() {
+                    new TreePathScanner<Void, Void>() {
                         @Override
                         public Void visitIdentifier(IdentifierTree i, Void x) {
                             if (!i.getName().contentEquals(name)) return null;
@@ -384,7 +389,7 @@ final class Strings {
                             boolean declaration = p instanceof VariableTree;
                             if (receiver && getCurrentPath().getParentPath().getParentPath().getLeaf() instanceof MethodInvocationTree mi
                                     && Scan.name(mi).equals("append") && !(getCurrentPath().getParentPath().getParentPath().getParentPath().getLeaf()
-                                    instanceof com.sun.source.tree.ExpressionStatementTree)
+                                    instanceof ExpressionStatementTree)
                                     && !(getCurrentPath().getParentPath().getParentPath().getParentPath().getLeaf() instanceof MemberSelectTree)) {
                                 escapes[0] = true;
                             }
@@ -427,9 +432,9 @@ final class Strings {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     if (Scan.callsStatic(m, "String", "format") && m.getArguments().size() == 1) {
-                        String f = Scan.string(m.getArguments().get(0));
+                        String f = Scan.string(m.getArguments().getFirst());
                         if (f != null && !placeholders(f)) {
-                            String lit = s.text(m.getArguments().get(0));
+                            String lit = s.text(m.getArguments().getFirst());
                             s.report(m, "Redundant 'String.format()' call", lit.contains("%") ? null : s.replace("Use the literal", m, lit));
                         }
                     }
@@ -454,9 +459,9 @@ final class Strings {
                     String n = Scan.name(m);
                     if ((n.equals("replaceAll") || n.equals("replaceFirst") || n.equals("split") || n.equals("matches"))
                             && !m.getArguments().isEmpty() && Scan.receiver(m) != null) {
-                        String re = Scan.string(m.getArguments().get(0));
+                        String re = Scan.string(m.getArguments().getFirst());
                         if (".".equals(re) || "|".equals(re)) {
-                            s.report(m.getArguments().get(0), "Suspicious regular expression '" + re + "' in '" + n + "()'");
+                            s.report(m.getArguments().getFirst(), "Suspicious regular expression '" + re + "' in '" + n + "()'");
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -649,7 +654,7 @@ final class Strings {
                 }
 
                 private void last(List<? extends ExpressionTree> args, Tree whole) {
-                    ExpressionTree a = args.get(args.size() - 1);
+                    ExpressionTree a = args.getLast();
                     String name = Scan.string(a);
                     if (name == null) return;
                     String constant = CHARSETS.get(name.toUpperCase(Locale.ROOT));
@@ -682,7 +687,7 @@ final class Strings {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     if (Scan.callsStatic(m, "System", "getProperty") && m.getArguments().size() == 1) {
-                        String key = Scan.string(m.getArguments().get(0));
+                        String key = Scan.string(m.getArguments().getFirst());
                         String repl = key == null ? null : PROPERTIES.get(key);
                         if (repl != null)
                             s.report(m, "'System.getProperty(\"" + key + "\")' can be '" + repl.replace("java.io.", "").replace("java.nio.charset.", "") + "'",
@@ -735,7 +740,7 @@ final class Strings {
                     List<? extends ExpressionTree> args = m.getArguments();
                     int f = -1;
                     if ((Scan.callsStatic(m, "String", "format") || n.equals("printf") && Scan.receiver(m) != null) && !args.isEmpty()) {
-                        f = Scan.string(args.get(0)) != null ? 0 : args.size() > 1 && Scan.string(args.get(1)) != null && locale(args.get(0)) ? 1 : -1;
+                        f = Scan.string(args.getFirst()) != null ? 0 : args.size() > 1 && Scan.string(args.get(1)) != null && locale(args.getFirst()) ? 1 : -1;
                     }
                     if (f >= 0) {
                         check(args.get(f), args.subList(f + 1, args.size()));
@@ -756,8 +761,8 @@ final class Strings {
                         s.report(format, "Malformed format string");
                         return;
                     }
-                    if (args.size() == 1 && (Scan.strip(args.get(0)) instanceof NewArrayTree || s.isArray(args.get(0))
-                            || !s.typed() && Scan.strip(args.get(0)) instanceof IdentifierTree)) {
+                    if (args.size() == 1 && (Scan.strip(args.getFirst()) instanceof NewArrayTree || s.isArray(args.getFirst())
+                            || !s.typed() && Scan.strip(args.getFirst()) instanceof IdentifierTree)) {
                         return;
                     }
                     if (need != args.size()) {
@@ -782,7 +787,7 @@ final class Strings {
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     String lit = Scan.string(Scan.receiver(m));
                     if (lit != null && Scan.calls(m, "replace", 2)) {
-                        ExpressionTree a = Scan.strip(m.getArguments().get(0));
+                        ExpressionTree a = Scan.strip(m.getArguments().getFirst());
                         String target = Scan.string(a);
                         if (target == null && a instanceof LiteralTree l && l.getKind() == Tree.Kind.CHAR_LITERAL)
                             target = String.valueOf(l.getValue());
@@ -806,12 +811,14 @@ final class Strings {
         e = Scan.strip(e);
         if (e instanceof NewClassTree n && n.getArguments().size() == 1 && n.getClassBody() == null) {
             String t = Scan.simpleName(n.getIdentifier());
-            if (PARSE.containsKey(t) || t.equals("Character")) return new String[]{t, s.text(n.getArguments().get(0))};
+            if (PARSE.containsKey(t) || t.equals("Character"))
+                return new String[]{t, s.text(n.getArguments().getFirst())};
         }
         if (e instanceof MethodInvocationTree m && m.getArguments().size() == 1 && Scan.name(m).equals("valueOf")) {
             ExpressionTree r = Scan.receiver(m);
             String t = r == null ? "" : Scan.simpleName(r);
-            if (PARSE.containsKey(t) || t.equals("Character")) return new String[]{t, s.text(m.getArguments().get(0))};
+            if (PARSE.containsKey(t) || t.equals("Character"))
+                return new String[]{t, s.text(m.getArguments().getFirst())};
         }
         return null;
     }
@@ -857,8 +864,8 @@ final class Strings {
                     if (m.getArguments().isEmpty() && n.endsWith("Value")) {
                         ExpressionTree r = Scan.strip(Scan.receiver(m));
                         String[] t = temporary(s, r);
-                        ExpressionTree arg = t == null ? null : r instanceof NewClassTree nc ? nc.getArguments().get(0)
-                                : ((MethodInvocationTree) r).getArguments().get(0);
+                        ExpressionTree arg = t == null ? null : r instanceof NewClassTree nc ? nc.getArguments().getFirst()
+                                : ((MethodInvocationTree) r).getArguments().getFirst();
                         boolean string = arg != null && (Scan.string(arg) != null || s.is(arg, "java.lang.String"));
                         if (t != null && PARSE.containsKey(t[0]) && string && n.equals(t[0].toLowerCase(Locale.ROOT).replace("integer", "int") + "Value")) {
                             s.report(m, "Unnecessary temporary object", s.replace("Use " + t[0] + "." + PARSE.get(t[0]) + "()", m,
@@ -884,7 +891,7 @@ final class Strings {
                 @Override
                 public Void visitNewClass(NewClassTree c, Void v) {
                     if (Scan.simpleName(c.getIdentifier()).equals("Boolean") && c.getArguments().size() == 1 && c.getClassBody() == null) {
-                        ExpressionTree a = c.getArguments().get(0);
+                        ExpressionTree a = c.getArguments().getFirst();
                         Boolean b = Scan.bool(a);
                         String repl = b != null ? "Boolean." + String.valueOf(b).toUpperCase(Locale.ROOT) : "Boolean.valueOf(" + s.text(a) + ")";
                         s.report(c, "Boolean constructor call", s.replace("Use " + repl, c, repl));
@@ -911,7 +918,7 @@ final class Strings {
                     if ((t.equals("Integer") || t.equals("Long") || t.equals("Short") || t.equals("Byte") || t.equals("Character"))
                             && c.getArguments().size() == 1 && c.getClassBody() == null) {
                         s.report(c, "Number constructor call with a cached value", s.replace("Use " + t + ".valueOf()", c,
-                                t + ".valueOf(" + s.text(c.getArguments().get(0)) + ")"));
+                                t + ".valueOf(" + s.text(c.getArguments().getFirst()) + ")"));
                     }
                     return super.visitNewClass(c, v);
                 }
@@ -932,7 +939,7 @@ final class Strings {
                 @Override
                 public Void visitNewClass(NewClassTree c, Void v) {
                     if (Scan.simpleName(c.getIdentifier()).equals("BigDecimal") && !c.getArguments().isEmpty()
-                            && Scan.strip(c.getArguments().get(0)) instanceof LiteralTree l
+                            && Scan.strip(c.getArguments().getFirst()) instanceof LiteralTree l
                             && (l.getKind() == Tree.Kind.DOUBLE_LITERAL || l.getKind() == Tree.Kind.FLOAT_LITERAL)) {
                         String text = s.text(l).replaceAll("[dDfF]$", "");
                         s.report(c, "Unpredictable 'new BigDecimal()' with a floating-point literal",
@@ -959,8 +966,8 @@ final class Strings {
                     String n = Scan.name(m);
                     if (m.getArguments().size() == 1 && (n.equals("equals") || n.equals("startsWith") || n.equals("endsWith")
                             || n.equals("contains"))) {
-                        check(m, Scan.receiver(m), m.getArguments().get(0));
-                        if (n.equals("equals")) check(m, m.getArguments().get(0), Scan.receiver(m));
+                        check(m, Scan.receiver(m), m.getArguments().getFirst());
+                        if (n.equals("equals")) check(m, m.getArguments().getFirst(), Scan.receiver(m));
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -992,14 +999,14 @@ final class Strings {
                 @Override
                 public Void visitNewClass(NewClassTree c, Void v) {
                     if (Scan.simpleName(c.getIdentifier()).equals("SimpleDateFormat") && !c.getArguments().isEmpty())
-                        check(c.getArguments().get(0));
+                        check(c.getArguments().getFirst());
                     return super.visitNewClass(c, v);
                 }
 
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     if (Scan.callsStatic(m, "DateTimeFormatter", "ofPattern") && !m.getArguments().isEmpty())
-                        check(m.getArguments().get(0));
+                        check(m.getArguments().getFirst());
                     return super.visitMethodInvocation(m, v);
                 }
 
@@ -1031,10 +1038,10 @@ final class Strings {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     ExpressionTree r = Scan.receiver(m);
-                    if (Scan.calls(m, "toArray", 1) && r != null && Scan.strip(m.getArguments().get(0)) instanceof NewArrayTree a
-                            && a.getDimensions().size() == 1 && Scan.strip(a.getDimensions().get(0)) instanceof MethodInvocationTree size
+                    if (Scan.calls(m, "toArray", 1) && r != null && Scan.strip(m.getArguments().getFirst()) instanceof NewArrayTree a
+                            && a.getDimensions().size() == 1 && Scan.strip(a.getDimensions().getFirst()) instanceof MethodInvocationTree size
                             && Scan.calls(size, "size", 0) && Scan.receiver(size) != null && Scan.same(Scan.receiver(size), r)) {
-                        s.report(a, "Call to 'toArray()' with a pre-sized array", s.replace("Use an empty array", a.getDimensions().get(0), "0"));
+                        s.report(a, "Call to 'toArray()' with a pre-sized array", s.replace("Use an empty array", a.getDimensions().getFirst(), "0"));
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -1057,7 +1064,7 @@ final class Strings {
                 public Void visitNewClass(NewClassTree c, Void v) {
                     String t = Scan.simpleName(c.getIdentifier());
                     if ((t.equals("FileInputStream") || t.equals("FileOutputStream")) && c.getArguments().size() == 1 && c.getClassBody() == null
-                            && !c.getArguments().get(0).toString().contains("FileDescriptor")) {
+                            && !c.getArguments().getFirst().toString().contains("FileDescriptor")) {
                         s.report(c, "'" + t + "' can be replaced with 'Files.new" + (t.startsWith("FileIn") ? "Input" : "Output") + "Stream()'");
                     }
                     return super.visitNewClass(c, v);

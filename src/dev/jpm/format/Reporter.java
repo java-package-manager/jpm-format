@@ -144,7 +144,7 @@ public interface Reporter {
             }
             if (last - first >= 6) out.println(c("2", "      | ..."));
             if (formatting) {
-                String[] want = f.fix().edits().get(0).replacement().split("\n", -1);
+                String[] want = f.fix().edits().getFirst().replacement().split("\n", -1);
                 int n = want.length > 0 && want[want.length - 1].isEmpty() ? want.length - 1 : want.length;
                 for (int k = 0; k < Math.min(n, 6); k++) out.println(c("2", "      | ") + c("32", "+ " + want[k]));
                 if (n > 6) out.println(c("2", "      | ..."));

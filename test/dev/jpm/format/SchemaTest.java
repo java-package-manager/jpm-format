@@ -165,7 +165,7 @@ class SchemaTest {
     void theSchemaHasEveryStepWithItsOptions() throws IOException {
         Map<String, Object> s = schema();
         List<Object> forms = (List<Object>) def(s, "step").get("anyOf");
-        assertEquals(new TreeSet<>(SpotlessSteps.STEPS.keySet()), new TreeSet<>((List<String>) map(forms.get(0)).get("enum")));
+        assertEquals(new TreeSet<>(SpotlessSteps.STEPS.keySet()), new TreeSet<>((List<String>) map(forms.getFirst()).get("enum")));
         Set<String> versioned = new TreeSet<>(SpotlessSteps.STEPS.keySet());
         versioned.removeAll(SpotlessSteps.NO_VERSION);
         assertEquals("^(" + String.join("|", versioned) + ")@\\S+$", sortedPattern((String) map(forms.get(1)).get("pattern")));

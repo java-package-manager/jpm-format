@@ -1,9 +1,12 @@
 package dev.jpm.format.inspections;
 
 import com.sun.source.tree.Tree;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Lint;
+
+import java.util.Locale;
 
 /**
  * One of IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree. The id is
@@ -69,7 +72,7 @@ public abstract class Inspection implements Lint {
     @Override
     public final String docs() {
         return "https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#"
-                + id.toLowerCase(java.util.Locale.ROOT);
+                + id.toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -111,7 +114,7 @@ public abstract class Inspection implements Lint {
          * Scans the whole file.
          */
         public final void run() {
-            scan(new com.sun.source.util.TreePath(s.root()), null);
+            scan(new TreePath(s.root()), null);
         }
     }
 }

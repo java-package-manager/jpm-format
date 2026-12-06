@@ -308,7 +308,7 @@ public final class Engine {
                         cur,
                         Registry.RULE_CRASH,
                         f.id() + " produced code that does not parse ("
-                                + next.errors().get(0).message() + "); its changes were dropped"));
+                                + next.errors().getFirst().message() + "); its changes were dropped"));
                 continue;
             }
             cur = next;
@@ -354,7 +354,7 @@ public final class Engine {
                 for (Finding f : exact) if (!out.contains(f)) out.add(f);
                 continue;
             }
-            Finding by = here.isEmpty() ? d : here.get(0);
+            Finding by = here.isEmpty() ? d : here.getFirst();
             out.add(new Finding(
                     by.rule(),
                     by.category(),

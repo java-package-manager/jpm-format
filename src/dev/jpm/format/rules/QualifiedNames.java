@@ -83,7 +83,7 @@ final class QualifiedNames {
         out.sort(Comparator.comparingInt(Candidate::start));
         List<Candidate> distinct = new ArrayList<>();
         for (Candidate c : out) {
-            if (distinct.isEmpty() || c.start() >= distinct.get(distinct.size() - 1).end()) distinct.add(c);
+            if (distinct.isEmpty() || c.start() >= distinct.getLast().end()) distinct.add(c);
         }
         return distinct;
     }
@@ -123,7 +123,7 @@ final class QualifiedNames {
         for (String n : names) lines.append("import ").append(n).append(";\n");
         List<? extends ImportTree> imports = ti.tree().getImports();
         if (!imports.isEmpty()) {
-            int end = (int) pos.getEndPosition(ti.tree(), imports.get(imports.size() - 1));
+            int end = (int) pos.getEndPosition(ti.tree(), imports.getLast());
             return new Fix.Edit(end, end, "\n" + lines.toString().stripTrailing());
         }
         if (ti.tree().getPackage() != null) {

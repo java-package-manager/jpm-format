@@ -1,6 +1,7 @@
 package dev.jpm.format.inspections;
 
 import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.BreakTree;
 import com.sun.source.tree.CaseTree;
@@ -18,7 +19,12 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.IfTree;
 import com.sun.source.tree.LabeledStatementTree;
 import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewArrayTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.PatternCaseLabelTree;
 import com.sun.source.tree.PrimitiveTypeTree;
 import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.StatementTree;
@@ -37,6 +43,7 @@ import dev.jpm.format.api.Fix;
 import javax.lang.model.type.TypeKind;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * IntelliJ's inspections about control flow: redundant jumps, empty and suspicious statements, loops and
@@ -104,10 +111,10 @@ final class ControlFlow {
     /**
      * Calls {@code f} with each statement in a tail position of {@code body}: last, and last of last branches.
      */
-    static void tails(StatementTree body, java.util.function.Consumer<StatementTree> f) {
+    static void tails(StatementTree body, Consumer<StatementTree> f) {
         if (body == null) return;
         if (body instanceof BlockTree b) {
-            if (!b.getStatements().isEmpty()) tails(b.getStatements().get(b.getStatements().size() - 1), f);
+            if (!b.getStatements().isEmpty()) tails(b.getStatements().getLast(), f);
             return;
         }
         if (body instanceof IfTree i) {
@@ -197,7 +204,7 @@ final class ControlFlow {
                 public Void visitCase(CaseTree c, Void v) {
                     if (c.getCaseKind() == CaseTree.CaseKind.RULE && c.getBody() instanceof BlockTree b
                             && !b.getStatements().isEmpty()
-                            && b.getStatements().get(b.getStatements().size() - 1) instanceof BreakTree br
+                            && b.getStatements().getLast() instanceof BreakTree br
                             && br.getLabel() == null) {
                         s.report(br, "'break' is unnecessary in a 'case ->' block",
                                 deleteStatement(s, "Delete the break", br));
@@ -592,7 +599,7 @@ final class ControlFlow {
                 @Override
                 public Void scan(Tree t, Void v) {
                     if (Flow.loop(t) && Flow.body(t) instanceof BlockTree b && !b.getStatements().isEmpty()) {
-                        StatementTree last = b.getStatements().get(b.getStatements().size() - 1);
+                        StatementTree last = b.getStatements().getLast();
                         boolean ends = last instanceof ReturnTree || last instanceof ThrowTree
                                 || last instanceof BreakTree br && br.getLabel() == null;
                         boolean continues = Flow.contains(b, x -> x instanceof ContinueTree);
@@ -621,9 +628,9 @@ final class ControlFlow {
                     if ((t instanceof WhileLoopTree || t instanceof ForLoopTree f && f.getInitializer().isEmpty()
                             && f.getUpdate().isEmpty()) && Flow.infinite(t)
                             && Flow.body(t) instanceof BlockTree b && !b.getStatements().isEmpty()
-                            && b.getStatements().get(0) instanceof IfTree i && i.getElseStatement() == null
+                            && b.getStatements().getFirst() instanceof IfTree i && i.getElseStatement() == null
                             && Scan.statements(i.getThenStatement()).size() == 1
-                            && Scan.statements(i.getThenStatement()).get(0) instanceof BreakTree br
+                            && Scan.statements(i.getThenStatement()).getFirst() instanceof BreakTree br
                             && br.getLabel() == null) {
                         int[] k = keyword(s, t);
                         s.report(k[0], k[1], "Conditional 'break' can be the loop's condition", null);
@@ -760,9 +767,9 @@ final class ControlFlow {
                 @Override
                 public Void visitTry(TryTree t, Void v) {
                     if (!t.getCatches().isEmpty()) {
-                        CatchTree c = t.getCatches().get(t.getCatches().size() - 1);
+                        CatchTree c = t.getCatches().getLast();
                         List<? extends StatementTree> body = c.getBlock().getStatements();
-                        if (body.size() == 1 && body.get(0) instanceof ThrowTree th
+                        if (body.size() == 1 && body.getFirst() instanceof ThrowTree th
                                 && Scan.strip(th.getExpression()) instanceof IdentifierTree i
                                 && i.getName().contentEquals(c.getParameter().getName())
                                 && !s.hasComment(c.getBlock())) {
@@ -809,8 +816,8 @@ final class ControlFlow {
 
                 private String parenthesized(ExpressionTree e, String text) {
                     ExpressionTree x = Scan.strip(e);
-                    return x instanceof IdentifierTree || x instanceof com.sun.source.tree.MethodInvocationTree
-                            || x instanceof com.sun.source.tree.MemberSelectTree ? text : "(" + text + ")";
+                    return x instanceof IdentifierTree || x instanceof MethodInvocationTree
+                            || x instanceof MemberSelectTree ? text : "(" + text + ")";
                 }
 
                 private boolean returnsBoolean(StatementTree t) {
@@ -823,7 +830,7 @@ final class ControlFlow {
 
                 private StatementTree single(StatementTree t) {
                     List<? extends StatementTree> l = Scan.statements(t);
-                    return l.size() == 1 ? l.get(0) : null;
+                    return l.size() == 1 ? l.getFirst() : null;
                 }
             }.run();
         }
@@ -882,10 +889,10 @@ final class ControlFlow {
                 }
 
                 @Override
-                public Void visitBinary(com.sun.source.tree.BinaryTree b, Void v) {
+                public Void visitBinary(BinaryTree b, Void v) {
                     Tree.Kind k = b.getKind();
                     if ((k == Tree.Kind.CONDITIONAL_AND || k == Tree.Kind.CONDITIONAL_OR)
-                            && !(parent() instanceof com.sun.source.tree.BinaryTree p && p.getKind() == k)) {
+                            && !(parent() instanceof BinaryTree p && p.getKind() == k)) {
                         List<ExpressionTree> ops = new ArrayList<>();
                         flatten(b, k, ops);
                         for (int x = 1; x < ops.size(); x++) {
@@ -900,7 +907,7 @@ final class ControlFlow {
 
                 private void flatten(ExpressionTree e, Tree.Kind k, List<ExpressionTree> out) {
                     ExpressionTree x = Scan.strip(e);
-                    if (x instanceof com.sun.source.tree.BinaryTree b && b.getKind() == k) {
+                    if (x instanceof BinaryTree b && b.getKind() == k) {
                         flatten(b.getLeftOperand(), k, out);
                         flatten(b.getRightOperand(), k, out);
                     } else {
@@ -930,7 +937,7 @@ final class ControlFlow {
                 public Void visitSwitch(SwitchTree t, Void v) {
                     boolean patterns = t.getCases().stream()
                             .flatMap(c -> c.getLabels().stream())
-                            .anyMatch(l -> l instanceof com.sun.source.tree.PatternCaseLabelTree);
+                            .anyMatch(l -> l instanceof PatternCaseLabelTree);
                     if (!t.getCases().isEmpty() && labels(t) < 2 && !patterns) {
                         s.report(s.start(t), s.start(t) + 6, "'switch' has too few branches", null);
                     }
@@ -1024,12 +1031,12 @@ final class ControlFlow {
                     List<List<? extends Tree>> bodies = new ArrayList<>();
                     for (CaseTree c : cases) {
                         List<? extends Tree> body = body(c);
-                        boolean trivial = body.isEmpty() || body.size() == 1 && body.get(0) instanceof BreakTree
+                        boolean trivial = body.isEmpty() || body.size() == 1 && body.getFirst() instanceof BreakTree
                                 || body.stream().allMatch(x -> x instanceof BreakTree || x instanceof ThrowTree t2
-                                && t2.getExpression() instanceof com.sun.source.tree.NewClassTree);
+                                && t2.getExpression() instanceof NewClassTree);
                         boolean complete = c.getCaseKind() == CaseTree.CaseKind.RULE
-                                || !body.isEmpty() && body.get(body.size() - 1) instanceof StatementTree st && Flow.jumps(st);
-                        boolean pattern = c.getLabels().stream().anyMatch(l -> l instanceof com.sun.source.tree.PatternCaseLabelTree);
+                                || !body.isEmpty() && body.getLast() instanceof StatementTree st && Flow.jumps(st);
+                        boolean pattern = c.getLabels().stream().anyMatch(l -> l instanceof PatternCaseLabelTree);
                         if (!trivial && complete && !Flow.isDefault(c) && !pattern) {
                             for (List<? extends Tree> other : bodies) {
                                 if (sameList(other, body)) {
@@ -1073,7 +1080,7 @@ final class ControlFlow {
                 public Void visitCase(CaseTree c, Void v) {
                     if (c.getCaseKind() == CaseTree.CaseKind.RULE && c.getBody() instanceof BlockTree b
                             && b.getStatements().size() == 1 && !s.hasComment(b)) {
-                        StatementTree only = b.getStatements().get(0);
+                        StatementTree only = b.getStatements().getFirst();
                         String repl = null;
                         if (only instanceof YieldTree y) repl = s.text(y.getValue()) + ";";
                         else if (only instanceof ExpressionStatementTree || only instanceof ThrowTree)
@@ -1158,7 +1165,7 @@ final class ControlFlow {
                                 : next instanceof ThrowTree t ? t.getExpression() : null;
                         if (used != null && Scan.strip(used) instanceof IdentifierTree i
                                 && i.getName().contentEquals(var.getName())
-                                && !(var.getInitializer() instanceof com.sun.source.tree.NewArrayTree na && na.getType() == null)) {
+                                && !(var.getInitializer() instanceof NewArrayTree na && na.getType() == null)) {
                             String kw = next instanceof ReturnTree ? "return " : "throw ";
                             s.report(s.start(var), s.end(var), "Local variable '" + var.getName() + "' is redundant",
                                     Fix.replace("Inline the variable", s.start(var), s.end(next),
@@ -1184,7 +1191,7 @@ final class ControlFlow {
                 @Override
                 public Void visitLambdaExpression(LambdaExpressionTree l, Void v) {
                     if (l.getBody() instanceof BlockTree b && b.getStatements().size() == 1 && !s.hasComment(b)) {
-                        StatementTree only = b.getStatements().get(0);
+                        StatementTree only = b.getStatements().getFirst();
                         ExpressionTree e = only instanceof ReturnTree r ? r.getExpression() : Scan.expression(only);
                         if (e != null && !(e instanceof SwitchExpressionTree)) {
                             s.report(b, "Statement lambda can be an expression lambda",
@@ -1241,14 +1248,14 @@ final class ControlFlow {
                 public Void visitTry(TryTree t, Void v) {
                     List<? extends StatementTree> st = t.getBlock().getStatements();
                     if (!t.getResources().isEmpty() && !st.isEmpty()
-                            && Scan.expression(st.get(st.size() - 1)) instanceof com.sun.source.tree.MethodInvocationTree m
+                            && Scan.expression(st.getLast()) instanceof MethodInvocationTree m
                             && Scan.calls(m, "close", 0) && Scan.receiver(m) instanceof IdentifierTree r) {
                         for (Tree res : t.getResources()) {
                             String name = res instanceof VariableTree vt ? vt.getName().toString()
                                     : res instanceof IdentifierTree i ? i.getName().toString() : null;
                             if (r.getName().contentEquals(String.valueOf(name))) {
                                 s.report(m, "Redundant 'close()' of a resource",
-                                        deleteStatement(s, "Delete the call", st.get(st.size() - 1)));
+                                        deleteStatement(s, "Delete the call", st.getLast()));
                             }
                         }
                     }
@@ -1272,16 +1279,16 @@ final class ControlFlow {
                 @Override
                 public Void visitMethod(MethodTree m, Void v) {
                     if (m.getBody() != null && !m.getBody().getStatements().isEmpty()) {
-                        StatementTree first = m.getBody().getStatements().get(0);
+                        StatementTree first = m.getBody().getStatements().getFirst();
                         ExpressionTree e = first instanceof ReturnTree r ? r.getExpression() : Scan.expression(first);
-                        if (e instanceof com.sun.source.tree.MethodInvocationTree call && self(m, call)) {
+                        if (e instanceof MethodInvocationTree call && self(m, call)) {
                             s.report(s.start(call), s.end(call), "Method '" + m.getName() + "' recurses infinitely", null);
                         }
                     }
                     return super.visitMethod(m, v);
                 }
 
-                private boolean self(MethodTree m, com.sun.source.tree.MethodInvocationTree call) {
+                private boolean self(MethodTree m, MethodInvocationTree call) {
                     if (!Scan.name(call).contentEquals(m.getName())) return false;
                     ExpressionTree r = Scan.receiver(call);
                     if (r != null && !(r instanceof IdentifierTree i && i.getName().contentEquals("this")))

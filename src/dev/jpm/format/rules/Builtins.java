@@ -5,6 +5,8 @@ import dev.jpm.format.inspections.Inspection;
 import dev.jpm.format.inspections.Inspections;
 import dev.jpm.format.intellij.IntelliJ;
 
+import java.util.Locale;
+
 /**
  * The built-in rules, compiled into jpm-format. Formatters run in this order: license header, unused imports,
  * redundant modifiers, import order, the layout itself, then the IntelliJ adjustments to it.
@@ -43,6 +45,6 @@ public final class Builtins {
     }
 
     static String docs(String id) {
-        return DOCS + id.toLowerCase(java.util.Locale.ROOT);
+        return DOCS + id.toLowerCase(Locale.ROOT);
     }
 }

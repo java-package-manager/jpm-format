@@ -127,7 +127,7 @@ final class Lsp {
             case "textDocument/didChange" -> {
                 String uri = uri(p);
                 List<Object> changes = (List<Object>) p.get("contentChanges");
-                Map<String, Object> last = (Map<String, Object>) changes.get(changes.size() - 1);
+                Map<String, Object> last = (Map<String, Object>) changes.getLast();
                 docs.put(uri, (String) last.get("text"));
                 lint(uri);
                 return null;

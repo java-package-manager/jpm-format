@@ -1,6 +1,7 @@
 package dev.jpm.format.inspections;
 
 import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
@@ -19,16 +20,24 @@ import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.PrimitiveTypeTree;
 import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.StatementTree;
+import com.sun.source.tree.SwitchExpressionTree;
+import com.sun.source.tree.SwitchTree;
+import com.sun.source.tree.ThrowTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.TryTree;
+import com.sun.source.tree.TypeCastTree;
 import com.sun.source.tree.TypeParameterTree;
 import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.VariableTree;
+import com.sun.source.tree.WildcardTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import dev.jpm.format.Comments;
 import dev.jpm.format.api.Fix;
 
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeKind;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -200,9 +209,9 @@ final class Declarations {
                 }
 
                 @Override
-                public Void visitTry(com.sun.source.tree.TryTree t, Void v) {
+                public Void visitTry(TryTree t, Void v) {
                     if (!t.getResources().isEmpty()) {
-                        int last = s.end(t.getResources().get(t.getResources().size() - 1));
+                        int last = s.end(t.getResources().getLast());
                         int close = src.indexOf(')', last);
                         int semi = src.indexOf(';', last);
                         if (semi >= 0 && semi < close && outside(semi, comments)) {
@@ -283,7 +292,7 @@ final class Declarations {
                     if (v.getType() != null && v.getType().getKind() == Tree.Kind.ARRAY_TYPE && !v.getName().isEmpty()
                             && s.start(v.getType()) >= 0 && !(parent() instanceof LambdaExpressionTree)) {
                         Tree element = v.getType();
-                        while (element instanceof com.sun.source.tree.ArrayTypeTree at) element = at.getType();
+                        while (element instanceof ArrayTypeTree at) element = at.getType();
                         String src = s.source();
                         Matcher name = Pattern.compile("\\b" + Pattern.quote(v.getName().toString()) + "\\b")
                                 .matcher(src).region(s.end(element), src.length());
@@ -404,17 +413,17 @@ final class Declarations {
             new Visitor(s) {
                 @Override
                 public Void visitTypeParameter(TypeParameterTree t, Void v) {
-                    if (t.getBounds().size() == 1 && isObject(t.getBounds().get(0))) {
-                        int kw = s.source().lastIndexOf("extends", s.start(t.getBounds().get(0)));
+                    if (t.getBounds().size() == 1 && isObject(t.getBounds().getFirst())) {
+                        int kw = s.source().lastIndexOf("extends", s.start(t.getBounds().getFirst()));
                         int from = s.start(t) + t.getName().length();
-                        s.report(kw, s.end(t.getBounds().get(0)), "Type parameter '" + t.getName() + "' explicitly extends 'Object'",
-                                Fix.delete("Remove the bound", from, s.end(t.getBounds().get(0))));
+                        s.report(kw, s.end(t.getBounds().getFirst()), "Type parameter '" + t.getName() + "' explicitly extends 'Object'",
+                                Fix.delete("Remove the bound", from, s.end(t.getBounds().getFirst())));
                     }
                     return super.visitTypeParameter(t, v);
                 }
 
                 @Override
-                public Void visitWildcard(com.sun.source.tree.WildcardTree w, Void v) {
+                public Void visitWildcard(WildcardTree w, Void v) {
                     if (w.getKind() == Tree.Kind.EXTENDS_WILDCARD && isObject(w.getBound())) {
                         s.report(w, "Wildcard explicitly extends 'Object'", s.replace("Remove the bound", w, "?"));
                     }
@@ -704,8 +713,8 @@ final class Declarations {
                 public Void visitMethod(MethodTree m, Void v) {
                     if (m.getName().contentEquals("main") && parent() instanceof ClassTree c && c.getKind() == Tree.Kind.CLASS) {
                         List<? extends VariableTree> ps = m.getParameters();
-                        boolean strings = ps.size() == 1 && ps.get(0).getType().getKind() == Tree.Kind.ARRAY_TYPE
-                                && Scan.simpleName(((com.sun.source.tree.ArrayTypeTree) ps.get(0).getType()).getType())
+                        boolean strings = ps.size() == 1 && ps.getFirst().getType().getKind() == Tree.Kind.ARRAY_TYPE
+                                && Scan.simpleName(((ArrayTypeTree) ps.getFirst().getType()).getType())
                                 .equals("String");
                         boolean entry = isVoid(m.getReturnType()) && (ps.isEmpty() || strings);
                         if (!entry) {
@@ -757,16 +766,16 @@ final class Declarations {
                 @Override
                 public Void visitMethod(MethodTree m, Void v) {
                     if (m.getName().contentEquals("equals") && m.getParameters().size() == 1 && m.getBody() != null
-                            && Scan.simpleName(m.getParameters().get(0).getType()).equals("Object")) {
-                        String p = m.getParameters().get(0).getName().toString();
+                            && Scan.simpleName(m.getParameters().getFirst().getType()).equals("Object")) {
+                        String p = m.getParameters().getFirst().getName().toString();
                         boolean checks = Flow.contains(m.getBody(), t -> t instanceof InstanceOfTree
                                 || t instanceof MethodInvocationTree mi && (Scan.name(mi).equals("getClass")
                                 || Scan.name(mi).equals("isInstance") || Scan.name(mi).equals("isAssignableFrom")
                                 || Scan.name(mi).equals("equals") || Scan.name(mi).equals("isEqual"))
-                                || t instanceof com.sun.source.tree.TryTree
-                                || t instanceof com.sun.source.tree.SwitchTree
-                                || t instanceof com.sun.source.tree.SwitchExpressionTree)
-                                || !Flow.contains(m.getBody(), t -> t instanceof com.sun.source.tree.TypeCastTree tc
+                                || t instanceof TryTree
+                                || t instanceof SwitchTree
+                                || t instanceof SwitchExpressionTree)
+                                || !Flow.contains(m.getBody(), t -> t instanceof TypeCastTree tc
                                 && Scan.strip(tc.getExpression()) instanceof IdentifierTree i && i.getName().contentEquals(p));
                         if (!checks) {
                             int at = s.source().indexOf("equals", s.end(m.getReturnType()));
@@ -826,7 +835,7 @@ final class Declarations {
                 public Void visitMethod(MethodTree m, Void v) {
                     if (m.getName().contentEquals("compare") && m.getParameters().size() == 2 && m.getBody() != null
                             && m.getReturnType() instanceof PrimitiveTypeTree p && p.getPrimitiveTypeKind() == TypeKind.INT
-                            && !Flow.contains(m.getBody(), t -> t instanceof com.sun.source.tree.ThrowTree)) {
+                            && !Flow.contains(m.getBody(), t -> t instanceof ThrowTree)) {
                         for (VariableTree param : m.getParameters()) {
                             if (!uses(m.getBody(), param.getName().toString())) {
                                 int at = s.source().indexOf(param.getName().toString(), s.end(param.getType()));
@@ -871,11 +880,11 @@ final class Declarations {
                 public Void visitMethod(MethodTree m, Void v) {
                     if (m.getBody() != null && m.getBody().getStatements().size() == 1
                             && m.getModifiers().getAnnotations().size() == 1
-                            && Scan.simpleName(m.getModifiers().getAnnotations().get(0).getAnnotationType()).equals("Override")
+                            && Scan.simpleName(m.getModifiers().getAnnotations().getFirst().getAnnotationType()).equals("Override")
                             && !m.getModifiers().getFlags().contains(Modifier.FINAL)
                             && !m.getModifiers().getFlags().contains(Modifier.SYNCHRONIZED)
                             && !s.hasComment(m.getBody())) {
-                        StatementTree only = m.getBody().getStatements().get(0);
+                        StatementTree only = m.getBody().getStatements().getFirst();
                         ExpressionTree e = only instanceof ReturnTree r ? r.getExpression() : Scan.expression(only);
                         boolean voidMatches = isVoid(m.getReturnType()) == !(only instanceof ReturnTree);
                         if (voidMatches && e instanceof MethodInvocationTree call
@@ -903,13 +912,13 @@ final class Declarations {
      * True if {@code m} has the visibility, return type and exceptions of the method it overrides.
      */
     static boolean sameAsSuperSignature(Scan s, MethodTree m) {
-        if (!(s.element(m) instanceof javax.lang.model.element.ExecutableElement e)) return false;
-        var owner = (javax.lang.model.element.TypeElement) e.getEnclosingElement();
+        if (!(s.element(m) instanceof ExecutableElement e)) return false;
+        var owner = (TypeElement) e.getEnclosingElement();
         for (var sup : s.typeUtils().directSupertypes(owner.asType())) {
-            var supEl = (javax.lang.model.element.TypeElement) s.typeUtils().asElement(sup);
+            var supEl = (TypeElement) s.typeUtils().asElement(sup);
             if (supEl == null) continue;
             for (var member : s.elementUtils().getAllMembers(supEl)) {
-                if (member instanceof javax.lang.model.element.ExecutableElement o
+                if (member instanceof ExecutableElement o
                         && s.elementUtils().overrides(e, o, owner)) {
                     return visibility(o.getModifiers()) == visibility(e.getModifiers())
                             && s.typeUtils().isSameType(o.getReturnType(), e.getReturnType())
@@ -1122,7 +1131,7 @@ final class Declarations {
                                     && inits.stream().noneMatch(b -> assigns(b, n) > 0);
                         } else if (isStatic) {
                             List<BlockTree> statics = inits.stream().filter(BlockTree::isStatic).toList();
-                            ok = statics.size() == 1 && topLevelOnce(statics.get(0), n)
+                            ok = statics.size() == 1 && topLevelOnce(statics.getFirst(), n)
                                     && ctors.stream().noneMatch(ct -> assigns(ct.getBody(), n) > 0);
                         } else {
                             boolean byInit = inits.stream().filter(b -> !b.isStatic()).anyMatch(b -> topLevelOnce(b, n));
@@ -1143,7 +1152,7 @@ final class Declarations {
 
                 private boolean delegates(MethodTree ct) {
                     if (ct.getBody() == null || ct.getBody().getStatements().isEmpty()) return false;
-                    return Scan.expression(ct.getBody().getStatements().get(0)) instanceof MethodInvocationTree mi
+                    return Scan.expression(ct.getBody().getStatements().getFirst()) instanceof MethodInvocationTree mi
                             && Scan.name(mi).equals("this");
                 }
 

@@ -3,23 +3,39 @@ package dev.jpm.format;
 import dev.jpm.api.client.JpmClient;
 import dev.jpm.api.client.JpmError;
 import dev.jpm.api.client.JpmNotInstalled;
+import dev.jpm.format.api.Lint;
+import dev.jpm.format.api.RuleSet;
+import dev.jpm.format.api.Rules;
+import dev.jpm.format.api.Severity;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A Java formatter picked by name in {@code java.style}: {@code palantir[@<version>]} (Palantir Java Format,
@@ -50,7 +66,7 @@ public final class ExternalFormatter {
     /**
      * Formats in place of the real formatter, for tests: they cannot resolve its jars.
      */
-    static volatile java.util.function.BiFunction<Spec, String, String> stub;
+    static volatile BiFunction<Spec, String, String> stub;
     private static final Map<String, String> KEYS = Map.of(
             "palantir", "com.palantir.javaformat:palantir-java-format",
             "google-java-format", "com.google.googlejavaformat:google-java-format",
@@ -89,21 +105,21 @@ public final class ExternalFormatter {
         return new Spec(name, key, version, root, config);
     }
 
-    private static final java.util.regex.Pattern GIT = java.util.regex.Pattern.compile("((?:github|gitlab|codeberg):[^@#\\s]+/[^@#\\s]+)([@#].+)?");
-    private static final java.util.regex.Pattern SHA256 = java.util.regex.Pattern.compile("[0-9a-f]{64}");
+    private static final Pattern GIT = Pattern.compile("((?:github|gitlab|codeberg):[^@#\\s]+/[^@#\\s]+)([@#].+)?");
+    private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
 
     private static Spec jarOrGit(String style, Path root) {
         if (style.matches("(https?|file):.*")) {
             int hash = style.indexOf("#sha256=");
             String url = hash < 0 ? style : style.substring(0, hash);
-            String sha = hash < 0 ? null : style.substring(hash + "#sha256=".length()).toLowerCase(java.util.Locale.ROOT);
+            String sha = hash < 0 ? null : style.substring(hash + "#sha256=".length()).toLowerCase(Locale.ROOT);
             if (!url.endsWith(".jar"))
                 throw new FormatException("java.style names a URL, which must be of a jar (ending in .jar): " + url);
             if (sha != null && !SHA256.matcher(sha).matches())
                 throw new FormatException("java.style: #sha256= takes the jar's SHA-256 in hex");
             return new Spec("jar", url, sha, root, null);
         }
-        java.util.regex.Matcher g = GIT.matcher(style);
+        Matcher g = GIT.matcher(style);
         if (!g.matches()) return null;
         String rest = g.group(2);
         String version = rest == null ? "*" : rest.startsWith("@") ? rest.substring(1) : rest;
@@ -167,7 +183,7 @@ public final class ExternalFormatter {
         String format(FileContext ctx) {
             String cur = ctx.source();
             for (dev.jpm.format.api.Formatter f : formatters) {
-                cur = f.format(new FileContext(new Source(ctx.path(), cur), f, dev.jpm.format.api.Severity.ERROR, ctx.settings(), null,
+                cur = f.format(new FileContext(new Source(ctx.path(), cur), f, Severity.ERROR, ctx.settings(), null,
                         new ArrayList<>()));
             }
             return cur;
@@ -200,8 +216,8 @@ public final class ExternalFormatter {
         List<URL> urls = new ArrayList<>();
         for (Path j : jars) urls.add(url(j));
         ClassLoader withApi = new URLClassLoader(urls.toArray(URL[]::new), ExternalFormatter.class.getClassLoader());
-        dev.jpm.format.api.Rules rules = new dev.jpm.format.api.Rules();
-        for (dev.jpm.format.api.RuleSet rs : java.util.ServiceLoader.load(dev.jpm.format.api.RuleSet.class, withApi)) {
+        Rules rules = new Rules();
+        for (RuleSet rs : ServiceLoader.load(RuleSet.class, withApi)) {
             if (rs.getClass().getClassLoader() != withApi) continue;
             try {
                 rs.register(rules);
@@ -210,7 +226,7 @@ public final class ExternalFormatter {
             }
         }
         List<dev.jpm.format.api.Formatter> formatters = new ArrayList<>();
-        for (dev.jpm.format.api.Lint l : rules.all())
+        for (Lint l : rules.all())
             if (l instanceof dev.jpm.format.api.Formatter f) formatters.add(f);
         if (formatters.isEmpty()) {
             throw new FormatException(spec.key() + " has no formatter: its jars need Palantir's or google-java-format's Formatter class,"
@@ -227,31 +243,31 @@ public final class ExternalFormatter {
         String url = spec.key();
         Path target = spec.root().resolve(".cache").resolve("format").resolve("formatters").resolve(Hashing.sha256(url).substring(0, 32) + ".jar");
         try {
-            if (!java.nio.file.Files.isRegularFile(target)) {
-                java.nio.file.Files.createDirectories(target.getParent());
+            if (!Files.isRegularFile(target)) {
+                Files.createDirectories(target.getParent());
                 Path part = target.resolveSibling(target.getFileName() + ".part");
                 if (url.startsWith("file:")) {
-                    java.nio.file.Files.copy(Path.of(java.net.URI.create(url)), part, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    Files.copy(Path.of(URI.create(url)), part, StandardCopyOption.REPLACE_EXISTING);
                 } else {
-                    java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
-                    java.net.http.HttpResponse<Path> r = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
-                            .header("User-Agent", "jpm-format").build(), java.net.http.HttpResponse.BodyHandlers.ofFile(part));
+                    HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+                    HttpResponse<Path> r = http.send(HttpRequest.newBuilder(URI.create(url))
+                            .header("User-Agent", "jpm-format").build(), HttpResponse.BodyHandlers.ofFile(part));
                     if (r.statusCode() != 200) {
-                        java.nio.file.Files.deleteIfExists(part);
+                        Files.deleteIfExists(part);
                         throw new FormatException("could not download the formatter " + url + ": HTTP " + r.statusCode());
                     }
                 }
-                java.nio.file.Files.move(part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
             }
             if (spec.version() != null) {
-                String actual = Hashing.sha256(java.nio.file.Files.readAllBytes(target));
+                String actual = Hashing.sha256(Files.readAllBytes(target));
                 if (!actual.equals(spec.version())) {
-                    java.nio.file.Files.deleteIfExists(target);
+                    Files.deleteIfExists(target);
                     throw new FormatException("the formatter " + url + " has SHA-256 " + actual + ", not the " + spec.version() + " java.style names");
                 }
             }
             return target;
-        } catch (java.io.IOException | IllegalArgumentException e) {
+        } catch (IOException | IllegalArgumentException e) {
             throw new FormatException("could not download the formatter " + url + ": " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -58,8 +58,8 @@ public final class ImportOrder implements Formatter {
     public String format(Context ctx) {
         List<? extends ImportTree> imports = ctx.tree().getImports();
         if (imports.isEmpty()) return ctx.source();
-        int start = ctx.start(imports.get(0));
-        int end = ctx.end(imports.get(imports.size() - 1));
+        int start = ctx.start(imports.getFirst());
+        int end = ctx.end(imports.getLast());
         for (Comments.Comment c : ((FileContext) ctx).parsed().comments()) {
             if (c.start() >= start && c.end() <= end) return ctx.source();
         }

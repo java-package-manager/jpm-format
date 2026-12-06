@@ -1,5 +1,7 @@
 package dev.jpm.format.inspections;
 
+import com.sun.source.tree.ArrayAccessTree;
+import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ExpressionStatementTree;
@@ -26,6 +28,8 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.UnionType;
+import javax.lang.model.util.Elements;
+import javax.lang.model.util.Types;
 import java.util.List;
 
 /**
@@ -185,11 +189,11 @@ public final class Scan {
         return m != null && m.getKind().isPrimitive() ? m.getKind() : null;
     }
 
-    public javax.lang.model.util.Types typeUtils() {
+    public Types typeUtils() {
         return types == null ? null : types.types();
     }
 
-    public javax.lang.model.util.Elements elementUtils() {
+    public Elements elementUtils() {
         return types == null ? null : types.elements();
     }
 
@@ -221,14 +225,14 @@ public final class Scan {
             case IdentifierTree i -> true;
             case LiteralTree l -> true;
             case MemberSelectTree m -> pure(m.getExpression());
-            case com.sun.source.tree.ArrayAccessTree a -> pure(a.getExpression()) && pure(a.getIndex());
+            case ArrayAccessTree a -> pure(a.getExpression()) && pure(a.getIndex());
             case TypeCastTree c -> pure(c.getExpression());
             case UnaryTree u -> (u.getKind() == Tree.Kind.UNARY_MINUS
                     || u.getKind() == Tree.Kind.UNARY_PLUS
                     || u.getKind() == Tree.Kind.LOGICAL_COMPLEMENT
                     || u.getKind() == Tree.Kind.BITWISE_COMPLEMENT)
                     && pure(u.getExpression());
-            case com.sun.source.tree.BinaryTree b -> pure(b.getLeftOperand()) && pure(b.getRightOperand());
+            case BinaryTree b -> pure(b.getLeftOperand()) && pure(b.getRightOperand());
             default -> false;
         };
     }

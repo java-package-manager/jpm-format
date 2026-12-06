@@ -27,6 +27,7 @@ import dev.jpm.format.rules.UnusedPrivateMember;
 import org.junit.jupiter.api.Test;
 
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,7 +72,7 @@ class RulesTest {
     void palantirStyleIsPalantirsOutputAsItIs() {
         String in = "class A {\n    void f() {}\n\n\n    int x;\n}\n";
         var before = ExternalFormatter.stub;
-        List<String> asked = new java.util.ArrayList<>();
+        List<String> asked = new ArrayList<>();
         ExternalFormatter.stub = (spec, source) -> {
             asked.add(spec.name() + "@" + spec.version());
             return source.replace("\n\n\n", "\n\n");
@@ -292,7 +293,7 @@ class RulesTest {
                         "1:93 complexity/PointlessBooleanExpression 'b && true' can be simplified to 'b'"),
                 t.findings(
                         "class A { boolean b; void g(){if (b == true) {} if (false != b) {} if (f() == false) {} if (b && true) {} if (b && false) {} } boolean f(){return b;} }"));
-        var fix = t.check("class A { boolean b = (1 > 2) != true; }").get(0).fix();
+        var fix = t.check("class A { boolean b = (1 > 2) != true; }").getFirst().fix();
         assertEquals("class A { boolean b = !(1 > 2); }", fix.apply("class A { boolean b = (1 > 2) != true; }"));
     }
 
@@ -540,7 +541,7 @@ class RulesTest {
                         "6:45 correctness/StringEquality String compared with '==' instead of equals()"),
                 t.findings(in));
         var fixes = t.check(in);
-        assertTrue(fixes.get(0).fix().apply(in).contains("\n    @Override\n    public int compareTo(A o)"));
+        assertTrue(fixes.getFirst().fix().apply(in).contains("\n    @Override\n    public int compareTo(A o)"));
         assertTrue(fixes.get(2).fix().apply(in).contains("return a.equals(b) || a != null;"));
     }
 
@@ -590,7 +591,7 @@ class RulesTest {
                         "16:36 style/LocalCanBeFinal Variable 'inLambda' can be final"),
                 t.findings(in));
         var fixes = t.check(in);
-        assertTrue(fixes.get(0).fix().apply(in).contains("int m(final int p, int q"));
+        assertTrue(fixes.getFirst().fix().apply(in).contains("int m(final int p, int q"));
         assertTrue(fixes.get(1).fix().apply(in).contains("@Deprecated final String s"));
         assertTrue(fixes.get(2).fix().apply(in).contains("final var x = 1;"));
         assertTrue(fixes.get(4).fix().apply(in).contains("for (final String e :"));
@@ -658,7 +659,7 @@ class RulesTest {
                         "11:5 style/FullyQualifiedNameCanBeImported 'java.util.function.Function' can be 'Function' with an import"),
                 t.findings(in),
                 "not: an imported name, another List, two Dates, a name in Javadoc");
-        String fixed = t.check(in).get(0).fix().apply(in);
+        String fixed = t.check(in).getFirst().fix().apply(in);
         assertTrue(fixed.startsWith("import java.util.List;\nimport java.util.Set;\n"), fixed);
         assertTrue(fixed.contains("\n    Set<String> s = new java.util.HashSet<>();"), fixed);
         assertEquals(in, t.format(in), "offered, not applied");
@@ -696,7 +697,7 @@ class RulesTest {
                         "3:1 style/OnDemandImport Wildcard import 'java.util.concurrent.*'",
                         "4:1 style/OnDemandImport Wildcard import 'java.util.Objects.*'"),
                 found.stream().map(Finding::brief).toList());
-        assertTrue(found.get(0).fix().apply(in).startsWith("import java.io.File;\nimport java.io.Reader;\nimport java.util.*;"),
+        assertTrue(found.getFirst().fix().apply(in).startsWith("import java.io.File;\nimport java.io.Reader;\nimport java.util.*;"),
                 "Reader is only in Javadoc");
         assertTrue(found.get(1).fix().apply(in).contains("import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\n"));
         assertTrue(found.get(2).fix().apply(in).contains("import java.util.*;\nimport static"), "unused: removed");
@@ -743,7 +744,7 @@ class RulesTest {
                 t.findings(in),
                 "a warning inside nested suppressions keeps both");
         var fixes = t.check(in);
-        assertTrue(fixes.get(0).fix().apply(in).contains("\n\n    List<String> redundant("), fixes.get(0).fix().apply(in));
+        assertTrue(fixes.getFirst().fix().apply(in).contains("\n\n    List<String> redundant("), fixes.getFirst().fix().apply(in));
         assertTrue(fixes.get(1).fix().apply(in).contains("@SuppressWarnings({\"rawtypes\"})"));
         assertTrue(fixes.get(2).fix().apply(in).contains("\n        List<String> m = new"));
 

@@ -9,6 +9,7 @@ import dev.jpm.format.Source;
 import dev.jpm.format.api.Context;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -243,7 +244,7 @@ public final class JavadocLayout implements IntelliJRule {
             blocks.getLast().add(l.startsWith("@exception ") ? "@throws " + l.substring(11) : l);
         }
         List<List<String>> sorted = new ArrayList<>(blocks);
-        sorted.sort(java.util.Comparator.comparingInt(b -> rank(b.getFirst())));
+        sorted.sort(Comparator.comparingInt(b -> rank(b.getFirst())));
         List<String> out = new ArrayList<>();
         for (List<String> b : sorted) out.addAll(b);
         out.addAll(tail.subList(end, tail.size()));

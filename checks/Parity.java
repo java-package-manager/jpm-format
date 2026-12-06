@@ -1,19 +1,25 @@
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -90,7 +96,7 @@ public final class Parity {
         Files.writeString(ours.resolve("project.jsonc"), MANIFEST);
         Files.writeString(ours.resolve("jpm-format.jsonc"), CONFIG);
         if (jpmFormat == null) {
-            java.util.regex.Matcher v = java.util.regex.Pattern.compile("\"version\"\\s*:\\s*\"([^\"]+)\"")
+            Matcher v = Pattern.compile("\"version\"\\s*:\\s*\"([^\"]+)\"")
                     .matcher(Files.readString(ROOT.resolve("project.jsonc")));
             if (!v.find()) throw new IOException("no \"version\" in project.jsonc");
             Path bundle = ROOT.resolve("dist/jpm-format-" + v.group(1) + "-bundle.jar");
@@ -166,7 +172,7 @@ public final class Parity {
         if (parts.length > 1 && !parts[1].equals(sha))
             throw new IOException(url + " has SHA-256 " + sha + ", not " + parts[1]);
         Path dir = into.resolve(gav[1] + "-" + gav[2]);
-        try (ZipInputStream zip = new ZipInputStream(new java.io.ByteArrayInputStream(r.body()))) {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(r.body()))) {
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
                 String name = e.getName();
                 if (e.isDirectory() || !name.endsWith(".java") || name.endsWith("module-info.java")) continue;
@@ -174,8 +180,8 @@ public final class Parity {
                 if (!out.startsWith(dir)) continue;
                 byte[] bytes = zip.readAllBytes();
                 try {
-                    StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes));
-                } catch (java.nio.charset.CharacterCodingException notUtf8) {
+                    StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes));
+                } catch (CharacterCodingException notUtf8) {
                     continue;
                 }
                 Files.createDirectories(out.getParent());
@@ -279,7 +285,7 @@ public final class Parity {
     private static void deleteTree(Path p) throws IOException {
         if (!Files.exists(p)) return;
         try (Stream<Path> s = Files.walk(p)) {
-            for (Path f : s.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(f);
+            for (Path f : s.sorted(Comparator.reverseOrder()).toList()) Files.delete(f);
         }
     }
 }
