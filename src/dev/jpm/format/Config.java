@@ -329,7 +329,7 @@ public final class Config {
      * What {@code "default"} takes: the settings every file type has, which apply to each type that does not set them
      * itself.
      */
-    private static final Set<String> DEFAULTS =
+    static final Set<String> DEFAULTS =
             Set.of("lineWidth", "indentWidth", "continuationIndentWidth", "maxBlankLines", "useTabs");
 
     @SuppressWarnings("unchecked")
@@ -445,10 +445,10 @@ public final class Config {
                 external);
     }
 
-    private static final Set<String> TOP =
+    static final Set<String> TOP =
             Set.of("$schema", "extends", "ignore", "imports", "linter", "overrides", "files", "default", "java", "json",
                     "xml", "properties", "toml", "yaml");
-    private static final Set<String> FORMATTER = Set.of(
+    static final Set<String> FORMATTER = Set.of(
             "enabled",
             "style",
             "eclipseConfig",
@@ -458,8 +458,8 @@ public final class Config {
             "maxBlankLines",
             "useTabs",
             "licenseHeader");
-    private static final Set<String> IMPORTS = Set.of("removeUnused", "sort", "groups", "wildcardThreshold");
-    private static final Set<String> LINTER = Set.of("enabled", "recommended", "rules");
+    static final Set<String> IMPORTS = Set.of("removeUnused", "sort", "groups", "wildcardThreshold");
+    static final Set<String> LINTER = Set.of("enabled", "recommended", "rules");
 
     @SuppressWarnings("unchecked")
     private void validate(Map<String, Object> c, String where) {
