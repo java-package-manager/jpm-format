@@ -23,6 +23,7 @@
   // the extension manifest (jpm's ADR 0023): its commands, what each runs, and the check `jpm check` runs
   "extension": {
     "id": "java-package-manager/jpm-format",
+    "settings": { "file": "jpm-format.jsonc", "schema": "jpm-format.schema.json" },
     "description": "Format and lint Java code",
     // jpm 0.25.0 and newer build dev.jpm.format.Main natively when they install the extension, with "nativeArgs",
     // and run that, passing it the JVM classpath for what still needs a JVM (jpm's ADR 0024; docs/adr/0008)
