@@ -1,5 +1,19 @@
 # jpm-format
 
+## 0.14.0
+
+### Minor Changes
+
+- New lint rule SequencedCollectionMethodCanBeUsed, a warning by default and type-aware: reports `get`, `remove` and `add` by index at either end of a list (`list.get(0)`, `list.remove(list.size() - 1)`, `list.add(0, x)` …), with fixes to Java 21's `getFirst()`, `getLast()`, `removeFirst()`, `removeLast()`, `addFirst(x)` and `addLast(x)`
+- `linter.quickFix` names lint rules whose fixes `jpm format` applies, such as `{ "style": ["MissingOverrideAnnotation"] }`; the file is formatted and linted again after the fixes
+- New lint rule SameReturnValue, a warning by default: reports a method whose two or more `return` statements all return the same literal
+- New lint rule BareJavadocUrl, a warning by default: reports http and https URLs in Javadoc that are not wrapped in `<a href>`; its fix wraps them (offered, not applied)
+
+### Patch Changes
+
+- JSON: a line break between a key and its object or array value moves to before the key, so `"style":` followed by `{ … }` on the next line no longer leaves the key dangling
+- JSON: an object that opens and closes on the lines of its first and last values but has a line break between two entries gets every entry, and its braces, on lines of their own
+
 ## 0.13.0
 
 ### Minor Changes
