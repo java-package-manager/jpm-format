@@ -5,6 +5,7 @@ import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.intellij.IntelliJRule;
+import dev.jpm.format.rules.TrailingComma;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -63,6 +64,12 @@ public final class Config {
             List.of(List.of("*"), List.of("javax.*", "java.*"), List.of("static *"));
 
     /**
+     * The rules whose fixes {@code jpm format} applies without {@code linter.quickFix}: their fixes cannot change what
+     * the file means. Turning the rule off keeps them as they are.
+     */
+    static final Set<String> QUICK_FIX_ALWAYS = Set.of(TrailingComma.ID);
+
+    /**
      * A rule's level and options.
      */
     public record RuleSetting(Severity level, Map<String, Object> options) {
@@ -117,10 +124,11 @@ public final class Config {
         }
 
         /**
-         * True if {@code jpm format} applies the fixes of {@code id}'s findings ({@code linter.quickFix}).
+         * True if {@code jpm format} applies the fixes of {@code id}'s findings: those in {@code linter.quickFix},
+         * and those of {@link #QUICK_FIX_ALWAYS}.
          */
         public boolean quickFix(String id) {
-            return quickFix.contains(id);
+            return quickFix.contains(id) || QUICK_FIX_ALWAYS.contains(id);
         }
 
         public Map<String, Object> options(String id) {
@@ -234,7 +242,6 @@ public final class Config {
         return resolveExtends(cfg, root, new LinkedHashSet<>());
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> resolveExtends(Map<String, Object> cfg, Path dir, Set<Path> seen) {
         Object ext = cfg.get("extends");
         if (ext == null) return cfg;
@@ -303,7 +310,6 @@ public final class Config {
     /**
      * The settings for a file, relative to the root.
      */
-    @SuppressWarnings("unchecked")
     public Settings settings(String rel) {
         Map<String, Object> eff = effective(rel);
         Map<String, Object> f = new LinkedHashMap<>(obj(eff.get("default"), "default"));
@@ -320,7 +326,6 @@ public final class Config {
      * {@code toml}) for a file, as its steps take them: those of the {@code default} section the format has, then
      * the format's own section. What neither sets is the format's own default.
      */
-    @SuppressWarnings("unchecked")
     Map<String, Object> formatOptions(String rel, String format) {
         Map<String, Object> eff = effective(rel);
         Set<String> known = SpotlessSteps.FORMAT_OPTIONS.get(format);
@@ -365,7 +370,6 @@ public final class Config {
         return cfg;
     }
 
-    @SuppressWarnings("unchecked")
     private Settings parse(Map<String, Object> c, String key) {
         Map<String, Object> f = obj(c.get("formatter"), "formatter");
         Map<String, Object> im = obj(c.get("imports"), "imports");

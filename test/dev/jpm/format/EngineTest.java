@@ -3,6 +3,7 @@ package dev.jpm.format;
 import dev.jpm.api.model.Problem;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Finding;
+import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Formatter;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.RuleTester;
@@ -605,6 +606,35 @@ class EngineTest {
         assertTrue(assertThrows(FormatException.class, this::open).getMessage().contains("go in \"java\""));
         write("jpm-format.jsonc", "{ \"default\": { \"style\": \"pretty\" } }");
         assertTrue(assertThrows(FormatException.class, this::open).getMessage().contains("unknown key \"style\""));
+    }
+
+    @Test
+    void trailingCommasWarnInJsoncAndAreErrorsInJsonAndFormattingRemovesThem() throws IOException {
+        write("project.jsonc", "{}");
+        Workspace ws = open();
+        String jsonc = "{\n  \"a\": [1, 2,],\n  \"b\": 1, // last\n}\n";
+        List<Finding> check = ws.engine.run("c.jsonc", jsonc, Engine.Mode.CHECK).findings().stream()
+                .filter(f -> f.rule().equals("TrailingComma")).toList();
+        assertEquals(List.of("2:13 style/TrailingComma Trailing comma", "3:9 style/TrailingComma Trailing comma"),
+                check.stream().map(Finding::brief).toList());
+        assertEquals(List.of(Severity.WARN, Severity.WARN), check.stream().map(Finding::severity).toList());
+        assertEquals("{\n  \"a\": [1, 2],\n  \"b\": 1 // last\n}\n", Fix.apply(jsonc,
+                check.stream().flatMap(f -> f.fix().edits().stream()).toList()));
+        Engine.Result formatted = ws.engine.run("c.jsonc", jsonc, Engine.Mode.FORMAT);
+        assertEquals("{\n  \"a\": [1, 2],\n  \"b\": 1 // last\n}\n", formatted.output(), "fixed by default");
+        assertEquals(List.of(), formatted.findings());
+        Engine.Result json = ws.engine.run("d.json", "{ \"a\": 1, }\n", Engine.Mode.CHECK);
+        assertEquals(List.of("1:9 style/TrailingComma Trailing comma: JSON does not allow one"),
+                json.findings().stream().map(Finding::brief).toList());
+        assertEquals(Severity.ERROR, json.findings().get(0).severity());
+        assertEquals("{ \"a\": 1 }\n", ws.engine.run("d.json", "{ \"a\": 1, }\n", Engine.Mode.FORMAT).output());
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"TrailingComma\": \"warn\" } } } }");
+        assertEquals(Severity.ERROR, open().engine.run("d.json", "[1,]\n", Engine.Mode.CHECK).findings().get(0).severity(),
+                "a level other than off does not make it legal JSON");
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"TrailingComma\": \"off\" } } } }");
+        Workspace off = open();
+        assertEquals(List.of(), off.engine.run("d.json", "[1,]\n", Engine.Mode.CHECK).findings());
+        assertEquals("[1,]\n", off.engine.run("d.json", "[1,]\n", Engine.Mode.FORMAT).output(), "off keeps them");
     }
 
     @Test

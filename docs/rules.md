@@ -209,6 +209,14 @@ the list before `.size()` must be the same expression, as written, as the one be
 offered, and applied only if the rule is in `linter.quickFix`: on an empty list the new `get` and `remove`
 methods throw `NoSuchElementException`, not `IndexOutOfBoundsException`.
 
+### TrailingComma
+
+A comma after the last value of an object or array in a JSON file. JSONC parsers accept it, so in `.jsonc` files
+it is a warning by default; JSON does not, so in `.json` files it is an error at any level other than `off`. It
+runs on the JSON files jpm-format formats. The fix removes the comma, and `jpm format` applies it without
+`linter.quickFix`, since it cannot change what the file means; to keep trailing commas, turn the rule off:
+`"linter": { "rules": { "style": { "TrailingComma": "off" } } }`.
+
 ## correctness
 
 ### StringEquality
@@ -235,6 +243,18 @@ are skipped. Also suppressed by `unused`.
 A comparison with a boolean literal that can be simpler: `x == true` is `x`, `x != true` and `x == false`
 are `!x`, `x && true` and `x || false` are `x`. The fix is offered, not applied: with a `Boolean`, the
 simpler form has a different static type.
+
+### RedundantSuppression
+
+*Needs types.* A warning by default. A `"unchecked"` in a `@SuppressWarnings` that suppresses nothing. javac
+decides: the file is compiled again with every such `"unchecked"` turned off and only `-Xlint:unchecked` on, and a
+suppression is reported when javac then reports no warning anywhere in the class, method, field or variable it
+annotates. A warning inside nested suppressions keeps all of them, so removing every suppression reported adds no
+warning. Nothing in a file is reported when that is not certain: javac reports an error in it, a
+`@SuppressWarnings` value is not a string literal (such as a constant), or another rule of the run reads
+`"unchecked"` itself. Other keys (`"rawtypes"`, IntelliJ's inspection names) are left alone, and a compiler other
+than javac (such as Eclipse's) may warn where javac does not. The fix removes the key, or the annotation, with its
+line, if it is its only key; it is offered, and applied only if the rule is in `linter.quickFix`.
 
 ## suspicious
 

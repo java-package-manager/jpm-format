@@ -12,6 +12,7 @@ import dev.jpm.format.api.TypeInfo;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /**
@@ -25,6 +26,7 @@ public final class FileContext implements Context {
     private final Supplier<TypeInfo> types;
     private final List<Finding> sink;
     private final Source layoutInput;
+    private final BiFunction<String, String, List<Long>> javacWarnings;
 
     FileContext(
             Source src,
@@ -44,6 +46,19 @@ public final class FileContext implements Context {
             Supplier<TypeInfo> types,
             List<Finding> sink,
             Source layoutInput) {
+        this(src, rule, level, settings, types, sink, layoutInput, null);
+    }
+
+    FileContext(
+            Source src,
+            Lint rule,
+            Severity level,
+            Config.Settings settings,
+            Supplier<TypeInfo> types,
+            List<Finding> sink,
+            Source layoutInput,
+            BiFunction<String, String, List<Long>> javacWarnings) {
+        this.javacWarnings = javacWarnings;
         this.src = src;
         this.rule = rule;
         this.level = level;
@@ -67,6 +82,16 @@ public final class FileContext implements Context {
      */
     public Source layoutInput() {
         return layoutInput != null ? layoutInput : src;
+    }
+
+    /**
+     * The offsets of javac's warnings in {@code text}, a version of this file, with only the lint category
+     * {@code lint} on ({@link Project#warnings}), for built-in rules. Null when they may be incomplete: the file has
+     * no types, javac reports an error, or a rule of the run is named {@code lint}, so that it reads
+     * {@code @SuppressWarnings(lint)} too.
+     */
+    public List<Long> javacWarnings(String text, String lint) {
+        return javacWarnings == null ? null : javacWarnings.apply(text, lint);
     }
 
     /**

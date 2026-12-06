@@ -125,7 +125,8 @@ Each rule is `off`, `warn` or `error`, or `{ "level": …, "options": { … } }`
 and naming an unknown rule or the wrong category is an error. `quickFix` names rules by category in the same
 way; `jpm format` applies the fixes of their findings, then formats the file again and lints it, so that a fix's
 code is laid out like the rest. A rule must be on to have findings to fix, a suppressed finding is not fixed, and a
-formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. `--check` applies no
+formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. `TrailingComma`'s fix (a trailing comma in a JSON file) is applied without being named, since it cannot
+change what the file means; turn the rule off to keep trailing commas. `--check` applies no
 fixes; it reports the findings. `wildcardThreshold` is off by default because
 merging imports into a wildcard can make names ambiguous.
 

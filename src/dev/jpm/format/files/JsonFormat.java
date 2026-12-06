@@ -12,7 +12,7 @@ import java.util.List;
  * {@code project.jsonc} inside out. A colon has a space after it and none before, a comma the same; a line is one
  * indent in from the line its object or array opens on, and a closing bracket that starts a line lines up with that
  * line. Inside braces on one line there is always a space ({@code {"a": 1}} becomes {@code { "a": 1 }}), inside
- * brackets never ({@code [ "a" ]} becomes {@code ["a"]}), and empty ones become {@code {}} and {@code []}. An object or
+ * brackets never ({@code [ "a" ]} becomes {@code ["a"]}, and a trailing comma has none before {@code ]}), and empty ones become {@code {}} and {@code []}. An object or
  * array whose first value is on a later line than its opening bracket gets its closing bracket on a line of its own,
  * and one whose closing bracket is on a line of its own gets its first value on a line of its own. A line break
  * between a key and an object or array as its value moves to before the key, so {@code { "a":} then
@@ -269,7 +269,7 @@ public final class JsonFormat {
     }
 
     private static int inlineSpace(Token a, Token b, int[] frame) {
-        if (b.is(',') || b.is(':')) return 0;
+        if (b.is(',') || b.is(':') || a.is(',') && b.is(']')) return 0;
         if (a.is(',') || a.is(':')) return 1;
         if (a.opens() && b.closes()) return 0;
         boolean object = frame != null && frame[2] == 1;
@@ -293,12 +293,29 @@ public final class JsonFormat {
 
     private static int space(Token a, Token b, int original) {
         if (b.comment()) return original;
-        if (b.is(',') || b.is(':')) return 0;
+        if (b.is(',') || b.is(':') || a.is(',') && b.is(']')) return 0;
         if (a.is(',') || a.is(':')) return 1;
         if (a.opens() && b.closes()) return 0;
         if (a.is('[') || b.is(']') && !a.comment()) return 0;
         if (a.is('{') || b.is('}') && !a.comment()) return 1;
         return original > 0 ? 1 : 0;
+    }
+
+    /**
+     * The offsets of the trailing commas in {@code text}: commas whose next token, past comments, closes an object or
+     * array. Empty when the text does not lex as JSON or its brackets do not match.
+     */
+    public static List<Integer> trailingCommas(String text) {
+        List<Token> tokens = lex(text);
+        List<Integer> out = new ArrayList<>();
+        if (tokens == null || !balanced(tokens)) return out;
+        for (int i = 0; i < tokens.size(); i++) {
+            if (!tokens.get(i).is(',')) continue;
+            int next = i + 1;
+            while (next < tokens.size() && tokens.get(next).comment()) next++;
+            if (next < tokens.size() && tokens.get(next).closes()) out.add(tokens.get(i).start());
+        }
+        return out;
     }
 
     private static List<Token> lex(String s) {

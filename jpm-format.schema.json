@@ -620,6 +620,15 @@
           ],
           "default": "warn"
         },
+        "TrailingComma": {
+          "description": "A comma after the last value of an object or array in a JSON file. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#trailingcomma",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "ConditionalBreakInInfiniteLoop": {
           "description": "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#conditionalbreakininfiniteloop",
           "allOf": [
@@ -1213,6 +1222,15 @@
       "properties": {
         "PointlessBooleanExpression": {
           "description": "`x == true`, `x && true` … https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#pointlessbooleanexpression",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantSuppression": {
+          "description": "*Needs types.* A warning by default. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#redundantsuppression",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

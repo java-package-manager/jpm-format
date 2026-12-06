@@ -12,6 +12,7 @@ import dev.jpm.format.rules.LicenseHeader;
 import dev.jpm.format.rules.MissingOverrideAnnotation;
 import dev.jpm.format.rules.NonJavadocComment;
 import dev.jpm.format.rules.PointlessBooleanExpression;
+import dev.jpm.format.rules.RedundantSuppression;
 import dev.jpm.format.rules.SameReturnValue;
 import dev.jpm.format.rules.SequencedCollectionMethodCanBeUsed;
 import dev.jpm.format.rules.StringEquality;
@@ -536,6 +537,63 @@ class RulesTest {
         var fixes = t.check(in);
         assertTrue(fixes.get(0).fix().apply(in).contains("\n    @Override\n    public int compareTo(A o)"));
         assertTrue(fixes.get(2).fix().apply(in).contains("return a.equals(b) || a != null;"));
+    }
+
+    @Test
+    void redundantSuppressionFlagsUncheckedOnlyWhereJavacHasNoWarning() {
+        RuleTester t = RuleTester.of(new RedundantSuppression()).withTypes();
+        String in = """
+                import java.util.ArrayList;
+                import java.util.List;
+
+                class A {
+                    @SuppressWarnings("unchecked")
+                    List<String> needed(Object o) { return (List<String>) o; }
+
+                    @SuppressWarnings("unchecked")
+                    List<String> redundant(List<String> l) { return l; }
+
+                    @SuppressWarnings({"rawtypes", "unchecked"})
+                    List<String> rawButChecked() { List l = new ArrayList(); return new ArrayList<>(); }
+
+                    void local(Object o) {
+                        @SuppressWarnings(value = "unchecked") List<String> l = (List<String>) o;
+                        @SuppressWarnings("unchecked") List<String> m = new ArrayList<>();
+                    }
+
+                    @SuppressWarnings("unchecked")
+                    static class Outer {
+                        @SuppressWarnings("unchecked")
+                        List<String> inner(Object o) { return (List<String>) o; }
+                    }
+                }
+                """;
+        assertEquals(
+                List.of(
+                        "8:23 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked warning here",
+                        "11:36 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked warning here",
+                        "16:27 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked warning here"),
+                t.findings(in),
+                "a warning inside nested suppressions keeps both");
+        var fixes = t.check(in);
+        assertTrue(fixes.get(0).fix().apply(in).contains("\n\n    List<String> redundant("), fixes.get(0).fix().apply(in));
+        assertTrue(fixes.get(1).fix().apply(in).contains("@SuppressWarnings({\"rawtypes\"})"));
+        assertTrue(fixes.get(2).fix().apply(in).contains("\n        List<String> m = new"));
+
+        assertEquals(List.of(), t.findings("""
+                import java.util.List;
+
+                class A {
+                    static final String KEY = "unchecked";
+                    @SuppressWarnings(KEY) List<String> a(List<String> l) { return l; }
+                    @SuppressWarnings("unchecked") List<String> b(List<String> l) { return l; }
+                }
+                """), "a value that is not a literal: not certain");
+        assertEquals(List.of(), t.findings("""
+                class A {
+                    @SuppressWarnings("unchecked") int a() { return missing(); }
+                }
+                """), "javac reports an error: not certain");
     }
 
     @Test
