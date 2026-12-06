@@ -345,6 +345,11 @@ class InspectionsTest {
                 class A { static final Object LOG = LoggerFactory.getLogger(»B.class); static final Object OK = LoggerFactory.getLogger(A.class); } class B {}""");
         CASES.put("LoggingPlaceholderCountMatchesArgumentCount", """
                 class A { Logger log; void f(int a, Exception e) { log.info(»"{} {}", a); log.info("{}", a); log.warn("failed {}", a, e); } }""");
+        MORE_CASES.put("UnnecessarySemicolon/module-info", """
+                path:src/module-info.java:import java.util.List;
+                import java.util.Map;
+                @Deprecated
+                module a { exports a; }""");
         MORE_CASES.put("LoggingPlaceholderCountMatchesArgumentCount/multi-catch", """
                 typed:package org.slf4j;
                 interface Logger { void warn(String m, Object... a); }
