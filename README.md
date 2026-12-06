@@ -36,7 +36,9 @@ the binary hands that work to, with the classpath and `java` jpm passes it (see 
 | `jpm format rules`            | Lists every rule, its category and level.                                                                              |
 
 Options: `--reporter pretty|json|sarif|github`, `--debug` (runs every formatter twice and reports any whose
-output changes), `--no-cache`, `--threads <n>`; `jpm format` also takes `--stdin <file>` and `--version`.
+output changes), `--all` (with `--check`: runs every lint rule, also those that are off, at a warning; without it:
+applies the fixes of every rule that is on, as if all were in `linter.quickFix`; rules that are off stay off and
+formatters keep their settings), `--no-cache`, `--threads <n>`; `jpm format` also takes `--stdin <file>` and `--version`.
 
 `jpm check` runs the check `format` (as `jpm format check` does) with jpm's other checks.
 

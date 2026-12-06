@@ -50,6 +50,9 @@
           },
           "--reporter": { "argument": "name", "description": "pretty (default), json, sarif or github" },
           "--debug": { "description": "Run every formatter twice and report those whose output changes" },
+          "--all": {
+            "description": "With --check, run every lint rule, also those that are off; without it, apply the fixes of every rule that is on"
+          },
           "--no-cache": { "description": "Ignore and do not write .cache/format/" },
           "--threads": { "argument": "n", "description": "Files processed in parallel (default: one per CPU)" },
           "--version": { "description": "Print jpm-format's version" }
@@ -69,6 +72,9 @@
         "options": {
           "--reporter": { "argument": "name", "description": "pretty (default), json, sarif or github" },
           "--debug": { "description": "Run every formatter twice and report those whose output changes" },
+          "--all": {
+            "description": "With --check, run every lint rule, also those that are off; without it, apply the fixes of every rule that is on"
+          },
           "--no-cache": { "description": "Ignore and do not write .cache/format/" },
           "--threads": { "argument": "n", "description": "Files processed in parallel (default: one per CPU)" }
         }

@@ -47,6 +47,8 @@ public final class Main {
             Options:
               --reporter <name>   pretty (default), json, sarif or github (the default in GitHub Actions)
               --debug             Run every formatter twice and report those whose output changes
+              --all               With --check, run every lint rule, also those that are off; without it, apply
+                                  the fixes of every rule that is on, not only those in linter.quickFix
               --no-cache          Ignore and do not write .cache/format/
               --threads <n>       Files processed in parallel (default: one per CPU)
               --version, --help
@@ -222,11 +224,12 @@ public final class Main {
             boolean cache,
             int threads,
             String stdinPath,
-            List<Path> paths) {
+            List<Path> paths,
+            boolean all) {
     }
 
     static Options parse(List<String> args) {
-        boolean check = false, debug = false, cache = true;
+        boolean check = false, debug = false, cache = true, all = false;
         String reporter = null, stdin = null;
         int threads = Runtime.getRuntime().availableProcessors();
         List<Path> paths = new ArrayList<>();
@@ -235,6 +238,7 @@ public final class Main {
             switch (a) {
                 case "--check" -> check = true;
                 case "--debug" -> debug = true;
+                case "--all" -> all = true;
                 case "--no-cache" -> cache = false;
                 case "--reporter" -> reporter = value(args, ++i, a);
                 case "--threads" -> threads = Integer.parseInt(value(args, ++i, a));
@@ -250,7 +254,7 @@ public final class Main {
         }
         if (reporter == null) reporter = "true".equals(System.getenv("GITHUB_ACTIONS")) ? "github" : "pretty";
         Reporter.named(reporter);
-        return new Options(check, reporter, debug, cache && !debug, Math.max(1, threads), stdin, paths);
+        return new Options(check, reporter, debug, cache && !debug && !all, Math.max(1, threads), stdin, paths, all);
     }
 
     private static String value(List<String> args, int i, String opt) {
@@ -268,6 +272,7 @@ public final class Main {
         Path cwd = Path.of("").toAbsolutePath();
         Path root = Project.findRoot(cwd);
         Workspace ws = Workspace.open(root, o.debug(), Main::warn);
+        ws.engine.all = o.all();
 
         if (o.stdinPath() != null) {
             String text;

@@ -54,6 +54,13 @@ public final class Engine {
     private final Consumer<String> warn;
     private final AtomicBoolean warnedTypes = new AtomicBoolean();
 
+    /**
+     * {@code --all}: in {@link Mode#CHECK}, every lint rule runs, those that are off at a warning (or their own
+     * severity); in {@link Mode#FORMAT}, the fixes of every rule that is on are applied, as if all were in
+     * {@code linter.quickFix}. Formatters keep their levels.
+     */
+    volatile boolean all;
+
     public Engine(Project project, Config config, Registry registry, boolean debug, Consumer<String> warn) {
         this.project = project;
         this.config = config;
@@ -68,12 +75,21 @@ public final class Engine {
     private record Active(Lint rule, Severity level) {
     }
 
-    private List<Active> active(Config.Settings s) {
+    /**
+     * The level {@code r} runs at for a file in {@code mode}, with {@link #all}.
+     */
+    private Severity level(Config.Settings s, Lint r, Mode mode) {
+        Severity lv = s.level(r, registry.builtin(r));
+        if (lv != Severity.OFF || !all || mode != Mode.CHECK || r instanceof Formatter) return lv;
+        return r.severity() == Severity.OFF ? Severity.WARN : r.severity();
+    }
+
+    private List<Active> active(Config.Settings s, Mode mode) {
         List<Active> out = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         for (Lint r : registry.rules.all()) {
             if (Registry.internal(r)) continue;
-            Severity lv = s.level(r, registry.builtin(r));
+            Severity lv = level(s, r, mode);
             if (lv == Severity.OFF) continue;
             if (r.typeAware() && !project.typed()) {
                 skipped.add(r.id());
@@ -110,7 +126,7 @@ public final class Engine {
         for (int round = 0; round < QUICK_FIX_ROUNDS; round++) {
             List<Fix.Edit> edits = new ArrayList<>();
             for (Finding f : cur.findings()) {
-                if (f.fix() == null || !settings.quickFix(f.rule())) continue;
+                if (f.fix() == null || !(all || settings.quickFix(f.rule()))) continue;
                 List<Fix.Edit> all = new ArrayList<>(edits);
                 all.addAll(f.fix().edits());
                 if (disjoint(all)) edits.addAll(f.fix().edits());
@@ -197,7 +213,7 @@ public final class Engine {
             }
             return Pending.done(new Result(rel, text, text, findings, true));
         }
-        List<Active> rules = active(settings);
+        List<Active> rules = active(settings, mode);
         Source cur = src;
         List<Finding> piped = new ArrayList<>();
         Pipeline formatted = pipeline(src, settings, rules, mode == Mode.FORMAT ? findings : piped);
@@ -217,9 +233,9 @@ public final class Engine {
         Lint rule = registry.rules.get(TrailingComma.ID);
         if (rule == null || !TrailingComma.applies(rel)) return SpotlessSteps.run(config.root, steps, rel, text, mode);
         Config.Settings settings = config.settings(rel);
-        Severity level = settings.level(rule, registry.builtin(rule));
+        Severity level = level(settings, rule, mode);
         if (level == Severity.OFF) return SpotlessSteps.run(config.root, steps, rel, text, mode);
-        String in = mode == Mode.FORMAT && settings.quickFix(TrailingComma.ID) ? TrailingComma.remove(text) : text;
+        String in = mode == Mode.FORMAT && (all || settings.quickFix(TrailingComma.ID)) ? TrailingComma.remove(text) : text;
         Result formatted = SpotlessSteps.run(config.root, steps, rel, in, mode);
         String linted = mode == Mode.FORMAT ? formatted.output() : text;
         List<Finding> findings = new ArrayList<>(formatted.findings());

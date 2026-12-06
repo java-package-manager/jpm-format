@@ -638,6 +638,24 @@ class EngineTest {
     }
 
     @Test
+    void allRunsEveryLintInCheckAndAppliesTheFixesOfThoseThatAreOnInFormat() throws IOException {
+        write("project.jsonc", "{}");
+        Workspace ws = open();
+        String code = "/**\n * See https://example.com.\n */\nclass A {\n    void f(int p) {\n    }\n}\n";
+        List<String> plain = ws.engine.run("A.java", code, Engine.Mode.CHECK).findings().stream().map(Finding::rule).toList();
+        assertEquals(List.of("BareJavadocUrl"), plain);
+        assertEquals(code, ws.engine.run("A.java", code, Engine.Mode.FORMAT).output(), "the fix is offered only");
+        ws.engine.all = true;
+        List<Finding> every = ws.engine.run("A.java", code, Engine.Mode.CHECK).findings();
+        assertEquals(List.of("BareJavadocUrl", "LocalCanBeFinal"), every.stream().map(Finding::rule).toList());
+        assertEquals(Severity.WARN, every.get(1).severity(), "an off rule reports at a warning");
+        String formatted = ws.engine.run("A.java", code, Engine.Mode.FORMAT).output();
+        assertTrue(formatted.contains("<a href=\"https://example.com\">https://example.com</a>"), formatted);
+        assertTrue(formatted.contains("void f(int p)"), "an off rule's fix is not applied");
+        assertTrue(Main.parse(List.of("--all")).all());
+    }
+
+    @Test
     void onlyOtherStylesNeedJavacsInternals() throws IOException {
         write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": {} } } }");
         assertFalse(Config.otherStyle(dir));
