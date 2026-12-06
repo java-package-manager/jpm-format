@@ -31,6 +31,7 @@ import dev.jpm.format.api.Fix;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeKind;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -131,6 +132,7 @@ final class Declarations {
             if (cu.getModule() != null) top.add(cu.getModule());
             top.addAll(cu.getImports());
             top.addAll(cu.getTypeDecls());
+            top.sort(Comparator.comparingInt(s::start));
             for (Tree t : top) {
                 if (t instanceof EmptyStatementTree) continue;
                 gap(s, from, s.start(t), comments);
