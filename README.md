@@ -126,8 +126,9 @@ merging imports into a wildcard can make names ambiguous.
 
 `"$schema"` names the settings' JSON Schema, `jpm-format.schema.json`, which every release carries: editors that read
 it (VS Code, IntelliJ IDEA, Zed and others) complete and check the keys, the rules of each category and their levels.
-With jpm 0.26.0 or newer, editors pick it up for `jpm-format.jsonc` without the `"$schema"` line, once the extension
-declares it.
+jpm-format declares it as the schema of `jpm-format.jsonc`, so with jpm 0.26.0 or newer, editors that ask jpm (the
+[jpm plugin](https://github.com/java-package-manager/jpm-intellij) for IntelliJ IDEA) use it without the `"$schema"`
+line.
 
 ## Rules
 
