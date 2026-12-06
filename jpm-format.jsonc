@@ -1,5 +1,6 @@
 // jpm-format's config for its own code (README.md, "Configuration")
 {
+  "$schema": "https://github.com/java-package-manager/jpm-format/releases/latest/download/jpm-format.schema.json",
   // decisions go into docs/adr and explanations into Javadoc (ADR 0001)
   "linter": { "rules": { "style": { "NonJavadocComment": "error" } } },
   // generated: by jpm-changeset and by `UPDATE_DOCS=1 jpm test`

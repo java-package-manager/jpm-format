@@ -127,7 +127,7 @@ final class SpotlessSteps {
             "INDENTED_CODE_MINIMIZE_INDENT", "false",
             "MAX_TRAILING_BLANK_LINES", "0");
 
-    private static final Set<String> NO_VERSION = Set.of("jsonSimple", "jacksonJson", "jacksonYaml", "dbeaverSql", "trimTrailingWhitespace",
+    static final Set<String> NO_VERSION = Set.of("jsonSimple", "jacksonJson", "jacksonYaml", "dbeaverSql", "trimTrailingWhitespace",
             "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml");
 
     /**

@@ -75,6 +75,7 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
 
 ```jsonc
 {
+  "$schema": "https://github.com/java-package-manager/jpm-format/releases/latest/download/jpm-format.schema.json",
   "extends": ["config/format.jsonc"],          // shared configs, merged in order, then this one
   "ignore": ["src/generated/**"],              // besides what .gitignore ignores; .cache, dist, build, target, .git … always are
   "java": {
@@ -113,6 +114,11 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
 Each rule is `off`, `warn` or `error`, or `{ "level": …, "options": { … } }`. Rules are grouped by category,
 and naming an unknown rule or the wrong category is an error. `wildcardThreshold` is off by default because
 merging imports into a wildcard can make names ambiguous.
+
+`"$schema"` names the settings' JSON Schema, `jpm-format.schema.json`, which every release carries: editors that read
+it (VS Code, IntelliJ IDEA, Zed and others) complete and check the keys, the rules of each category and their levels.
+With jpm 0.26.0 or newer, editors pick it up for `jpm-format.jsonc` without the `"$schema"` line, once the extension
+declares it.
 
 ## Rules
 
@@ -286,7 +292,7 @@ Each file type has its own defaults. `"default"` sets what applies to every type
 a section named after a type sets that type's settings, and its own options:
 
 ```jsonc
-"format": {
+{
   "default": { "indentWidth": 4 },                       // every type without an indentWidth of its own
   "java": { "indentWidth": 2, "useTabs": true },         // Java files only
   "json": { "indentWidth": 2, "style": "compact" },      // "keep" (default), "compact" or "pretty"

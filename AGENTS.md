@@ -30,6 +30,9 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   IntelliJ's short name; each has a case in `InspectionsTest` and its summary generates `docs/inspections.md`
   (`UPDATE_DOCS=1 jpm test`). `src/dev/jpm/format/api/`: the rule API for custom rules.
 - `test/assets/intellij/layout`: unformatted code and IntelliJ's output for it, which `LayoutTest` runs.
+- `jpm-format.schema.json`: the JSON Schema of `jpm-format.jsonc`, attached to every release. A new key goes into
+  `Config` (or `SpotlessSteps`), the schema and `README.md`; `SchemaTest` checks them against each other, and
+  `UPDATE_DOCS=1 jpm test` regenerates the schema's rules from the rule registry.
 - `ROADMAP.md`: what is not done yet; remove an item once it is done.
 
 ## Rules that must not be broken

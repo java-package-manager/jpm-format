@@ -1,0 +1,2764 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/java-package-manager/jpm-format/releases/latest/download/jpm-format.schema.json",
+  "title": "jpm-format.jsonc",
+  "description": "jpm-format's settings: at the project root, and in folders below it, each of which applies to the files under it, over the root's",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "extends": {
+      "description": "Shared configs, merged in order, then this one; paths relative to this file",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "ignore": {
+      "description": "Files not formatted or checked, as globs, besides what .gitignore ignores; .cache, dist, build, target, .git … always are",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "files": {
+      "description": "Spotless's steps for files other than Java, in the root config only: each entry names the files it applies to and the steps that format them, in order. An entry that includes a file replaces its default steps, and \"steps\": [] turns them off",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/files"
+      }
+    },
+    "default": {
+      "$ref": "#/definitions/default"
+    },
+    "java": {
+      "$ref": "#/definitions/java"
+    },
+    "json": {
+      "$ref": "#/definitions/json"
+    },
+    "xml": {
+      "$ref": "#/definitions/xml"
+    },
+    "properties": {
+      "$ref": "#/definitions/properties"
+    },
+    "toml": {
+      "$ref": "#/definitions/toml"
+    },
+    "yaml": {
+      "$ref": "#/definitions/yaml"
+    },
+    "imports": {
+      "$ref": "#/definitions/imports"
+    },
+    "linter": {
+      "$ref": "#/definitions/linter"
+    },
+    "overrides": {
+      "description": "Settings for the files an entry's \"include\" matches, over the others",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/override"
+      }
+    }
+  },
+  "definitions": {
+    "lineWidth": {
+      "description": "The width lines are wrapped at, 20 to 1000",
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 1000
+    },
+    "indentWidth": {
+      "description": "Spaces per indent level",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16
+    },
+    "maxBlankLines": {
+      "description": "Blank lines kept in a row",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16
+    },
+    "default": {
+      "description": "What applies to every file type that does not set it itself; each type takes those it has",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "indentWidth": {
+          "description": "Spaces per indent level, 1 to 16",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "continuationIndentWidth": {
+          "description": "The indent of wrapped lines, 1 to 32",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "maxBlankLines": {
+          "description": "Blank lines kept in a row, 1 to 10",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        }
+      }
+    },
+    "java": {
+      "description": "Java files",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "false: Java files are not formatted",
+          "type": "boolean",
+          "default": true
+        },
+        "style": {
+          "description": "\"intellij\" (IntelliJ IDEA's default code style, from jpm-format's own layout engine), \"palantir\", \"palantir@<version>\", \"google-java-format[@<version>]\", \"eclipse[@<version>]\" (with \"eclipseConfig\"), a jar's URL (\"…/f.jar#sha256=…\") or \"github:author/formatter[@<version>|#<branch>]\"",
+          "type": "string",
+          "default": "intellij",
+          "anyOf": [
+            {
+              "enum": [
+                "intellij",
+                "palantir",
+                "google-java-format",
+                "eclipse"
+              ]
+            },
+            {
+              "pattern": "^(palantir|google-java-format|eclipse)@\\S+$"
+            },
+            {
+              "pattern": "^(https?|file):[^#]*\\.jar(#sha256=[0-9a-fA-F]{64})?$"
+            },
+            {
+              "pattern": "^(github|gitlab|codeberg):[^@#\\s]+/[^@#\\s]+([@#]\\S+)?$"
+            }
+          ]
+        },
+        "eclipseConfig": {
+          "description": "The Eclipse formatter profile (an .xml file) for \"style\": \"eclipse\"",
+          "type": "string"
+        },
+        "lineWidth": {
+          "description": "20 to 1000; long statement bodies move to the next line past it",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 1000,
+          "default": 120
+        },
+        "indentWidth": {
+          "description": "1 to 16",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "default": 4
+        },
+        "continuationIndentWidth": {
+          "description": "Wrapped lines, 1 to 32; twice indentWidth by default, as in IntelliJ",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "maxBlankLines": {
+          "description": "Blank lines kept in a row, 1 to 10",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 2
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean",
+          "default": false
+        },
+        "licenseHeader": {
+          "description": "The header every Java file starts with, a Java comment ($YEAR is the year), or { \"file\": \"LICENSE_HEADER\" }",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\s*(/\\*|//)"
+            },
+            {
+              "type": "object",
+              "required": [
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "description": "The file with the header, relative to the project root",
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "json": {
+      "description": "JSON and JSONC files",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "style": {
+          "description": "\"keep\" keeps line breaks, but puts every value of an object or array that makes a line end past lineWidth on a line of its own (the outermost first); \"compact\" puts an object or array that fits in lineWidth on one line and the rest one value per line; \"pretty\" puts every value on a line of its own",
+          "enum": [
+            "keep",
+            "compact",
+            "pretty"
+          ],
+          "default": "keep"
+        },
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        }
+      }
+    },
+    "xml": {
+      "description": "XML files (.xml, .xsd, .xsl, .xslt, .wsdl, .fxml)",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        }
+      }
+    },
+    "properties": {
+      "description": ".properties files",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wrap": {
+          "description": "Values longer than lineWidth go on over \\ continuation lines, indentWidth in",
+          "type": "boolean",
+          "default": false
+        },
+        "encoding": {
+          "description": "\"ISO-8859-1\" writes characters outside ASCII as Unicode escapes, \"UTF-8\" writes those escapes as the characters",
+          "enum": [
+            "ISO-8859-1",
+            "UTF-8"
+          ]
+        },
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        }
+      }
+    },
+    "toml": {
+      "description": "TOML files",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        }
+      }
+    },
+    "yaml": {
+      "description": "YAML files",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        }
+      }
+    },
+    "imports": {
+      "description": "Java imports",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "removeUnused": {
+          "description": "Remove unused, redundant and duplicate imports",
+          "type": "boolean",
+          "default": true
+        },
+        "sort": {
+          "description": "Sort imports alphabetically, in groups",
+          "type": "boolean",
+          "default": true
+        },
+        "groups": {
+          "description": "The import groups, in order, with a blank line between them: a pattern, or patterns sorted together; \"*\" is all other imports, \"static *\" the static ones",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "default": [
+            "*",
+            [
+              "javax.*",
+              "java.*"
+            ],
+            "static *"
+          ]
+        },
+        "wildcardThreshold": {
+          "description": "N > 0: N imports from one package become a wildcard; off (0) by default because a wildcard can make names ambiguous",
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      }
+    },
+    "linter": {
+      "description": "The lint rules",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "false: no lint rule runs, only the formatters",
+          "type": "boolean",
+          "default": true
+        },
+        "recommended": {
+          "description": "Run the built-in rules that are on by default; false runs only those named in \"rules\" and the custom rules",
+          "type": "boolean",
+          "default": true
+        },
+        "rules": {
+          "$ref": "#/definitions/rules"
+        }
+      }
+    },
+    "level": {
+      "description": "The rule's level",
+      "enum": [
+        "off",
+        "warn",
+        "warning",
+        "error"
+      ]
+    },
+    "rule": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/level"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "level": {
+              "$ref": "#/definitions/level"
+            },
+            "options": {
+              "description": "The rule's options",
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "category": {
+      "description": "A category of custom rules: rule names and their settings",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules": {
+      "description": "Each rule by category: \"off\", \"warn\" or \"error\", or { \"level\": …, \"options\": { … } }. Naming an unknown rule or the wrong category is an error; custom rules default to the category \"custom\"",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-zA-Z0-9_-]*$"
+      },
+      "properties": {
+        "format": {
+          "$ref": "#/definitions/rules.format"
+        },
+        "style": {
+          "$ref": "#/definitions/rules.style"
+        },
+        "correctness": {
+          "$ref": "#/definitions/rules.correctness"
+        },
+        "complexity": {
+          "$ref": "#/definitions/rules.complexity"
+        },
+        "suspicious": {
+          "$ref": "#/definitions/rules.suspicious"
+        },
+        "performance": {
+          "$ref": "#/definitions/rules.performance"
+        },
+        "syntax": {
+          "$ref": "#/definitions/rules.syntax"
+        },
+        "suppressions": {
+          "$ref": "#/definitions/rules.suppressions"
+        },
+        "internal": {
+          "$ref": "#/definitions/rules.internal"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/category"
+      }
+    },
+    "rules.format": {
+      "description": "The built-in format rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "LicenseHeader": {
+          "description": "Header from `java.licenseHeader` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#licenseheader",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "ImportOrder": {
+          "description": "Import groups and order https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#importorder",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "JavaFormat": {
+          "description": "Layout (IntelliJ's default Java code style) https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#javaformat",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "EmptyBodies": {
+          "description": "IntelliJ: empty bodies on two lines https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#emptybodies",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "MemberBlankLines": {
+          "description": "IntelliJ: a blank line around methods, classes and initializers https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#memberblanklines",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "KeepBlankLines": {
+          "description": "IntelliJ: blank lines kept, up to `maxBlankLines` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#keepblanklines",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "JavadocLayout": {
+          "description": "IntelliJ: aligned `@param` and `@throws` descriptions, a blank line before the tags, `<p>` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#javadoclayout",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "LineCommentSpacing": {
+          "description": "IntelliJ: `//comment` keeps its text right after the slashes https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#linecommentspacing",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "ImportBlankLines": {
+          "description": "The blank lines between imports, as IntelliJ's formatter sets them from its import layout (`imports.groups`): none between imports of one group, one between imports of different groups, in the order they are written (`ImportOrder` sorts them). https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#importblanklines",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.style": {
+      "description": "The built-in style rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "UnusedImport": {
+          "description": "Unused, redundant and duplicate imports https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedimport",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "UnnecessaryModifier": {
+          "description": "Modifiers the language implies, such as `public` on interface methods https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unnecessarymodifier",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "MissingOverrideAnnotation": {
+          "description": "Overriding methods without `@Override` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#missingoverrideannotation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NonJavadocComment": {
+          "description": "`//` and `/* */` comments https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#nonjavadoccomment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
+        },
+        "ConditionalBreakInInfiniteLoop": {
+          "description": "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#conditionalbreakininfiniteloop",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ForLoopReplaceableByWhile": {
+          "description": "A `for` loop with a condition but neither initializer nor update, `for (; c; )`, which is a `while` loop. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#forloopreplaceablebywhile",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SwitchStatementWithTooFewBranches": {
+          "description": "A `switch` statement with fewer than two `case` labels, which reads better as an `if`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#switchstatementwithtoofewbranches",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DefaultNotLastCaseInSwitch": {
+          "description": "A `default` that is not the last branch of its `switch`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#defaultnotlastcaseinswitch",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CodeBlock2Expr": {
+          "description": "A lambda whose block body is a single `return x;` or expression statement, which can be the expression alone: `x -> { return f(x); }` is `x -> f(x)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#codeblock2expr",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CStyleArrayDeclaration": {
+          "description": "Array brackets after the name, `int a[]` or `int f()[]`, instead of after the type, `int[] a`. The fix moves them. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#cstylearraydeclaration",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "LongLiteralsEndingWithLowercaseL": {
+          "description": "A `long` literal ending in a lowercase `l`, which looks like `1`. The fix makes it `L`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#longliteralsendingwithlowercasel",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ProtectedMemberInFinalClass": {
+          "description": "A `protected` field or method in a `final` class that extends nothing, which no subclass can use: it is package-private in effect. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#protectedmemberinfinalclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NewClassNamingConvention": {
+          "description": "A class, interface, enum, record or annotation whose name is not UpperCamelCase (`[A-Z][A-Za-z\\d]*`). https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#newclassnamingconvention",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FieldMayBeFinal": {
+          "description": "A `private` field that is never assigned after it is initialized: in its declaration, or once at the top of every constructor (static fields: in a static initializer). It can be `final`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#fieldmaybefinal",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "OptionalUsedAsFieldOrParameterType": {
+          "description": "A field or method parameter of type `Optional`, which is meant for return values only. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#optionalusedasfieldorparametertype",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ManualMinMaxCalculation": {
+          "description": "`a > b ? a : b` and the like, which is `Math.max(a, b)` or `Math.min(a, b)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#manualminmaxcalculation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TrivialStringConcatenation": {
+          "description": "Concatenation with the empty string to convert a value, `\"\" + x`; `String.valueOf(x)` says so. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#trivialstringconcatenation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantClassCall": {
+          "description": "`T.class.isInstance(x)` and `T.class.cast(x)` on a class literal, which are `x instanceof T` and `(T) x`. The fix rewrites them. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantclasscall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ThrowablePrintStackTrace": {
+          "description": "`e.printStackTrace()`, which writes to standard error instead of a log. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#throwableprintstacktrace",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ThrowablePrintedToSystemOut": {
+          "description": "An exception printed with `System.out.println(e)` or `System.err.println(e)`, which loses its stack trace. Without types, only `catch` parameters are recognized. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#throwableprintedtosystemout",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "AccessStaticViaInstance": {
+          "description": "A static field or method used through an instance, `obj.staticMethod()`, which reads as if it depended on `obj`. The fix uses the class. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#accessstaticviainstance",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SizeReplaceableByIsEmpty": {
+          "description": "`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types, any type that has `isEmpty()`; without, only `size()`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#sizereplaceablebyisempty",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IndexOfReplaceableByContains": {
+          "description": "`s.indexOf(x) != -1`, `>= 0`, `== -1` or `< 0`, which is `s.contains(x)` or its negation, for a string or list argument (not a `char`). Without types, calls with a string literal argument. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#indexofreplaceablebycontains",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryStringEscape": {
+          "description": "An escape that is not needed: `\\'` in a string, `\\\"` in a `char` literal or in a text block (unless it breaks up `\"\"\"`). The fix removes the backslash. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarystringescape",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryUnicodeEscape": {
+          "description": "A `\\uXXXX` escape for a printable ASCII character in a literal, `\\u0041` for `A`. The fix writes the character. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessaryunicodeescape",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SystemGetProperty": {
+          "description": "`System.getProperty()` of a property the library gives directly: `line.separator` is `System.lineSeparator()`, `file.separator` and `path.separator` are `File.separator` and `File.pathSeparator`. The fix uses them. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#systemgetproperty",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MisorderedAssertEqualsArguments": {
+          "description": "`assertEquals(actual, CONSTANT)` with the constant second: JUnit takes the expected value first, so failure messages come out backwards. TestNG, which takes it second, is recognized by its imports. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#misorderedassertequalsarguments",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SimplifiableAssertion": {
+          "description": "An assertion a more specific one says better: `assertTrue(a.equals(b))` is `assertEquals`, `assertTrue(!x)` is `assertFalse(x)`, `assertTrue(x == null)` is `assertNull(x)`, `assertEquals(true, x)` is `assertTrue(x)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#simplifiableassertion",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DanglingJavadoc": {
+          "description": "A Javadoc comment (`/** ... */`) that documents nothing: not right before a class, member, initializer, package or module declaration (other comments may come between). Javadoc ignores it; a block comment `/* ... */` says what is meant. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#danglingjavadoc",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "JavadocDeclaration": {
+          "description": "A Javadoc tag that does not match its declaration: `@param` for a parameter or type parameter that does not exist, a duplicate `@param`, or `@return` on a `void` method or constructor. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#javadocdeclaration",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CommentedOutCode": {
+          "description": "Two or more lines of comments that are Java code: statements, members or a class that compile. Version control keeps old code; a comment should say why. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#commentedoutcode",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.correctness": {
+      "description": "The built-in correctness rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "StringEquality": {
+          "description": "Strings compared with `==` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#stringequality",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnusedLocalVariable": {
+          "description": "Unused locals and private-method parameters https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedlocalvariable",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnusedPrivateMember": {
+          "description": "Unused private fields and methods https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedprivatemember",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "InfiniteLoopStatement": {
+          "description": "A `while (true)`, `for (;;)` or `do ... while (true)` loop that nothing leaves: no `break` to it, `return`, `throw`, `System.exit` or `fail(...)`, so it can only end with an exception. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#infiniteloopstatement",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "InfiniteRecursion": {
+          "description": "A method whose first statement calls the method itself, so it can only end with a `StackOverflowError`. Without types, only calls that pass the parameters on unchanged are reported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#infiniterecursion",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SerialVersionUIDNotStaticFinal": {
+          "description": "A `serialVersionUID` field that is not `static final` (or not `long`), which serialization ignores. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#serialversionuidnotstaticfinal",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EqualsWhichDoesntCheckParameterClass": {
+          "description": "An `equals(Object)` that never checks the class of its argument (with `instanceof`, `getClass()` or a cast in a `try`), so it can throw `ClassCastException`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#equalswhichdoesntcheckparameterclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IteratorHasNextCallsIteratorNext": {
+          "description": "A `hasNext()` that calls `next()` on the same iterator, which moves it on. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#iteratorhasnextcallsiteratornext",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ComparatorMethodParameterNotUsed": {
+          "description": "A `compare(a, b)` that does not use one of its parameters, so it cannot be a valid ordering. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#comparatormethodparameternotused",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "WrongPackageStatement": {
+          "description": "A `package` declaration that does not match the folder the file is in. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#wrongpackagestatement",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "PackageInfoWithoutPackage": {
+          "description": "A `package-info.java` without a `package` declaration, so its Javadoc and annotations apply to nothing. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#packageinfowithoutpackage",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ComparisonToNaN": {
+          "description": "A comparison with `Double.NaN` or `Float.NaN`, which is always false (`!=`: always true); use `isNaN()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#comparisontonan",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DivideByZero": {
+          "description": "Division or remainder by the integer literal zero, `x / 0` or `x %= 0`, which throws `ArithmeticException`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#dividebyzero",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ShiftOutOfRange": {
+          "description": "A shift by a constant outside 0 to 31 for an `int` (0 to 63 for a `long`), which Java takes modulo 32 (64). Without types, shifts of `int` literals and shifts by 64 or more are reported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#shiftoutofrange",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NumericOverflow": {
+          "description": "A constant expression of integer literals that overflows its type, `24 * 60 * 60 * 1000 * 1000`; an `L` on one literal makes it `long`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#numericoverflow",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IncompatibleMask": {
+          "description": "`(x & a) == b` where `b` has bits that `a` lacks, or `(x | a) == b` where `a` has bits `b` lacks: always false (`!=`: always true). https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#incompatiblemask",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ComparatorResultComparison": {
+          "description": "The result of `compare()` or `compareTo()` compared with `1` or `-1`; only its sign is specified. The fix compares with `0`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#comparatorresultcomparison",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MathRandomCastToInt": {
+          "description": "`(int) Math.random()`, which is always 0: the cast comes before any multiplication. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mathrandomcasttoint",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NewObjectEquality": {
+          "description": "`x == new T(...)`, which is always false: a new object is never identical to an existing one. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#newobjectequality",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CollectionAddedToSelf": {
+          "description": "A collection added to itself, `list.add(list)` or `map.put(map, v)`, which makes `hashCode()` and `toString()` recurse forever. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#collectionaddedtoself",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ThrowableNotThrown": {
+          "description": "An exception created and thrown away, `new IllegalStateException(\"...\");` without `throw`. Without types, classes named `...Exception`, `...Error` or `Throwable` are taken as exceptions. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#throwablenotthrown",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SystemRunFinalizersOnExit": {
+          "description": "A call to `System.runFinalizersOnExit()` or `Runtime.runFinalizersOnExit()`, which is unsafe and removed since Java 11. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#systemrunfinalizersonexit",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ThreadRun": {
+          "description": "`thread.run()`, which runs the thread's code on the calling thread; `start()` runs it on the new one. Without types, only `new Thread(...).run()` is recognized. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#threadrun",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SynchronizeOnNonFinalField": {
+          "description": "`synchronized (field)` on a field that is not `final`: when it changes, threads lock different objects. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#synchronizeonnonfinalfield",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SynchronizationOnGetClass": {
+          "description": "`synchronized (getClass())`, which locks a different object in each subclass; lock `T.class`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#synchronizationongetclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NonAtomicOperationOnVolatileField": {
+          "description": "`v++`, `v += x` or `v = v + x` on a `volatile` field outside `synchronized`: the read and the write are separate, so updates from other threads can be lost. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#nonatomicoperationonvolatilefield",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "OptionalAssignedToNull": {
+          "description": "`null` assigned to a variable of type `Optional`, or returned from a method that returns one; use `Optional.empty()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#optionalassignedtonull",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NumberEquality": {
+          "description": "Two boxed numbers (`Integer`, `Long`, `BigDecimal` ...) compared with `==` or `!=`, which compares identity; use `equals()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#numberequality",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ArrayEquals": {
+          "description": "`a.equals(b)` on an array, which compares identity; use `Arrays.equals(a, b)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#arrayequals",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ArrayHashCode": {
+          "description": "`a.hashCode()` on an array, which hashes its identity; use `Arrays.hashCode(a)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#arrayhashcode",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ImplicitArrayToString": {
+          "description": "An array converted to text by concatenation, `print`/`println`, `append` or `String.valueOf`, which gives `[I@1b6d3586`; use `Arrays.toString()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#implicitarraytostring",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "BigDecimalMethodWithoutRoundingCalled": {
+          "description": "`BigDecimal.divide(x)` or `setScale(n)` without a rounding mode, which throws `ArithmeticException` when the result does not fit. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#bigdecimalmethodwithoutroundingcalled",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MalformedFormatString": {
+          "description": "A format string (`String.format`, `printf`, `formatted`) with an unknown conversion, or with more or fewer specifiers than arguments. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#malformedformatstring",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnpredictableBigDecimalConstructorCall": {
+          "description": "`new BigDecimal(0.1)` with a `double` literal, which is the binary approximation (0.1000000000000000055...); `new BigDecimal(\"0.1\")` is exact. The fix uses the string. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unpredictablebigdecimalconstructorcall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MismatchedStringCase": {
+          "description": "`s.toUpperCase().equals(\"abc\")` and the like: a string in one case compared with a literal that has letters of the other case, which never matches. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mismatchedstringcase",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "LoggingPlaceholderCountMatchesArgumentCount": {
+          "description": "An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count). Without types, loggers are recognized by the names `log` and `logger`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#loggingplaceholdercountmatchesargumentcount",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.complexity": {
+      "description": "The built-in complexity rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "PointlessBooleanExpression": {
+          "description": "`x == true`, `x && true` … https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#pointlessbooleanexpression",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryReturn": {
+          "description": "A `return;` as the last thing a `void` method, constructor or lambda does. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessaryreturn",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryContinue": {
+          "description": "A `continue` as the last thing a loop's body does. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarycontinue",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryBreak": {
+          "description": "A `break` as the last statement of a `case ->` block, which never falls through. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarybreak",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnusedLabel": {
+          "description": "A label that no `break` or `continue` names. The fix removes the label. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unusedlabel",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryLabelOnBreakStatement": {
+          "description": "`break label;` where the label names the loop or `switch` the `break` would leave anyway. The fix removes the label. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarylabelonbreakstatement",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryLabelOnContinueStatement": {
+          "description": "`continue label;` where the label names the innermost loop. The fix removes the label. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarylabeloncontinuestatement",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EmptyFinallyBlock": {
+          "description": "A `finally` block with nothing in it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#emptyfinallyblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EmptyTryBlock": {
+          "description": "A `try` block with nothing in it and no resources. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#emptytryblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CaughtExceptionImmediatelyRethrown": {
+          "description": "The last `catch` of a `try` that only rethrows what it caught, `catch (E e) { throw e; }`, which changes nothing. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#caughtexceptionimmediatelyrethrown",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TrivialIf": {
+          "description": "`if (c) return true; else return false;` (or `return false` after the `if`), and the same with an assignment, which is `return c;`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#trivialif",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IfStatementWithIdenticalBranches": {
+          "description": "An `if` whose `then` and `else` branches are the same code. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#ifstatementwithidenticalbranches",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DuplicateBranchesInSwitch": {
+          "description": "Two branches of a `switch` with the same code, which can be merged into one with both labels (not pattern labels, which cannot be merged). https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#duplicatebranchesinswitch",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantLabeledSwitchRuleCodeBlock": {
+          "description": "A `case ->` block with a single statement, `case 1 -> { f(); }` or `case 1 -> { yield x; }`, which can be the statement or expression alone. The fix unwraps it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantlabeledswitchrulecodeblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryLocalVariable": {
+          "description": "A local variable that is returned or thrown right after it is declared, `T x = e; return x;`. The fix returns the expression. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarylocalvariable",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TryWithIdenticalCatches": {
+          "description": "Two `catch` blocks with the same code, which can be one multi-catch, `catch (A | B e)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#trywithidenticalcatches",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantExplicitClose": {
+          "description": "A `close()` at the end of a `try`-with-resources block on one of its resources, which the `try` closes anyway. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantexplicitclose",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessarySemicolon": {
+          "description": "A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block, or after the last resource of a `try`. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarysemicolon",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ExtendsObject": {
+          "description": "`class A extends Object`, which every class does anyway. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#extendsobject",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TypeParameterExtendsObject": {
+          "description": "A type parameter or wildcard bounded by `Object`, `<T extends Object>`, which every type is. The fix removes the bound. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#typeparameterextendsobject",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FinalPrivateMethod": {
+          "description": "`final` on a `private` method, which cannot be overridden anyway. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#finalprivatemethod",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FinalStaticMethod": {
+          "description": "`final` on a `static` method, which cannot be overridden anyway. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#finalstaticmethod",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FinalMethodInFinalClass": {
+          "description": "`final` on a method of a `final` class, or of an enum or record, which cannot be subclassed. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#finalmethodinfinalclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EmptyInitializer": {
+          "description": "An empty initializer block, `{}` or `static {}`, in a class. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#emptyinitializer",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantMethodOverride": {
+          "description": "An `@Override` method that only calls the method it overrides with the same arguments, `return super.f(a);`, and changes nothing else: not its visibility, return type or exceptions. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantmethodoverride",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantRecordConstructor": {
+          "description": "A record's compact constructor with nothing in it, or a canonical constructor that only assigns each component to its field, which the record does anyway. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantrecordconstructor",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DuplicateThrows": {
+          "description": "An exception listed twice in a method's `throws` clause. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#duplicatethrows",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SimplifiableConditionalExpression": {
+          "description": "A `?:` with a `boolean` literal branch: `c ? true : false` is `c`, `c ? false : true` is `!c`, `c ? x : false` is `c && x`, `c ? true : x` is `c || x`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#simplifiableconditionalexpression",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ConstantConditionalExpression": {
+          "description": "A `?:` whose condition is a `boolean` literal, `true ? a : b`. The fix keeps the branch it picks. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#constantconditionalexpression",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ConditionalExpressionWithIdenticalBranches": {
+          "description": "A `?:` whose two branches are the same expression, `c ? x : x`. The fix keeps one. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#conditionalexpressionwithidenticalbranches",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DoubleNegation": {
+          "description": "A negation of a negation, `!!x` or `!(a != b)`. The fix removes both. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#doublenegation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryUnaryMinus": {
+          "description": "A unary minus that another operator could absorb: `-(-x)`, `a + -b` (`a - b`), `a - -b` (`a + b`), `a += -b` (`a -= b`). https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessaryunaryminus",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "PointlessArithmeticExpression": {
+          "description": "Arithmetic that does nothing: `x * 1`, `x / 1`, `x - 0`, `x + 0`, or is always zero, `x * 0`. `x + 0` is reported only when types show it is not a `String` concatenation. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#pointlessarithmeticexpression",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "PointlessBitwiseExpression": {
+          "description": "Bitwise operations that do nothing, `x | 0`, `x ^ 0`, `x & -1`, `x << 0`, or are always zero, `x & 0`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#pointlessbitwiseexpression",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "PointlessNullCheck": {
+          "description": "A null check next to an `instanceof` of the same value, `x != null && x instanceof T`: `instanceof` is false for `null` anyway. The fix removes the null check. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#pointlessnullcheck",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "OptionalOfNullableMisuse": {
+          "description": "`Optional.ofNullable(null)`, which is `Optional.empty()`, or `Optional.ofNullable` of a literal or new object, which is never null: `Optional.of`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#optionalofnullablemisuse",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryToStringCall": {
+          "description": "`x.toString()` where the conversion happens anyway: in a string concatenation, `append()`, `print()`/`println()` or `String.valueOf()`. The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarytostringcall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryCallToStringValueOf": {
+          "description": "`String.valueOf(x)` where the conversion happens anyway: in a string concatenation, `append()` or `print()`/`println()` (not for `char[]`). The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarycalltostringvalueof",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.suspicious": {
+      "description": "The built-in suspicious rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "EmptyCatchBlock": {
+          "description": "Catch blocks that hide the exception https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#emptycatchblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EmptyStatementBody": {
+          "description": "An `if`, loop or `switch` whose body is empty: `;` or `{}` with no comment in it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#emptystatementbody",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EmptySynchronizedStatement": {
+          "description": "A `synchronized` block with nothing in it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#emptysynchronizedstatement",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ReturnFromFinallyBlock": {
+          "description": "A `return` inside a `finally` block, which discards any exception thrown in the `try`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#returnfromfinallyblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ThrowFromFinallyBlock": {
+          "description": "A `throw` inside a `finally` block, not caught there, which replaces any exception thrown in the `try`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#throwfromfinallyblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ContinueOrBreakFromFinallyBlock": {
+          "description": "A `break` or `continue` that leaves a `finally` block, which discards any exception thrown in the `try`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#continueorbreakfromfinallyblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FinallyBlockCannotCompleteNormally": {
+          "description": "A `finally` block that always ends in a `return`, `throw`, `break` or `continue`, so the `try` never completes as written. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#finallyblockcannotcompletenormally",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "LoopStatementsThatDontLoop": {
+          "description": "A loop whose body always ends in a `break`, `return` or `throw` and never `continue`s, so it runs at most once. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#loopstatementsthatdontloop",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "AssignmentUsedAsCondition": {
+          "description": "An assignment as the condition of an `if`, loop or `?:`, `if (a = b)`, usually a mistyped `==`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#assignmentusedascondition",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "AssignmentToCatchBlockParameter": {
+          "description": "An assignment to the parameter of a `catch`, which hides the exception that was caught. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#assignmenttocatchblockparameter",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DuplicateCondition": {
+          "description": "A condition that appears twice in an `if` ... `else if` chain, or twice in a chain of `&&` or `||`; the second time it decides nothing. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#duplicatecondition",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TextLabelInSwitchStatement": {
+          "description": "A label among the statements of a `switch` case, `case 1: foo: ...`, usually a mistyped `case`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#textlabelinswitchstatement",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SuspiciousIndentAfterControlStatement": {
+          "description": "A statement indented as if it were in the body of the `if` or loop before it, which has no braces: only the first statement is the body. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspiciousindentaftercontrolstatement",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "OctalLiteral": {
+          "description": "An integer literal with a leading zero, `010`, which is octal (8), often by mistake. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#octalliteral",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MethodNameSameAsClassName": {
+          "description": "A method named like its class, which looks like a constructor but has a return type. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#methodnamesameasclassname",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NonFinalFieldInEnum": {
+          "description": "A field of an enum that is not `final`: enum constants are shared, so their state should not change. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#nonfinalfieldinenum",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NonSerializableWithSerialVersionUIDField": {
+          "description": "A `serialVersionUID` in a class that is not `Serializable`, where it means nothing. Without types, only classes that extend and implement nothing are reported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#nonserializablewithserialversionuidfield",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FinalizeNotProtected": {
+          "description": "A `public` `finalize()` method, which lets any code call it; it should be `protected`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#finalizenotprotected",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ConfusingMainMethod": {
+          "description": "A method named `main` that is not `public static void main(String[])` in a class, so it is not the program's entry point. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#confusingmainmethod",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CloneableImplementsClone": {
+          "description": "A class that implements `Cloneable` without overriding `clone()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#cloneableimplementsclone",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnaryPlus": {
+          "description": "A unary `+`, which does nothing to a number and often hides a mistyped `+=` or `++`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unaryplus",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SillyAssignment": {
+          "description": "A variable assigned to itself, `x = x`, often a missing `this.` in `this.x = x`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#sillyassignment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ExpressionComparedToItself": {
+          "description": "An expression compared with itself, `a == a` or `a < a`, which is constant. With types, `x != x` on a `double` or `float` (the NaN test) is not reported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#expressioncomparedtoitself",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EqualsWithItself": {
+          "description": "`a.equals(a)`, `a.compareTo(a)` or `Objects.equals(a, a)`: an object compared with itself. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#equalswithitself",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "AssertWithSideEffects": {
+          "description": "An `assert` whose condition assigns or increments something, which only happens when assertions are enabled. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#assertwithsideeffects",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ClassGetClass": {
+          "description": "`T.class.getClass()`, which is `Class.class`, not `T.class`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#classgetclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NoExplicitFinalizeCalls": {
+          "description": "A call to `finalize()`, which only the garbage collector should make (`super.finalize()` inside `finalize()` is fine). https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#noexplicitfinalizecalls",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SynchronizationOnLocalVariableOrMethodParameter": {
+          "description": "`synchronized` on a local variable that holds a new object, or on a method parameter, which other threads are unlikely to lock. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#synchronizationonlocalvariableormethodparameter",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IntegerDivisionInFloatingPointContext": {
+          "description": "An integer division whose result is used as a `float` or `double`, `double d = a / b`, which drops the fraction before it is converted. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#integerdivisioninfloatingpointcontext",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IntegerMultiplicationImplicitCastToLong": {
+          "description": "An `int` multiplication (or left shift) whose result is used as a `long`, `long ms = days * 86400000`, which overflows before it is widened. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#integermultiplicationimplicitcasttolong",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MathRoundingWithIntArgument": {
+          "description": "`Math.round()`, `ceil()`, `floor()` or `rint()` of an integer, which is already whole: probably an integer division that should not be one. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mathroundingwithintargument",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ComparisonOfShortAndChar": {
+          "description": "A `short` compared with a `char` with `==` or `!=`, which can differ for values above `Short.MAX_VALUE`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#comparisonofshortandchar",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "LossyConversionCompoundAssignment": {
+          "description": "A compound assignment that narrows silently, `int i; i += 1.5;`: the result is cast back to the variable's type. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#lossyconversioncompoundassignment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ReplaceAllDot": {
+          "description": "`replaceAll(\".\", ...)`, `split(\".\")` and the like: the argument is a regular expression, in which `.` matches any character and `|` matches the empty string. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#replacealldot",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TrailingWhitespacesInTextBlock": {
+          "description": "Spaces at the end of a line in a text block, which the compiler strips; `\\s` or `\\040` keeps one. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#trailingwhitespacesintextblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ReplaceOnLiteralHasNoEffect": {
+          "description": "`\"text\".replace(\"x\", ...)` on a literal that does not contain what it replaces, which returns the literal unchanged. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#replaceonliteralhasnoeffect",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SuspiciousDateFormat": {
+          "description": "A date pattern with `YYYY` (week-based year) next to month and day, or `DD` (day of year) next to a month: almost always meant as `yyyy` and `dd`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspiciousdateformat",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "LoggerInitializedWithForeignClass": {
+          "description": "A logger created with another class, `LoggerFactory.getLogger(Other.class)`, usually copied from another file: its messages are logged under the wrong name. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#loggerinitializedwithforeignclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.performance": {
+      "description": "The built-in performance rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "InstantiatingObjectToGetClassObject": {
+          "description": "`new T().getClass()`, which creates an object only to get `T.class`. The fix uses the class literal. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#instantiatingobjecttogetclassobject",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "BusyWait": {
+          "description": "`Thread.sleep()` in a loop, which waits by polling; a lock, condition or blocking queue waits for the event. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#busywait",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StringEqualsEmptyString": {
+          "description": "`s.equals(\"\")`, which is `s.isEmpty()`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringequalsemptystring",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ArraysAsListWithZeroOrOneArgument": {
+          "description": "`Arrays.asList()` with no argument, which is `Collections.emptyList()`, or with one element (not an array), which is `Collections.singletonList(x)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#arraysaslistwithzerooroneargument",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StringBufferReplaceableByStringBuilder": {
+          "description": "A local `StringBuffer` that never leaves its method, which needs none of `StringBuffer`'s locking: `StringBuilder` does the same. The fix changes the type. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringbufferreplaceablebystringbuilder",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantStringFormatCall": {
+          "description": "`String.format(\"text\")` with no arguments and no format specifiers, which is the text itself. The fix uses the literal. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantstringformatcall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StringConcatenationInLoops": {
+          "description": "A `String` built with `+=` (or `s = s + ...`) in a loop, which copies it each time; a `StringBuilder` does not. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringconcatenationinloops",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CharsetObjectCanBeUsed": {
+          "description": "A standard charset named by a string, `getBytes(\"UTF-8\")`, where `StandardCharsets.UTF_8` can be passed: no lookup, and no `UnsupportedEncodingException`. The fix uses the constant. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#charsetobjectcanbeused",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryTemporaryOnConversionToString": {
+          "description": "`new Integer(x).toString()` or `Integer.valueOf(x).toString()`, which creates an object only to convert it: `Integer.toString(x)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarytemporaryonconversiontostring",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryTemporaryOnConversionFromString": {
+          "description": "`Integer.valueOf(s).intValue()` or `new Integer(s).intValue()` on a `String`, which is `Integer.parseInt(s)`. Without types, only string literals are recognized. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarytemporaryonconversionfromstring",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "BooleanConstructor": {
+          "description": "`new Boolean(x)`, deprecated for removal: `Boolean.valueOf(x)` returns the shared instances. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#booleanconstructor",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CachedNumberConstructorCall": {
+          "description": "`new Integer(x)` and the like for `Long`, `Short`, `Byte` and `Character`, deprecated for removal: `valueOf` uses the cache. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#cachednumberconstructorcall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ToArrayCallWithZeroLengthArrayArgument": {
+          "description": "`c.toArray(new T[c.size()])`, which is slower than `c.toArray(new T[0])` and not safe if `c` changes meanwhile. The fix passes an empty array. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#toarraycallwithzerolengtharrayargument",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IOStreamConstructor": {
+          "description": "`new FileInputStream(...)` or `new FileOutputStream(...)`, which have a finalizer; `Files.newInputStream()` and `Files.newOutputStream()` do not. A stream of a `FileDescriptor` (`FileDescriptor.out`), which `Files` cannot open, is left alone. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#iostreamconstructor",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StringConcatenationArgumentToLogCall": {
+          "description": "A `trace`, `debug` or `info` message built by concatenation, `log.debug(\"x = \" + x)`, which builds the string even when the level is off; `log.debug(\"x = {}\", x)` does not. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringconcatenationargumenttologcall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.syntax": {
+      "description": "The built-in syntax rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "ParseError": {
+          "description": "The file does not parse; nothing else runs on it, and it is left unchanged.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.suppressions": {
+      "description": "The built-in suppressions rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "InvalidSuppression": {
+          "description": "A `jpm-ignore` comment without a reason, with an unknown target, or a `jpm-ignore-start` without its `jpm-ignore-end`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "UnusedSuppression": {
+          "description": "A `jpm-ignore` comment that suppresses nothing.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "rules.internal": {
+      "description": "The built-in internal rules; custom rules of this category go here too",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "properties": {
+        "NotIdempotent": {
+          "description": "Formatting a formatter's output again changes it.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "RuleCrash": {
+          "description": "A rule threw, or a formatter produced code that does not parse (its change is dropped).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "files": {
+      "type": "object",
+      "required": [
+        "include",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "include": {
+          "description": "The files the steps apply to, as globs; those starting with **/ match at the project root too",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "description": "The steps, in order ([] for none): a step's name (\"ktfmt\", \"ktfmt@0.53\") or { \"step\": \"...\", ... } with its options",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step"
+          }
+        }
+      }
+    },
+    "step": {
+      "anyOf": [
+        {
+          "enum": [
+            "ktfmt",
+            "ktlint",
+            "scalafmt",
+            "jacksonJson",
+            "jsonSimple",
+            "jacksonYaml",
+            "dbeaverSql",
+            "flexmark",
+            "gherkinUtils",
+            "greclipse",
+            "sortPom",
+            "trimTrailingWhitespace",
+            "endWithNewline",
+            "removeSemicolons",
+            "indent",
+            "properties",
+            "json",
+            "xml",
+            "toml",
+            "yaml"
+          ]
+        },
+        {
+          "description": "A step with its formatter's version after @",
+          "type": "string",
+          "pattern": "^(ktfmt|ktlint|scalafmt|flexmark|gherkinUtils|greclipse|sortPom)@\\S+$"
+        },
+        {
+          "$ref": "#/definitions/step.ktfmt"
+        },
+        {
+          "$ref": "#/definitions/step.ktlint"
+        },
+        {
+          "$ref": "#/definitions/step.scalafmt"
+        },
+        {
+          "$ref": "#/definitions/step.jacksonJson"
+        },
+        {
+          "$ref": "#/definitions/step.jsonSimple"
+        },
+        {
+          "$ref": "#/definitions/step.jacksonYaml"
+        },
+        {
+          "$ref": "#/definitions/step.dbeaverSql"
+        },
+        {
+          "$ref": "#/definitions/step.flexmark"
+        },
+        {
+          "$ref": "#/definitions/step.gherkinUtils"
+        },
+        {
+          "$ref": "#/definitions/step.greclipse"
+        },
+        {
+          "$ref": "#/definitions/step.sortPom"
+        },
+        {
+          "$ref": "#/definitions/step.trimTrailingWhitespace"
+        },
+        {
+          "$ref": "#/definitions/step.endWithNewline"
+        },
+        {
+          "$ref": "#/definitions/step.removeSemicolons"
+        },
+        {
+          "$ref": "#/definitions/step.indent"
+        },
+        {
+          "$ref": "#/definitions/step.properties"
+        },
+        {
+          "$ref": "#/definitions/step.json"
+        },
+        {
+          "$ref": "#/definitions/step.xml"
+        },
+        {
+          "$ref": "#/definitions/step.toml"
+        },
+        {
+          "$ref": "#/definitions/step.yaml"
+        }
+      ]
+    },
+    "version": {
+      "description": "The formatter's version, else Spotless's default",
+      "type": "string",
+      "minLength": 1
+    },
+    "config": {
+      "description": "The formatter's config file, relative to the project root",
+      "type": "string"
+    },
+    "step.ktfmt": {
+      "description": "Kotlin, with ktfmt",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "ktfmt"
+        },
+        "version": {
+          "$ref": "#/definitions/version"
+        }
+      }
+    },
+    "step.ktlint": {
+      "description": "Kotlin, with ktlint",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "ktlint"
+        },
+        "version": {
+          "$ref": "#/definitions/version"
+        }
+      }
+    },
+    "step.scalafmt": {
+      "description": "Scala, with scalafmt",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "scalafmt"
+        },
+        "version": {
+          "$ref": "#/definitions/version"
+        },
+        "config": {
+          "description": "A .scalafmt.conf",
+          "type": "string"
+        }
+      }
+    },
+    "step.jacksonJson": {
+      "description": "JSON, with Jackson",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "jacksonJson"
+        }
+      }
+    },
+    "step.jsonSimple": {
+      "description": "JSON, with JSON-java",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "jsonSimple"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        }
+      }
+    },
+    "step.jacksonYaml": {
+      "description": "YAML, with Jackson",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "jacksonYaml"
+        }
+      }
+    },
+    "step.dbeaverSql": {
+      "description": "SQL, with DBeaver's formatter",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "dbeaverSql"
+        },
+        "config": {
+          "description": "A DBeaver properties file",
+          "type": "string"
+        }
+      }
+    },
+    "step.flexmark": {
+      "description": "Markdown, with Flexmark",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "flexmark"
+        },
+        "version": {
+          "$ref": "#/definitions/version"
+        },
+        "emulationProfile": {
+          "description": "Flexmark's emulation profile, such as \"COMMONMARK\"",
+          "type": "string"
+        },
+        "extensions": {
+          "description": "Flexmark extensions, such as [\"Tables\", \"YamlFrontMatter\"]",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pegdownExtensions": {
+          "description": "Pegdown extensions",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "formatterOptions": {
+          "description": "Flexmark Formatter options with integer, boolean or string values ({\"RIGHT_MARGIN\": 100})",
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "integer",
+              "boolean",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "step.gherkinUtils": {
+      "description": "Cucumber .feature files",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "gherkinUtils"
+        },
+        "version": {
+          "$ref": "#/definitions/version"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 2
+        }
+      }
+    },
+    "step.greclipse": {
+      "description": "Groovy and Gradle, with Groovy-Eclipse",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "greclipse"
+        },
+        "version": {
+          "$ref": "#/definitions/version"
+        },
+        "config": {
+          "description": "An Eclipse formatter preferences file",
+          "type": "string"
+        }
+      }
+    },
+    "step.sortPom": {
+      "description": "pom.xml, with SortPom; its options by their names in Spotless",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "sortPom"
+        },
+        "version": {
+          "$ref": "#/definitions/version"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "lineSeparator": {
+          "type": "string"
+        },
+        "expandEmptyElements": {
+          "type": "boolean"
+        },
+        "spaceBeforeCloseEmptyElement": {
+          "type": "boolean"
+        },
+        "keepBlankLines": {
+          "type": "boolean"
+        },
+        "endWithNewline": {
+          "type": "boolean"
+        },
+        "nrOfIndentSpace": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "indentBlankLines": {
+          "type": "boolean"
+        },
+        "indentSchemaLocation": {
+          "type": "boolean"
+        },
+        "indentAttribute": {
+          "type": "string"
+        },
+        "predefinedSortOrder": {
+          "type": "string"
+        },
+        "sortOrderFile": {
+          "type": "string"
+        },
+        "sortDependencies": {
+          "type": "string"
+        },
+        "sortDependencyManagement": {
+          "type": "string"
+        },
+        "sortDependencyExclusions": {
+          "type": "string"
+        },
+        "sortPlugins": {
+          "type": "string"
+        },
+        "sortProperties": {
+          "type": "boolean"
+        },
+        "sortModules": {
+          "type": "boolean"
+        },
+        "sortExecutions": {
+          "type": "boolean"
+        }
+      }
+    },
+    "step.trimTrailingWhitespace": {
+      "description": "Any text: trailing whitespace removed",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "trimTrailingWhitespace"
+        }
+      }
+    },
+    "step.endWithNewline": {
+      "description": "Any text: ends with one line break",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "endWithNewline"
+        }
+      }
+    },
+    "step.removeSemicolons": {
+      "description": "Groovy: semicolons at the end of lines removed",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "removeSemicolons"
+        }
+      }
+    },
+    "step.indent": {
+      "description": "Any text: indented with spaces or tabs",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "indent"
+        },
+        "type": {
+          "enum": [
+            "space",
+            "tab"
+          ],
+          "default": "space"
+        },
+        "width": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        }
+      }
+    },
+    "step.properties": {
+      "description": "jpm-format's own .properties formatter",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "properties"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "wrap": {
+          "type": "boolean"
+        },
+        "encoding": {
+          "enum": [
+            "ISO-8859-1",
+            "UTF-8"
+          ]
+        }
+      }
+    },
+    "step.json": {
+      "description": "jpm-format's own JSON formatter",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "json"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 2
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "style": {
+          "enum": [
+            "keep",
+            "compact",
+            "pretty"
+          ],
+          "default": "keep"
+        }
+      }
+    },
+    "step.xml": {
+      "description": "jpm-format's own XML formatter",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "xml"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        }
+      }
+    },
+    "step.toml": {
+      "description": "jpm-format's own TOML formatter",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "toml"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        }
+      }
+    },
+    "step.yaml": {
+      "description": "jpm-format's own YAML formatter",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "yaml"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 2
+        },
+        "maxBlankLines": {
+          "$ref": "#/definitions/maxBlankLines"
+        }
+      }
+    },
+    "override": {
+      "type": "object",
+      "required": [
+        "include"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "include": {
+          "description": "The files these settings apply to, as globs",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "default": {
+          "$ref": "#/definitions/default"
+        },
+        "java": {
+          "$ref": "#/definitions/java"
+        },
+        "json": {
+          "$ref": "#/definitions/json"
+        },
+        "xml": {
+          "$ref": "#/definitions/xml"
+        },
+        "properties": {
+          "$ref": "#/definitions/properties"
+        },
+        "toml": {
+          "$ref": "#/definitions/toml"
+        },
+        "yaml": {
+          "$ref": "#/definitions/yaml"
+        },
+        "imports": {
+          "$ref": "#/definitions/imports"
+        },
+        "linter": {
+          "$ref": "#/definitions/linter"
+        }
+      }
+    }
+  }
+}
