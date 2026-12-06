@@ -8,6 +8,7 @@ import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.api.TypeInfo;
 import dev.jpm.format.rules.JavaFormat;
+import dev.jpm.format.rules.TrailingComma;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -185,7 +186,7 @@ public final class Engine {
 
     private Pending prepare(String rel, String text, Mode mode) {
         List<SpotlessSteps.Step> steps = config.steps(rel);
-        if (!steps.isEmpty()) return Pending.done(SpotlessSteps.run(config.root, steps, rel, text, mode));
+        if (!steps.isEmpty()) return Pending.done(steps(rel, text, steps, mode));
         Source src = new Source(rel, text);
         Config.Settings settings = config.settings(rel);
         List<Finding> findings = new ArrayList<>();
@@ -206,6 +207,31 @@ public final class Engine {
         return new Pending(rel, text, mode, null, src, cur, settings, rules, findings, formatted, clean);
     }
 
+    /**
+     * A file that is not Java, formatted by its steps. A JSON file is linted for {@link TrailingComma} too: in
+     * {@link Mode#FORMAT} its trailing commas are removed before the steps run if the rule is in
+     * {@code linter.quickFix}, and the ones left are reported on the output; {@link Mode#CHECK} reports them on the
+     * file as it is.
+     */
+    private Result steps(String rel, String text, List<SpotlessSteps.Step> steps, Mode mode) {
+        Lint rule = registry.rules.get(TrailingComma.ID);
+        if (rule == null || !TrailingComma.applies(rel)) return SpotlessSteps.run(config.root, steps, rel, text, mode);
+        Config.Settings settings = config.settings(rel);
+        Severity level = settings.level(rule, registry.builtin(rule));
+        if (level == Severity.OFF) return SpotlessSteps.run(config.root, steps, rel, text, mode);
+        String in = mode == Mode.FORMAT && settings.quickFix(TrailingComma.ID) ? TrailingComma.remove(text) : text;
+        Result formatted = SpotlessSteps.run(config.root, steps, rel, in, mode);
+        String linted = mode == Mode.FORMAT ? formatted.output() : text;
+        List<Finding> findings = new ArrayList<>(formatted.findings());
+        for (TrailingComma.Problem p : TrailingComma.lint(rel, linted, level)) {
+            int[] start = SpotlessSteps.position(linted, p.offset());
+            findings.add(new Finding(TrailingComma.ID, rule.category(), p.severity(), rel, p.offset(), p.offset() + 1,
+                    start[0], start[1], start[0], start[1] + 1, p.message(), p.fix()));
+        }
+        findings.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
+        return new Result(rel, text, mode == Mode.FORMAT ? formatted.output() : text, findings, false);
+    }
+
     private Result finish(Pending p, Supplier<TypeInfo> types) {
         String rel = p.rel(), text = p.text();
         Mode mode = p.mode();
@@ -220,7 +246,7 @@ public final class Engine {
         for (Active a : rules) {
             if (a.rule() instanceof Formatter && (mode == Mode.FORMAT || clean)) continue;
             List<Finding> sink = new ArrayList<>();
-            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink);
+            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, null, javac(cur));
             try {
                 if (a.rule() instanceof Formatter f && defaultCheck(f)) {
                     Source at = cur;
@@ -434,6 +460,27 @@ public final class Engine {
         } catch (NoSuchMethodException e) {
             return true;
         }
+    }
+
+    /**
+     * {@link FileContext.Javac} for a file; null without types. No warnings are given for a lint category that a rule
+     * of the run is named after or reads as an alias, since its suppressions are that rule's too.
+     */
+    private FileContext.Javac javac(Source s) {
+        if (!project.typed()) return null;
+        Path file = project.root.resolve(s.path);
+        return new FileContext.Javac() {
+            @Override
+            public List<Long> warnings(String text, String lint) {
+                for (Lint r : registry.rules.all()) if (r.id().equals(lint) || r.aliases().contains(lint)) return null;
+                return project.warnings(file, text, lint);
+            }
+
+            @Override
+            public Project.Checked check(String text) {
+                return project.check(file, text);
+            }
+        };
     }
 
     private Supplier<TypeInfo> typesFor(Source s) {

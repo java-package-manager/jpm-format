@@ -1186,7 +1186,7 @@ final class ControlFlow {
                     if (l.getBody() instanceof BlockTree b && b.getStatements().size() == 1 && !s.hasComment(b)) {
                         StatementTree only = b.getStatements().get(0);
                         ExpressionTree e = only instanceof ReturnTree r ? r.getExpression() : Scan.expression(only);
-                        if (e != null && !(e instanceof com.sun.source.tree.SwitchExpressionTree)) {
+                        if (e != null && !(e instanceof SwitchExpressionTree)) {
                             s.report(b, "Statement lambda can be an expression lambda",
                                     s.replace("Use an expression lambda", b, s.text(e)));
                         }

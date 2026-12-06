@@ -209,6 +209,59 @@ the list before `.size()` must be the same expression, as written, as the one be
 offered, and applied only if the rule is in `linter.quickFix`: on an empty list the new `get` and `remove`
 methods throw `NoSuchElementException`, not `IndexOutOfBoundsException`.
 
+### LocalCanBeFinal
+
+A local variable or parameter that is never assigned after it is initialized, so it can be `final`. Off by default,
+as is IntelliJ's inspection of the same name; turn it on with
+`"linter": { "rules": { "style": { "LocalCanBeFinal": "warn" } } }`. It counts parameters of methods and constructors with
+a body, local variables declared with an initializer (one per declaration: `int a = 1, b = 2;` is left alone),
+for-each variables and the parameter of a catch that catches one type. Resources, multi-catch parameters and
+pattern variables are already final; lambda parameters and variables declared without an initializer are left
+alone. It only reports what cannot be assigned: any assignment, compound assignment, `++` or `--` of the
+variable's name anywhere in its scope (the whole `switch` for a variable declared in a case) keeps it, even where
+the name means something else. The fix adds `final` (after the declaration's annotations); it is offered, and
+applied only if the rule is in `linter.quickFix`.
+
+### UnnecessaryFullyQualifiedName
+
+*Needs types.* A type named by its package where its simple name already means the same type, such as
+`java.util.List` with `java.util.List` imported, or `java.lang.String`. A warning by default. javac decides: the
+file is compiled again with the names shortened, and a name is reported only if the short one resolves to the same
+type and the file still compiles. So a name stays qualified where a nested or inherited class, a type parameter or
+a variable has the simple name, where it is not imported, and where two on-demand imports would make it ambiguous.
+Imports, the package declaration and Javadoc are left alone; in `java.util.Map.Entry` only `java.util.Map` is
+looked at. The fix shortens the name, and `jpm format` applies it without `linter.quickFix`, since it cannot change
+what the code means; turn the rule off to keep qualified names.
+
+### FullyQualifiedNameCanBeImported
+
+*Needs types.* A type named by its package that is not imported, where an import would let its simple name mean
+it. A warning by default. javac decides, as for `UnnecessaryFullyQualifiedName`: the file is compiled again with the
+imports added and the names shortened, and a name is reported only if the short one resolves to the same type and
+the file still compiles. Left alone: names `UnnecessaryFullyQualifiedName` reports, types in `java.lang` or the
+file's own package, a simple name two such types share (`java.util.Date` and `java.sql.Date`), and a simple name
+that already means another type in the file or appears in its Javadoc, since the import would change what it means
+there. The fix adds the import and shortens the name; it is offered, and applied only if the rule is in
+`linter.quickFix`.
+
+### OnDemandImport
+
+An on-demand (`*`) import such as `import java.util.*;`. Off by default, as is IntelliJ's inspection of the same
+name; turn it on with `"linter": { "rules": { "style": { "OnDemandImport": "warn" } } }`. Static ones are reported
+too. With types, the fix of a non-static one replaces it with a single-type import for each type of the package
+(or class) the file names, in code and in Javadoc (where a name that no longer resolves would break a link), or
+removes it if the file names none; it is offered only if javac compiles the file with the replacement and every
+type name means the same type as before, and applied only if the rule is in `linter.quickFix`.
+`imports.wildcardThreshold` makes such imports, so turning both on is a config error.
+
+### TrailingComma
+
+A comma after the last value of an object or array in a JSON file. JSONC parsers accept it, so in `.jsonc` files
+it is a warning by default; JSON does not, so in `.json` files it is an error at any level other than `off`. It
+runs on the JSON files jpm-format formats. The fix removes the comma, and `jpm format` applies it without
+`linter.quickFix`, since it cannot change what the file means; to keep trailing commas, turn the rule off:
+`"linter": { "rules": { "style": { "TrailingComma": "off" } } }`.
+
 ## correctness
 
 ### StringEquality
@@ -235,6 +288,18 @@ are skipped. Also suppressed by `unused`.
 A comparison with a boolean literal that can be simpler: `x == true` is `x`, `x != true` and `x == false`
 are `!x`, `x && true` and `x || false` are `x`. The fix is offered, not applied: with a `Boolean`, the
 simpler form has a different static type.
+
+### RedundantSuppression
+
+*Needs types.* A warning by default. A `"unchecked"` in a `@SuppressWarnings` that suppresses nothing. javac
+decides: the file is compiled again with every such `"unchecked"` turned off and only `-Xlint:unchecked` on, and a
+suppression is reported when javac then reports no warning anywhere in the class, method, field or variable it
+annotates. A warning inside nested suppressions keeps all of them, so removing every suppression reported adds no
+warning. Nothing in a file is reported when that is not certain: javac reports an error in it, a
+`@SuppressWarnings` value is not a string literal (such as a constant), or another rule of the run reads
+`"unchecked"` itself. Other keys (`"rawtypes"`, IntelliJ's inspection names) are left alone, and a compiler other
+than javac (such as Eclipse's) may warn where javac does not. The fix removes the key, or the annotation, with its
+line, if it is its only key; it is offered, and applied only if the rule is in `linter.quickFix`.
 
 ## suspicious
 

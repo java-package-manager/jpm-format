@@ -150,7 +150,6 @@ final class SpotlessSteps {
     /**
      * The {@code "files"} entries of a config.
      */
-    @SuppressWarnings("unchecked")
     static List<Entry> parse(Object files) {
         if (files == null) return List.of();
         if (!(files instanceof List<?> list))
@@ -182,7 +181,6 @@ final class SpotlessSteps {
         return List.copyOf(out);
     }
 
-    @SuppressWarnings("unchecked")
     private static Step step(Object s) {
         String name, version = null;
         Map<String, Object> options = new LinkedHashMap<>();
@@ -296,7 +294,7 @@ final class SpotlessSteps {
         return new Engine.Result(rel, text, mode == Engine.Mode.FORMAT ? out : text, findings, false);
     }
 
-    private static int[] position(String text, int offset) {
+    static int[] position(String text, int offset) {
         int line = 1, col = 1;
         for (int i = 0; i < offset; i++) {
             if (text.charAt(i) == '\n') {

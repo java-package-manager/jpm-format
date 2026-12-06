@@ -12,6 +12,7 @@ import dev.jpm.api.model.Classpaths;
 import dev.jpm.api.model.Problem;
 import dev.jpm.format.api.TypeInfo;
 
+import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.FileObject;
 import javax.tools.ForwardingJavaFileManager;
@@ -267,6 +268,74 @@ public final class Project {
             return out;
         } catch (IOException | RuntimeException e) {
             return Map.of();
+        }
+    }
+
+    /**
+     * The offsets of javac's warnings in one file's text with the lint category {@code lint} on and every other off,
+     * attributed and flow-analyzed against its module's classpath; -1 for a warning in the file without a position.
+     * Null when the list may be incomplete: the file has no module, javac reports an error (in any file), or javac
+     * fails.
+     */
+    public List<Long> warnings(Path file, String text, String lint) {
+        Path abs = file.toAbsolutePath().normalize();
+        List<String> base = options(abs);
+        if (base == null) return null;
+        List<String> opts = new ArrayList<>();
+        for (String o : base) {
+            if (o.equals("-XDshould-stop.ifNoError=ATTR")) {
+                opts.add("-XDshould-stop.ifNoError=FLOW");
+                continue;
+            }
+            opts.add(o);
+            if (o.equals("-Xlint:none")) opts.add("-Xlint:" + lint);
+        }
+        opts.add("-Xmaxwarns");
+        opts.add(String.valueOf(Integer.MAX_VALUE));
+        JavaFileObject unit = Source.fileObject(abs, text);
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        JavacTask task = (JavacTask)
+                Source.JAVAC.getTask(Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, List.of(unit));
+        try {
+            task.parse();
+            task.analyze();
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+        List<Long> out = new ArrayList<>();
+        for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+            if (d.getKind() == Diagnostic.Kind.ERROR) return null;
+            if (d.getKind() != Diagnostic.Kind.WARNING && d.getKind() != Diagnostic.Kind.MANDATORY_WARNING) continue;
+            if (d.getSource() == null || !d.getSource().toUri().equals(unit.toUri())) continue;
+            out.add(d.getPosition() == Diagnostic.NOPOS ? -1L : d.getPosition());
+        }
+        return out;
+    }
+
+    /**
+     * One version of a file attributed on its own, and whether javac reported an error (in any file).
+     */
+    public record Checked(TypeInfo types, boolean errors) {
+    }
+
+    /**
+     * Attributes one version of a file against its module's classpath, as {@link #attribute} does, and says whether
+     * javac reported an error; null if the file has no module or javac fails.
+     */
+    public Checked check(Path file, String text) {
+        Path abs = file.toAbsolutePath().normalize();
+        List<String> opts = options(abs);
+        if (opts == null) return null;
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        JavacTask task = (JavacTask) Source.JAVAC.getTask(
+                Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, List.of(Source.fileObject(abs, text)));
+        try {
+            CompilationUnitTree cu = task.parse().iterator().next();
+            task.analyze();
+            boolean errors = diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR);
+            return new Checked(new TypeInfo(cu, Trees.instance(task), task.getTypes(), task.getElements()), errors);
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
     }
 

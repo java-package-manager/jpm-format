@@ -18,6 +18,15 @@ import java.util.function.Supplier;
  * The {@link Context} of one rule on one version of a file.
  */
 public final class FileContext implements Context {
+    /**
+     * What built-in rules can ask javac about other versions of the file.
+     */
+    interface Javac {
+        List<Long> warnings(String text, String lint);
+
+        Project.Checked check(String text);
+    }
+
     private final Source src;
     private final Lint rule;
     private final Severity level;
@@ -25,6 +34,7 @@ public final class FileContext implements Context {
     private final Supplier<TypeInfo> types;
     private final List<Finding> sink;
     private final Source layoutInput;
+    private final Javac javac;
 
     FileContext(
             Source src,
@@ -44,6 +54,19 @@ public final class FileContext implements Context {
             Supplier<TypeInfo> types,
             List<Finding> sink,
             Source layoutInput) {
+        this(src, rule, level, settings, types, sink, layoutInput, null);
+    }
+
+    FileContext(
+            Source src,
+            Lint rule,
+            Severity level,
+            Config.Settings settings,
+            Supplier<TypeInfo> types,
+            List<Finding> sink,
+            Source layoutInput,
+            Javac javac) {
+        this.javac = javac;
         this.src = src;
         this.rule = rule;
         this.level = level;
@@ -67,6 +90,24 @@ public final class FileContext implements Context {
      */
     public Source layoutInput() {
         return layoutInput != null ? layoutInput : src;
+    }
+
+    /**
+     * The offsets of javac's warnings in {@code text}, a version of this file, with only the lint category
+     * {@code lint} on ({@link Project#warnings}), for built-in rules. Null when they may be incomplete: the file has
+     * no types, javac reports an error, or a rule of the run is named {@code lint}, so that it reads
+     * {@code @SuppressWarnings(lint)} too.
+     */
+    public List<Long> javacWarnings(String text, String lint) {
+        return javac == null ? null : javac.warnings(text, lint);
+    }
+
+    /**
+     * {@code text}, a version of this file, attributed on its own ({@link Project#check}), for built-in rules; null
+     * when the file has no types.
+     */
+    public Project.Checked check(String text) {
+        return javac == null ? null : javac.check(text);
     }
 
     /**

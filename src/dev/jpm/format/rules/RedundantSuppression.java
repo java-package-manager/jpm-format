@@ -1,0 +1,184 @@
+package dev.jpm.format.rules;
+
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.NewArrayTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreePathScanner;
+import dev.jpm.format.FileContext;
+import dev.jpm.format.api.Context;
+import dev.jpm.format.api.Fix;
+import dev.jpm.format.api.Lint;
+import dev.jpm.format.api.TypeInfo;
+
+import javax.lang.model.element.Element;
+import javax.lang.model.element.TypeElement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * A {@code @SuppressWarnings("unchecked")} with no unchecked warning to suppress. javac decides: the file is
+ * attributed again with every {@code "unchecked"} of its {@code @SuppressWarnings} turned into a key that suppresses
+ * nothing and only {@code -Xlint:unchecked} on, and a suppression is redundant when no warning javac then reports
+ * is inside the declaration it annotates. A warning inside nested suppressions keeps all of them, so removing any
+ * number of the ones reported adds no warning. Nothing is reported when that is not certain: javac reports an error
+ * or a warning without a position, a {@code @SuppressWarnings} value is not a string literal, one has no place in the
+ * source (javac copies a record component's annotations to the members it generates), or a rule of the run reads
+ * {@code "unchecked"} itself. The fix removes the key, or the annotation if it is its only one.
+ */
+public final class RedundantSuppression implements Lint {
+    static final String KEY = "unchecked";
+    private static final String LITERAL = "\"" + KEY + "\"";
+    private static final String INERT = "\"" + "x".repeat(KEY.length()) + "\"";
+
+    /**
+     * One {@code "unchecked"}: the literal, the values of its annotation and the declaration the annotation is on.
+     */
+    private record Use(AnnotationTree annotation, List<ExpressionTree> values, LiteralTree literal, Tree declaration) {
+    }
+
+    @Override
+    public String id() {
+        return "RedundantSuppression";
+    }
+
+    @Override
+    public String category() {
+        return "complexity";
+    }
+
+    @Override
+    public String docs() {
+        return Builtins.docs(id());
+    }
+
+    @Override
+    public boolean typeAware() {
+        return true;
+    }
+
+    @Override
+    public void check(Context ctx) {
+        TypeInfo ti = ctx.types().orElse(null);
+        if (ti == null || !ctx.source().contains(LITERAL)) return;
+        List<Use> uses = uses(ctx, ti);
+        if (uses == null || uses.isEmpty()) return;
+        StringBuilder inert = new StringBuilder(ctx.source());
+        for (Use u : uses) inert.replace(start(ti, u.literal()), end(ti, u.literal()), INERT);
+        List<Long> warnings = ((FileContext) ctx).javacWarnings(inert.toString(), KEY);
+        if (warnings == null || warnings.contains(-1L)) return;
+        for (Use u : uses) {
+            int start = start(ti, u.declaration()), end = end(ti, u.declaration());
+            if (warnings.stream().anyMatch(w -> w >= start && w < end)) continue;
+            ctx.report(
+                    start(ti, u.literal()),
+                    end(ti, u.literal()),
+                    "Redundant suppression: javac reports no unchecked warning here",
+                    fix(ctx, ti, u));
+        }
+    }
+
+    /**
+     * Every {@code "unchecked"} in the file's {@code @SuppressWarnings}, or null if one of them may suppress it in a
+     * way this rule does not follow.
+     */
+    private static List<Use> uses(Context ctx, TypeInfo ti) {
+        List<Use> out = new ArrayList<>();
+        boolean[] unsure = {false};
+        new TreePathScanner<Void, Void>() {
+            @Override
+            public Void visitAnnotation(AnnotationTree a, Void v) {
+                Element type = ti.elementOf(a.getAnnotationType());
+                boolean suppress = type instanceof TypeElement t
+                        && t.getQualifiedName().contentEquals("java.lang.SuppressWarnings");
+                if (!suppress) {
+                    if (a.getAnnotationType().toString().endsWith("SuppressWarnings") && type == null) unsure[0] = true;
+                    return super.visitAnnotation(a, v);
+                }
+                List<ExpressionTree> values = values(a);
+                if (values == null) {
+                    unsure[0] = true;
+                    return null;
+                }
+                Tree parent = getCurrentPath().getParentPath().getLeaf();
+                Tree declaration = getCurrentPath().getParentPath().getParentPath().getLeaf();
+                for (ExpressionTree e : values) {
+                    if (!(e instanceof LiteralTree l) || !(l.getValue() instanceof String s)) {
+                        unsure[0] = true;
+                        continue;
+                    }
+                    if (!s.equals(KEY)) continue;
+                    boolean declared = parent instanceof ModifiersTree
+                            && (declaration instanceof ClassTree
+                            || declaration instanceof MethodTree
+                            || declaration instanceof VariableTree);
+                    int from = start(ti, l), to = end(ti, l);
+                    boolean written = from >= 0 && to > from && to <= ctx.source().length()
+                            && ctx.source().substring(from, to).equals(LITERAL);
+                    if (!declared || !written) {
+                        unsure[0] = true;
+                        continue;
+                    }
+                    out.add(new Use(a, values, l, declaration));
+                }
+                return null;
+            }
+        }.scan(ti.tree(), null);
+        return unsure[0] ? null : out;
+    }
+
+    /**
+     * The values of a {@code @SuppressWarnings}, or null if it is not written as one value or one array of them.
+     */
+    private static List<ExpressionTree> values(AnnotationTree a) {
+        if (a.getArguments().size() != 1) return null;
+        ExpressionTree arg = a.getArguments().get(0);
+        if (arg instanceof AssignmentTree as) {
+            if (!as.getVariable().toString().equals("value")) return null;
+            arg = as.getExpression();
+        }
+        if (arg instanceof NewArrayTree na) {
+            return na.getInitializers() == null ? null : List.copyOf(na.getInitializers());
+        }
+        return List.of(arg);
+    }
+
+    private static int start(TypeInfo ti, Tree node) {
+        return (int) ti.trees().getSourcePositions().getStartPosition(ti.tree(), node);
+    }
+
+    private static int end(TypeInfo ti, Tree node) {
+        return (int) ti.trees().getSourcePositions().getEndPosition(ti.tree(), node);
+    }
+
+    private static final Set<Character> BLANK = Set.of(' ', '\t');
+
+    /**
+     * Removes the key from its annotation's values, or the annotation, and its line if nothing else is on it.
+     */
+    private static Fix fix(Context ctx, TypeInfo ti, Use u) {
+        String text = ctx.source();
+        List<ExpressionTree> values = u.values();
+        if (values.size() == 1) {
+            int start = start(ti, u.annotation()), end = end(ti, u.annotation());
+            while (end < text.length() && BLANK.contains(text.charAt(end))) end++;
+            int lineStart = text.lastIndexOf('\n', start - 1) + 1;
+            if (text.substring(lineStart, start).isBlank() && end < text.length() && text.charAt(end) == '\n') {
+                return Fix.delete("Remove @SuppressWarnings", lineStart, end + 1);
+            }
+            return Fix.delete("Remove @SuppressWarnings", start, end);
+        }
+        int i = values.indexOf(u.literal());
+        if (i + 1 < values.size()) {
+            return Fix.delete("Remove \"" + KEY + "\"", start(ti, u.literal()), start(ti, values.get(i + 1)));
+        }
+        return Fix.delete("Remove \"" + KEY + "\"", end(ti, values.get(i - 1)), end(ti, u.literal()));
+    }
+}

@@ -920,7 +920,7 @@ final class Expressions {
                     if (m.getArguments().size() == 1 && r instanceof MemberSelectTree ms && ms.getIdentifier().contentEquals("class")
                             && !ms.getExpression().toString().contains("[")) {
                         String type = s.text(ms.getExpression()), arg = operand(s, m.getArguments().get(0));
-                        if (Scan.name(m).equals("isInstance") && !(parent() instanceof com.sun.source.tree.UnaryTree)) {
+                        if (Scan.name(m).equals("isInstance") && !(parent() instanceof UnaryTree)) {
                             s.report(m, "Redundant 'isInstance()' call", s.replace("Use instanceof", m, arg + " instanceof " + type));
                         } else if (Scan.name(m).equals("cast") && !(parent() instanceof MemberSelectTree)) {
                             s.report(m, "Redundant 'cast()' call", s.replace("Use a cast", m, "(" + type + ") " + arg));
