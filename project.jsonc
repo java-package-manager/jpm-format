@@ -95,6 +95,6 @@
     "org.junit.jupiter:junit-jupiter": "6.1.3"
   },
   "extensions": {
-    "github:java-package-manager/jpm-changeset": "#extension-manifest"
+    "github:java-package-manager/jpm-changeset": "^0.6.0"
   }
 }
