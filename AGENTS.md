@@ -17,6 +17,11 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
 
 ## Where things live
 
+- `project.jsonc`'s `"extension"` block (jpm's ADR 0023 manifest): the id `java-package-manager/jpm-format`, every
+  command (`format`, `format check`, `format lsp`, `format test`, `format rules`) with the `run` jpm starts
+  (`java:dev.jpm.format.Main` and the arguments that pick the subcommand), its options and arguments, and the check
+  `format`. jpm passes a command only what it declares there: a new option goes there, into `Main.HELP` and into
+  `README.md`.
 - `src/dev/jpm/format/Main.java`: the command line. `Engine.java`: the formatting pipeline. `Lsp.java`: the
   language server.
 - `src/dev/jpm/format/intellij/`: `Layout`, the IntelliJ style's layout engine (ADR 0006), and the rules after it

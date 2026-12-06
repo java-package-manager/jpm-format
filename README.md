@@ -4,29 +4,34 @@
 with an opinionated IntelliJ-style default and your own rules.
 
 ```sh
-jpm add -g github:java-package-manager/jpm-format   # needs jpm 0.12.0 or newer
+jpm add -g format     # or github:java-package-manager/jpm-format; needs jpm 0.23.0 or newer
 jpm format            # format every file and apply every safe fix
-jpm format --check    # change nothing; report problems and exit 1 if any is an error (for CI)
+jpm format check      # change nothing; report problems and exit 1 if any is an error (for CI)
 ```
 
-It is a jpm extension: jpm runs `jpm format` as `jpm-format`. It works like Spotless: `jpm format` is
-`spotlessApply`, `jpm format --check` is `spotlessCheck`.
+It is a jpm extension, `java-package-manager/jpm-format`: the `"extension"` block of its `project.jsonc` declares
+its commands, their options and arguments, and what each runs (a class of jpm-format, with jpm's ADR 0023
+manifest), so jpm checks and completes every call before it starts. It works like Spotless: `jpm format` is
+`spotlessApply`, `jpm format check` is `spotlessCheck`.
 
 ## Commands
 
 |            Command            |                                                                                                                        |
 |-------------------------------|------------------------------------------------------------------------------------------------------------------------|
 | `jpm format [paths…]`         | Formats every file and applies every safe fix, such as removing unused imports. Lint findings that remain are printed. |
-| `jpm format --check [paths…]` | Changes nothing. Reports formatting differences and lint findings together and exits 1 if any is an error.             |
+| `jpm format check [paths…]`   | Changes nothing. Reports formatting differences and lint findings together and exits 1 if any is an error.             |
+| `jpm format --check [paths…]` | The same as `jpm format check`.                                                                                        |
 | `jpm format --stdin <path>`   | Formats standard input as if it were `<path>` and prints the result (for editor integrations).                         |
-| `jpm format lsp`              | Runs the language server over stdio (also `jpm-format lsp`).                                                           |
+| `jpm format lsp`              | Runs the language server over stdio.                                                                                   |
 | `jpm format test [--update]`  | Runs the rule tests in `rules/test/` (see [Testing rules](#testing-rules)).                                            |
 | `jpm format rules`            | Lists every rule, its category and level.                                                                              |
 
 Options: `--reporter pretty|json|sarif|github`, `--debug` (runs every formatter twice and reports any whose
-output changes), `--no-cache`, `--threads <n>`.
+output changes), `--no-cache`, `--threads <n>`; `jpm format` also takes `--stdin <file>` and `--version`.
 
-Exit codes: 0 when clean, 1 for errors (`--check`; warnings are only reported) or files that do not parse, 2 for a bad config or option.
+`jpm check` runs the check `format` (as `jpm format check` does) with jpm's other checks.
+
+Exit codes: 0 when clean, 1 for errors (`check`; warnings are only reported) or files that do not parse, 2 for a bad config or option.
 
 Safe fixes are only ones that cannot change behaviour, and they are applied by formatters. Riskier findings
 are reported, with their fix offered in the editor and in the JSON and SARIF reports, but never applied
@@ -239,7 +244,7 @@ jpm-intellij does.
 
 ## CI
 
-`jpm format --check` in CI. `--reporter github` gives pull-request annotations and is picked automatically
+`jpm format check` in CI. `--reporter github` gives pull-request annotations and is picked automatically
 in GitHub Actions; `--reporter sarif` feeds code scanning; `--reporter json` is for scripts. Results are
 cached in `.cache/format/`, keyed by file content, config, tool version and build (a local build of the same version starts afresh) and, for type-aware rules, the
 classpath, so unchanged files are skipped; restore that folder between CI runs to keep the speed-up. With
@@ -250,7 +255,7 @@ classpath, so unchanged files are skipped; restore that folder between CI runs t
         with:
           format-cache: true
       - run: jpm add -g github:java-package-manager/jpm-format
-      - run: jpm format --check
+      - run: jpm format check
 ```
 
 ## Other file types
