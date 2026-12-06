@@ -1,5 +1,21 @@
 # jpm-format
 
+## 0.15.0
+
+### Minor Changes
+
+- New lint rule RedundantSuppression (needs types): a @SuppressWarnings("unchecked") where javac reports no unchecked warning, with a fix that removes it
+- New lint rule OnDemandImport (off by default): a wildcard import, with a fix that replaces it with the single-type imports the file needs; it cannot be on together with imports.wildcardThreshold
+- New lint rule UnnecessaryFullyQualifiedName (needs types): a package-qualified type name where the simple name means the same type; jpm format shortens it by default
+- New lint rule LocalCanBeFinal (off by default): a local variable or parameter that is never assigned again can be final, with a fix that adds it (offered, applied with linter.quickFix)
+- --all: with --check, runs every lint rule, also those that are off; without it, applies the fixes of every rule that is on
+- New lint rule FullyQualifiedNameCanBeImported (needs types): a package-qualified type name that an import would shorten without changing any other name, with a fix that adds the import (offered)
+- New lint rule TrailingComma: a trailing comma in a JSON file is a warning in .jsonc and an error in .json, and jpm format removes it by default
+
+### Patch Changes
+
+- JSON: a trailing comma before ] no longer gets a space after it
+
 ## 0.14.0
 
 ### Minor Changes
