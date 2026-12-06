@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,7 +51,7 @@ class SchemaTest {
 
     private static Map<String, Object> def(Map<String, Object> schema, String name) {
         Map<String, Object> d = map(map(schema.get("definitions")).get(name));
-        assertTrue(d != null, "no definition " + name);
+        assertNotNull(d, "no definition " + name);
         return d;
     }
 
@@ -94,7 +95,7 @@ class SchemaTest {
         for (Lint l : Registry.builtins().rules.all()) {
             Map<String, Object> rule = new LinkedHashMap<>();
             String text = l instanceof Inspection i ? i.summary() : descriptions.get(l.id());
-            assertTrue(text != null, l.id() + " is described in neither README.md nor docs/rules.md");
+            assertNotNull(text, l.id() + " is described in neither README.md nor docs/rules.md");
             rule.put("description", l.docs() == null ? text : text + " " + l.docs());
             rule.put("allOf", List.of(obj("$ref", "#/definitions/rule")));
             rule.put("default", l.severity().name().toLowerCase(Locale.ROOT));
@@ -213,7 +214,7 @@ class SchemaTest {
         assertTrue(examples.size() >= 4, "the README's jsonc examples");
         String own = Files.readString(Path.of(Config.FILE));
         examples.add(own);
-        assertEquals(schema.get("$id"), Json.object(own, Config.FILE).get("$schema"), "jpm-format.jsonc names the schema");
+        assertEquals(SCHEMA.toString(), Json.object(own, Config.FILE).get("$schema"), "jpm-format.jsonc names the schema");
         Files.createDirectories(dir.resolve("config"));
         Files.writeString(dir.resolve("config/format.jsonc"), "{}");
         Files.writeString(dir.resolve("LICENSE_HEADER"), "/* (c) */");
