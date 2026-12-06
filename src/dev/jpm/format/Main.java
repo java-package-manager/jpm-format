@@ -81,6 +81,7 @@ public final class Main {
     }
 
     static int start(List<String> args) {
+        if (NativeImage.writeClasspath()) return 0;
         if (args.contains("--help")
                 || args.contains("-h")
                 || (!args.isEmpty() && args.get(0).equals("help"))) {

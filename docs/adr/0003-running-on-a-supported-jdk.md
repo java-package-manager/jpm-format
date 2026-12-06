@@ -17,7 +17,8 @@ exports javac's internals and moves to a supported JDK only when the config pick
 - A native image cannot load jars at run time, so a command with custom rules or another `java.style` runs on a
   JVM instead, and Spotless's steps run in a JVM the image starts when a file needs them (`NativeImage`,
   `SpotlessWorker`). javac in the image reads the platform classes from a JDK 21 on disk (`JPM_JAVA_HOME`,
-  `JAVA_HOME` or `jpm java home 21`), as the JVM's javac reads its own.
+  `JAVA_HOME` or `jpm java home 21`), as the JVM's javac reads its own. Where the image built by jpm finds
+  jpm-format's jars is in [0008](0008-native-jpm-extension.md).
 - Relaunched JVMs use class data sharing from the second start onwards, when the classpath holds jars
   only: CDS refuses folders on the classpath. Their CDS log is off (`-Xlog:cds*=off`): the JVM logs
   warnings while it writes the archive, and from JDK 25 an error on every start because the JDK's base

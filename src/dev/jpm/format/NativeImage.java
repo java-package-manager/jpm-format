@@ -1,10 +1,13 @@
 package dev.jpm.format;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -18,7 +21,8 @@ import java.util.List;
  *
  * <p>A native image cannot load jars at run time, so what does runs on that JDK's JVM from jpm-format's jar:
  * {@code JPM_FORMAT_CLASSPATH}, else {@code jpm-format-<version>-bundle.jar} next to the binary (what
- * {@code jpm build --bundle --native} writes to {@code dist/}). {@link Main} moves the whole command there for
+ * {@code jpm build --bundle --native} writes to {@code dist/}), else, when jpm built the binary as a native extension
+ * and started it, the classpath jpm runs jpm-format with on the JVM ({@link #fromJpm}). {@link Main} moves the whole command there for
  * custom rules and another {@code java.style}; Spotless's steps run in a {@link SpotlessWorker}.
  */
 final class NativeImage {
@@ -26,6 +30,11 @@ final class NativeImage {
      * The Java version of the javac in the image.
      */
     static final int JAVAC = Runtime.version().feature();
+
+    /**
+     * The environment variable that makes jpm-format on the JVM write its classpath to a file and exit.
+     */
+    static final String CLASSPATH_TO = "JPM_FORMAT_CLASSPATH_TO";
 
     /**
      * A JDK: its folder and Java version.
@@ -99,19 +108,103 @@ final class NativeImage {
     }
 
     /**
-     * jpm-format's jar classpath for a JVM, for {@code what}, which needs one. Throws if there is none.
+     * jpm-format's jar classpath for a JVM, for {@code what}, which needs one: {@code JPM_FORMAT_CLASSPATH}, else
+     * the bundle next to the binary, else the classpath jpm runs jpm-format with on the JVM ({@link #fromJpm}).
+     * Throws if there is none.
      */
     static String classpath(String what) {
         String cp = System.getenv("JPM_FORMAT_CLASSPATH");
         if (cp != null && !cp.isBlank()) return cp;
-        Path bundle = ProcessHandle.current()
-                .info()
-                .command()
-                .map(c -> Path.of(c).toAbsolutePath().resolveSibling("jpm-format-" + Main.VERSION + "-bundle.jar"))
-                .orElse(null);
-        if (bundle != null && Files.isRegularFile(bundle)) return bundle.toString();
+        Path self = ProcessHandle.current().info().command().map(c -> Path.of(c).toAbsolutePath()).orElse(null);
+        if (self != null) {
+            Path bundle = self.resolveSibling("jpm-format-" + Main.VERSION + "-bundle.jar");
+            if (Files.isRegularFile(bundle)) return bundle.toString();
+        }
+        String jpm = System.getenv("JPM_EXE");
+        if (self != null && jpm != null && !jpm.isBlank()) {
+            return fromJpm(jpm, self, Path.of(System.getProperty("user.home"), ".cache", "jpm-format"), what);
+        }
         throw new FormatException(what + ": this runs on a JVM, which jpm-format's native binary starts from jpm-format-"
                 + Main.VERSION + "-bundle.jar next to it or from the classpath in JPM_FORMAT_CLASSPATH; neither is there");
+    }
+
+    /**
+     * The classpath jpm runs jpm-format with on the JVM, when jpm built this binary as a native extension (its ADR
+     * 0024) and started it: {@code jpm format --version} with {@code JPM_NATIVE_EXTENSIONS=0} runs the JVM build,
+     * which writes its classpath to the file in {@link #CLASSPATH_TO} ({@link #writeClasspath}). It is kept in
+     * {@code cacheDir} ({@code ~/.cache/jpm-format/}) per binary, until the binary changes or an entry is gone.
+     */
+    static String fromJpm(String jpm, Path self, Path cacheDir, String what) {
+        Path cache = null;
+        try {
+            String key = self + "\n" + Files.getLastModifiedTime(self).toMillis() + "\n" + Files.size(self);
+            cache = cacheDir.resolve("classpath-" + Main.VERSION + "-" + Hashing.sha256(key).substring(0, 12) + ".txt");
+            String cp = Files.isRegularFile(cache) ? Files.readString(cache, StandardCharsets.UTF_8).strip() : "";
+            if (!cp.isEmpty() && Arrays.stream(cp.split(File.pathSeparator)).allMatch(e -> Files.exists(Path.of(e))))
+                return cp;
+        } catch (IOException | RuntimeException e) {
+            cache = null;
+        }
+        String cp = probe(jpm, what);
+        if (cache != null) {
+            try {
+                Files.createDirectories(cache.getParent());
+                Path tmp = Files.createTempFile(cache.getParent(), "classpath-", ".tmp");
+                Files.writeString(tmp, cp, StandardCharsets.UTF_8);
+                Files.move(tmp, cache, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException | RuntimeException ignored) {
+            }
+        }
+        return cp;
+    }
+
+    private static String probe(String jpm, String what) {
+        Path out = null;
+        try {
+            out = Files.createTempFile("jpm-format-classpath-", ".txt");
+            ProcessBuilder pb = new ProcessBuilder(jpm, "format", "--version").redirectErrorStream(true);
+            pb.environment().put("JPM_NATIVE_EXTENSIONS", "0");
+            pb.environment().put(CLASSPATH_TO, out.toString());
+            Process p = pb.start();
+            p.getOutputStream().close();
+            String log = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            int code = p.waitFor();
+            String cp = Files.readString(out, StandardCharsets.UTF_8).strip();
+            if (code == 0 && !cp.isEmpty()) return cp;
+            throw new FormatException(what + ": this runs on a JVM, and `" + jpm + " format --version` with"
+                    + " JPM_NATIVE_EXTENSIONS=0 did not name jpm-format's classpath (exit " + code + ")"
+                    + (log.isEmpty() ? "" : ":\n" + log));
+        } catch (IOException e) {
+            throw new FormatException(what + ": this runs on a JVM, whose classpath jpm-format could not get from "
+                    + jpm + ": " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new FormatException(what + ": interrupted while asking jpm for jpm-format's classpath");
+        } finally {
+            if (out != null) {
+                try {
+                    Files.deleteIfExists(out);
+                } catch (IOException ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * On the JVM, with {@link #CLASSPATH_TO} set: writes this JVM's classpath there and returns true. The native
+     * binary, which has none, refuses, so that a jpm that ignores {@code JPM_NATIVE_EXTENSIONS=0} cannot make the
+     * question go round in a loop.
+     */
+    static boolean writeClasspath() {
+        String to = System.getenv(CLASSPATH_TO);
+        if (to == null || to.isBlank()) return false;
+        if (active()) throw new FormatException("jpm started jpm-format's native binary with JPM_NATIVE_EXTENSIONS=0");
+        try {
+            Files.writeString(Path.of(to), System.getProperty("java.class.path"), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new FormatException("could not write the classpath to " + to + ": " + e.getMessage());
+        }
+        return true;
     }
 
     private static boolean windows() {
