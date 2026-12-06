@@ -67,7 +67,8 @@ final class SpotlessWorker {
 
     private static void start() throws IOException {
         String what = "Spotless's steps (Markdown, Gherkin and the steps in \"files\")";
-        List<String> cmd = Main.jvm(NativeImage.classpath(what), NativeImage.jdk().java());
+        NativeImage.Jvm jvm = NativeImage.jvm(what);
+        List<String> cmd = Main.jvm(jvm.classpath(), jvm.javaOrJdk());
         cmd.add(FLAG);
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.INHERIT);
         pb.environment().put("JPM_FORMAT_CHILD", "1");

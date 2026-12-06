@@ -21,8 +21,8 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   command (`format`, `format check`, `format lsp`, `format test`, `format rules`) with the `run` jpm starts
   (`java:dev.jpm.format.Main` and the arguments that pick the subcommand), its options and arguments, and the check
   `format`. jpm passes a command only what it declares there: a new option goes there, into `Main.HELP` and into
-  `README.md`. `"native": true` there makes jpm build `Main` natively on install (ADR 0008); native-image's options
-  and metadata are in `src/assets/META-INF/native-image/dev.jpm/jpm-format/`, for that build and `jpm build --native`.
+  `README.md`. `"native": true` there makes jpm build `Main` natively on install (ADR 0008); its `nativeArgs`
+  and the metadata in `src/assets/META-INF/native-image/` serve that build and `jpm build --native` alike.
 - `src/dev/jpm/format/Main.java`: the command line. `Engine.java`: the formatting pipeline. `Lsp.java`: the
   language server.
 - `src/dev/jpm/format/intellij/`: `Layout`, the IntelliJ style's layout engine (ADR 0006), and the rules after it

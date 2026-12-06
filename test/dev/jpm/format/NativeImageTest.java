@@ -3,73 +3,54 @@ package dev.jpm.format;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
-import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class NativeImageTest {
     @TempDir
     Path dir;
 
-    /**
-     * A jpm that logs how it was called and, as jpm-format's JVM build does, writes {@code classpath} to the file
-     * in {@code JPM_FORMAT_CLASSPATH_TO}.
-     */
-    private Path fakeJpm(String classpath) throws IOException {
-        assumeFalse(System.getProperty("os.name").toLowerCase().contains("win"), "the fake jpm is a shell script");
-        Path jpm = dir.resolve("jpm");
-        Files.writeString(jpm, """
-                #!/bin/sh
-                echo "$* native=$JPM_NATIVE_EXTENSIONS" >> "%s"
-                printf '%%s' '%s' > "$JPM_FORMAT_CLASSPATH_TO"
-                """.formatted(dir.resolve("calls"), classpath));
-        assertTrue(jpm.toFile().setExecutable(true));
-        return jpm;
-    }
-
-    private List<String> calls() throws IOException {
-        Path calls = dir.resolve("calls");
-        return Files.exists(calls) ? Files.readAllLines(calls) : List.of();
+    private NativeImage.Jvm jvm(Map<String, String> env) {
+        return NativeImage.jvm("custom rules", env::get, dir.resolve("dev.jpm.format.Main"));
     }
 
     @Test
-    void asksJpmForTheJvmClasspathOnceAndKeepsIt() throws IOException {
-        Path jar = Files.writeString(dir.resolve("jpm-format.jar"), "");
-        Path api = Files.writeString(dir.resolve("jpm-api.jar"), "");
-        String cp = jar + File.pathSeparator + api;
-        Path jpm = fakeJpm(cp);
-        Path self = Files.writeString(dir.resolve("dev.jpm.format.Main"), "binary");
-        Path cache = dir.resolve("cache");
-
-        assertEquals(cp, NativeImage.fromJpm(jpm.toString(), self, cache, "custom rules"));
-        assertEquals(List.of("format --version native=0"), calls());
-        assertEquals(cp, NativeImage.fromJpm(jpm.toString(), self, cache, "custom rules"));
-        assertEquals(1, calls().size(), "the second call reads the cache");
-
-        Files.setLastModifiedTime(self, FileTime.fromMillis(Files.getLastModifiedTime(self).toMillis() + 60_000));
-        assertEquals(cp, NativeImage.fromJpm(jpm.toString(), self, cache, "custom rules"));
-        assertEquals(2, calls().size(), "a changed binary asks again");
-
-        Files.delete(api);
-        NativeImage.fromJpm(jpm.toString(), self, cache, "custom rules");
-        assertEquals(3, calls().size(), "a classpath entry that is gone asks again");
+    void jpmFormatClasspathComesFirst() {
+        NativeImage.Jvm j = jvm(Map.of(
+                "JPM_FORMAT_CLASSPATH", "/dev/format.jar",
+                "JPM_EXTENSION_CLASSPATH", "/jpm/format.jar",
+                "JPM_EXTENSION_JAVA", "/jdk/bin/java"));
+        assertEquals(new NativeImage.Jvm("/dev/format.jar", null), j);
     }
 
     @Test
-    void saysWhatFailedWhenJpmNamesNoClasspath() throws IOException {
-        Path jpm = fakeJpm("");
-        Path self = Files.writeString(dir.resolve("dev.jpm.format.Main"), "binary");
-        FormatException e = assertThrows(FormatException.class,
-                () -> NativeImage.fromJpm(jpm.toString(), self, dir.resolve("cache"), "custom rules"));
+    void theClasspathAndJavaJpmPassesAnExtension() throws IOException {
+        Files.writeString(dir.resolve("jpm-format-" + Main.VERSION + "-bundle.jar"), "");
+        NativeImage.Jvm j = jvm(Map.of(
+                "JPM_EXTENSION_CLASSPATH", "/jpm/format.jar:/jpm/api.jar",
+                "JPM_EXTENSION_JAVA", "/jdk/bin/java"));
+        assertEquals(new NativeImage.Jvm("/jpm/format.jar:/jpm/api.jar", "/jdk/bin/java"), j);
+        assertEquals("/jdk/bin/java", j.javaOrJdk());
+        assertEquals(new NativeImage.Jvm("/jpm/format.jar", null), jvm(Map.of("JPM_EXTENSION_CLASSPATH", "/jpm/format.jar")));
+    }
+
+    @Test
+    void theBundleNextToTheBinary() throws IOException {
+        Path bundle = Files.writeString(dir.resolve("jpm-format-" + Main.VERSION + "-bundle.jar"), "");
+        assertEquals(new NativeImage.Jvm(bundle.toString(), null), jvm(Map.of("JPM_EXTENSION_CLASSPATH", " ")));
+    }
+
+    @Test
+    void noneSaysWhereOneComesFrom() {
+        FormatException e = assertThrows(FormatException.class, () -> jvm(Map.of()));
         assertTrue(e.getMessage().startsWith("custom rules: this runs on a JVM"), e.getMessage());
-        assertTrue(e.getMessage().contains("JPM_NATIVE_EXTENSIONS=0"), e.getMessage());
+        assertTrue(e.getMessage().contains("jpm 0.25.0 or newer passes it in JPM_EXTENSION_CLASSPATH"), e.getMessage());
+        assertTrue(e.getMessage().contains("-bundle.jar"), e.getMessage());
     }
 }

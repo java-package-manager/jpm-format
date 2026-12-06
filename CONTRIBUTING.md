@@ -41,13 +41,12 @@ jpm build --bundle --native                   # dist/jpm-format and the bundle i
 dist/jpm-format --check                       # the self-check, natively
 ```
 
-`src/assets/META-INF/native-image/dev.jpm/jpm-format/` holds what the image needs: javac, its message bundles, the
-reflection it does, and the `jrt:` file system it reads a JDK's platform classes through (the options are in
-`native-image.properties`, not in `"nativeArgs"`, because jpm passes none to an extension's native build). After
-adding reflection or resource loading, run `jpm start --trace -- --check` and keep what it records for jpm-format
-and javac.
+`nativeArgs` in `project.jsonc` and `src/assets/META-INF/native-image/` hold what the image needs: javac, its
+message bundles, the reflection it does, and the `jrt:` file system it reads a JDK's platform classes through.
+After adding reflection or resource loading, run `jpm start --trace -- --check` and keep what it records for
+jpm-format and javac.
 
-jpm 0.24.0 and newer build the same binary when they install jpm-format (`"native": true`,
+jpm 0.25.0 and newer build the same binary, with the same `nativeArgs`, when they install jpm-format (`"native": true`,
 [ADR 0008](docs/adr/0008-native-jpm-extension.md)). To try a branch that way, push it to a bare repository and point
 jpm at it: `JPM_GIT_BASE_GITHUB=file:///path/to/repos/` and, in a scratch project, the extension
 `"github:java-package-manager/jpm-format": "#<branch>"`; `jpm install` builds it, `jpm -v format check` names the

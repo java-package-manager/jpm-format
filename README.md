@@ -4,7 +4,7 @@
 with an opinionated IntelliJ-style default and your own rules.
 
 ```sh
-jpm add -g format     # or github:java-package-manager/jpm-format; needs jpm 0.24.0 or newer
+jpm add -g format     # or github:java-package-manager/jpm-format; needs jpm 0.25.0 or newer
 jpm format            # format every file and apply every safe fix
 jpm format check      # change nothing; report problems and exit 1 if any is an error (for CI)
 ```
@@ -21,8 +21,7 @@ none; GraalVM Community for JDK 21 stopped at 21.0.2, whose older javac places s
 `jpm java install mandrel-21` before installing gives output identical to the JVM's. A build that fails leaves
 jpm-format on the JVM with one warning, and `JPM_NATIVE_EXTENSIONS=0` turns native builds off (for CI without a
 cache, say). Custom rules, another `java.style`, `jpm format test` and Spotless's steps still need a JVM, which
-the binary hands that work to: it asks jpm once which classpath jpm-format has on the JVM (see
-[How it works](#how-it-works)).
+the binary hands that work to, with the classpath and `java` jpm passes it (see [How it works](#how-it-works)).
 
 ## Commands
 
@@ -378,17 +377,16 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
 - Newer JDKs changed javac's internal tree in a way Palantir Java Format cannot read yet. With another
   `java.style`, when jpm starts jpm-format on such a JDK, it moves the run to JDK 21 (`jpm java home 21`, which installs it if needed);
   `JPM_FORMAT_JAVA_HOME` picks the JDK instead.
-- jpm 0.24.0 and newer build jpm-format natively when they install it and start that binary; `jpm build --native`
+- jpm 0.25.0 and newer build jpm-format natively when they install it and start that binary; `jpm build --native`
   builds the same binary into `dist/jpm-format`. It has javac inside it, which reads the platform classes
   (`java.base` and the rest) from a JDK on disk: `JPM_JAVA_HOME` or `JAVA_HOME` when it is JDK 21, else
-  `jpm java home 21`. What loads jars at run time runs on that JDK's JVM: custom rules, another `java.style` and
+  `jpm java home 21`. What loads jars at run time runs on a JVM: custom rules, another `java.style` and
   `jpm format test` move the whole command there, and Spotless's steps (Markdown, Gherkin, `"files"`) run in one
-  JVM the binary starts only when a file needs them. Its classpath is `JPM_FORMAT_CLASSPATH`, else
-  `jpm-format-<version>-bundle.jar` next to the binary (`jpm build --bundle --native` writes both), else, for the
-  binary jpm built, the one jpm runs jpm-format with on the JVM: the binary runs `jpm format --version` with
-  `JPM_NATIVE_EXTENSIONS=0`, which makes jpm-format on the JVM write its classpath down, and keeps the answer in
-  `~/.cache/jpm-format/` until the binary changes ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output
-  is the same as on the JVM.
+  JVM the binary starts only when a file needs them. That JVM is `JPM_FORMAT_CLASSPATH` (on the JDK above) if set,
+  else the classpath and `java` jpm passes every extension it starts (`JPM_EXTENSION_CLASSPATH`,
+  `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary
+  (`jpm build --bundle --native` writes both) on the JDK above
+  ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
 
 ## Status
 
@@ -396,8 +394,8 @@ Before 1.0, nothing is stable. What is still to come is in [ROADMAP.md](ROADMAP.
 
 ## Developing
 
-Installing jpm-format needs jpm 0.24.0 or newer, which knows the `"native"` of its `"extension"` block (older
-versions stop at it as an unknown field); building it in any project needs jpm 0.14.0 or newer. The layout engine is built on javac's internal syntax tree, which
+Installing jpm-format needs jpm 0.25.0 or newer, which knows the `"native"` of its `"extension"` block (versions
+before 0.24.0 stop at it as an unknown field) and passes the native binary its JVM classpath; building it in any project needs jpm 0.14.0 or newer. The layout engine is built on javac's internal syntax tree, which
 `"javacArgs"` opens with `--add-exports`, and javac refuses that together with `--release`. jpm 0.14.0 builds an
 extension with the JDK its own `"java"` names (21 here), so it compiles without `--release` whatever the project's
 `"java"`; older versions build it with the project's JDK, and stop with `"javacArgs" has --add-exports ...` when

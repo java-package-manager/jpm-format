@@ -12,4 +12,4 @@ have no comments (see [0001](0001-decisions-live-in-adrs.md)).
 | [0005](0005-rules.md)                                        | Decisions in individual rules                                                   |
 | [0006](0006-intellij-style-without-palantir.md)              | The IntelliJ style gets its own layout engine; Palantir leaves the codebase     |
 | [0007](0007-formatted-code-as-intellij-broken-code-fixed.md) | Formatted code stays as IntelliJ has it; broken formatting may be fixed further |
-| [0008](0008-native-jpm-extension.md)                         | Running as a native jpm extension; its JVM classpath comes from jpm             |
+| [0008](0008-native-jpm-extension.md)                         | Running as a native jpm extension; jpm passes it its JVM classpath              |

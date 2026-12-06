@@ -1,6 +1,7 @@
 // jpm-format: the `jpm format` extension. Install with `jpm add -g github:java-package-manager/jpm-format`.
-// Installing it needs jpm 0.24.0 or newer, which knows "native" below. Building it needs jpm 0.14.0 or newer, which
-// builds an extension with its own "java" (21), so "javacArgs" can open javac.
+// Installing it needs jpm 0.25.0 or newer, which knows "native" below and gives the binary its JVM classpath.
+// Building it needs jpm 0.14.0 or newer, which builds an extension with its own "java" (21), so "javacArgs" can
+// open javac.
 {
   "name": "jpm-format",
   "group": "dev.jpm",
@@ -10,14 +11,21 @@
   "url": "https://github.com/java-package-manager/jpm-format",
   "java": "21",
   "main": "dev.jpm.format.Main",
+  // native-image's options, for `jpm build --native` and for jpm's native build of the extension ("native" below):
+  // javac in the image, reading the platform classes from a JDK's lib/modules (NativeImage); the reflection and
+  // resources it needs are in src/assets/META-INF/native-image/
+  "nativeArgs": [
+    "--add-modules=jdk.compiler",
+    "-H:+UnlockExperimentalVMOptions",
+    "-H:+AllowJRTFileSystem",
+    "-H:-UnlockExperimentalVMOptions"
+  ],
   // the extension manifest (jpm's ADR 0023): its commands, what each runs, and the check `jpm check` runs
   "extension": {
     "id": "java-package-manager/jpm-format",
     "description": "Format and lint Java code",
-    // jpm 0.24.0 and newer build dev.jpm.format.Main natively when they install the extension, and run that (jpm's
-    // ADR 0024; docs/adr/0008). javac is in the image and reads the platform classes from a JDK's lib/modules
-    // (NativeImage). What native-image needs (its options, the reflection, the resources) is in the jar, under
-    // src/assets/META-INF/native-image/, for `jpm build --native` too: jpm passes no "nativeArgs" to an extension.
+    // jpm 0.25.0 and newer build dev.jpm.format.Main natively when they install the extension, with "nativeArgs",
+    // and run that, passing it the JVM classpath for what still needs a JVM (jpm's ADR 0024; docs/adr/0008)
     "native": true,
     "commands": {
       "format": {
