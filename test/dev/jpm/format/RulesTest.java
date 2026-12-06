@@ -6,16 +6,20 @@ import dev.jpm.format.api.RuleTester;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.rules.BareJavadocUrl;
 import dev.jpm.format.rules.EmptyCatchBlock;
+import dev.jpm.format.rules.FullyQualifiedNameCanBeImported;
 import dev.jpm.format.rules.ImportOrder;
 import dev.jpm.format.rules.JavaFormat;
 import dev.jpm.format.rules.LicenseHeader;
+import dev.jpm.format.rules.LocalCanBeFinal;
 import dev.jpm.format.rules.MissingOverrideAnnotation;
 import dev.jpm.format.rules.NonJavadocComment;
+import dev.jpm.format.rules.OnDemandImport;
 import dev.jpm.format.rules.PointlessBooleanExpression;
 import dev.jpm.format.rules.RedundantSuppression;
 import dev.jpm.format.rules.SameReturnValue;
 import dev.jpm.format.rules.SequencedCollectionMethodCanBeUsed;
 import dev.jpm.format.rules.StringEquality;
+import dev.jpm.format.rules.UnnecessaryFullyQualifiedName;
 import dev.jpm.format.rules.UnnecessaryModifier;
 import dev.jpm.format.rules.UnusedImport;
 import dev.jpm.format.rules.UnusedLocalVariable;
@@ -26,6 +30,7 @@ import java.time.Year;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -540,6 +545,168 @@ class RulesTest {
     }
 
     @Test
+    void localCanBeFinalReportsWhatIsNeverAssignedAgain() {
+        RuleTester t = RuleTester.of(new LocalCanBeFinal())
+                .config("{\"linter\": {\"rules\": {\"style\": {\"LocalCanBeFinal\": \"warn\"}}}}");
+        String in = """
+                import java.util.List;
+
+                class A {
+                    int m(int p, int q, final int r, @Deprecated String s) {
+                        q++;
+                        var x = 1;
+                        int y = 2;
+                        y += 1;
+                        int a = 1, b = 2;
+                        int late;
+                        late = 3;
+                        for (int i = 0, n = 3; i < n; i++) {}
+                        for (int k = 0; k < 3; ) { break; }
+                        for (String e : List.of("e")) {}
+                        try { s.length(); } catch (RuntimeException e) {} catch (Error | Exception e) {}
+                        Runnable run = () -> { int inLambda = 1; };
+                        switch (p) {
+                            case 1:
+                                int z = 1;
+                                break;
+                            default:
+                                z = 2;
+                        }
+                        return p + r + x + y + a + b + late + z;
+                    }
+                    abstract static class B { abstract void n(int unused); }
+                    record R(int c) { R { } }
+                }
+                """;
+        assertEquals(
+                List.of(
+                        "4:15 style/LocalCanBeFinal Parameter 'p' can be final",
+                        "4:57 style/LocalCanBeFinal Parameter 's' can be final",
+                        "6:13 style/LocalCanBeFinal Variable 'x' can be final",
+                        "13:18 style/LocalCanBeFinal Variable 'k' can be final",
+                        "14:21 style/LocalCanBeFinal Variable 'e' can be final",
+                        "15:53 style/LocalCanBeFinal Parameter 'e' can be final",
+                        "16:18 style/LocalCanBeFinal Variable 'run' can be final",
+                        "16:36 style/LocalCanBeFinal Variable 'inLambda' can be final"),
+                t.findings(in));
+        var fixes = t.check(in);
+        assertTrue(fixes.get(0).fix().apply(in).contains("int m(final int p, int q"));
+        assertTrue(fixes.get(1).fix().apply(in).contains("@Deprecated final String s"));
+        assertTrue(fixes.get(2).fix().apply(in).contains("final var x = 1;"));
+        assertTrue(fixes.get(4).fix().apply(in).contains("for (final String e :"));
+        assertEquals(List.of(), RuleTester.of(new LocalCanBeFinal()).findings(in), "off by default");
+    }
+
+    @Test
+    void unnecessaryFullyQualifiedNameOnlyWhereTheSimpleNameMeansTheSameType() {
+        RuleTester t = RuleTester.of(new UnnecessaryFullyQualifiedName()).withTypes();
+        String in = """
+                import java.util.List;
+                import java.util.Map;
+                import java.util.Objects;
+
+                class A {
+                    java.util.List<java.lang.String> a = java.util.List.of();
+                    java.util.Map.Entry<String, String> e;
+                    java.util.Set<String> notImported;
+                    java.awt.List awt;
+                    Object o = java.util.Objects.requireNonNull("x");
+                    void obscured(Object Objects) { java.util.Objects.hash(1); }
+                    class Inner { java.util.Map<String, String> shadowed; class Map {} }
+                    record R(java.util.List<String> l) {}
+                    enum E { X }
+                }
+                """;
+        assertEquals(
+                List.of(
+                        "6:5 style/UnnecessaryFullyQualifiedName 'java.util.List' can be 'List'",
+                        "6:20 style/UnnecessaryFullyQualifiedName 'java.lang.String' can be 'String'",
+                        "6:42 style/UnnecessaryFullyQualifiedName 'java.util.List' can be 'List'",
+                        "7:5 style/UnnecessaryFullyQualifiedName 'java.util.Map' can be 'Map'",
+                        "10:16 style/UnnecessaryFullyQualifiedName 'java.util.Objects' can be 'Objects'",
+                        "13:14 style/UnnecessaryFullyQualifiedName 'java.util.List' can be 'List'"),
+                t.findings(in),
+                "not: a type that is not imported, another List, a variable or nested class with the name");
+        assertTrue(t.format(in).contains("    List<String> a = List.of();\n    Map.Entry<String, String> e;\n"),
+                "applied by default");
+        assertEquals(List.of(), t.findings("""
+                class A { java.lang.String s = missing(); }
+                """), "javac reports an error: not certain");
+    }
+
+    @Test
+    void fullyQualifiedNameCanBeImportedOnlyWhereTheImportChangesNothingElse() {
+        RuleTester t = RuleTester.of(new FullyQualifiedNameCanBeImported()).withTypes();
+        String in = """
+                import java.util.List;
+
+                /** Uses {@link Instant}. */
+                class A {
+                    java.util.Set<String> s = new java.util.HashSet<>();
+                    java.util.List<String> l;
+                    java.awt.List awt;
+                    java.util.Date d;
+                    java.sql.Date sd;
+                    java.time.Instant i;
+                    java.util.function.Function<String, String> f;
+                }
+                """;
+        assertEquals(
+                List.of(
+                        "5:5 style/FullyQualifiedNameCanBeImported 'java.util.Set' can be 'Set' with an import",
+                        "5:35 style/FullyQualifiedNameCanBeImported 'java.util.HashSet' can be 'HashSet' with an import",
+                        "11:5 style/FullyQualifiedNameCanBeImported 'java.util.function.Function' can be 'Function' with an import"),
+                t.findings(in),
+                "not: an imported name, another List, two Dates, a name in Javadoc");
+        String fixed = t.check(in).get(0).fix().apply(in);
+        assertTrue(fixed.startsWith("import java.util.List;\nimport java.util.Set;\n"), fixed);
+        assertTrue(fixed.contains("\n    Set<String> s = new java.util.HashSet<>();"), fixed);
+        assertEquals(in, t.format(in), "offered, not applied");
+        assertEquals(List.of(), t.findings("""
+                class A {
+                    java.util.Set<String> s;
+                    class Set {}
+                }
+                """), "a nested class has the name");
+    }
+
+    @Test
+    void onDemandImportIsOffByDefaultAndItsFixImportsWhatIsUsed() {
+        String in = """
+                import java.io.*;
+                import java.util.*;
+                import java.util.concurrent.*;
+                import static java.util.Objects.*;
+
+                /** Reads with a {@link Reader}. */
+                class A {
+                    List<Map<String, Integer>> l = new ArrayList<>();
+                    File f;
+                    int h = hash(1);
+                }
+                """;
+        assertEquals(List.of(), RuleTester.of(new OnDemandImport()).withTypes().findings(in), "off by default");
+        RuleTester t = RuleTester.of(new OnDemandImport()).withTypes()
+                .config("{\"linter\": {\"rules\": {\"style\": {\"OnDemandImport\": \"warn\"}}}}");
+        var found = t.check(in);
+        assertEquals(
+                List.of(
+                        "1:1 style/OnDemandImport Wildcard import 'java.io.*'",
+                        "2:1 style/OnDemandImport Wildcard import 'java.util.*'",
+                        "3:1 style/OnDemandImport Wildcard import 'java.util.concurrent.*'",
+                        "4:1 style/OnDemandImport Wildcard import 'java.util.Objects.*'"),
+                found.stream().map(Finding::brief).toList());
+        assertTrue(found.get(0).fix().apply(in).startsWith("import java.io.File;\nimport java.io.Reader;\nimport java.util.*;"),
+                "Reader is only in Javadoc");
+        assertTrue(found.get(1).fix().apply(in).contains("import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\n"));
+        assertTrue(found.get(2).fix().apply(in).contains("import java.util.*;\nimport static"), "unused: removed");
+        assertNull(found.get(3).fix(), "static: reported only");
+        assertTrue(assertThrows(FormatException.class, () -> RuleTester.of(new OnDemandImport())
+                .config("{\"imports\": {\"wildcardThreshold\": 5}, \"linter\": {\"rules\": {\"style\": {\"OnDemandImport\": \"warn\"}}}}")
+                .findings("class A {}")).getMessage().contains("turn one of them off"));
+    }
+
+    @Test
     void redundantSuppressionFlagsUncheckedOnlyWhereJavacHasNoWarning() {
         RuleTester t = RuleTester.of(new RedundantSuppression()).withTypes();
         String in = """
@@ -594,6 +761,14 @@ class RulesTest {
                     @SuppressWarnings("unchecked") int a() { return missing(); }
                 }
                 """), "javac reports an error: not certain");
+        assertEquals(List.of(), t.findings("""
+                import java.util.List;
+
+                class A {
+                    record R(@SuppressWarnings("unchecked") List<String> l) {}
+                    @SuppressWarnings("unchecked") List<String> b(List<String> l) { return l; }
+                }
+                """), "javac copies a record component's annotations: not certain");
     }
 
     @Test

@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -247,7 +246,7 @@ public final class Engine {
         for (Active a : rules) {
             if (a.rule() instanceof Formatter && (mode == Mode.FORMAT || clean)) continue;
             List<Finding> sink = new ArrayList<>();
-            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, null, javacWarnings(cur));
+            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, null, javac(cur));
             try {
                 if (a.rule() instanceof Formatter f && defaultCheck(f)) {
                     Source at = cur;
@@ -464,14 +463,23 @@ public final class Engine {
     }
 
     /**
-     * {@link FileContext#javacWarnings} for a file; null without types.
+     * {@link FileContext.Javac} for a file; null without types. No warnings are given for a lint category that a rule
+     * of the run is named after or reads as an alias, since its suppressions are that rule's too.
      */
-    private BiFunction<String, String, List<Long>> javacWarnings(Source s) {
+    private FileContext.Javac javac(Source s) {
         if (!project.typed()) return null;
         Path file = project.root.resolve(s.path);
-        return (text, lint) -> {
-            for (Lint r : registry.rules.all()) if (r.id().equals(lint) || r.aliases().contains(lint)) return null;
-            return project.warnings(file, text, lint);
+        return new FileContext.Javac() {
+            @Override
+            public List<Long> warnings(String text, String lint) {
+                for (Lint r : registry.rules.all()) if (r.id().equals(lint) || r.aliases().contains(lint)) return null;
+                return project.warnings(file, text, lint);
+            }
+
+            @Override
+            public Project.Checked check(String text) {
+                return project.check(file, text);
+            }
         };
     }
 

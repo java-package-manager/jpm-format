@@ -518,7 +518,7 @@ class EngineTest {
         write("jpm-format.jsonc", "{ \"java\": { \"style\": \"" + jarFile.toUri() + "#sha256=" + sha + "\" } }");
         Config.Settings s = open().config.settings("A.java");
         assertFalse(s.intellijStyle());
-        FileContext ctx = new FileContext(new Source("A.java", "class a {}\n"), null, Severity.ERROR, s, null, new java.util.ArrayList<>());
+        FileContext ctx = new FileContext(new Source("A.java", "class a {}\n"), null, Severity.ERROR, s, null, new ArrayList<>());
         assertEquals("class A {}\n", ExternalFormatter.format(s.externalFormatter(), ctx));
         assertTrue(Files.isDirectory(dir.resolve(".cache/format/formatters")), "the jar is kept in the cache");
         write("jpm-format.jsonc", "{ \"java\": { \"style\": \"" + jarFile.toUri() + "#sha256=" + "0".repeat(64) + "\" } }");
@@ -529,7 +529,7 @@ class EngineTest {
 
     @Test
     void spotlessStepsFormatTheFilesTheyInclude() throws IOException {
-        List<String> made = new java.util.ArrayList<>();
+        List<String> made = new ArrayList<>();
         var before = SpotlessSteps.factory;
         SpotlessSteps.factory = (root, step) -> {
             made.add(step.name() + (step.version() == null ? "" : "@" + step.version()) + step.options());
@@ -891,7 +891,7 @@ class EngineTest {
         String text = "{\n  \"name\": \"demo\",\n  \"dependencies\": { \"g:a\": \"1\" }\n}\n";
         Files.writeString(manifest, text);
         String uri = manifest.toUri().toString();
-        List<Path> asked = new java.util.ArrayList<>();
+        List<Path> asked = new ArrayList<>();
         java.util.function.Function<Path, List<Problem>> checker = d -> {
             asked.add(d);
             return List.of(
@@ -920,7 +920,7 @@ class EngineTest {
         assertEquals(0, code);
         assertEquals(List.of(dir, dir), asked);
         String o = out.toString(StandardCharsets.UTF_8);
-        List<Object> published = new java.util.ArrayList<>();
+        List<Object> published = new ArrayList<>();
         for (String frame : o.split("Content-Length: \\d+\r\n\r\n")) {
             if (frame.isEmpty()) continue;
             Map<String, Object> msg = Json.object(frame, "LSP message");

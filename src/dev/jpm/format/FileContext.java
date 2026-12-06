@@ -12,13 +12,21 @@ import dev.jpm.format.api.TypeInfo;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /**
  * The {@link Context} of one rule on one version of a file.
  */
 public final class FileContext implements Context {
+    /**
+     * What built-in rules can ask javac about other versions of the file.
+     */
+    interface Javac {
+        List<Long> warnings(String text, String lint);
+
+        Project.Checked check(String text);
+    }
+
     private final Source src;
     private final Lint rule;
     private final Severity level;
@@ -26,7 +34,7 @@ public final class FileContext implements Context {
     private final Supplier<TypeInfo> types;
     private final List<Finding> sink;
     private final Source layoutInput;
-    private final BiFunction<String, String, List<Long>> javacWarnings;
+    private final Javac javac;
 
     FileContext(
             Source src,
@@ -57,8 +65,8 @@ public final class FileContext implements Context {
             Supplier<TypeInfo> types,
             List<Finding> sink,
             Source layoutInput,
-            BiFunction<String, String, List<Long>> javacWarnings) {
-        this.javacWarnings = javacWarnings;
+            Javac javac) {
+        this.javac = javac;
         this.src = src;
         this.rule = rule;
         this.level = level;
@@ -91,7 +99,15 @@ public final class FileContext implements Context {
      * {@code @SuppressWarnings(lint)} too.
      */
     public List<Long> javacWarnings(String text, String lint) {
-        return javacWarnings == null ? null : javacWarnings.apply(text, lint);
+        return javac == null ? null : javac.warnings(text, lint);
+    }
+
+    /**
+     * {@code text}, a version of this file, attributed on its own ({@link Project#check}), for built-in rules; null
+     * when the file has no types.
+     */
+    public Project.Checked check(String text) {
+        return javac == null ? null : javac.check(text);
     }
 
     /**

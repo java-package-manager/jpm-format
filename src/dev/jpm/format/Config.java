@@ -5,6 +5,7 @@ import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.intellij.IntelliJRule;
+import dev.jpm.format.rules.OnDemandImport;
 import dev.jpm.format.rules.TrailingComma;
 
 import java.io.IOException;
@@ -67,7 +68,7 @@ public final class Config {
      * The rules whose fixes {@code jpm format} applies without {@code linter.quickFix}: their fixes cannot change what
      * the file means. Turning the rule off keeps them as they are.
      */
-    static final Set<String> QUICK_FIX_ALWAYS = Set.of(TrailingComma.ID);
+    static final Set<String> QUICK_FIX_ALWAYS = Set.of(TrailingComma.ID, "UnnecessaryFullyQualifiedName");
 
     /**
      * A rule's level and options.
@@ -438,6 +439,12 @@ public final class Config {
                 rs.put(r.getKey(), new RuleSetting(level, opts));
             }
         }
+        long wildcards = num(im.getOrDefault("wildcardThreshold", 0L), "imports.wildcardThreshold");
+        RuleSetting onDemand = rs.get(OnDemandImport.ID);
+        if (wildcards > 0 && onDemand != null && onDemand.level() != Severity.OFF) {
+            throw new FormatException("imports.wildcardThreshold makes the wildcard imports " + OnDemandImport.ID
+                    + " reports: turn one of them off");
+        }
         Set<String> quickFix = new LinkedHashSet<>();
         for (Map.Entry<String, Object> cat : obj(li.get("quickFix"), "linter.quickFix").entrySet()) {
             for (Object id : list(cat.getValue(), "linter.quickFix." + cat.getKey()))
@@ -455,7 +462,7 @@ public final class Config {
                 bool(im.getOrDefault("removeUnused", true), "imports.removeUnused"),
                 bool(im.getOrDefault("sort", true), "imports.sort"),
                 List.copyOf(groups),
-                (int) num(im.getOrDefault("wildcardThreshold", 0L), "imports.wildcardThreshold"),
+                (int) wildcards,
                 bool(li.getOrDefault("enabled", true), "linter.enabled"),
                 bool(li.getOrDefault("recommended", true), "linter.recommended"),
                 rs,

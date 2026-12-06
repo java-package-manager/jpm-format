@@ -629,6 +629,42 @@
           ],
           "default": "warn"
         },
+        "LocalCanBeFinal": {
+          "description": "A local variable or parameter that is never assigned after it is initialized, so it can be `final`. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#localcanbefinal",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
+        },
+        "UnnecessaryFullyQualifiedName": {
+          "description": "*Needs types.* A type named by its package where its simple name already means the same type, such as `java.util.List` with `java.util.List` imported, or `java.lang.String`. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unnecessaryfullyqualifiedname",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FullyQualifiedNameCanBeImported": {
+          "description": "*Needs types.* A type named by its package that is not imported, where an import would let its simple name mean it. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#fullyqualifiednamecanbeimported",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "OnDemandImport": {
+          "description": "An on-demand (`*`) import such as `import java.util.*;`. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#ondemandimport",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
+        },
         "ConditionalBreakInInfiniteLoop": {
           "description": "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#conditionalbreakininfiniteloop",
           "allOf": [

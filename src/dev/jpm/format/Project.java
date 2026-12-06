@@ -313,6 +313,33 @@ public final class Project {
     }
 
     /**
+     * One version of a file attributed on its own, and whether javac reported an error (in any file).
+     */
+    public record Checked(TypeInfo types, boolean errors) {
+    }
+
+    /**
+     * Attributes one version of a file against its module's classpath, as {@link #attribute} does, and says whether
+     * javac reported an error; null if the file has no module or javac fails.
+     */
+    public Checked check(Path file, String text) {
+        Path abs = file.toAbsolutePath().normalize();
+        List<String> opts = options(abs);
+        if (opts == null) return null;
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        JavacTask task = (JavacTask) Source.JAVAC.getTask(
+                Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, List.of(Source.fileObject(abs, text)));
+        try {
+            CompilationUnitTree cu = task.parse().iterator().next();
+            task.analyze();
+            boolean errors = diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR);
+            return new Checked(new TypeInfo(cu, Trees.instance(task), task.getTypes(), task.getElements()), errors);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
      * javac's options for attributing a file, or null if the file has no module.
      */
     private List<String> options(Path file) {

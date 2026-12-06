@@ -29,8 +29,9 @@ import java.util.Set;
  * nothing and only {@code -Xlint:unchecked} on, and a suppression is redundant when no warning javac then reports
  * is inside the declaration it annotates. A warning inside nested suppressions keeps all of them, so removing any
  * number of the ones reported adds no warning. Nothing is reported when that is not certain: javac reports an error
- * or a warning without a position, a {@code @SuppressWarnings} value is not a string literal, or a rule of the run
- * reads {@code "unchecked"} itself. The fix removes the key, or the annotation if it is its only one.
+ * or a warning without a position, a {@code @SuppressWarnings} value is not a string literal, one has no place in the
+ * source (javac copies a record component's annotations to the members it generates), or a rule of the run reads
+ * {@code "unchecked"} itself. The fix removes the key, or the annotation if it is its only one.
  */
 public final class RedundantSuppression implements Lint {
     static final String KEY = "unchecked";
@@ -118,7 +119,10 @@ public final class RedundantSuppression implements Lint {
                             && (declaration instanceof ClassTree
                             || declaration instanceof MethodTree
                             || declaration instanceof VariableTree);
-                    if (!declared || !ctx.source().substring(start(ti, l), end(ti, l)).equals(LITERAL)) {
+                    int from = start(ti, l), to = end(ti, l);
+                    boolean written = from >= 0 && to > from && to <= ctx.source().length()
+                            && ctx.source().substring(from, to).equals(LITERAL);
+                    if (!declared || !written) {
                         unsure[0] = true;
                         continue;
                     }

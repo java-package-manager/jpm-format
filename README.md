@@ -125,10 +125,11 @@ Each rule is `off`, `warn` or `error`, or `{ "level": …, "options": { … } }`
 and naming an unknown rule or the wrong category is an error. `quickFix` names rules by category in the same
 way; `jpm format` applies the fixes of their findings, then formats the file again and lints it, so that a fix's
 code is laid out like the rest. A rule must be on to have findings to fix, a suppressed finding is not fixed, and a
-formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. `TrailingComma`'s fix (a trailing comma in a JSON file) is applied without being named, since it cannot
-change what the file means; turn the rule off to keep trailing commas. `--check` applies no
+formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. The fixes of `TrailingComma` (a trailing comma in a JSON file) and `UnnecessaryFullyQualifiedName` are applied
+without being named, since they cannot change what the file means; turn the rule off to keep what they remove. `--check` applies no
 fixes; it reports the findings. `wildcardThreshold` is off by default because
-merging imports into a wildcard can make names ambiguous.
+merging imports into a wildcard can make names ambiguous; the rule `OnDemandImport` (off by default) reports
+wildcard imports instead, and cannot be on together with `wildcardThreshold`.
 
 `"$schema"` names the settings' JSON Schema, `jpm-format.schema.json`, which every release carries: editors that read
 it (VS Code, IntelliJ IDEA, Zed and others) complete and check the keys, the rules of each category and their levels.

@@ -29,6 +29,10 @@ public final class Builtins {
         rules.add(new StringEquality());
         rules.add(new SequencedCollectionMethodCanBeUsed());
         rules.add(new TrailingComma());
+        rules.add(new LocalCanBeFinal());
+        rules.add(new UnnecessaryFullyQualifiedName());
+        rules.add(new FullyQualifiedNameCanBeImported());
+        rules.add(new OnDemandImport());
         rules.add(new PointlessBooleanExpression());
         rules.add(new EmptyCatchBlock());
         rules.add(new SameReturnValue());
