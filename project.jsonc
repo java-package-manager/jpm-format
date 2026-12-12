@@ -102,12 +102,12 @@
   // jpm's client, dev.jpm:jpm-api, is published here
   "repositories": ["https://repo.thenextlvl.net/releases"],
   "runtime": {
-    "dev.jpm:jpm-api": "0.17.0"
+    "dev.jpm:jpm-api": "^0.30.0"
   },
   "test": {
-    "org.junit.jupiter:junit-jupiter": "6.1.3"
+    "org.junit.jupiter:junit-jupiter": "^6.1.3"
   },
   "extensions": {
-    "github:java-package-manager/jpm-changeset": "^0.7.0"
+    "github:java-package-manager/jpm-changeset": "^0.8.0"
   }
 }

@@ -3,6 +3,10 @@
 What jpm-format does not do yet. jpm's own plan is in its
 [ROADMAP.md](https://github.com/java-package-manager/jpm/blob/main/ROADMAP.md).
 
+- [ ] improve check performance with type information
+      running format --check in [CharacterPlugin.java](../characters/plugin/src/net/thenextlvl/character/plugin/CharacterPlugin.java) takes around 8 seconds cold
+      the LSP can't keep up like that in any scenario
+
 ## Formatting
 
 Parity is measured against IntelliJ's own formatter on real projects (`checks/Parity.java`, see
@@ -63,6 +67,7 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
 Each rule only reports what is certain, with a fix where one is mechanical.
 
+- [ ] report `@Contract`, `@CheckReturnValue`, `@Range`,`@Pattern`… breaches
 - [ ] **RedundantSuppression for `"rawtypes"`**, once it is clear how far IntelliJ's own use of the key goes beyond
       javac's.
 - [ ] **More of IntelliJ's data flow**: `DataFlowIssue` and `ConstantValue` cover the null checks whose outcome is
