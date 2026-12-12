@@ -307,7 +307,7 @@ public final class Main {
         List<Engine.Result> results;
         ForkJoinPool pool = new ForkJoinPool(o.threads());
         try {
-            List<List<Path>> chunks = chunks(ws, files);
+            List<List<Path>> chunks = chunks(ws, files, o.threads());
             Map<Path, Engine.Result> byFile = new ConcurrentHashMap<>();
             pool.submit(() -> chunks.parallelStream().forEach(c -> byFile.putAll(process(ws, cache, c, mode))))
                     .get();
@@ -367,10 +367,12 @@ public final class Main {
 
     /**
      * The files split into the units that run in parallel. Files that javac attributes alike ({@link Project#batchKey})
-     * stay together, in chunks of up to {@link #MAX_CHUNK} of equal size, so each javac task reads the classpath and
-     * enters the sources the files share once per chunk instead of once per file; files without types run one by one.
+     * stay together, in chunks of equal size, so each javac task reads the classpath and enters the sources the files
+     * share once per chunk instead of once per file; files without types run one by one. A chunk holds up to
+     * {@link #MAX_CHUNK} files, and fewer when that gives every one of the {@code threads} a chunk, down to
+     * {@link #MIN_CHUNK}.
      */
-    static List<List<Path>> chunks(Workspace ws, List<Path> files) {
+    static List<List<Path>> chunks(Workspace ws, List<Path> files, int threads) {
         Map<String, List<Path>> groups = new LinkedHashMap<>();
         List<List<Path>> out = new ArrayList<>();
         for (Path f : files) {
@@ -378,8 +380,10 @@ public final class Main {
             if (key == null) out.add(List.of(f));
             else groups.computeIfAbsent(key, k -> new ArrayList<>()).add(f);
         }
+        int typed = groups.values().stream().mapToInt(List::size).sum();
+        int size = Math.clamp((typed + threads - 1) / Math.max(1, threads), MIN_CHUNK, MAX_CHUNK);
         for (List<Path> g : groups.values()) {
-            int parts = (g.size() + MAX_CHUNK - 1) / MAX_CHUNK;
+            int parts = (g.size() + size - 1) / size;
             for (int k = 0; k < parts; k++) out.add(g.subList(g.size() * k / parts, g.size() * (k + 1) / parts));
         }
         return out;
@@ -391,6 +395,15 @@ public final class Main {
      * shared sources, so fewer and larger ones save both, while more than this leaves threads idle.
      */
     static final int MAX_CHUNK = 512;
+
+    /**
+     * The fewest files a chunk is cut down to so that every thread has one. Rules such as
+     * {@code FullyQualifiedNameCanBeImported} attribute a file again on its own, in a javac task of its own, which costs
+     * far more than its share of the chunk's task; with only a few chunks those run on a few threads. On jpm's 273
+     * files on 20 threads (two modules, four chunks of up to 512), {@code jpm format --check} took 26 s; in chunks of
+     * 32, 14 s.
+     */
+    static final int MIN_CHUNK = 32;
 
     private static Map<Path, Engine.Result> process(
             Workspace ws, Cache cache, List<Path> chunk, Engine.Mode mode) {
