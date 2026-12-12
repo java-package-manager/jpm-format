@@ -1,5 +1,30 @@
 # jpm-format
 
+## 0.16.0
+
+### Major Changes
+
+- YAML and TOML are formatted by oxfmt instead of jpm-format's own formatters, which only touched files simple enough to be sure of: output changes (double quotes, [a, b], short flow collections joined, long TOML arrays one value per line with a trailing comma, a final newline), and oxfmt reports YAML a lenient parser accepts but the spec does not, such as a closing ] no further in than its key, as a syntax error. The yaml and toml sections take indentWidth, lineWidth and useTabs (oxfmt's tabWidth, printWidth, useTabs); maxBlankLines is gone. XML, JSON and .properties keep jpm-format's own formatters
+- Markdown is formatted by oxfmt instead of Spotless's flexmark (breaking: Markdown output changes, and the `flexmark` step and its options are gone). jpm-format downloads oxfmt's standalone binary (0.82.0) for Linux, macOS and Windows (x64 and arm64) from its GitHub release, checks it against a pinned SHA-256 and keeps it in `~/.cache/jpm-format/tools/` (`JPM_FORMAT_TOOLS`); no Node, npm or JVM is needed. Code blocks and YAML front matter stay as written. When the binary cannot be had, Markdown is left as it is with one warning, and `jpm format check` reports no difference for it. The `oxfmt` step also formats JavaScript, TypeScript, CSS, HTML and GraphQL when a `"files"` entry names it.
+
+### Minor Changes
+
+- jpm-format runs on Java 25: jpm builds its native binary with a GraalVM 25, whose javac reads the class files of projects on Java 25 and older. Built on 21, it could not read a Java 25 project's classes, found no types and missed findings, such as a missing @Override, that a JVM run reports. For a project on a newer Java still, the binary runs the command on a JVM of that Java. When javac cannot read a class file on the classpath, jpm-format now warns once that type-aware rules may miss findings instead of saying nothing
+- New lint rules EqualsAndHashcode and DeprecatedWithoutJavadoc; jpm format rules lines up its columns and colors categories, levels and rules that are off
+
+### Patch Changes
+
+- Type-aware checks are faster: UnnecessaryFullyQualifiedName and FullyQualifiedNameCanBeImported share javac's check of a file instead of each starting its own (jpm format check on jpm's sources: 34 s to 25 s).
+- XML is formatted in linear time: minified XML on one line was quadratic (a column was found by searching back to the last line break for every element); the output is the same
+- Native binary: UnusedImport and UnnecessaryModifier report the same findings as on the JVM (one per unused import or redundant modifier) instead of a generic "Code should be removed by the formatter".
+- jpm format check diffs a formatter's output faster: the line diff compares line numbers instead of cutting two strings out of the file per cell of its table.
+- java.style "eclipse": files are no longer formatted wrongly or reported as crashed at random when several threads run. Eclipse's formatter is not thread-safe, so jpm-format now gives it one file at a time. A crash's message names the formatter's own error instead of InvocationTargetException.
+- JSON is formatted in linear time: a minified file on one line took seconds (10 s for 465 KB) because the column of every token was found by searching back to the last line break; now 0.2 s, with the same output
+- Modules with a module-info.java: the rules that check whether a fully qualified name can be shortened now see all of the module's source folders, such as generated sources. Before, every check failed when a file used a generated class, and the rules reported nothing.
+- Type-aware checks of small projects use every thread: files are attributed in chunks of 32 to 512, so that every thread gets one (jpm format check on jpm's sources: 25 s to 13 s).
+- MemberBlankLines finds a member's Javadoc in linear time: it scanned the whole file's comments once per member, so a class with 20,000 members took over 10 minutes; formatting Java takes about a quarter less CPU.
+- One bad file no longer stops the whole run with exit code 2: a file that is not UTF-8 is a syntax/ParseError finding, and a step in "files" that fails on a file, such as ktlint reporting violations it cannot fix, gives style/SpotlessSteps findings at the lines it names.
+
 ## 0.15.0
 
 ### Minor Changes
