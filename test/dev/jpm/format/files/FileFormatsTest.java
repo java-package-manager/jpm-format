@@ -407,6 +407,18 @@ class FileFormatsTest {
     }
 
     @Test
+    void minifiedXmlOnOneLineIsFormattedInLinearTime() {
+        StringBuilder in = new StringBuilder("<project><dependencies>");
+        for (int k = 0; k < 20000; k++) {
+            in.append("<dependency><groupId>g").append(k).append("</groupId><version>1.0</version></dependency>");
+        }
+        in.append("</dependencies></project>\n");
+        String out = assertTimeout(Duration.ofSeconds(5), () -> XmlFormat.format(in.toString(), 4, 2));
+        assertTrue(out.lines().count() > 20000);
+        assertEquals(out, XmlFormat.format(out, 4, 2), "idempotent");
+    }
+
+    @Test
     void minifiedJsonOnOneLineIsFormattedInLinearTime() {
         StringBuilder in = new StringBuilder("[");
         for (int k = 0; k < 20000; k++) {
