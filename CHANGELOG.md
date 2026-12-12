@@ -1,5 +1,12 @@
 # jpm-format
 
+## 0.17.3
+
+### Patch Changes
+
+- `WeakerAccess` and `UnusedDeclaration` run in modular projects whose tests have no `module-info.java`: the tests are now attributed as part of the main module (`--patch-module`), as jpm compiles them, instead of failing to see the main sources and skipping both rules with "javac reported errors in the project's sources"
+- `UnusedDeclaration` and `WeakerAccess` leave alone the methods and fields JUnit finds by name: the factories of `@MethodSource` and `@FieldSource` (with or without a value, and as `Type#name`), the conditions of `@EnabledIf` and `@DisabledIf`, and JUnit 3's `test...` methods of a `TestCase`
+
 ## 0.17.2
 
 ### Patch Changes
