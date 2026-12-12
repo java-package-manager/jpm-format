@@ -2257,7 +2257,7 @@
             "jsonSimple",
             "jacksonYaml",
             "dbeaverSql",
-            "flexmark",
+            "oxfmt",
             "gherkinUtils",
             "greclipse",
             "sortPom",
@@ -2275,7 +2275,7 @@
         {
           "description": "A step with its formatter's version after @",
           "type": "string",
-          "pattern": "^(ktfmt|ktlint|scalafmt|flexmark|gherkinUtils|greclipse|sortPom)@\\S+$"
+          "pattern": "^(ktfmt|ktlint|scalafmt|gherkinUtils|greclipse|sortPom)@\\S+$"
         },
         {
           "$ref": "#/definitions/step.ktfmt"
@@ -2299,7 +2299,7 @@
           "$ref": "#/definitions/step.dbeaverSql"
         },
         {
-          "$ref": "#/definitions/step.flexmark"
+          "$ref": "#/definitions/step.oxfmt"
         },
         {
           "$ref": "#/definitions/step.gherkinUtils"
@@ -2463,8 +2463,8 @@
         }
       }
     },
-    "step.flexmark": {
-      "description": "Markdown, with Flexmark",
+    "step.oxfmt": {
+      "description": "Markdown (by default), JavaScript, TypeScript, CSS, HTML, GraphQL, Vue and more, with oxfmt's standalone binary, which jpm-format downloads (no Node needed); code blocks and front matter are left as written",
       "type": "object",
       "required": [
         "step"
@@ -2472,39 +2472,15 @@
       "additionalProperties": false,
       "properties": {
         "step": {
-          "const": "flexmark"
+          "const": "oxfmt"
         },
-        "version": {
-          "$ref": "#/definitions/version"
-        },
-        "emulationProfile": {
-          "description": "Flexmark's emulation profile, such as \"COMMONMARK\"",
+        "config": {
+          "description": "An oxfmt config file (.oxfmtrc.json) in the project, used instead of jpm-format's options",
           "type": "string"
         },
-        "extensions": {
-          "description": "Flexmark extensions, such as [\"Tables\", \"YamlFrontMatter\"]",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "pegdownExtensions": {
-          "description": "Pegdown extensions",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "formatterOptions": {
-          "description": "Flexmark Formatter options with integer, boolean or string values ({\"RIGHT_MARGIN\": 100})",
-          "type": "object",
-          "additionalProperties": {
-            "type": [
-              "integer",
-              "boolean",
-              "string"
-            ]
-          }
+        "options": {
+          "description": "oxfmt options (https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html) on top of jpm-format's {\"embeddedLanguageFormatting\": \"off\"}, such as {\"proseWrap\": \"always\", \"printWidth\": 120}",
+          "type": "object"
         }
       }
     },

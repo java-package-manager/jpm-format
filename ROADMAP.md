@@ -26,25 +26,22 @@ Parity is measured against IntelliJ's own formatter on real projects (`checks/Pa
 
 The goal: every file type that is common in a Java project is formatted by `jpm format` out of the box, chosen
 by its extension, with no `"files"` entry needed; `"files"` still overrides the defaults. Out of the box today:
-`.properties`, JSON, XML, YAML and TOML (jpm-format's own formatters), Markdown and Gherkin (Spotless); listed by hand in `"files"`, the Spotless steps that run
-on a JVM: Kotlin, Scala, JSON, YAML, SQL, Markdown, Gherkin, Groovy, `pom.xml` sorting and plain text.
+`.properties`, JSON, XML, YAML and TOML (jpm-format's own formatters), Markdown (oxfmt, a native binary jpm-format
+downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
+for JavaScript, TypeScript, CSS, HTML and GraphQL, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
+YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
-- [ ] **oxfmt first, for Markdown**: its own Rust engine formats Markdown (and JavaScript, TypeScript, CSS, YAML,
-  TOML, HTML, GraphQL), and its standalone binary needs no Node for those. Once jpm can download it (below), it
-  replaces `flexmark` as the Markdown default, and with it the Flexmark settings jpm-format maintains (front matter,
-  code-block indents, trailing blank lines, running until stable). To check: YAML front matter, and
-  `"embeddedLanguageFormatting": "off"` so code blocks are left alone.
-- [ ] **Native formatters, downloaded by jpm**: a binary per platform, pinned by version and SHA-256, with no npm
-  or Node needed. Candidates:
+- [ ] **More native formatters** (`NativeTools`, as oxfmt): a binary per platform, pinned by version and SHA-256.
+  Candidates:
   - [Biome](https://biomejs.dev/internals/language-support): one binary for JavaScript, TypeScript, JSX, JSON,
     JSONC, CSS and GraphQL; HTML, Vue, Svelte and Astro still experimental.
-  - [oxfmt](https://oxc.rs/docs/guide/usage/formatter/language-support.html): Prettier-compatible, JavaScript and
-    TypeScript in its own engine, other languages through a bundled Prettier (to check: whether that needs Node).
   - shfmt, clang-format, buf, gofmt, black, as Spotless has them.
 
-  Which of Biome and oxfmt is the default for which language is open. Another way, to check: dprint's Wasm
-  plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in Java, which needs no binary per
-  platform.
+  Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
+  Java, which needs no binary per platform.
+- [ ] **One oxfmt run for many files**: today each file is one run of the binary on a copy
+  in a temporary folder (a few milliseconds each), as the standalone binary has no standard-input mode; formatting
+  a folder of copies at once would save the starts for projects with many Markdown or web files.
 
 - [ ] **Defaults by file type**:
 
@@ -54,16 +51,15 @@ on a JVM: Kotlin, Scala, JSON, YAML, SQL, Markdown, Gherkin, Groovy, `pom.xml` s
   | `.properties`                     | Spring, i18n bundles, `gradle.properties` | done (jpm-format's own)                                       |
   | YAML                              | Spring, CI, Kubernetes, OpenAPI           | done (jpm-format's own; flow collections as written)          |
   | JSON, JSONC                       | config, test data, `project.jsonc`        | done (jpm-format's own, line breaks kept)                     |
-  | Markdown                          | `README.md`, docs                         | done (`flexmark`, by default)                                 |
   | Groovy, Gradle                    | `build.gradle`, Spock tests               | `greclipse` in `"files"` (today)                              |
   | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`           | `ktfmt` (today)                                               |
   | TOML                              | `libs.versions.toml`                      | done (jpm-format's own)                                       |
   | SQL                               | Flyway and Liquibase migrations           | `dbeaverSql` (today)                                          |
-  | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates       | Biome or oxfmt                                                |
+  | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates       | oxfmt in `"files"` (today); by default, to decide             |
   | Shell                             | `mvnw`, `gradlew`, scripts                | shfmt                                                         |
   | Dockerfile                        | containers                                | dprint                                                        |
   | Protobuf, gRPC                    | `.proto`                                  | buf or clang-format                                           |
-  | GraphQL                           | schemas                                   | Biome                                                         |
+  | GraphQL                           | schemas                                   | oxfmt in `"files"` (today)                                    |
   | Gherkin                           | Cucumber `.feature`                       | done (`gherkinUtils`, by default)                             |
 
 - [ ] **Prettier and ESLint** with their plugins, for projects that already use them; these need npm.

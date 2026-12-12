@@ -42,7 +42,7 @@ jobs:
         run: jpm start -- --check
 
   # The native binary (NativeImage, CONTRIBUTING.md): it builds with Mandrel 25, checks jpm-format's own sources (its
-  # Markdown through the JVM worker), and formats every layout test input as the JVM does.
+  # Markdown with oxfmt, which it downloads), and formats every layout test input as the JVM does.
   native:
     runs-on: ubuntu-latest
     steps:

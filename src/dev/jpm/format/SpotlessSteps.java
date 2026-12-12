@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -33,7 +34,8 @@ import java.util.function.Function;
  *
  * <p>Five steps are jpm-format's own and need nothing downloaded: {@code properties}, {@code json}, {@code xml},
  * {@code yaml} and {@code toml}
- * ({@code dev.jpm.format.files}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
+ * ({@code dev.jpm.format.files}). {@code oxfmt} runs a native binary jpm-format downloads itself ({@link Oxfmt},
+ * {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
  * entry includes the file; an entry with {@code "steps": []} turns them off for the files it includes.
  *
  * <pre>
@@ -72,7 +74,7 @@ final class SpotlessSteps {
             Map.entry("jsonSimple", Set.of("indent")),
             Map.entry("jacksonYaml", Set.of()),
             Map.entry("dbeaverSql", Set.of("config")),
-            Map.entry("flexmark", Set.of("emulationProfile", "pegdownExtensions", "extensions", "formatterOptions")),
+            Map.entry("oxfmt", Set.of("config", "options")),
             Map.entry("gherkinUtils", Set.of("indent")),
             Map.entry("greclipse", Set.of("config")),
             Map.entry("sortPom", Set.of("encoding", "lineSeparator", "expandEmptyElements", "spaceBeforeCloseEmptyElement",
@@ -116,23 +118,12 @@ final class SpotlessSteps {
             Map.entry("toml", "toml"),
             Map.entry("yml", "yaml"),
             Map.entry("yaml", "yaml"),
-            Map.entry("md", "flexmark"),
-            Map.entry("markdown", "flexmark"),
+            Map.entry("md", "oxfmt"),
+            Map.entry("markdown", "oxfmt"),
             Map.entry("feature", "gherkinUtils"));
 
-    /**
-     * jpm-format's defaults for Flexmark, under the step's own options: YAML front matter (changesets, static sites)
-     * stays front matter, code blocks keep their indentation, so formatting never changes code, and a file ends
-     * with one line break.
-     */
-    static final List<String> FLEXMARK_EXTENSIONS = List.of("YamlFrontMatter");
-    static final Map<String, String> FLEXMARK_OPTIONS = Map.of(
-            "FENCED_CODE_MINIMIZE_INDENT", "false",
-            "INDENTED_CODE_MINIMIZE_INDENT", "false",
-            "MAX_TRAILING_BLANK_LINES", "0");
-
     static final Set<String> NO_VERSION = Set.of("jsonSimple", "jacksonJson", "jacksonYaml", "dbeaverSql", "trimTrailingWhitespace",
-            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml");
+            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml", "oxfmt");
 
     /**
      * Formats text with one step; the plugin's steps run Spotless, tests replace them.
@@ -142,11 +133,27 @@ final class SpotlessSteps {
     }
 
     /**
+     * A file a step cannot parse, at a 1-based line and column; the file is left as it is and reported as a syntax
+     * error.
+     */
+    static final class SyntaxError extends RuntimeException {
+        final int line;
+        final int column;
+
+        SyntaxError(String message, int line, int column) {
+            super(message);
+            this.line = line;
+            this.column = column;
+        }
+    }
+
+    /**
      * How a step is made; tests replace it.
      */
     static volatile BiFunction<Path, Step, Fn> factory = SpotlessSteps::create;
 
     private static final Map<String, Fn> MADE = new ConcurrentHashMap<>();
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
     private SpotlessSteps() {
     }
@@ -264,22 +271,32 @@ final class SpotlessSteps {
 
     /**
      * Formats a file with its steps; in check mode, a file the steps would change has one finding, with the formatted
-     * text as its fix.
+     * text as its fix. A step whose native tool cannot be had ({@link NativeTools.Unavailable}) is skipped with one
+     * warning per tool and run, and the result is {@code partial}, so it is not cached; a file a step cannot parse is
+     * left as it is, with a syntax error.
      */
-    static Engine.Result run(Path root, List<Step> steps, String rel, String text, Engine.Mode mode) {
+    static Engine.Result run(Path root, List<Step> steps, String rel, String text, Engine.Mode mode, Consumer<String> warn) {
         boolean crlf = text.contains("\r\n");
         String cur = crlf ? text.replace("\r\n", "\n") : text;
         File file = root.resolve(rel).toAbsolutePath().toFile();
+        boolean partial = false;
+        List<String> ran = new ArrayList<>();
         for (Step s : steps) {
             Fn fn = MADE.computeIfAbsent(root + "\n" + s, k -> factory.apply(root, s));
             try {
                 String next = fn.format(cur, file);
-                for (int again = 0; again < 2 && next != null && s.name().equals("flexmark"); again++) {
-                    String more = fn.format(next, file);
-                    if (more == null || more.equals(next)) break;
-                    next = more;
-                }
                 if (next != null) cur = next;
+                ran.add(s.name());
+            } catch (NativeTools.Unavailable e) {
+                partial = true;
+                if (WARNED.add(s.name() + "\n" + e.getMessage()))
+                    warn.accept(s.name() + " is not available, so files it formats are left as they are: " + e.getMessage());
+            } catch (SyntaxError e) {
+                int start = offset(cur, e.line, e.column);
+                int[] at = position(cur, start);
+                Finding f = new Finding(Registry.PARSE_ERROR, "syntax", Severity.ERROR, rel, start, start, at[0], at[1], at[0], at[1],
+                        s.name() + ": " + e.getMessage(), null);
+                return new Engine.Result(rel, text, text, List.of(f), true);
             } catch (FormatException e) {
                 throw e;
             } catch (Exception e) {
@@ -293,9 +310,15 @@ final class SpotlessSteps {
         if (mode == Engine.Mode.CHECK && !out.equals(text)) {
             int[] end = position(text, text.length());
             findings.add(new Finding(RULE, "style", Severity.ERROR, rel, 0, text.length(), 1, 1, end[0], end[1],
-                    "Not formatted by " + String.join(", ", steps.stream().map(Step::name).toList()), Fix.replace("Format", 0, text.length(), out)));
+                    "Not formatted by " + String.join(", ", ran), Fix.replace("Format", 0, text.length(), out)));
         }
-        return new Engine.Result(rel, text, mode == Engine.Mode.FORMAT ? out : text, findings, false);
+        return new Engine.Result(rel, text, mode == Engine.Mode.FORMAT ? out : text, findings, false, partial);
+    }
+
+    private static int offset(String text, int line, int column) {
+        int i = 0;
+        for (int l = 1; l < line && i < text.length(); i++) if (text.charAt(i) == '\n') l++;
+        return Math.min(text.length(), i + Math.max(0, column - 1));
     }
 
     static int[] position(String text, int offset) {
@@ -338,6 +361,9 @@ final class SpotlessSteps {
                 int indent = number(s, "indent", 4);
                 return (text, file) -> TomlFormat.format(text, indent, blank);
             }
+            case "oxfmt" -> {
+                return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));
+            }
             default -> {
             }
         }
@@ -362,35 +388,6 @@ final class SpotlessSteps {
                 case "dbeaverSql" -> {
                     File config = file(root, s, "config");
                     yield staticCall(loader, "sql.DBeaverSQLFormatterStep", new Class<?>[]{Iterable.class}, config == null ? List.of() : List.of(config));
-                }
-                case "flexmark" -> {
-                    Class<?> c = loader.loadClass("com.diffplug.spotless.markdown.FlexmarkConfig");
-                    Object config = c.getConstructor().newInstance();
-                    Object profile = s.options().get("emulationProfile");
-                    if (profile != null) {
-                        if (!(profile instanceof String p))
-                            throw new FormatException("\"emulationProfile\" of flexmark must be a string");
-                        c.getMethod("setEmulationProfile", String.class).invoke(config, p);
-                    }
-                    if (s.options().containsKey("pegdownExtensions")) {
-                        c.getMethod("setPegdownExtensions", List.class).invoke(config, strings(s, "pegdownExtensions"));
-                    }
-                    List<String> extensions = new ArrayList<>(FLEXMARK_EXTENSIONS);
-                    if (s.options().containsKey("extensions")) {
-                        for (String e : strings(s, "extensions")) if (!extensions.contains(e)) extensions.add(e);
-                    }
-                    c.getMethod("setExtensions", List.class).invoke(config, extensions);
-                    Map<String, String> options = new LinkedHashMap<>(FLEXMARK_OPTIONS);
-                    if (s.options().containsKey("formatterOptions")) {
-                        if (!(s.options().get("formatterOptions") instanceof Map<?, ?> m))
-                            throw new FormatException("\"formatterOptions\" of flexmark must be an object");
-                        m.forEach((k, v) -> options.put(String.valueOf(k), v instanceof Number n && n.doubleValue() == n.intValue()
-                                ? String.valueOf(n.intValue()) : String.valueOf(v)));
-                    }
-                    c.getMethod("setFormatterOptions", Map.class).invoke(config, options);
-                    yield s.version() == null
-                            ? staticCall(loader, "markdown.FlexmarkStep", new Class<?>[]{prov, c}, provisioner, config)
-                            : staticCall(loader, "markdown.FlexmarkStep", new Class<?>[]{String.class, prov, c}, s.version(), provisioner, config);
                 }
                 case "gherkinUtils" -> {
                     Class<?> c = loader.loadClass("com.diffplug.spotless.gherkin.GherkinUtilsConfig");
@@ -462,12 +459,6 @@ final class SpotlessSteps {
             if (!(value instanceof String v)) throw new FormatException("\"" + name + "\" of sortPom must be a string");
             field.set(config, name.equals("sortOrderFile") ? root.resolve(v).toAbsolutePath().toString() : v);
         }
-    }
-
-    private static List<String> strings(Step s, String option) {
-        if (!(s.options().get(option) instanceof List<?> list) || !list.stream().allMatch(String.class::isInstance))
-            throw new FormatException("\"" + option + "\" of " + s.name() + " must be a list of strings");
-        return list.stream().map(String.class::cast).toList();
     }
 
     private static Object versioned(ClassLoader loader, String cls, Step s, Class<?> prov, Object provisioner) throws ReflectiveOperationException {

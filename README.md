@@ -304,11 +304,35 @@ meant:
 
 A file that does not parse is left as it is.
 
-Markdown (`*.md`, `*.markdown`) and Cucumber's `*.feature` files are formatted out of the box too, by Spotless's
-`flexmark` and `gherkinUtils` steps, which jpm downloads the first time. Flexmark runs with jpm-format's defaults:
-YAML front matter stays front matter, code blocks keep their indentation (formatting never changes code), tables are
-aligned, and a file ends with one line break; its options (`"files"`, below) go on top of these. A `"files"` entry
-that includes a file replaces its default, and `"steps": []` turns it off.
+Markdown (`*.md`, `*.markdown`) is formatted out of the box by [oxfmt](https://oxc.rs/docs/guide/usage/formatter/)
+(0.82.0): jpm-format downloads oxfmt's standalone binary for your platform (Linux, macOS and Windows, x64 and arm64)
+from its GitHub release the first time a Markdown file needs it, checks it against the SHA-256 pinned in jpm-format,
+and keeps it in `~/.cache/jpm-format/tools/` (`$XDG_CACHE_HOME/jpm-format/tools/`, or the folder
+`JPM_FORMAT_TOOLS` names) for every project. No Node or npm is needed, and no JVM. oxfmt runs with
+`"embeddedLanguageFormatting": "off"`, so fenced code blocks and YAML front matter stay exactly as written; prose
+keeps its line breaks (`"proseWrap": "preserve"`), lists get `-`, emphasis `_` and strong `**`, and tables are
+aligned. Nothing of the project's own oxfmt or Prettier config is read unless the step names it (below).
+
+When the binary cannot be had (no network on the first run, a platform without a binary, a download whose checksum
+does not match), `jpm format` warns once and leaves Markdown files as they are, and `jpm format check` reports no
+difference for them; nothing fails. To use oxfmt offline, copy its binary to
+`<tools folder>/oxfmt/0.82.0-<platform>/oxfmt` (`.exe` on Windows; the platform is `linux-x64`, `macos-arm64`,
+...) on a machine that has it.
+
+Cucumber's `*.feature` files are formatted out of the box too, by Spotless's `gherkinUtils` step, which jpm
+downloads the first time. A `"files"` entry that includes a file replaces its default, and `"steps": []` turns it
+off.
+
+oxfmt also formats JavaScript, TypeScript, JSX, CSS, SCSS, Less, HTML, Vue, GraphQL and more, but only where a
+`"files"` entry asks for it: in a Java project those files are often vendored, minified or formatted by the front
+end's own tools ([ADR 0009](docs/adr/0009-native-formatters.md)).
+
+```jsonc
+"files": [
+  { "include": ["frontend/src/**/*.ts", "frontend/src/**/*.css"], "steps": ["oxfmt"] },
+  { "include": ["**/*.md"], "steps": [{ "step": "oxfmt", "options": { "proseWrap": "always", "printWidth": 120 } }] }
+]
+```
 
 ### Settings per file type
 
@@ -371,7 +395,7 @@ would change.
 | `jacksonJson`, `jsonSimple`                | JSON                                                                    | `jsonSimple`: `indent` (default 4)                                                                                                                                                                                               |
 | `jacksonYaml`                              | YAML                                                                    |                                                                                                                                                                                                                                  |
 | `dbeaverSql`                               | SQL, with DBeaver's formatter                                           | `config`: a DBeaver properties file                                                                                                                                                                                              |
-| `flexmark[@<version>]`                     | Markdown, with Flexmark                                                 | `emulationProfile` (`"COMMONMARK"`, ...), `extensions` (`["Tables", "YamlFrontMatter"]`), `pegdownExtensions`, `formatterOptions`: Flexmark `Formatter` options with integer, boolean or string values (`{"RIGHT_MARGIN": 100}`) |
+| `oxfmt`                                    | Markdown (by default), JavaScript, TypeScript, CSS, HTML, GraphQL, Vue, with oxfmt's native binary ([Other file types](#other-file-types)) | `options`: [oxfmt options](https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html) on top of jpm-format's `{"embeddedLanguageFormatting": "off"}`; or `config`: an oxfmt config file (`.oxfmtrc.json`) to use instead |
 | `gherkinUtils[@<version>]`                 | Cucumber `.feature` files                                               | `indent` (default 2)                                                                                                                                                                                                             |
 | `sortPom[@<version>]`                      | `pom.xml`, with SortPom                                                 | SortPom's options by their names in Spotless (`nrOfIndentSpace`, `expandEmptyElements`, `predefinedSortOrder`, `sortOrderFile`, `sortDependencies`, `sortPlugins`, `sortProperties`, ...)                                        |
 | `trimTrailingWhitespace`, `endWithNewline` | any text                                                                |                                                                                                                                                                                                                                  |
@@ -402,12 +426,15 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   builds the same binary into `dist/jpm-format`. It has javac inside it, which reads the platform classes
   (`java.base` and the rest) from a JDK on disk: `JPM_JAVA_HOME` or `JAVA_HOME` when it is JDK 25, else
   `jpm java home 25`. What loads jars at run time runs on a JVM: custom rules, another `java.style` and
-  `jpm format test` move the whole command there, and Spotless's steps (Markdown, Gherkin, `"files"`) run in one
+  `jpm format test` move the whole command there, and Spotless's steps (Gherkin, `"files"`) run in one
   JVM the binary starts only when a file needs them. That JVM is `JPM_FORMAT_CLASSPATH` (on the JDK above) if set,
   else the classpath and `java` jpm passes every extension it starts (`JPM_EXTENSION_CLASSPATH`,
   `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary
   (`jpm build --bundle --native` writes both) on the JDK above
   ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
+- Native formatters (oxfmt, for Markdown) are binaries jpm-format downloads from the tool's release, pinned by
+  version and SHA-256 and cached outside the project; each file is formatted by one run of the binary on a copy of it
+  in a temporary folder ([ADR 0009](docs/adr/0009-native-formatters.md)).
 
 ## Status
 
