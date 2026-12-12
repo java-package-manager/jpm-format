@@ -23,8 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -249,6 +251,18 @@ class EngineTest {
             System.setErr(err);
         }
         assertEquals("", captured.toString(StandardCharsets.UTF_8), "javac must not print to stderr");
+    }
+
+    @Test
+    void builtInFormattersWithTheirOwnCheckAreListedForTheNativeImage() throws NoSuchMethodException {
+        Set<Class<?>> own = new HashSet<>();
+        for (Lint l : Registry.builtins().rules.all()) {
+            if (l instanceof Formatter f
+                    && f.getClass().getMethod("check", Context.class).getDeclaringClass() != Formatter.class) {
+                own.add(f.getClass());
+            }
+        }
+        assertEquals(own, Set.copyOf(Engine.OWN_CHECK));
     }
 
     @Test
