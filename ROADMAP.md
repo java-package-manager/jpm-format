@@ -121,6 +121,6 @@ Each only reports what is certain, with a fix where one is mechanical.
 
 - [ ] **Prebuilt native binaries**: jpm 0.25.0 builds jpm-format natively when it installs it (ADR 0008), which
   takes a minute and a few GB of memory on every machine, once per version. A release job could build it with
-  Mandrel 21 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub
+  Mandrel 25 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub
   release; jpm would need to download such a binary, check it as `jpm upgrade` does for jpm, and fall back to
   building it.

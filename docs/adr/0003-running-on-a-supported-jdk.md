@@ -16,14 +16,20 @@ exports javac's internals and moves to a supported JDK only when the config pick
   path, to test it.
 - A native image cannot load jars at run time, so a command with custom rules or another `java.style` runs on a
   JVM instead, and Spotless's steps run in a JVM the image starts when a file needs them (`NativeImage`,
-  `SpotlessWorker`). javac in the image reads the platform classes from a JDK 21 on disk (`JPM_JAVA_HOME`,
-  `JAVA_HOME` or `jpm java home 21`), as the JVM's javac reads its own. That javac cannot read the class files
-  of a newer Java, so for a project (or workspace member) whose `"java"` is newer than the image's, type-aware rules
-  would find no types and say nothing (CI on a JVM caught a missing `@Override` the binary did not): the binary then
-  runs the command on a JVM of the project's Java (`jpm java home <java>`) with jpm-format's jars. Where the image built by jpm finds
+  `SpotlessWorker`). javac in the image reads the platform classes from a JDK of the image's version on disk (`JPM_JAVA_HOME`,
+  `JAVA_HOME` or `jpm java home 25`), as the JVM's javac reads its own.
+- javac cannot read the class files of a newer Java. With the image built on 21, a Java 25 project's type-aware rules
+  found no types and said nothing: CI, on a JVM of the project's Java, reported a missing `@Override` the binary did
+  not. So jpm-format's `"java"` is 25, which is the GraalVM jpm builds the image with (jpm builds an extension's
+  image with its own `"java"`; there is no separate setting); for a project (or workspace member) whose `"java"` is
+  newer still, the binary runs the command on a JVM of the project's Java (`jpm java home <java>`). The cost: the
+  JVM path runs on 25 too, where Palantir Java Format and google-java-format cannot run, so a command with another
+  `java.style` always moves to JDK 21 (`Jdks.supportedJava()`).
+- When javac still cannot read a class file on the classpath, or fails, the first file it happens for warns once
+  that type-aware rules may miss findings (`Project.takeTypeProblem`), instead of saying nothing. Where the image built by jpm finds
   jpm-format's jars is in [0008](0008-native-jpm-extension.md).
 - Relaunched JVMs use class data sharing from the second start onwards, when the classpath holds jars
   only: CDS refuses folders on the classpath. Their CDS log is off (`-Xlog:cds*=off`): the JVM logs
   warnings while it writes the archive, and from JDK 25 an error on every start because the JDK's base
   archive was written without `--add-exports`. The archive still works, so the log only adds noise.
-- CI runs on JDK 21, where javac still has what the layout engine reads.
+- CI runs on JDK 25 and builds the native binary with Mandrel 25.

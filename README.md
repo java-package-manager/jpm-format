@@ -16,9 +16,9 @@ manifest), so jpm checks and completes every call before it starts. It works lik
 
 jpm builds it natively when it installs or updates it (`"native": true`, jpm's ADR 0024): `jpm add`, `jpm install`
 and `jpm update` run native-image once, which takes a minute or so and a few GB of memory, and from then on every
-call starts that binary instead of a JVM. jpm uses a GraalVM or Mandrel 21 it has and installs one when there is
-none; GraalVM Community for JDK 21 stopped at 21.0.2, whose older javac places some record patterns differently, so
-`jpm java install mandrel-21` before installing gives output identical to the JVM's. A build that fails leaves
+call starts that binary instead of a JVM. jpm uses a GraalVM or Mandrel 25 it has and installs one when there is
+none. The javac inside the binary reads the class files of projects on Java 25 and older; for a project on a newer
+Java, the binary runs the command on a JVM of that Java (`jpm java home <java>`). A build that fails leaves
 jpm-format on the JVM with one warning, and `JPM_NATIVE_EXTENSIONS=0` turns native builds off (for CI without a
 cache, say). Custom rules, another `java.style`, `jpm format test` and Spotless's steps still need a JVM, which
 the binary hands that work to, with the classpath and `java` jpm passes it (see [How it works](#how-it-works)).
@@ -400,8 +400,8 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   `JPM_FORMAT_JAVA_HOME` picks the JDK instead.
 - jpm 0.25.0 and newer build jpm-format natively when they install it and start that binary; `jpm build --native`
   builds the same binary into `dist/jpm-format`. It has javac inside it, which reads the platform classes
-  (`java.base` and the rest) from a JDK on disk: `JPM_JAVA_HOME` or `JAVA_HOME` when it is JDK 21, else
-  `jpm java home 21`. What loads jars at run time runs on a JVM: custom rules, another `java.style` and
+  (`java.base` and the rest) from a JDK on disk: `JPM_JAVA_HOME` or `JAVA_HOME` when it is JDK 25, else
+  `jpm java home 25`. What loads jars at run time runs on a JVM: custom rules, another `java.style` and
   `jpm format test` move the whole command there, and Spotless's steps (Markdown, Gherkin, `"files"`) run in one
   JVM the binary starts only when a file needs them. That JVM is `JPM_FORMAT_CLASSPATH` (on the JDK above) if set,
   else the classpath and `java` jpm passes every extension it starts (`JPM_EXTENSION_CLASSPATH`,
@@ -418,9 +418,9 @@ Before 1.0, nothing is stable. What is still to come is in [ROADMAP.md](ROADMAP.
 Installing jpm-format needs jpm 0.25.0 or newer, which knows the `"native"` of its `"extension"` block (versions
 before 0.24.0 stop at it as an unknown field) and passes the native binary its JVM classpath; building it in any project needs jpm 0.14.0 or newer. The layout engine is built on javac's internal syntax tree, which
 `"javacArgs"` opens with `--add-exports`, and javac refuses that together with `--release`. jpm 0.14.0 builds an
-extension with the JDK its own `"java"` names (21 here), so it compiles without `--release` whatever the project's
+extension with the JDK its own `"java"` names (25 here), so it compiles without `--release` whatever the project's
 `"java"`; older versions build it with the project's JDK, and stop with `"javacArgs" has --add-exports ...` when
-that is not 21 (`jpm jvm exec 21 jpm format` works around it). Installing jpm-format (`jpm add -g`) builds it from
+that is not 25 (`jpm jvm exec 25 jpm format` works around it). Installing jpm-format (`jpm add -g`) builds it from
 source, so this applies there too.
 
 ```sh
@@ -429,7 +429,7 @@ jpm build
 jpm start -- --check            # jpm-format on itself, on its runtime classpath
 ```
 
-`JPM_FORMAT_RELAUNCH=1` forces the second-JVM path, to test it on JDK 21.
+`JPM_FORMAT_RELAUNCH=1` forces the second-JVM path, to test it on a JDK before 24.
 
 ## License
 

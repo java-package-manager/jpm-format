@@ -6,7 +6,7 @@ for AI agents; what is still to come is in [ROADMAP.md](ROADMAP.md), and jpm's o
 
 ## Build, test, run
 
-It needs jpm 0.7.1 or newer and a JDK 21.
+It needs jpm 0.7.1 or newer and a JDK 25.
 
 ```sh
 jpm test
@@ -30,13 +30,13 @@ The IntelliJ home is the folder with `bin/format.sh` (or `IDEA_HOME`); IntelliJ'
 `.cache/parity/`. Work on parity by picking what differs most, changing the IntelliJ rules or the layout engine,
 and lowering the baseline in the same commit.
 
-**The native binary** (`NativeImage`, `SpotlessWorker`): build it with Mandrel 21, whose javac is a current JDK 21
-update. jpm takes any GraalVM 21 it finds, and GraalVM Community for JDK 21 stopped at 21.0.2, whose javac gives
-record patterns other positions, so `Patterns` in the layout tests comes out differently. When both are installed,
-the `Native` line of `jpm build --native` names the one it took.
+**The native binary** (`NativeImage`, `SpotlessWorker`): jpm builds it with a GraalVM of jpm-format's `"java"` (25),
+so the javac inside it reads the class files of projects on Java 25 and older; for a newer project the binary runs
+the command on a JVM of that Java. CI builds it with Mandrel 25. When several GraalVMs 25 are installed, the
+`Native` line of `jpm build --native` names the one it took.
 
 ```sh
-jpm java install mandrel-21
+jpm java install mandrel-25
 jpm build --bundle --native                   # dist/jpm-format and the bundle its JVM fallbacks run
 dist/jpm-format --check                       # the self-check, natively
 ```

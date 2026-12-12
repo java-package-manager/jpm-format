@@ -249,6 +249,13 @@ public final class Engine {
     }
 
     private Result finish(Pending p, Supplier<TypeInfo> types) {
+        Result r = finishTyped(p, types);
+        String problem = project.takeTypeProblem();
+        if (problem != null) warn.accept(problem);
+        return r;
+    }
+
+    private Result finishTyped(Pending p, Supplier<TypeInfo> types) {
         String rel = p.rel(), text = p.text();
         Mode mode = p.mode();
         Source src = p.src(), cur = p.cur();
