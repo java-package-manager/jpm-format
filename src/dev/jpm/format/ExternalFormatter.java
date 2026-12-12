@@ -142,12 +142,15 @@ public final class ExternalFormatter {
                 Method m = f.getClass().getMethod("format", String.class, File.class);
                 m.setAccessible(true);
                 String unix = source.replace("\r\n", "\n");
-                return (String) m.invoke(f, unix, spec.root().resolve(path).toAbsolutePath().toFile());
+                synchronized (f) {
+                    return (String) m.invoke(f, unix, spec.root().resolve(path).toAbsolutePath().toFile());
+                }
             }
             Method m = f.getClass().getMethod("formatSource", String.class);
             return (String) m.invoke(f, source);
         } catch (InvocationTargetException e) {
             Throwable c = e.getCause();
+            while (c instanceof InvocationTargetException i && i.getCause() != null) c = i.getCause();
             throw new FormatException(spec.name() + ": " + (c.getMessage() == null ? c.toString() : c.getMessage()), c);
         } catch (ReflectiveOperationException e) {
             throw new FormatException(spec.name() + " cannot be called: " + e, e);
