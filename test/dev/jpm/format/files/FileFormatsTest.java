@@ -407,6 +407,21 @@ class FileFormatsTest {
     }
 
     @Test
+    void minifiedJsonOnOneLineIsFormattedInLinearTime() {
+        StringBuilder in = new StringBuilder("[");
+        for (int k = 0; k < 20000; k++) {
+            if (k > 0) in.append(',');
+            in.append("{\"id\":\"minecraft:block_").append(k).append("\",\"hardness\":0.5,\"solid\":false,")
+                    .append("\"tags\":[\"a\",\"b\"]}");
+        }
+        in.append("]");
+        for (String style : new String[]{"keep", "compact", "pretty"}) {
+            String out = assertTimeout(Duration.ofSeconds(5), () -> JsonFormat.format(in.toString(), style, 2, 2, 100));
+            assertTrue(out.lines().count() > 20000, style);
+        }
+    }
+
+    @Test
     void propertiesWrapAndEncoding() {
         String wrapped = PropertiesFormat.format("k = one two three four five six\n", 2, 20, 4, null);
         assertEquals("k=one two three \\\n    four five six\n", wrapped);

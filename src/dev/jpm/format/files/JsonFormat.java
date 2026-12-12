@@ -157,6 +157,7 @@ public final class JsonFormat {
         Deque<Integer> bases = new ArrayDeque<>();
         int line = 0;
         int row = 0;
+        int lineStart = 0;
         boolean pending = false;
         for (int i = 0; i < tokens.size(); i++) {
             Token t = tokens.get(i);
@@ -182,15 +183,19 @@ public final class JsonFormat {
             }
             if (prev != null && newlines > 0) {
                 strip(out);
-                out.append("\n".repeat(newlines)).append(" ".repeat(line));
+                out.append("\n".repeat(newlines));
+                lineStart = out.length();
+                out.append(" ".repeat(line));
                 row += newlines;
             } else if (prev != null) {
                 out.append(" ".repeat(space(prev, t, gap.length())));
             }
             lineOf[i] = row;
-            int column = out.length() - out.lastIndexOf("\n") - 1;
+            int column = out.length() - lineStart;
             String written = t.kind() == Kind.BLOCK_COMMENT ? shift(t.text(), column - column(text, t.start())) : t.text();
             out.append(written);
+            int nl = written.lastIndexOf('\n');
+            if (nl >= 0) lineStart = out.length() - written.length() + nl + 1;
             row += count(written, '\n');
             if (t.opens()) bases.push(line);
             if (t.opens() && chopped[i] && close[i] != i + 1 || t.is(',') && owner[i] >= 0 && chopped[owner[i]]) {
@@ -229,6 +234,7 @@ public final class JsonFormat {
         StringBuilder out = new StringBuilder(text.length());
         Deque<int[]> frames = new ArrayDeque<>();
         int line = 0;
+        int lineStart = 0;
         boolean element = false;
         for (int i = 0; i < n; i++) {
             Token t = tokens.get(i);
@@ -245,14 +251,18 @@ public final class JsonFormat {
                     || expanded && element) {
                 line = f == null ? 0 : closing ? f[0] : f[0] + indent;
                 strip(out);
-                out.append('\n').append(" ".repeat(line));
+                out.append('\n');
+                lineStart = out.length();
+                out.append(" ".repeat(line));
             } else {
                 out.append(" ".repeat(inlineSpace(prev, t, f)));
             }
             if (!t.comment()) element = false;
             out.append(t.text());
+            int nl = t.text().lastIndexOf('\n');
+            if (nl >= 0) lineStart = out.length() - t.text().length() + nl + 1;
             if (t.opens()) {
-                int column = out.length() - out.lastIndexOf("\n") - 1 - 1;
+                int column = out.length() - lineStart - 1;
                 boolean empty = close[i] == i + 1;
                 boolean fits = !pretty && inline[i] >= 0 && column + inline[i] <= width;
                 frames.push(new int[]{line, empty || fits ? 0 : 1, t.is('{') ? 1 : 0});
