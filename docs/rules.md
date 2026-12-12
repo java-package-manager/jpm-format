@@ -341,6 +341,7 @@ A `jpm-ignore` comment without a reason, with an unknown target, or a `jpm-ignor
 
 ## Always on
 
-- `syntax/ParseError`: the file does not parse; nothing else runs on it, and it is left unchanged.
+- `syntax/ParseError`: the file does not parse; nothing else runs on it, and it is left unchanged. A file that is not UTF-8 is a parse error too.
+- `style/SpotlessSteps`: a file the steps in `"files"` would change, or one a step failed on, such as ktlint reporting what it cannot fix; the file is left unchanged and the other files are still checked.
 - `internal/NotIdempotent` (`--debug`): formatting a formatter's output again changes it.
 - `internal/RuleCrash`: a rule threw, or a formatter produced code that does not parse (its change is dropped).

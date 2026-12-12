@@ -118,11 +118,14 @@ public final class Workspace {
         return new ArrayList<>(out);
     }
 
+    /**
+     * The file's text, or null if it is not UTF-8.
+     */
     static String read(Path file) {
         try {
             return Files.readString(file, StandardCharsets.UTF_8);
         } catch (MalformedInputException e) {
-            throw new FormatException(file + " is not UTF-8");
+            return null;
         } catch (IOException e) {
             throw new FormatException("Could not read " + file + ": " + e.getMessage());
         }

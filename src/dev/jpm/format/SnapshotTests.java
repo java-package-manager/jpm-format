@@ -54,6 +54,7 @@ final class SnapshotTests {
         for (Path in : inputs) {
             String rel = Config.rel(root, in);
             String text = Workspace.read(in);
+            if (text == null) throw new FormatException(in + " is not UTF-8");
             String base = in.getFileName().toString().replaceFirst("\\.java$", "");
             Path expected = in.resolveSibling(base + ".expected.java");
             Path findings = in.resolveSibling(base + ".findings");
