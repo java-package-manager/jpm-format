@@ -19,6 +19,7 @@ import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import dev.jpm.format.Comments;
 import dev.jpm.format.FileContext;
+import dev.jpm.format.Project;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.TypeInfo;
@@ -98,6 +99,13 @@ public final class Scan {
      */
     public Fix replace(String description, Tree t, String text) {
         return Fix.replace(description, start(t), end(t), text);
+    }
+
+    /**
+     * {@code text}, a version of this file, attributed on its own; null without types.
+     */
+    public Project.Checked check(String text) {
+        return ctx instanceof FileContext f ? f.check(text) : null;
     }
 
     /**

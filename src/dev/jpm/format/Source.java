@@ -48,6 +48,17 @@ public final class Source {
     }
 
     /**
+     * A file that is not Java, with its comments found by the caller: it has no tree, and suppressions only read its
+     * {@code jpm-ignore} comments.
+     */
+    static Source plain(String path, String text, List<Comments.Comment> comments) {
+        Source s = new Source(path, text);
+        s.comments = comments;
+        s.errors = List.of(new SyntaxError(0, 0, "not Java"));
+        return s;
+    }
+
+    /**
      * Where javac writes its own messages, such as its crash banner; we report through diagnostics instead.
      */
     static PrintWriter quiet() {

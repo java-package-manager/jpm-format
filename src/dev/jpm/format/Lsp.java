@@ -249,17 +249,22 @@ final class Lsp {
         return Config.rel(root, p);
     }
 
+    /**
+     * Publishes the findings of a document: of every rule for Java, and of the rules for other files (duplicate keys,
+     * trailing commas, comments in JSON) for the files jpm-format formats, without running their steps. A
+     * {@code project.jsonc} shows jpm's problems instead ({@link #checkManifest}).
+     */
     private void lint(String uri) {
         String text = docs.get(uri);
-        if (text == null || !isJava(uri)) return;
+        if (text == null || isManifest(uri)) return;
         String rel = rel(uri);
         if (ws.config.ignored(rel)) {
             publish(uri, List.of(), text);
             return;
         }
-        Engine.Result r = ws.engine.run(rel, text, Engine.Mode.CHECK);
-        findings.put(uri, r.findings());
-        publish(uri, r.findings(), text);
+        List<Finding> found = isJava(uri) ? ws.engine.run(rel, text, Engine.Mode.CHECK).findings() : ws.engine.lintFile(rel, text);
+        findings.put(uri, found);
+        publish(uri, found, text);
     }
 
     private void publish(String uri, List<Finding> fs, String text) {
@@ -295,8 +300,8 @@ final class Lsp {
             a.put("edit", Map.of("changes", Map.of(uri, edits)));
             out.add(a);
         }
-        Engine.Result r = ws.engine.run(rel(uri), text, Engine.Mode.FORMAT);
-        if (r.changed()) {
+        Engine.Result r = isJava(uri) ? ws.engine.run(rel(uri), text, Engine.Mode.FORMAT) : null;
+        if (r != null && r.changed()) {
             Map<String, Object> a = new LinkedHashMap<>();
             a.put("title", "Format and apply safe fixes (jpm format)");
             a.put("kind", "source.fixAll");

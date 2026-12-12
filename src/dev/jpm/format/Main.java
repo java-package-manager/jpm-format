@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -312,6 +313,10 @@ public final class Main {
             pool.submit(() -> chunks.parallelStream().forEach(c -> byFile.putAll(process(ws, cache, c, mode))))
                     .get();
             results = files.stream().map(byFile::get).toList();
+            List<String> rels = results.stream().map(Engine.Result::path).toList();
+            Map<String, List<Finding>> project = pool.submit(() -> ws.engine.projectFindings(rels, mode, MAX_CHUNK)).get();
+            if (!project.isEmpty())
+                results = results.stream().map(r -> withFindings(r, project.get(r.path()))).toList();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;
@@ -349,6 +354,17 @@ public final class Main {
         System.err.println("Formatted " + changed + " of " + files.size() + " file" + (files.size() == 1 ? "" : "s")
                 + " in " + time + (all.isEmpty() ? "" : "; " + counts + " left"));
         return broken(results) ? 1 : 0;
+    }
+
+    /**
+     * {@code r} with the findings of the project-wide rules, {@code more}, if there are any.
+     */
+    private static Engine.Result withFindings(Engine.Result r, List<Finding> more) {
+        if (more == null || more.isEmpty()) return r;
+        List<Finding> all = new ArrayList<>(r.findings());
+        all.addAll(more);
+        all.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
+        return new Engine.Result(r.path(), r.original(), r.output(), all, r.syntaxError(), r.partial());
     }
 
     private static boolean broken(List<Engine.Result> results) {

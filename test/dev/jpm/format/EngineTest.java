@@ -254,6 +254,88 @@ class EngineTest {
     }
 
     @Test
+    void projectWideRulesSeeEveryFileOfTheProject() throws IOException {
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"WeakerAccess\": \"warn\" },"
+                + " \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
+        write("src/a/Shape.java", """
+                package a;
+
+                public class Shape implements Runnable {
+                    public int sides = 3;
+                    public static final int MAX = 10;
+
+                    /** Not used. */
+                    public void unused() {
+                    }
+
+                    public int area() {
+                        return helper() * sides;
+                    }
+
+                    public int helper() {
+                        return 1;
+                    }
+
+                    void tidy() {
+                        tidy();
+                    }
+
+                    public void run() {
+                    }
+
+                    public static void main(String[] args) {
+                    }
+                }
+                """);
+        write("src/a/User.java", """
+                package a;
+
+                class User {
+                    int f(Shape s) {
+                        return s.area() + Shape.MAX;
+                    }
+                }
+                """);
+        write("test/b/ShapeTest.java", """
+                package b;
+
+                class ShapeTest {
+                    int g(a.Shape s) {
+                        return s.sides;
+                    }
+                }
+                """);
+        Project typed = new Project(
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("src"), dir.resolve("test")), List.of())),
+                null);
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
+        Map<String, List<Finding>> found = ws.engine.projectFindings(
+                List.of("src/a/Shape.java", "src/a/User.java"), Engine.Mode.CHECK, 512);
+        assertEquals(List.of("4:9 correctness/UnusedDeclaration Method 'f()' is never used"),
+                found.get("src/a/User.java").stream().map(Finding::brief).toList());
+        List<Finding> shape = found.get("src/a/Shape.java");
+        assertEquals(List.of(
+                "5:29 style/WeakerAccess Field 'MAX' can be package-private",
+                "8:17 correctness/UnusedDeclaration Method 'unused()' is never used",
+                "11:16 style/WeakerAccess Method 'area()' can be package-private",
+                "15:16 style/WeakerAccess Method 'helper()' can be private",
+                "19:10 correctness/UnusedDeclaration Method 'tidy()' is never used"), shape.stream().map(Finding::brief).toList());
+        String text = Files.readString(dir.resolve("src/a/Shape.java"));
+        String fixed = Fix.apply(text, shape.stream().flatMap(f -> f.fix().edits().stream()).toList());
+        assertTrue(fixed.contains("    static final int MAX = 10;\n\n    int area()"), fixed);
+        assertTrue(fixed.contains("    private int helper()"), fixed);
+        write("src/a/User.java", "package a;\n\nclass User {\n    // jpm-ignore lint/correctness/UnusedDeclaration: kept\n    public int x;\n}\n");
+        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/User.java"), Engine.Mode.CHECK, 1));
+        write("src/a/Broken.java", "package a;\n\nclass Broken { int f() { return missing(); } }\n");
+        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK, 512),
+                "an error may hide a use");
+        assertEquals(Map.of(), open().engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK, 512),
+                "off by default and needs types");
+    }
+
+    @Test
     void builtInFormattersWithTheirOwnCheckAreListedForTheNativeImage() throws NoSuchMethodException {
         Set<Class<?>> own = new HashSet<>();
         for (Lint l : Registry.builtins().rules.all()) {
@@ -777,6 +859,34 @@ class EngineTest {
         Workspace off = open();
         assertEquals(List.of(), off.engine.run("d.json", "[1,]\n", Engine.Mode.CHECK).findings());
         assertEquals("[1,]\n", off.engine.run("d.json", "[1,]\n", Engine.Mode.FORMAT).output(), "off keeps them");
+    }
+
+    @Test
+    void duplicateKeysAndCommentsInJsonAreFoundInFilesThatAreNotJavaAndJpmIgnoreSuppressesThem() throws IOException {
+        write("project.jsonc", "{}");
+        Workspace ws = open();
+        assertEquals(List.of("2:3 correctness/DuplicateKey Duplicate key 'a'"),
+                ws.engine.run("c.json", "{ \"a\": 1,\n  \"a\": 2 }\n", Engine.Mode.CHECK).findings().stream()
+                        .filter(f -> !f.rule().equals("SpotlessSteps")).map(Finding::brief).toList());
+        List<Finding> comment = ws.engine.lintFile("c.json", "{\n  // note\n  \"a\": 1\n}\n");
+        assertEquals(List.of("2:3 correctness/JsonComment Comment: JSON does not allow one"),
+                comment.stream().map(Finding::brief).toList());
+        assertEquals(Severity.ERROR, comment.getFirst().severity());
+        assertEquals(List.of(), ws.engine.lintFile("tsconfig.json", "{\n  // note\n  \"a\": 1\n}\n"), "JSONC by convention");
+        List<Finding> props = ws.engine.run("a.properties", "a=1\nb=2\na=3\n", Engine.Mode.CHECK).findings().stream()
+                .filter(f -> !f.rule().equals("SpotlessSteps")).toList();
+        assertEquals(List.of("3:1 correctness/DuplicateKey Duplicate key 'a'"), props.stream().map(Finding::brief).toList());
+        assertEquals(Severity.WARN, props.getFirst().severity());
+        assertEquals(List.of("4:1 correctness/DuplicateKey Duplicate key 'a'"),
+                ws.engine.lintFile("c.yml", "a: 1\nb:\n  a: 2\na: 3\n").stream().map(Finding::brief).toList());
+        assertEquals(List.of(),
+                ws.engine.lintFile("c.yml", "a: 1\n# jpm-ignore lint/correctness/DuplicateKey: read by a tool that wants it\na: 3\n"));
+        assertEquals(List.of("2:1 suppressions/UnusedSuppression"),
+                ws.engine.lintFile("c.yml", "a: 1\n# jpm-ignore lint/correctness/DuplicateKey: no\nb: 3\n").stream()
+                        .map(f -> f.brief().substring(0, f.brief().indexOf(' ', f.brief().indexOf(' ') + 1))).toList());
+        List<Finding> toml = ws.engine.lintFile("c.toml", "[t]\na = 1\na = 2\n");
+        assertEquals(List.of("3:1 correctness/DuplicateKey Duplicate key 'a'"), toml.stream().map(Finding::brief).toList());
+        assertEquals(Severity.ERROR, toml.getFirst().severity(), "TOML forbids it");
     }
 
     @Test

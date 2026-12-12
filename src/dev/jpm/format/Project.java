@@ -254,6 +254,14 @@ public final class Project {
      * file. A file javac could not attribute is missing from the result; if javac fails, the result is empty.
      */
     public Map<Path, TypeInfo> attributeAll(Map<Path, String> texts) {
+        return attributeAll(texts, false);
+    }
+
+    /**
+     * As {@link #attributeAll(Map)}; if {@code complete}, the result is empty when javac reports an error, as some
+     * names may then not resolve.
+     */
+    public Map<Path, TypeInfo> attributeAll(Map<Path, String> texts, boolean complete) {
         if (texts.isEmpty()) return Map.of();
         List<String> opts = options(texts.keySet().iterator().next());
         if (opts == null) return Map.of();
@@ -268,6 +276,8 @@ public final class Project {
             for (CompilationUnitTree u : task.parse()) cus.add(u);
             task.analyze();
             noteUnreadable(diags);
+            if (complete && diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR))
+                return Map.of();
             Trees trees = Trees.instance(task);
             Map<Path, TypeInfo> out = new HashMap<>();
             for (CompilationUnitTree cu : cus) {
@@ -321,6 +331,43 @@ public final class Project {
             if (d.getKind() != Diagnostic.Kind.WARNING && d.getKind() != Diagnostic.Kind.MANDATORY_WARNING) continue;
             if (d.getSource() == null || !d.getSource().toUri().equals(unit.toUri())) continue;
             out.add(d.getPosition() == Diagnostic.NOPOS ? -1L : d.getPosition());
+        }
+        return out;
+    }
+
+    /**
+     * An error javac reports: where, and its message in the root locale.
+     */
+    public record Error(long position, String message) {
+    }
+
+    /**
+     * The errors javac reports in one file's text, attributed and flow-analyzed (definite assignment, say) against its
+     * module's classpath. Null when the file has no module, javac fails, or it reports an error in another file.
+     */
+    public List<Error> flowErrors(Path file, String text) {
+        Path abs = file.toAbsolutePath().normalize();
+        List<String> base = options(abs);
+        if (base == null) return null;
+        List<String> opts = new ArrayList<>();
+        for (String o : base) opts.add(o.equals("-XDshould-stop.ifNoError=ATTR") ? "-XDshould-stop.ifNoError=FLOW" : o);
+        JavaFileObject unit = Source.fileObject(abs, text);
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        JavacTask task = (JavacTask)
+                Source.JAVAC.getTask(Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, List.of(unit));
+        try {
+            task.parse();
+            task.analyze();
+            noteUnreadable(diags);
+        } catch (IOException | RuntimeException e) {
+            noteFailure(e);
+            return null;
+        }
+        List<Error> out = new ArrayList<>();
+        for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+            if (d.getKind() != Diagnostic.Kind.ERROR) continue;
+            if (d.getSource() == null || !d.getSource().toUri().equals(unit.toUri())) return null;
+            out.add(new Error(d.getPosition(), d.getMessage(Locale.ROOT)));
         }
         return out;
     }

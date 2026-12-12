@@ -7,23 +7,35 @@ import dev.jpm.format.api.Formatter;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.api.TypeInfo;
+import dev.jpm.format.rules.Builtins;
+import dev.jpm.format.rules.DuplicateKey;
 import dev.jpm.format.rules.JavaFormat;
+import dev.jpm.format.rules.JsonComment;
 import dev.jpm.format.rules.TrailingComma;
 import dev.jpm.format.rules.UnnecessaryModifier;
+import dev.jpm.format.rules.UnusedDeclaration;
 import dev.jpm.format.rules.UnusedImport;
+import dev.jpm.format.rules.WeakerAccess;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Runs the rules on one file. {@link Mode#FORMAT} runs every formatter in order, each on the previous one's
@@ -232,29 +244,70 @@ public final class Engine {
     }
 
     /**
-     * A file that is not Java, formatted by its steps. A JSON file is linted for {@link TrailingComma} too: in
-     * {@link Mode#FORMAT} its trailing commas are removed before the steps run if the rule is in
-     * {@code linter.quickFix}, and the ones left are reported on the output; {@link Mode#CHECK} reports them on the
-     * file as it is.
+     * A file that is not Java, formatted by its steps, then linted by the rules for such files ({@link #fileLints}). In
+     * {@link Mode#FORMAT} a JSON file's trailing commas are removed before the steps run if {@link TrailingComma} is in
+     * {@code linter.quickFix}, and what is left is linted on the output; {@link Mode#CHECK} lints the file as it is.
      */
     private Result steps(String rel, String text, List<SpotlessSteps.Step> steps, Mode mode) {
-        Lint rule = registry.rules.get(TrailingComma.ID);
-        if (rule == null || !TrailingComma.applies(rel))
-            return SpotlessSteps.run(config.root, steps, rel, text, mode, warn);
         Config.Settings settings = config.settings(rel);
-        Severity level = level(settings, rule, mode);
-        if (level == Severity.OFF) return SpotlessSteps.run(config.root, steps, rel, text, mode, warn);
-        String in = mode == Mode.FORMAT && (all || settings.quickFix(TrailingComma.ID)) ? TrailingComma.remove(text) : text;
-        Result formatted = SpotlessSteps.run(config.root, steps, rel, in, mode, warn);
+        Lint comma = registry.rules.get(TrailingComma.ID);
+        boolean removeCommas = mode == Mode.FORMAT && comma != null && TrailingComma.applies(rel)
+                && level(settings, comma, mode) != Severity.OFF && (all || settings.quickFix(TrailingComma.ID));
+        Result formatted = SpotlessSteps.run(config.root, steps, rel, removeCommas ? TrailingComma.remove(text) : text, mode, warn);
         String linted = mode == Mode.FORMAT ? formatted.output() : text;
         List<Finding> findings = new ArrayList<>(formatted.findings());
-        for (TrailingComma.Problem p : TrailingComma.lint(rel, linted, level)) {
-            int[] start = SpotlessSteps.position(linted, p.offset());
-            findings.add(new Finding(TrailingComma.ID, rule.category(), p.severity(), rel, p.offset(), p.offset() + 1,
-                    start[0], start[1], start[0], start[1] + 1, p.message(), p.fix()));
-        }
+        if (!formatted.syntaxError()) findings.addAll(fileLints(rel, linted, settings, mode));
         findings.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
         return new Result(rel, text, mode == Mode.FORMAT ? formatted.output() : text, findings, formatted.syntaxError(), formatted.partial());
+    }
+
+    /**
+     * The findings of the rules for files that are not Java ({@link TrailingComma}, {@link DuplicateKey},
+     * {@link JsonComment}) on {@code text}, with the file's {@code jpm-ignore} comments applied: {@code //} and
+     * {@code /* *}{@code /} in JSON, {@code #} lines in YAML, TOML and {@code .properties} ({@code !} too).
+     */
+    private List<Finding> fileLints(String rel, String text, Config.Settings settings, Mode mode) {
+        List<Active> ran = new ArrayList<>();
+        List<Finding> out = new ArrayList<>();
+        for (String id : List.of(TrailingComma.ID, DuplicateKey.ID, JsonComment.ID)) {
+            Lint rule = registry.rules.get(id);
+            if (rule == null) continue;
+            boolean applies = switch (id) {
+                case TrailingComma.ID -> TrailingComma.applies(rel);
+                case DuplicateKey.ID -> DuplicateKey.applies(rel);
+                default -> JsonComment.applies(rel);
+            };
+            Severity level = applies ? level(settings, rule, mode) : Severity.OFF;
+            if (level == Severity.OFF) continue;
+            ran.add(new Active(rule, level));
+            List<TrailingComma.Problem> problems = switch (id) {
+                case TrailingComma.ID -> TrailingComma.lint(rel, text, level);
+                case DuplicateKey.ID -> DuplicateKey.lint(rel, text, level);
+                default -> JsonComment.lint(text);
+            };
+            for (TrailingComma.Problem p : problems) {
+                int[] start = SpotlessSteps.position(text, p.offset());
+                int[] end = SpotlessSteps.position(text, p.offset() + p.length());
+                out.add(new Finding(id, rule.category(), p.severity(), rel, p.offset(), p.offset() + p.length(),
+                        start[0], start[1], end[0], end[1], p.message(), p.fix()));
+            }
+        }
+        if (ran.isEmpty()) return out;
+        String lower = rel.toLowerCase(Locale.ROOT);
+        List<Comments.Comment> comments = lower.endsWith(".json") || lower.endsWith(".jsonc") ? Comments.scan(text)
+                : Comments.lineComments(text, lower.endsWith(".properties") ? "#!" : "#");
+        return suppress(Source.plain(rel, text, comments), settings, ran, out);
+    }
+
+    /**
+     * The lint findings of a file that is not Java, for editors: its rules run on {@code text} as it is, and its steps
+     * (which may start a native tool or a JVM) do not.
+     */
+    public List<Finding> lintFile(String rel, String text) {
+        if (config.steps(rel).isEmpty()) return List.of();
+        List<Finding> out = new ArrayList<>(fileLints(rel, text, config.settings(rel), Mode.CHECK));
+        out.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
+        return out;
     }
 
     private Result finish(Pending p, Supplier<TypeInfo> types) {
@@ -409,6 +462,146 @@ public final class Engine {
     }
 
     /**
+     * The findings of the project-wide rules ({@link WeakerAccess}, {@link UnusedDeclaration}) in the files
+     * {@code report}, by path, for those files that have one of them on. Every Java file of the project's modules is
+     * read from disk and attributed, in as many javac tasks as {@link Project#batchKey} and {@code chunk} allow, in
+     * parallel; when javac reports an error in any of them, or cannot attribute one, nothing is reported, as a use
+     * may be missing. A change to {@code private} is checked with javac in its file. Fixes are offered, never applied.
+     */
+    public Map<String, List<Finding>> projectFindings(List<String> report, Mode mode, int chunk) {
+        Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
+        Map<String, Severity[]> levels = new HashMap<>();
+        for (String rel : report) {
+            if (!rel.endsWith(".java")) continue;
+            Config.Settings settings = config.settings(rel);
+            Severity w = weaker == null ? Severity.OFF : level(settings, weaker, mode);
+            Severity u = unused == null ? Severity.OFF : level(settings, unused, mode);
+            if (w != Severity.OFF || u != Severity.OFF) levels.put(rel, new Severity[]{w, u});
+        }
+        if (levels.isEmpty() || !project.typed()) return Map.of();
+        Map<String, List<Path>> byKey = new LinkedHashMap<>();
+        for (Project.Module m : project.modules) {
+            for (Path dir : m.sourceDirs()) {
+                if (!Files.isDirectory(dir)) continue;
+                try (var walk = Files.walk(dir)) {
+                    walk.filter(f -> f.toString().endsWith(".java") && !f.getFileName().toString().equals("module-info.java"))
+                            .map(f -> f.toAbsolutePath().normalize())
+                            .forEach(f -> {
+                                String key = project.batchKey(f);
+                                if (key != null) byKey.computeIfAbsent(key, k -> new ArrayList<>()).add(f);
+                            });
+                } catch (IOException e) {
+                    warn.accept("project-wide rules skipped: could not list " + dir + ": " + e.getMessage());
+                    return Map.of();
+                }
+            }
+        }
+        List<List<Path>> chunks = new ArrayList<>();
+        for (List<Path> g : byKey.values()) {
+            for (int k = 0; k < g.size(); k += chunk) chunks.add(g.subList(k, Math.min(g.size(), k + chunk)));
+        }
+        Map<String, String> texts = new ConcurrentHashMap<>();
+        AtomicBoolean failed = new AtomicBoolean();
+        List<ProjectRules.Facts> facts = chunks.parallelStream().flatMap(c -> {
+            Map<Path, String> in = new LinkedHashMap<>();
+            for (Path f : c) {
+                String text = Workspace.read(f);
+                if (text == null) {
+                    failed.set(true);
+                    return Stream.empty();
+                }
+                in.put(f, text);
+                texts.put(Config.rel(config.root, f), text);
+            }
+            Map<Path, TypeInfo> attributed = project.attributeAll(in, true);
+            if (attributed.size() != in.size()) {
+                failed.set(true);
+                return Stream.empty();
+            }
+            List<ProjectRules.Facts> out = new ArrayList<>();
+            for (Map.Entry<Path, TypeInfo> e : attributed.entrySet())
+                out.add(ProjectRules.facts(e.getValue(), Config.rel(config.root, e.getKey()), in.get(e.getKey())));
+            return out.stream();
+        }).toList();
+        if (failed.get()) {
+            warn.accept("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in the"
+                    + " project's sources, or could not read them");
+            return Map.of();
+        }
+        Map<String, List<ProjectRules.Verdict>> byFile = new LinkedHashMap<>();
+        for (ProjectRules.Verdict v : ProjectRules.judge(facts, levels.keySet()))
+            byFile.computeIfAbsent(v.decl().rel(), k -> new ArrayList<>()).add(v);
+        Map<String, List<Finding>> out = new LinkedHashMap<>();
+        for (Map.Entry<String, List<ProjectRules.Verdict>> e : byFile.entrySet()) {
+            String rel = e.getKey(), text = texts.get(rel);
+            Severity[] lv = levels.get(rel);
+            Source src = new Source(rel, text);
+            Set<ProjectRules.Verdict> compiles = privateCompiles(rel, text, e.getValue());
+            Suppressions sup = Suppressions.of(src, registry);
+            List<Finding> found = new ArrayList<>();
+            for (ProjectRules.Verdict v : e.getValue()) {
+                ProjectRules.Decl d = v.decl();
+                String what = (d.method() ? "Method '" + d.name() + "()'" : "Field '" + d.name() + "'");
+                Finding f;
+                if (v.unused()) {
+                    if (lv[1] == Severity.OFF) continue;
+                    Fix fix = d.removable() ? new Fix("Delete " + d.name(), List.of(deletion(text, d.from(), d.to()))) : null;
+                    f = FileContext.finding(src, UnusedDeclaration.ID, unused.category(), lv[1], d.start(), d.end(),
+                            what + " is never used", fix);
+                } else {
+                    if (lv[0] == Severity.OFF || v.access() == ProjectRules.Access.PRIVATE && !compiles.contains(v))
+                        continue;
+                    String to = v.access() == ProjectRules.Access.PRIVATE ? "private" : "package-private";
+                    f = FileContext.finding(src, WeakerAccess.ID, weaker.category(), lv[0], d.start(), d.end(),
+                            what + " can be " + to, new Fix("Make " + d.name() + " " + to, ProjectRules.access(text, d, v.access())));
+                }
+                if (!sup.suppressed(f, registry.rules.get(f.rule()))) found.add(f);
+            }
+            if (!found.isEmpty()) out.put(rel, found);
+        }
+        return out;
+    }
+
+    /**
+     * The verdicts of {@code verdicts} that make a member {@code private} and with which the file still compiles:
+     * all of them if it compiles with all, else each that does on its own (at most 16).
+     */
+    private Set<ProjectRules.Verdict> privateCompiles(String rel, String text, List<ProjectRules.Verdict> verdicts) {
+        List<ProjectRules.Verdict> todo = verdicts.stream()
+                .filter(v -> !v.unused() && v.access() == ProjectRules.Access.PRIVATE).toList();
+        Set<ProjectRules.Verdict> out = new HashSet<>();
+        if (todo.isEmpty()) return out;
+        Path abs = config.root.resolve(rel).toAbsolutePath().normalize();
+        Predicate<List<ProjectRules.Verdict>> ok = vs -> {
+            List<Fix.Edit> edits = new ArrayList<>();
+            for (ProjectRules.Verdict v : vs) edits.addAll(ProjectRules.access(text, v.decl(), v.access()));
+            Project.Checked c = project.check(abs, Fix.apply(text, edits));
+            return c != null && !c.errors();
+        };
+        if (ok.test(todo)) {
+            out.addAll(todo);
+            return out;
+        }
+        for (int i = 0; i < Math.min(16, todo.size()); i++) if (ok.test(List.of(todo.get(i)))) out.add(todo.get(i));
+        return out;
+    }
+
+    /**
+     * Deletes {@code [from, to)} with the line it is on, and the blank line before it, when nothing else is on it.
+     */
+    private static Fix.Edit deletion(String text, int from, int to) {
+        int ls = text.lastIndexOf('\n', from - 1) + 1;
+        int le = to;
+        while (le < text.length() && (text.charAt(le) == ' ' || text.charAt(le) == '\t')) le++;
+        if (!text.substring(ls, from).isBlank() || le < text.length() && text.charAt(le) != '\n')
+            return new Fix.Edit(from, to, "");
+        le = Math.min(text.length(), le + 1);
+        int prev = text.lastIndexOf('\n', ls - 2) + 1;
+        if (ls > 0 && text.substring(prev, ls).isBlank()) ls = prev;
+        return new Fix.Edit(ls, le, "");
+    }
+
+    /**
      * Formats only {@code [start, end)} with the core formatter, for editors.
      */
     public String formatRange(String rel, String text, int start, int end) {
@@ -531,6 +724,11 @@ public final class Engine {
             }
 
             @Override
+            public List<Project.Error> flowErrors(String text) {
+                return project.flowErrors(file, text);
+            }
+
+            @Override
             public synchronized Project.Checked check(String text) {
                 if (checked.containsKey(text)) return checked.get(text);
                 Project.Checked c = project.check(file, text);
@@ -573,7 +771,7 @@ public final class Engine {
             if (!sup.suppressed(f, registry.rules.get(f.rule()))) out.add(f);
         }
         Set<String> ran = new TreeSet<>();
-        for (Active a : rules) ran.add(a.rule().id());
+        for (Active a : rules) if (!Builtins.PROJECT.contains(a.rule().id())) ran.add(a.rule().id());
         List<Suppressions.Problem> problems = new ArrayList<>(sup.problems);
         Lint unusedRule = registry.rules.get(Suppressions.UNUSED);
         if (settings.level(unusedRule, true) != Severity.OFF) {

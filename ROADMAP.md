@@ -46,73 +46,29 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
 - [ ] **Defaults by file type**:
 
-  | Files                             | Where they come from in a Java project    | Candidate                                                     |
-  | --------------------------------- | ----------------------------------------- | ------------------------------------------------------------- |
-  | XML                               | `pom.xml`, Spring, logback, Android, JAXB | done (jpm-format's own); `sortPom` for `pom.xml` in `"files"` |
-  | `.properties`                     | Spring, i18n bundles, `gradle.properties` | done (jpm-format's own)                                       |
-  | YAML                              | Spring, CI, Kubernetes, OpenAPI           | done (oxfmt)                                                  |
-  | JSON, JSONC                       | config, test data, `project.jsonc`        | done (jpm-format's own, line breaks kept)                     |
-  | Groovy, Gradle                    | `build.gradle`, Spock tests               | `greclipse` in `"files"` (today)                              |
-  | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`           | `ktfmt` (today)                                               |
-  | TOML                              | `libs.versions.toml`                      | done (oxfmt)                                                  |
-  | SQL                               | Flyway and Liquibase migrations           | `dbeaverSql` (today)                                          |
-  | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates       | oxfmt in `"files"` (today); by default, to decide             |
-  | Shell                             | `mvnw`, `gradlew`, scripts                | shfmt                                                         |
-  | Dockerfile                        | containers                                | dprint                                                        |
-  | Protobuf, gRPC                    | `.proto`                                  | buf or clang-format                                           |
-  | GraphQL                           | schemas                                   | oxfmt in `"files"` (today)                                    |
-  | Gherkin                           | Cucumber `.feature`                       | done (`gherkinUtils`, by default)                             |
+  | Files                             | Where they come from in a Java project | Candidate                                         |
+  | --------------------------------- | -------------------------------------- | ------------------------------------------------- |
+  | Groovy, Gradle                    | `build.gradle`, Spock tests            | `greclipse` in `"files"` (today)                  |
+  | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`        | `ktfmt` (today)                                   |
+  | SQL                               | Flyway and Liquibase migrations        | `dbeaverSql` (today)                              |
+  | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates    | oxfmt in `"files"` (today); by default, to decide |
+  | Shell                             | `mvnw`, `gradlew`, scripts             | shfmt                                             |
+  | Dockerfile                        | containers                             | dprint                                            |
+  | Protobuf, gRPC                    | `.proto`                               | buf or clang-format                               |
+  | GraphQL                           | schemas                                | oxfmt in `"files"` (today)                        |
 
 - [ ] **Prettier and ESLint** with their plugins, for projects that already use them; these need npm.
 
 ## Lint
 
-- [ ] IntelliJ's default inspections for null checks and data flow.
-- [ ] **Consistent nullness annotations**: warn about nullness annotations other than the preferred ones (JSpecify's
-      by default, configurable), such as `javax.annotation`, SpotBugs, FindBugs, Checker Framework or JetBrains
-      annotations, and about mixing several in one project.
+Each rule only reports what is certain, with a fix where one is mechanical.
 
-### Rules to add
-
-Each only reports what is certain, with a fix where one is mechanical.
-
-- [ ] **RedundantSuppression for more keys**: javac's other lint categories (`"rawtypes"`, `"deprecation"`,
-      `"removal"`, `"cast"`, `"fallthrough"`, `"serial"`) the way `"unchecked"` is judged now; `"rawtypes"` waits until
-      it is clear how far IntelliJ's own use of the key goes beyond javac's. Also jpm-format's own rule ids in
-      `@SuppressWarnings` and `//noinspection` that suppress nothing, as `UnusedSuppression` does for `jpm-ignore`.
-- [ ] **LocalCanBeFinal for variables assigned once**: a variable declared without an initializer and definitely
-      assigned once (`int x; if (c) x = 1; else x = 2;`), which needs javac's definite-assignment analysis.
-- [ ] **UnusedParameter**: a parameter of a private or static method, or of a constructor, never read; the fix
-      removes it from the method and from its calls in the file.
-- [ ] **UnusedAssignment**: a value assigned to a local variable that is never read before the next assignment or
-      the end of its scope.
-- [ ] **PatternVariableCanBeUsed**: `if (o instanceof String) { String s = (String) o; ... }` becomes
-      `if (o instanceof String s)`.
-- [ ] **EnhancedSwitch**: a `switch` statement whose cases all assign one variable or all return, as a `switch`
-      expression with `->` cases.
-- [ ] **ForCanBeForeach**: an indexed `for` over an array or `List` that only reads the element at the index.
-- [ ] **Convert2Diamond**, **Convert2Lambda**, **Convert2MethodRef**: explicit type arguments the diamond infers,
-      an anonymous class of a functional interface, a lambda that only calls one method with its parameters.
-- [ ] **ClassCanBeRecord**: a final class whose fields are all private and final and set from the constructor's
-      parameters, with only accessors, `equals`, `hashCode` and `toString`.
-- [ ] **TextBlockCanBeUsed**: a concatenation of three or more string literals ending in `\n`.
-- [ ] **ResultOfMethodCallIgnored**: the result of a method whose only effect is its result, such as
-      `String.trim()`, `BigDecimal.add()` or `Stream.map()`, thrown away.
-- [ ] **AutoCloseableResource**: an `AutoCloseable` created in a method and neither closed, returned nor stored.
-- [ ] **Apply FullyQualifiedNameCanBeImported to jpm-format's own code**: it reports about 100 names (most in
-      `ExternalFormatter`, `CustomRules` and `checks/Parity.java`); apply its fix there, or turn it off for them.
-- [ ] **OnDemandImport for static imports**: a fix that replaces `import static a.B.*;` with the static members the
-      file uses, checked by javac as the non-static fix is; today static ones are reported without a fix.
-- [ ] **FullyQualifiedNameCanBeImported when two types share a simple name**: import one of them (the one used
-      most) and keep the other qualified, as IntelliJ does; today both stay qualified.
-- [ ] **MissingSerialAnnotation**: `serialVersionUID`, `writeObject`, `readObject` and the other serialization
-      members without `@Serial` (Java 14 and newer).
-- [ ] **Project-wide rules**: members whose access can be weaker, and public members used nowhere, need every file
-      of the module at once.
-- [ ] **JSON, YAML, `.properties` and TOML**: duplicate keys; comments in `.json` files (an error, as trailing
-      commas are, except in files that are JSONC by convention such as `tsconfig.json` and `.vscode/*.json`).
-- [ ] **Findings of other file types in the language server**, which shows only Java's today, and `jpm-ignore`
-      comments in JSONC, YAML, TOML and `.properties`.
+- [ ] **RedundantSuppression for `"rawtypes"`**, once it is clear how far IntelliJ's own use of the key goes beyond
+      javac's.
+- [ ] **More of IntelliJ's data flow**: `DataFlowIssue` and `ConstantValue` cover the null checks whose outcome is
+      certain within a block; values that flow through branches, loops, fields and calls are not followed.
+- [ ] **Project-wide rules in the language server**, and a cache for them: `WeakerAccess` and `UnusedDeclaration`
+      attribute the whole project on every run.
 
 ## Running
 

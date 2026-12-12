@@ -16,8 +16,10 @@ public final class Inspections {
         out.addAll(Declarations.all());
         out.addAll(Expressions.all());
         out.addAll(Strings.all());
+        out.addAll(Migrations.all());
         out.addAll(Library.all());
         out.addAll(Javadoc.all());
+        out.addAll(Nullness.all());
         return List.copyOf(out);
     }
 }

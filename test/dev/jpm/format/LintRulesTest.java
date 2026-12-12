@@ -1,0 +1,387 @@
+package dev.jpm.format;
+
+import dev.jpm.format.api.Finding;
+import dev.jpm.format.api.Fix;
+import dev.jpm.format.api.RuleTester;
+import dev.jpm.format.rules.AutoCloseableResource;
+import dev.jpm.format.rules.ClassCanBeRecord;
+import dev.jpm.format.rules.LocalCanBeFinal;
+import dev.jpm.format.rules.MathClampMigration;
+import dev.jpm.format.rules.MissingSerialAnnotation;
+import dev.jpm.format.rules.NullnessAnnotations;
+import dev.jpm.format.rules.RedundantSuppression;
+import dev.jpm.format.rules.UnusedAssignment;
+import dev.jpm.format.rules.UnusedParameter;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The lint rules added after {@link RulesTest} grew long.
+ */
+class LintRulesTest {
+    @Test
+    void unusedParametersOfPrivateMethodsAndTheirCalls() {
+        String in = """
+                class A {
+                    /**
+                     * Adds.
+                     *
+                     * @param a the first
+                     * @param b not used,
+                     *     really
+                     * @return the sum
+                     */
+                    private int add(int a, int b) { return a + a; }
+                    int f() { return add(1, 2) + add(3, 4); }
+                    private void g(int used, int q) { System.out.println(used); }
+                    void h() { g(1, compute()); }
+                    int compute() { return 0; }
+                    private void k(int x) {}
+                    Runnable r = () -> k(1);
+                    java.util.function.IntConsumer c = this::m;
+                    private void m(int y) {}
+                    private A(int z) {}
+                    A() { this(5); }
+                }
+                """;
+        for (RuleTester t : List.of(RuleTester.of(new UnusedParameter()), RuleTester.of(new UnusedParameter()).withTypes())) {
+            List<Finding> found = t.check(in);
+            assertEquals(List.of(
+                    "10:32 correctness/UnusedParameter Parameter 'b' is never used",
+                    "12:34 correctness/UnusedParameter Parameter 'q' is never used",
+                    "15:24 correctness/UnusedParameter Parameter 'x' is never used",
+                    "18:24 correctness/UnusedParameter Parameter 'y' is never used",
+                    "19:19 correctness/UnusedParameter Parameter 'z' is never used"), found.stream().map(Finding::brief).toList());
+            String fixed = found.getFirst().fix().apply(in);
+            assertEquals("""
+                    class A {
+                        /**
+                         * Adds.
+                         *
+                         * @param a the first
+                         * @return the sum
+                         */
+                        private int add(int a) { return a + a; }
+                        int f() { return add(1) + add(3); }
+                    """, fixed.substring(0, fixed.indexOf("    private void g")));
+            assertNull(found.get(1).fix(), "the argument calls a method");
+            assertEquals("    private void k() {}\n    Runnable r = () -> k();\n",
+                    found.get(2).fix().apply(in).lines().filter(l -> l.contains(" k(")).map(l -> l + "\n").reduce("", String::concat));
+            assertNull(found.get(3).fix(), "a method reference names it");
+            assertNull(found.get(4).fix(), "two constructors would have the same parameters");
+        }
+    }
+
+    @Test
+    void unusedAssignmentsInTheBlockThatDeclaresTheVariable() {
+        RuleTester t = RuleTester.of(new UnusedAssignment());
+        String in = """
+                class A {
+                    int f(boolean c) {
+                        int x = 0;
+                        x = 5;
+                        int y = compute();
+                        y = 2;
+                        System.out.println(x + y);
+                        x = 7;
+                        int z = 1;
+                        if (c) z = 2;
+                        int w = 1;
+                        w += 2;
+                        return z + w;
+                    }
+                    int compute() { return 0; }
+                }
+                """;
+        List<Finding> found = t.check(in);
+        assertEquals(List.of(
+                "3:17 suspicious/UnusedAssignment Initializer of 'x' is never used: it is assigned again before it is read",
+                "5:17 suspicious/UnusedAssignment Initializer of 'y' is never used: it is assigned again before it is read",
+                "8:9 suspicious/UnusedAssignment The value assigned to 'x' is never used"), found.stream().map(Finding::brief).toList());
+        String fixed = found.getFirst().fix().apply(in);
+        assertEquals("        int x;\n", fixed.lines().toList().get(2) + "\n");
+        assertNull(found.get(1).fix(), "compute() may have side effects");
+        assertEquals(List.of(), found.get(2).fix().apply(in).lines().filter(l -> l.contains("x = 7")).toList());
+    }
+
+    @Test
+    void classesThatOnlyHoldDataCanBeRecords() {
+        RuleTester t = RuleTester.of(new ClassCanBeRecord());
+        String in = """
+                import java.util.Objects;
+
+                public final class Point {
+                    private final int x;
+                    private final int y;
+
+                    public Point(int x, int y) {
+                        this.x = x;
+                        this.y = y;
+                    }
+
+                    public int x() {
+                        return x;
+                    }
+
+                    public int getY() {
+                        return y;
+                    }
+
+                    @Override
+                    public boolean equals(Object o) {
+                        return o instanceof Point p && p.x == x && p.y == y;
+                    }
+
+                    @Override
+                    public int hashCode() {
+                        return Objects.hash(x, y);
+                    }
+                }
+                """;
+        List<Finding> found = t.check(in);
+        assertEquals(List.of("3:20 style/ClassCanBeRecord Class 'Point' can be a record"), found.stream().map(Finding::brief).toList());
+        assertEquals("""
+                import java.util.Objects;
+
+                public record Point(int x, int y) {
+
+
+                    public int getY() {
+                        return y;
+                    }
+
+                    @Override
+                    public boolean equals(Object o) {
+                        return o instanceof Point p && p.x == x && p.y == y;
+                    }
+
+                    @Override
+                    public int hashCode() {
+                        return Objects.hash(x, y);
+                    }
+                }
+                """, found.getFirst().fix().apply(in).replaceAll("\\n\\s*\\n(\\s*\\n)+", "\n\n\n"));
+        assertEquals(List.of(), t.findings("""
+                final class NoEquals { private final int x; NoEquals(int x) { this.x = x; } int x() { return x; } }
+                final class Mutable { private int x; Mutable(int x) { this.x = x; }
+                  public boolean equals(Object o) { return false; } public int hashCode() { return 0; } }
+                class NotFinal { private final int x; NotFinal(int x) { this.x = x; }
+                  public boolean equals(Object o) { return false; } public int hashCode() { return 0; } }
+                final class Work { private final int x; Work(int x) { this.x = x; } void run() {}
+                  public boolean equals(Object o) { return false; } public int hashCode() { return 0; } }
+                """), "no equals, a mutable field, not final, another method");
+    }
+
+    @Test
+    void autoCloseablesNeverClosed() {
+        RuleTester t = RuleTester.of(new AutoCloseableResource()).withTypes();
+        assertEquals(List.of("5:25 correctness/AutoCloseableResource 'FileInputStream' is never closed: use try-with-resources"),
+                t.findings("""
+                        import java.io.*;
+
+                        class A {
+                            int f() throws IOException {
+                                FileInputStream in = new FileInputStream("a");
+                                int b = in.read();
+                                FileInputStream closed = new FileInputStream("b");
+                                closed.close();
+                                FileInputStream passed = new FileInputStream("c");
+                                use(passed);
+                                try (FileInputStream ok = new FileInputStream("d")) { ok.read(); }
+                                ByteArrayOutputStream memory = new ByteArrayOutputStream();
+                                memory.write(1);
+                                return b;
+                            }
+                            void use(InputStream in) {}
+                        }
+                        """));
+    }
+
+    @Test
+    void serializationMembersWithoutSerial() {
+        String in = """
+                import java.io.*;
+
+                class A implements Serializable {
+                    private static final long serialVersionUID = 1L;
+                    @Serial
+                    private void writeObject(ObjectOutputStream out) throws IOException {}
+                    private Object readResolve() { return this; }
+                    private static final long other = 1L;
+                }
+                """;
+        assertEquals(List.of(), RuleTester.of(new MissingSerialAnnotation()).findings(in), "off by default");
+        RuleTester t = RuleTester.of(new MissingSerialAnnotation())
+                .config("{\"linter\": {\"rules\": {\"style\": {\"MissingSerialAnnotation\": \"warn\"}}}}");
+        List<Finding> found = t.check(in);
+        assertEquals(List.of(
+                        "4:5 style/MissingSerialAnnotation 'serialVersionUID' is a serialization member without @Serial",
+                        "7:5 style/MissingSerialAnnotation 'readResolve()' is a serialization member without @Serial"),
+                found.stream().map(Finding::brief).toList());
+        assertEquals("""
+                import java.io.*;
+
+                class A implements Serializable {
+                    @Serial
+                    private static final long serialVersionUID = 1L;
+                """, found.getFirst().fix().apply(in).substring(0, found.getFirst().fix().apply(in).indexOf("    @Serial\n    private void")));
+    }
+
+    @Test
+    void unusedSuppressionsOfJpmFormatsOwnRules() {
+        List<String> found = RuleTester.withBuiltins().findings("""
+                class A {
+                    @SuppressWarnings("BareJavadocUrl")
+                    void f() {}
+
+                    /** See https://example.com. */
+                    @SuppressWarnings({"BareJavadocUrl", "unused"})
+                    void g() {}
+
+                    @SuppressWarnings("MissingOverrideAnnotation")
+                    void h() {}
+
+                    //noinspection NonJavadocComment
+                    int x;
+                }
+                """).stream().filter(f -> f.contains("suppressions/")).toList();
+        assertEquals(List.of("2:23 suppressions/UnusedSuppression Unused suppression: BareJavadocUrl reports nothing here"), found,
+                "not: one that suppresses, an IntelliJ name, a rule that is off");
+    }
+
+    @Test
+    void redundantSuppressionJudgesJavacsOtherKeys() {
+        RuleTester t = RuleTester.of(new RedundantSuppression()).withTypes();
+        assertEquals(List.of(
+                        "5:23 complexity/RedundantSuppression Redundant suppression: javac reports no cast warning here",
+                        "11:23 complexity/RedundantSuppression Redundant suppression: javac reports no deprecation warning here"),
+                t.findings("""
+                        class A {
+                            @SuppressWarnings("cast")
+                            String a() { return (String) "x"; }
+
+                            @SuppressWarnings("cast")
+                            String b() { return "x"; }
+
+                            @SuppressWarnings("deprecation")
+                            int c() { return new java.util.Date().getYear(); }
+
+                            @SuppressWarnings("deprecation")
+                            int d() { return 1; }
+
+                            @SuppressWarnings("rawtypes")
+                            int e() { return 1; }
+                        }
+                        """));
+    }
+
+    @Test
+    void localCanBeFinalWhenJavacSaysAVariableIsAssignedOnce() {
+        RuleTester t = RuleTester.of(new LocalCanBeFinal()).withTypes()
+                .config("{\"linter\": {\"rules\": {\"style\": {\"LocalCanBeFinal\": \"warn\"}}}}");
+        String in = """
+                class A {
+                    int f(final boolean c) {
+                        int x;
+                        if (c) x = 1; else x = 2;
+                        int y;
+                        y = 1;
+                        y = 2;
+                        int z;
+                        for (int i = 0; i < 3; i++) z = i;
+                        return x + y;
+                    }
+                }
+                """;
+        List<Finding> found = t.check(in);
+        assertEquals(List.of("3:13 style/LocalCanBeFinal Variable 'x' can be final"), found.stream().map(Finding::brief).toList(),
+                "not: assigned twice, assigned in a loop");
+        assertEquals("        final int x;", found.getFirst().fix().apply(in).lines().toList().get(2));
+        assertEquals(List.of(), RuleTester.of(new LocalCanBeFinal())
+                .config("{\"linter\": {\"rules\": {\"style\": {\"LocalCanBeFinal\": \"warn\"}}}}").findings(in), "without types");
+    }
+
+    @Test
+    void maxOfMinIsMathClamp() {
+        String in = """
+                class A {
+                    static final int TOP = 10;
+                    interface P { int blockY(); }
+                    void f(P from, P to, int floor, int ceiling, long l, double d, int i) {
+                        final int minY = Math.max(floor, Math.min(from.blockY(), to.blockY()));
+                        final int maxY = Math.min(ceiling, Math.max(from.blockY(), to.blockY()));
+                        int a = Math.min(Math.max(0, i), TOP);
+                        double b = Math.max(Math.min(d, 1.0), -1.0);
+                        long c = Math.max(0, Math.min(l, 10));
+                        int e = Math.max(10, Math.min(i, 0));
+                        int g = Math.max(i++, Math.min(from.blockY(), ceiling));
+                        int h = Math.max(1, Math.max(i, 2));
+                    }
+                }
+                """;
+        List<Finding> found = RuleTester.of(new MathClampMigration()).withTypes().check(in);
+        assertEquals(List.of(
+                "5:26 style/MathClampMigration 'Math.max(floor, Math.min(from.blockY(), to.blockY()))' can be replaced with"
+                        + " 'Math.clamp(from.blockY(), floor, to.blockY())'",
+                "6:26 style/MathClampMigration 'Math.min(ceiling, Math.max(from.blockY(), to.blockY()))' can be replaced"
+                        + " with 'Math.clamp(from.blockY(), to.blockY(), ceiling)'",
+                "7:17 style/MathClampMigration 'Math.min(Math.max(0, i), TOP)' can be replaced with 'Math.clamp(i, 0, TOP)'",
+                "8:20 style/MathClampMigration 'Math.max(Math.min(d, 1.0), -1.0)' can be replaced with 'Math.clamp(d, -1.0, 1.0)'",
+                "11:17 style/MathClampMigration 'Math.max(i++, Math.min(from.blockY(), ceiling))' can be replaced with"
+                        + " 'Math.clamp(from.blockY(), i++, ceiling)'"), found.stream().map(Finding::brief).toList());
+        String fixed = Fix.apply(in, found.stream().filter(f -> f.fix() != null).flatMap(f -> f.fix().edits().stream()).toList());
+        assertTrue(fixed.contains("final int minY = Math.clamp(from.blockY(), floor, to.blockY());"), fixed);
+        assertTrue(fixed.contains("int a = Math.clamp(i, 0, TOP);"), fixed);
+        assertNull(found.get(4).fix(), "i++ would run after blockY()");
+        assertTrue(RuleTester.of(new MathClampMigration()).check(in).isEmpty(), "needs types");
+    }
+
+    @Test
+    void nullnessAnnotationsOfAnotherLibraryMoveToJSpecify() {
+        String in = """
+                import java.util.List;
+                import org.jetbrains.annotations.NotNull;
+                import org.jetbrains.annotations.Nullable;
+
+                class A {
+                    @Nullable String f(@NotNull List<@Nullable String> a) { return null; }
+                    @org.jspecify.annotations.Nullable String g() { return null; }
+                }
+                """;
+        List<Finding> found = RuleTester.of(new NullnessAnnotations()).check(in);
+        assertEquals(List.of(
+                "6:5 style/NullnessAnnotations @Nullable is from org.jetbrains.annotations; the project uses"
+                        + " org.jspecify.annotations (@Nullable)",
+                "6:24 style/NullnessAnnotations @NotNull is from org.jetbrains.annotations; the project uses"
+                        + " org.jspecify.annotations (@NonNull)",
+                "6:38 style/NullnessAnnotations @Nullable is from org.jetbrains.annotations; the project uses"
+                        + " org.jspecify.annotations (@Nullable)"), found.stream().map(Finding::brief).toList());
+        assertEquals("""
+                import java.util.List;
+                import org.jspecify.annotations.NonNull;
+                import org.jspecify.annotations.Nullable;
+
+                class A {
+                    @Nullable String f(@NonNull List<@Nullable String> a) { return null; }
+                    @org.jspecify.annotations.Nullable String g() { return null; }
+                }
+                """, found.getFirst().fix().apply(in));
+        String array = "import javax.annotation.Nullable;\nclass A { @Nullable String[] f() { return null; } }\n";
+        assertNull(RuleTester.of(new NullnessAnnotations()).check(array).getFirst().fix(),
+                "on an array, a type-use annotation would mean the elements");
+        RuleTester any = RuleTester.of(new NullnessAnnotations())
+                .config("{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
+                        + " \"options\": {\"preferred\": \"any\"}}}}}}");
+        assertEquals(List.of("7:5 style/NullnessAnnotations Nullness annotation from org.jspecify.annotations in a file"
+                + " that also uses org.jetbrains.annotations"), any.check(in).stream().map(Finding::brief).toList());
+        RuleTester jetbrains = RuleTester.of(new NullnessAnnotations())
+                .config("{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
+                        + " \"options\": {\"preferred\": \"jetbrains\"}}}}}}");
+        assertEquals(1, jetbrains.check(in).size());
+    }
+}
