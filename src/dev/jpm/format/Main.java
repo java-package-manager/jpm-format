@@ -405,7 +405,7 @@ public final class Main {
      */
     static final int MIN_CHUNK = 32;
 
-    private static Map<Path, Engine.Result> process(
+    static Map<Path, Engine.Result> process(
             Workspace ws, Cache cache, List<Path> chunk, Engine.Mode mode) {
         Map<Path, Engine.Result> out = new LinkedHashMap<>();
         List<Path> todo = new ArrayList<>();
@@ -413,6 +413,12 @@ public final class Main {
         for (Path file : chunk) {
             String rel = Config.rel(ws.root, file);
             String text = Workspace.read(file);
+            if (text == null) {
+                Finding f = FileContext.finding(new Source(rel, ""), Registry.PARSE_ERROR, "syntax", Severity.ERROR, 0, 0,
+                        "The file is not UTF-8, which is the only encoding jpm-format reads", null);
+                out.put(file, new Engine.Result(rel, "", "", List.of(f), true));
+                continue;
+            }
             Cache.Entry e = cache == null ? null : cache.get(rel, text);
             if (e != null && (mode == Engine.Mode.CHECK || e.formatted())) {
                 out.put(file, new Engine.Result(rel, text, text, e.findings(), false));

@@ -9,6 +9,8 @@ import dev.jpm.format.api.Severity;
 import dev.jpm.format.api.TypeInfo;
 import dev.jpm.format.rules.JavaFormat;
 import dev.jpm.format.rules.TrailingComma;
+import dev.jpm.format.rules.UnnecessaryModifier;
+import dev.jpm.format.rules.UnusedImport;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -485,7 +487,14 @@ public final class Engine {
         };
     }
 
+    /**
+     * The built-in formatters with a {@code check} of their own. The native image has no reflection metadata to find
+     * that out, so they are listed; reflection still answers for formatters of rule sets, which only run on a JVM.
+     */
+    static final Set<Class<? extends Formatter>> OWN_CHECK = Set.of(UnusedImport.class, UnnecessaryModifier.class);
+
     static boolean defaultCheck(Formatter f) {
+        if (OWN_CHECK.contains(f.getClass())) return false;
         try {
             return f.getClass().getMethod("check", Context.class).getDeclaringClass() == Formatter.class;
         } catch (NoSuchMethodException e) {

@@ -23,8 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -249,6 +251,36 @@ class EngineTest {
             System.setErr(err);
         }
         assertEquals("", captured.toString(StandardCharsets.UTF_8), "javac must not print to stderr");
+    }
+
+    @Test
+    void builtInFormattersWithTheirOwnCheckAreListedForTheNativeImage() throws NoSuchMethodException {
+        Set<Class<?>> own = new HashSet<>();
+        for (Lint l : Registry.builtins().rules.all()) {
+            if (l instanceof Formatter f
+                    && f.getClass().getMethod("check", Context.class).getDeclaringClass() != Formatter.class) {
+                own.add(f.getClass());
+            }
+        }
+        assertEquals(own, Set.copyOf(Engine.OWN_CHECK));
+    }
+
+    @Test
+    void qualifiedNamesAreCheckedWithGeneratedSourcesInModularProjects() throws IOException {
+        write("src/module-info.java", "module com.acme {\n    exports com.acme;\n}\n");
+        write("generated/com/acme/Gen.java", "package com.acme;\n\npublic class Gen {\n}\n");
+        String code = "package com.acme;\n\npublic class Thing {\n    Gen gen;\n    java.util.List<String> names;\n}\n";
+        write("src/com/acme/Thing.java", code);
+        Project typed = new Project(
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("src"), dir.resolve("generated")), List.of())),
+                null);
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
+        List<String> fs = ws.engine.run("src/com/acme/Thing.java", code, Engine.Mode.CHECK).findings().stream()
+                .map(Finding::brief)
+                .toList();
+        assertTrue(fs.stream().anyMatch(f -> f.startsWith("5:5 ") && f.contains("QualifiedName")), fs.toString());
     }
 
     @Test
@@ -623,6 +655,51 @@ class EngineTest {
         } finally {
             SpotlessSteps.factory = before;
         }
+    }
+
+    @Test
+    void aStepThatFailsOnAFileReportsFindingsAndTheRunGoesOn() throws IOException {
+        var before = SpotlessSteps.factory;
+        SpotlessSteps.factory = (root, step) -> (text, file) -> {
+            if (text.contains("bad")) {
+                throw new IllegalStateException(new RuntimeException(
+                        "L1: (standard:filename) File name should be PascalCase\nL2:5: (standard:no-wildcard-imports) Wildcard import"));
+            }
+            if (text.contains("odd")) throw new IllegalStateException("cannot cope");
+            return text;
+        };
+        try {
+            write("jpm-format.jsonc", "{ \"files\": [ { \"include\": [\"**/*.kt\"], \"steps\": [\"ktlint\"] } ] }");
+            Workspace ws = open();
+            Engine.Result bad = ws.engine.run("a.kt", "val bad = 1\nimport x.*\n", Engine.Mode.FORMAT);
+            assertEquals(
+                    List.of("1:1 style/SpotlessSteps ktlint: (standard:filename) File name should be PascalCase",
+                            "2:5 style/SpotlessSteps ktlint: (standard:no-wildcard-imports) Wildcard import"),
+                    bad.findings().stream().map(Finding::brief).toList());
+            assertFalse(bad.changed());
+            assertTrue(bad.partial(), "not cached");
+            assertEquals(
+                    List.of("1:1 style/SpotlessSteps the ktlint step failed: cannot cope"),
+                    ws.engine.run("b.kt", "odd\n", Engine.Mode.CHECK).findings().stream().map(Finding::brief).toList());
+            assertEquals(List.of(), ws.engine.run("c.kt", "fine\n", Engine.Mode.CHECK).findings());
+        } finally {
+            SpotlessSteps.factory = before;
+        }
+    }
+
+    @Test
+    void aFileThatIsNotUtf8IsAFindingAndTheOthersAreStillChecked() throws IOException {
+        Files.write(dir.resolve("bad.properties"), new byte[]{'a', '=', 'c', 'a', 'f', (byte) 0xe9, '\n'});
+        write("good.properties", "b = 1\n");
+        Workspace ws = open();
+        Map<Path, Engine.Result> out = Main.process(
+                ws, null, List.of(dir.resolve("bad.properties"), dir.resolve("good.properties")), Engine.Mode.CHECK);
+        assertEquals(
+                List.of("1:1 syntax/ParseError The file is not UTF-8, which is the only encoding jpm-format reads"),
+                out.get(dir.resolve("bad.properties")).findings().stream().map(Finding::brief).toList());
+        assertEquals(
+                List.of("Not formatted by properties"),
+                out.get(dir.resolve("good.properties")).findings().stream().map(Finding::message).toList());
     }
 
     @Test

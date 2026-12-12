@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Spotless's steps for files other than Java, from {@code "files"} in the config: each entry names the files it
@@ -300,7 +302,8 @@ final class SpotlessSteps {
             } catch (Exception e) {
                 Throwable cause = e;
                 while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
-                throw new FormatException(rel + ": the " + s.name() + " step failed: " + (cause.getMessage() == null ? cause.toString() : cause.getMessage()), e);
+                String message = cause.getMessage() == null ? cause.toString() : cause.getMessage();
+                return new Engine.Result(rel, text, text, failed(s.name(), rel, cur, message), false, true);
             }
         }
         String out = crlf ? cur.replace("\n", "\r\n") : cur;
@@ -311,6 +314,29 @@ final class SpotlessSteps {
                     "Not formatted by " + String.join(", ", ran), Fix.replace("Format", 0, text.length(), out)));
         }
         return new Engine.Result(rel, text, mode == Engine.Mode.FORMAT ? out : text, findings, false, partial);
+    }
+
+    private static final Pattern AT_LINE = Pattern.compile("L(\\d+)(?::(\\d+))?: (.+)");
+
+    /**
+     * The findings of a step that failed on a file: one per {@code L<line>[:<column>]: } line of its message, which is
+     * how ktlint reports what it cannot fix, else one for the whole message at the file's start.
+     */
+    static List<Finding> failed(String step, String rel, String text, String message) {
+        List<Finding> out = new ArrayList<>();
+        for (String line : message.split("\\R")) {
+            Matcher m = AT_LINE.matcher(line.strip());
+            if (!m.matches()) continue;
+            int start = offset(text, Integer.parseInt(m.group(1)), m.group(2) == null ? 1 : Integer.parseInt(m.group(2)));
+            int[] at = position(text, start);
+            out.add(new Finding(RULE, "style", Severity.ERROR, rel, start, start, at[0], at[1], at[0], at[1],
+                    step + ": " + m.group(3), null));
+        }
+        if (out.isEmpty()) {
+            out.add(new Finding(RULE, "style", Severity.ERROR, rel, 0, 0, 1, 1, 1, 1,
+                    "the " + step + " step failed: " + message.strip(), null));
+        }
+        return out;
     }
 
     private static int offset(String text, int line, int column) {

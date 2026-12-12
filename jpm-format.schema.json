@@ -2156,7 +2156,7 @@
       },
       "properties": {
         "ParseError": {
-          "description": "The file does not parse; nothing else runs on it, and it is left unchanged.",
+          "description": "The file does not parse; nothing else runs on it, and it is left unchanged. A file that is not UTF-8 is a parse error too.",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
