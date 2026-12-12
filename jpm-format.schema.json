@@ -283,28 +283,36 @@
       }
     },
     "toml": {
-      "description": "TOML files",
+      "description": "TOML files, formatted by oxfmt (its tabWidth, printWidth and useTabs; what is not set is oxfmt's default)",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "indentWidth": {
           "$ref": "#/definitions/indentWidth"
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
     "yaml": {
-      "description": "YAML files",
+      "description": "YAML files, formatted by oxfmt (its tabWidth, printWidth and useTabs; what is not set is oxfmt's default)",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "indentWidth": {
           "$ref": "#/definitions/indentWidth"
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
@@ -2760,7 +2768,7 @@
       }
     },
     "step.toml": {
-      "description": "jpm-format's own TOML formatter",
+      "description": "TOML with oxfmt, with the toml section's settings as its options",
       "type": "object",
       "required": [
         "step"
@@ -2771,19 +2779,22 @@
           "const": "toml"
         },
         "indent": {
-          "description": "Spaces per indent level, 0 to 16",
+          "description": "oxfmt's tabWidth, 0 to 16",
           "type": "integer",
           "minimum": 0,
-          "maximum": 16,
-          "default": 4
+          "maximum": 16
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
     "step.yaml": {
-      "description": "jpm-format's own YAML formatter",
+      "description": "YAML with oxfmt, with the yaml section's settings as its options",
       "type": "object",
       "required": [
         "step"
@@ -2794,14 +2805,17 @@
           "const": "yaml"
         },
         "indent": {
-          "description": "Spaces per indent level, 0 to 16",
+          "description": "oxfmt's tabWidth, 0 to 16",
           "type": "integer",
           "minimum": 0,
-          "maximum": 16,
-          "default": 2
+          "maximum": 16
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },

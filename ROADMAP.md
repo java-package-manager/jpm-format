@@ -26,7 +26,7 @@ Parity is measured against IntelliJ's own formatter on real projects (`checks/Pa
 
 The goal: every file type that is common in a Java project is formatted by `jpm format` out of the box, chosen
 by its extension, with no `"files"` entry needed; `"files"` still overrides the defaults. Out of the box today:
-`.properties`, JSON, XML, YAML and TOML (jpm-format's own formatters), Markdown (oxfmt, a native binary jpm-format
+`.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt, a native binary jpm-format
 downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
 for JavaScript, TypeScript, CSS, HTML and GraphQL, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
 YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
@@ -50,11 +50,11 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   | --------------------------------- | ----------------------------------------- | ------------------------------------------------------------- |
   | XML                               | `pom.xml`, Spring, logback, Android, JAXB | done (jpm-format's own); `sortPom` for `pom.xml` in `"files"` |
   | `.properties`                     | Spring, i18n bundles, `gradle.properties` | done (jpm-format's own)                                       |
-  | YAML                              | Spring, CI, Kubernetes, OpenAPI           | done (jpm-format's own; flow collections as written)          |
+  | YAML                              | Spring, CI, Kubernetes, OpenAPI           | done (oxfmt)                                                  |
   | JSON, JSONC                       | config, test data, `project.jsonc`        | done (jpm-format's own, line breaks kept)                     |
   | Groovy, Gradle                    | `build.gradle`, Spock tests               | `greclipse` in `"files"` (today)                              |
   | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`           | `ktfmt` (today)                                               |
-  | TOML                              | `libs.versions.toml`                      | done (jpm-format's own)                                       |
+  | TOML                              | `libs.versions.toml`                      | done (oxfmt)                                                  |
   | SQL                               | Flyway and Liquibase migrations           | `dbeaverSql` (today)                                          |
   | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates       | oxfmt in `"files"` (today); by default, to decide             |
   | Shell                             | `mvnw`, `gradlew`, scripts                | shfmt                                                         |

@@ -46,8 +46,15 @@ native programs, published per platform, and their npm packages need Node, which
 - oxfmt is not the default for JavaScript, TypeScript, CSS, HTML or GraphQL. In a Java project those files are often
   vendored or generated (`*.min.js`, a copy of Bootstrap, templates in `src/main/resources`), or already formatted by
   the front end's own Prettier, Biome or ESLint setup; formatting them unasked would rewrite files the project does not
-  own. A `"files"` entry with the `oxfmt` step turns it on for them. jpm-format's own JSON, YAML and TOML formatters
-  stay the defaults for those files.
+  own. A `"files"` entry with the `oxfmt` step turns it on for them.
+- oxfmt is also the default for YAML and TOML, replacing jpm-format's own formatters for them, which only touched
+  files simple enough to be sure of (no multi-line flow collections, no tabs) and kept everything else as written.
+  On 453 YAML and TOML files from real projects oxfmt's output parses to the same data, and is what standalone oxfmt
+  writes, except that jpm-format keeps line endings. The `yaml` and `toml` steps and config sections stay, as oxfmt
+  with their settings mapped to its options (`indentWidth` to `tabWidth`, `lineWidth` to `printWidth`, `useTabs`);
+  `maxBlankLines` is gone, since oxfmt keeps at most one. oxfmt cannot format XML, and jpm-format's JSON formatter
+  keeps line breaks where oxfmt (Prettier) joins short arrays and adds trailing commas to JSONC, which jpm-format's
+  own `TrailingComma` rule removes; so XML, JSON, JSONC and `.properties` stay on jpm-format's own formatters.
 
 ## Why
 

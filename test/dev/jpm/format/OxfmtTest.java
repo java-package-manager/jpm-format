@@ -94,6 +94,30 @@ class OxfmtTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
+    void yamlAndTomlAreFormattedByOxfmtWithTheirSectionsAsOxfmtOptions() throws IOException {
+        fakeOxfmt();
+        for (String f : new String[]{"a.yml", "b.yaml", "libs.versions.toml"}) {
+            assertEquals(List.of(f.endsWith(".toml") ? "toml" : "yaml"),
+                    SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList());
+        }
+        Workspace plain = open();
+        assertEquals("A: 1\n", plain.engine.run("a.yml", "a: 1\n", Engine.Mode.FORMAT).output());
+        assertEquals("{\"embeddedLanguageFormatting\":\"off\"}", Files.readString(dir.resolve("config.json")).replace(" ", ""),
+                "no section: oxfmt's defaults");
+        Files.writeString(dir.resolve("jpm-format.jsonc"), """
+                { "default": { "lineWidth": 90 }, "toml": { "indentWidth": 4, "useTabs": true } }
+                """);
+        Workspace ws = open();
+        assertEquals("X = 1\n", ws.engine.run("libs.versions.toml", "x = 1\n", Engine.Mode.FORMAT).output());
+        assertEquals("{\"embeddedLanguageFormatting\":\"off\",\"tabWidth\":4,\"printWidth\":90,\"useTabs\":true}",
+                Files.readString(dir.resolve("config.json")).replace(" ", ""));
+        Files.writeString(dir.resolve("jpm-format.jsonc"), "{ \"yaml\": { \"maxBlankLines\": 1 } }");
+        assertTrue(assertThrows(FormatException.class, this::open).getMessage().contains("unknown key \"maxBlankLines\""));
+        assertEquals(List.of(), warnings);
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
     void aFileOxfmtCannotParseIsASyntaxError() throws IOException {
         fakeOxfmt();
         Engine.Result r = open().engine.run("README.md", "# a\nSYNTAX here\n", Engine.Mode.FORMAT);

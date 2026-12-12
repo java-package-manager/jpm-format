@@ -5,9 +5,7 @@ import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.files.JsonFormat;
 import dev.jpm.format.files.PropertiesFormat;
-import dev.jpm.format.files.TomlFormat;
 import dev.jpm.format.files.XmlFormat;
-import dev.jpm.format.files.YamlFormat;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -88,8 +86,8 @@ final class SpotlessSteps {
             Map.entry("properties", Set.of("maxBlankLines", "lineWidth", "indent", "wrap", "encoding")),
             Map.entry("json", Set.of("indent", "maxBlankLines", "lineWidth", "style")),
             Map.entry("xml", Set.of("indent", "maxBlankLines")),
-            Map.entry("toml", Set.of("indent", "maxBlankLines")),
-            Map.entry("yaml", Set.of("indent", "maxBlankLines")));
+            Map.entry("toml", Set.of("indent", "lineWidth", "useTabs")),
+            Map.entry("yaml", Set.of("indent", "lineWidth", "useTabs")));
 
     /**
      * The options of jpm-format's own formats in their config sections ({@code "json": {"indentWidth": 2}}), with
@@ -99,8 +97,8 @@ final class SpotlessSteps {
             "properties", Set.of("maxBlankLines", "lineWidth", "indentWidth", "wrap", "encoding"),
             "json", Set.of("indentWidth", "maxBlankLines", "lineWidth", "style"),
             "xml", Set.of("indentWidth", "maxBlankLines"),
-            "toml", Set.of("indentWidth", "maxBlankLines"),
-            "yaml", Set.of("indentWidth", "maxBlankLines"));
+            "toml", Set.of("indentWidth", "lineWidth", "useTabs"),
+            "yaml", Set.of("indentWidth", "lineWidth", "useTabs"));
 
     /**
      * The built-in steps files get by their extension when no {@code "files"} entry includes them.
@@ -334,6 +332,18 @@ final class SpotlessSteps {
         return new int[]{line, col};
     }
 
+    /**
+     * The oxfmt options of the {@code yaml} and {@code toml} steps, which run oxfmt: {@code indent} is its
+     * {@code tabWidth}, {@code lineWidth} its {@code printWidth}; what they do not set is oxfmt's default.
+     */
+    static Map<String, Object> oxfmtOptions(Step s) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (s.options().containsKey("indent")) out.put("tabWidth", number(s, "indent", 2));
+        if (s.options().containsKey("lineWidth")) out.put("printWidth", width(s));
+        if (s.options().containsKey("useTabs")) out.put("useTabs", Boolean.TRUE.equals(flag(s, "useTabs")));
+        return out;
+    }
+
     private static Fn create(Path root, Step s) {
         int blank = number(s, "maxBlankLines", 2);
         switch (s.name()) {
@@ -353,13 +363,9 @@ final class SpotlessSteps {
                 int indent = number(s, "indent", 4);
                 return (text, file) -> XmlFormat.format(text, indent, blank);
             }
-            case "yaml" -> {
-                int indent = number(s, "indent", 2);
-                return (text, file) -> YamlFormat.format(text, indent, blank);
-            }
-            case "toml" -> {
-                int indent = number(s, "indent", 4);
-                return (text, file) -> TomlFormat.format(text, indent, blank);
+            case "yaml", "toml" -> {
+                return Oxfmt.fn(root, new Step("oxfmt", null, Map.of("options", oxfmtOptions(s))),
+                        () -> NativeTools.binary(Oxfmt.TOOL));
             }
             case "oxfmt" -> {
                 return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));

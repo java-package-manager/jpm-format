@@ -237,7 +237,7 @@ class SchemaTest {
                 "{ \"java\": { \"style\": \"prettier\" } }",
                 "{ \"java\": { \"licenseHeader\": \"Copyright\" } }",
                 "{ \"default\": { \"style\": \"keep\" } }",
-                "{ \"yaml\": { \"lineWidth\": 100 } }",
+                "{ \"yaml\": { \"maxBlankLines\": 1 } }",
                 "{ \"imports\": { \"groups\": [1] } }",
                 "{ \"linter\": { \"rules\": { \"style\": { \"UnusedImport\": \"loud\" } } } }",
                 "{ \"overrides\": [{ \"java\": {} }] }",
