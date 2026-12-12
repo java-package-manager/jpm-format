@@ -252,6 +252,24 @@ class EngineTest {
     }
 
     @Test
+    void qualifiedNamesAreCheckedWithGeneratedSourcesInModularProjects() throws IOException {
+        write("src/module-info.java", "module com.acme {\n    exports com.acme;\n}\n");
+        write("generated/com/acme/Gen.java", "package com.acme;\n\npublic class Gen {\n}\n");
+        String code = "package com.acme;\n\npublic class Thing {\n    Gen gen;\n    java.util.List<String> names;\n}\n";
+        write("src/com/acme/Thing.java", code);
+        Project typed = new Project(
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("src"), dir.resolve("generated")), List.of())),
+                null);
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
+        List<String> fs = ws.engine.run("src/com/acme/Thing.java", code, Engine.Mode.CHECK).findings().stream()
+                .map(Finding::brief)
+                .toList();
+        assertTrue(fs.stream().anyMatch(f -> f.startsWith("5:5 ") && f.contains("QualifiedName")), fs.toString());
+    }
+
+    @Test
     void filesAttributedTogetherHaveTheFindingsOfFilesAttributedAlone() throws IOException {
         String base = "package com.acme;\n\npublic class Base {\n    protected boolean moody() {\n        return false;\n    }\n}\n";
         String cow = "package com.acme;\n\npublic class Cow extends Base {\n    protected boolean moody() {\n"

@@ -402,17 +402,20 @@ public final class Project {
                 .filter(d -> abs.startsWith(d) && Files.isRegularFile(d.resolve("module-info.java")))
                 .findFirst()
                 .orElse(null);
+        List<Path> plain = srcs.stream()
+                .filter(d -> !Files.isRegularFile(d.resolve("module-info.java")))
+                .toList();
         if (modular != null) {
             opts.add("--module-path");
             opts.add(join(m.classpath()));
+            List<Path> path = new ArrayList<>();
+            path.add(modular);
+            path.addAll(plain);
             opts.add("-sourcepath");
-            opts.add(modular.toString());
+            opts.add(join(path));
         } else {
             opts.add("-classpath");
             opts.add(join(m.classpath()));
-            List<Path> plain = srcs.stream()
-                    .filter(d -> !Files.isRegularFile(d.resolve("module-info.java")))
-                    .toList();
             if (!plain.isEmpty()) {
                 opts.add("-sourcepath");
                 opts.add(join(plain));
