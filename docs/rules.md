@@ -168,7 +168,7 @@ interface fields, `public static` on types in interfaces, `static` on nested int
 
 ### MissingOverrideAnnotation
 
-*Needs types.* A method that overrides or implements a supertype's method but has no `@Override`. The fix
+_Needs types._ A method that overrides or implements a supertype's method but has no `@Override`. The fix
 adds it (offered, not applied).
 
 ### NonJavadocComment
@@ -189,11 +189,11 @@ parenthesis it did not open. The fix wraps the URL in `<a href="…">…</a>`; i
 
 ### SequencedCollectionMethodCanBeUsed
 
-*Needs types.* A warning by default. A `java.util.List` used by index where Java 21's sequenced-collection
+_Needs types._ A warning by default. A `java.util.List` used by index where Java 21's sequenced-collection
 methods say it directly:
 
-|              Call              |     Becomes     |
-|--------------------------------|-----------------|
+| Call                           | Becomes         |
+| ------------------------------ | --------------- |
 | `list.get(0)`                  | `getFirst()`    |
 | `list.get(list.size() - 1)`    | `getLast()`     |
 | `list.remove(0)`               | `removeFirst()` |
@@ -231,7 +231,7 @@ applied only if the rule is in `linter.quickFix`.
 
 ### UnnecessaryFullyQualifiedName
 
-*Needs types.* A type named by its package where its simple name already means the same type, such as
+_Needs types._ A type named by its package where its simple name already means the same type, such as
 `java.util.List` with `java.util.List` imported, or `java.lang.String`. A warning by default. javac decides: the
 file is compiled again with the names shortened, and a name is reported only if the short one resolves to the same
 type and the file still compiles. So a name stays qualified where a nested or inherited class, a type parameter or
@@ -242,7 +242,7 @@ what the code means; turn the rule off to keep qualified names.
 
 ### FullyQualifiedNameCanBeImported
 
-*Needs types.* A type named by its package that is not imported, where an import would let its simple name mean
+_Needs types._ A type named by its package that is not imported, where an import would let its simple name mean
 it. A warning by default. javac decides, as for `UnnecessaryFullyQualifiedName`: the file is compiled again with the
 imports added and the names shortened, and a name is reported only if the short one resolves to the same type and
 the file still compiles. Left alone: names `UnnecessaryFullyQualifiedName` reports, types in `java.lang` or the
@@ -273,7 +273,7 @@ runs on the JSON files jpm-format formats. The fix removes the comma, and `jpm f
 
 ### StringEquality
 
-*Needs types.* Two strings compared with `==` or `!=`, which compares identity, not content. Comparisons
+_Needs types._ Two strings compared with `==` or `!=`, which compares identity, not content. Comparisons
 with `null` are fine. The fix, `a.equals(b)`, is offered, not applied: it throws if `a` is null.
 
 ### UnusedLocalVariable
@@ -303,7 +303,7 @@ simpler form has a different static type.
 
 ### RedundantSuppression
 
-*Needs types.* A warning by default. A `"unchecked"` in a `@SuppressWarnings` that suppresses nothing. javac
+_Needs types._ A warning by default. A `"unchecked"` in a `@SuppressWarnings` that suppresses nothing. javac
 decides: the file is compiled again with every such `"unchecked"` turned off and only `-Xlint:unchecked` on, and a
 suppression is reported when javac then reports no warning anywhere in the class, method, field or variable it
 annotates. A warning inside nested suppressions keeps all of them, so removing every suppression reported adds no

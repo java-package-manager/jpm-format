@@ -639,7 +639,7 @@
           "default": "off"
         },
         "UnnecessaryFullyQualifiedName": {
-          "description": "*Needs types.* A type named by its package where its simple name already means the same type, such as `java.util.List` with `java.util.List` imported, or `java.lang.String`. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unnecessaryfullyqualifiedname",
+          "description": "_Needs types._ A type named by its package where its simple name already means the same type, such as `java.util.List` with `java.util.List` imported, or `java.lang.String`. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unnecessaryfullyqualifiedname",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -648,7 +648,7 @@
           "default": "warn"
         },
         "FullyQualifiedNameCanBeImported": {
-          "description": "*Needs types.* A type named by its package that is not imported, where an import would let its simple name mean it. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#fullyqualifiednamecanbeimported",
+          "description": "_Needs types._ A type named by its package that is not imported, where an import would let its simple name mean it. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#fullyqualifiednamecanbeimported",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -1284,7 +1284,7 @@
           "default": "warn"
         },
         "RedundantSuppression": {
-          "description": "*Needs types.* A warning by default. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#redundantsuppression",
+          "description": "_Needs types._ A warning by default. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#redundantsuppression",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
