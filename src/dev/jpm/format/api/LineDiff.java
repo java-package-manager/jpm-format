@@ -6,13 +6,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A line diff, for the built-in {@link Formatter#check}.
+ * A line diff, for the built-in {@link Formatter#check} and the findings of the steps of files other than Java.
  */
-final class LineDiff {
+public final class LineDiff {
     /**
      * {@code [start, end)} of the old text, made of whole lines, becomes {@code replacement}.
      */
-    record Hunk(int start, int end, String replacement) {
+    public record Hunk(int start, int end, String replacement) {
     }
 
     private LineDiff() {
@@ -23,7 +23,10 @@ final class LineDiff {
      */
     private static final long MAX_CELLS = 4_000_000;
 
-    static List<Hunk> hunks(String a, String b) {
+    /**
+     * The blocks of whole lines of {@code a} that differ from {@code b}, in order, each with what it becomes.
+     */
+    public static List<Hunk> hunks(String a, String b) {
         List<Hunk> out = new ArrayList<>();
         if (a.equals(b)) return out;
         List<int[]> la = lines(a), lb = lines(b);

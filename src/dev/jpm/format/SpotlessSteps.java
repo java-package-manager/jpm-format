@@ -2,6 +2,7 @@ package dev.jpm.format;
 
 import dev.jpm.format.api.Finding;
 import dev.jpm.format.api.Fix;
+import dev.jpm.format.api.LineDiff;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.files.JsonFormat;
 import dev.jpm.format.files.PropertiesFormat;
@@ -270,8 +271,8 @@ final class SpotlessSteps {
     }
 
     /**
-     * Formats a file with its steps; in check mode, a file the steps would change has one finding, with the formatted
-     * text as its fix. A step whose native tool cannot be had ({@link NativeTools.Unavailable}) is skipped with one
+     * Formats a file with its steps; in check mode, each block of lines the steps would change is a finding, with
+     * the formatted lines as its fix. A step whose native tool cannot be had ({@link NativeTools.Unavailable}) is skipped with one
      * warning per tool and run, and the result is {@code partial}, so it is not cached; a file a step cannot parse is
      * left as it is, with a syntax error.
      */
@@ -308,13 +309,15 @@ final class SpotlessSteps {
         }
         String out = crlf ? cur.replace("\n", "\r\n") : cur;
         List<Finding> findings = new ArrayList<>();
-        if (mode == Engine.Mode.CHECK && !out.equals(text)) {
-            int[] changed = changedLines(text, out);
-            int[] start = position(text, changed[0]);
-            int[] end = position(text, changed[1]);
-            findings.add(new Finding(RULE, "style", Severity.ERROR, rel, changed[0], changed[1], start[0], start[1], end[0], end[1],
-                    "Not formatted by " + String.join(", ", ran),
-                    Fix.replace("Format", changed[0], changed[1], out.substring(changed[0], out.length() - (text.length() - changed[1])))));
+        if (mode == Engine.Mode.CHECK) {
+            String message = "Not formatted by " + String.join(", ", ran);
+            for (LineDiff.Hunk h : LineDiff.hunks(text, out)) {
+                int to = lineEnd(text, h.start(), h.end());
+                int[] start = position(text, h.start());
+                int[] end = position(text, to);
+                findings.add(new Finding(RULE, "style", Severity.ERROR, rel, h.start(), to, start[0], start[1], end[0], end[1],
+                        message, Fix.replace("Format", h.start(), h.end(), h.replacement())));
+            }
         }
         return new Engine.Result(rel, text, mode == Engine.Mode.FORMAT ? out : text, findings, false, partial);
     }
@@ -349,20 +352,13 @@ final class SpotlessSteps {
     }
 
     /**
-     * The part of {@code text} that formatting changes into {@code out}, from the start of the first line that differs
-     * to the end of the last one, as {@code [start, end)} offsets in {@code text}: what lies outside it is the same in
-     * both, so editors underline only the lines formatting changes.
+     * The end of {@code [start, end)}, whole lines of {@code text}, before its last line break, so that editors
+     * underline only the lines formatting changes and not the start of the next one.
      */
-    static int[] changedLines(String text, String out) {
-        int max = Math.min(text.length(), out.length());
-        int prefix = 0;
-        while (prefix < max && text.charAt(prefix) == out.charAt(prefix)) prefix++;
-        int suffix = 0;
-        while (suffix < max - prefix
-                && text.charAt(text.length() - 1 - suffix) == out.charAt(out.length() - 1 - suffix)) suffix++;
-        int start = text.lastIndexOf('\n', prefix - 1) + 1;
-        int end = text.indexOf('\n', Math.max(start, text.length() - suffix));
-        return new int[]{start, end < 0 ? text.length() : end};
+    static int lineEnd(String text, int start, int end) {
+        if (end > start && text.charAt(end - 1) == '\n') end--;
+        if (end > start && text.charAt(end - 1) == '\r') end--;
+        return end;
     }
 
     static int[] position(String text, int offset) {

@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -1264,10 +1263,21 @@ class EngineTest {
     }
 
     @Test
-    void aFileThatIsNotFormattedIsAFindingOnTheLinesThatChange() {
-        assertArrayEquals(new int[]{4, 9}, SpotlessSteps.changedLines("a=1\nb = 2\nc=3\n", "a=1\nb=2\nc=3\n"));
-        assertArrayEquals(new int[]{0, 1}, SpotlessSteps.changedLines("a", "a\n"));
-        assertArrayEquals(new int[]{0, 3}, SpotlessSteps.changedLines("a  \n", "a\n"));
-        assertArrayEquals(new int[]{0, 5}, SpotlessSteps.changedLines("x\ny\nz\n", "z\ny\nx\n"));
+    void eachBlockOfLinesAStepWouldChangeIsAFinding() throws IOException {
+        List<String> briefs = new ArrayList<>();
+        Workspace ws = open();
+        Engine.Result check = ws.engine.run("a.properties", "a = 1\nb=2\nc=3\nd = 4\ne = 5\n", Engine.Mode.CHECK);
+        for (Finding f : check.findings())
+            briefs.add(f.line() + "-" + f.endLine() + ":" + f.endColumn() + " " + f.message());
+        assertEquals(List.of("1-1:6 Not formatted by properties", "4-5:6 Not formatted by properties"), briefs);
+        String fixed = "a = 1\nb=2\nc=3\nd = 4\ne = 5\n";
+        for (Finding f : check.findings().reversed()) {
+            Fix.Edit e = f.fix().edits().getFirst();
+            fixed = fixed.substring(0, e.start()) + e.replacement() + fixed.substring(e.end());
+        }
+        assertEquals("a=1\nb=2\nc=3\nd=4\ne=5\n", fixed, "each fix formats its own lines");
+        assertEquals(3, SpotlessSteps.lineEnd("a=1\r\nb", 0, 5));
+        assertEquals(1, SpotlessSteps.lineEnd("a", 0, 1));
+        assertEquals(0, SpotlessSteps.lineEnd("\n", 0, 0));
     }
 }
