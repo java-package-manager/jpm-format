@@ -407,6 +407,33 @@ class FileFormatsTest {
     }
 
     @Test
+    void minifiedXmlOnOneLineIsFormattedInLinearTime() {
+        StringBuilder in = new StringBuilder("<project><dependencies>");
+        for (int k = 0; k < 20000; k++) {
+            in.append("<dependency><groupId>g").append(k).append("</groupId><version>1.0</version></dependency>");
+        }
+        in.append("</dependencies></project>\n");
+        String out = assertTimeout(Duration.ofSeconds(5), () -> XmlFormat.format(in.toString(), 4, 2));
+        assertTrue(out.lines().count() > 20000);
+        assertEquals(out, XmlFormat.format(out, 4, 2), "idempotent");
+    }
+
+    @Test
+    void minifiedJsonOnOneLineIsFormattedInLinearTime() {
+        StringBuilder in = new StringBuilder("[");
+        for (int k = 0; k < 20000; k++) {
+            if (k > 0) in.append(',');
+            in.append("{\"id\":\"minecraft:block_").append(k).append("\",\"hardness\":0.5,\"solid\":false,")
+                    .append("\"tags\":[\"a\",\"b\"]}");
+        }
+        in.append("]");
+        for (String style : new String[]{"keep", "compact", "pretty"}) {
+            String out = assertTimeout(Duration.ofSeconds(5), () -> JsonFormat.format(in.toString(), style, 2, 2, 100));
+            assertTrue(out.lines().count() > 20000, style);
+        }
+    }
+
+    @Test
     void propertiesWrapAndEncoding() {
         String wrapped = PropertiesFormat.format("k = one two three four five six\n", 2, 20, 4, null);
         assertEquals("k=one two three \\\n    four five six\n", wrapped);
@@ -415,63 +442,5 @@ class FileFormatsTest {
                 PropertiesFormat.format("a=Grüße\n# Köln\n", 2, 0, 4, "ISO-8859-1"));
         assertEquals("a=Grüße \\u0041 \\\\u00FC 😀\n",
                 PropertiesFormat.format("a=Gr\\u00fc\\u00DFe \\u0041 \\\\u00FC \\uD83D\\uDE00\n", 2, 0, 4, "UTF-8"));
-    }
-
-    @Test
-    void tomlLikeIntelliJ() {
-        String in = """
-                # Versions
-                [versions]
-                junit="5.11.4"
-                  guava =   "33.4.0-jre"   # trailing comment
-
-
-                [libraries]
-                junit-api = {module="org.junit.jupiter:junit-jupiter-api",version.ref="junit"}
-                guava = { module = "com.google.guava:guava", version.ref = "guava" }
-                list = [
-                "a",
-                      "b",
-                ]
-                text = \"""
-                  keep   this
-                \"""
-                  [plugins]
-                x.y = 1
-                """;
-        String out = """
-                # Versions
-                [versions]
-                junit = "5.11.4"
-                guava = "33.4.0-jre"   # trailing comment
-
-
-                [libraries]
-                junit-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
-                guava = { module = "com.google.guava:guava", version.ref = "guava" }
-                list = [
-                    "a",
-                    "b",
-                ]
-                text = \"""
-                  keep   this
-                \"""
-                [plugins]
-                x.y = 1
-                """;
-        assertEquals(out, TomlFormat.format(in, 4, 2));
-        assertEquals(out, TomlFormat.format(out, 4, 2), "idempotent");
-        assertEquals("a = \"open\n", TomlFormat.format("a = \"open\n", 4, 2), "does not lex: left alone");
-    }
-
-    @Test
-    void yamlLikeIntelliJExceptFlowCollections() {
-        String in = "server:\n    port:   8080   # the port\n    name: \"a   b\"\nspring:\n  datasource:\n      url:    jdbc:x\n  list:\n  - one\n  -   two\n  - key:  v\n    other: w\ntext: |\n    keep   this\n      and this\nfolded: >\n  a   b\nflow: {a:  1, b: [1,2]}\nempty:\n   \n\ntrailing: x   \n";
-        String out = "server:\n  port: 8080   # the port\n  name: \"a   b\"\nspring:\n  datasource:\n    url: jdbc:x\n  list:\n    - one\n    - two\n    - key: v\n      other: w\ntext: |\n  keep   this\n    and this\nfolded: >\n  a   b\nflow: {a:  1, b: [1,2]}\nempty:\n\n\ntrailing: x   \n";
-        assertEquals(out, YamlFormat.format(in, 2, 2));
-        assertEquals(out, YamlFormat.format(out, 2, 2), "idempotent");
-        for (String unsure : new String[]{"a:\n\tb: 1\n", "a: |2\n   x\n", "a: [1,\n  2]\n", "a: plain\n  continued\n"}) {
-            assertEquals(unsure, YamlFormat.format(unsure, 2, 2), "left alone: " + unsure);
-        }
     }
 }

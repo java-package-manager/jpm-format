@@ -5,9 +5,10 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
 
 ## Commands
 
-|                                                What                                                |                                            Command                                            |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| What                                                                                               | Command                                                                                       |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Tests                                                                                              | `jpm test`                                                                                    |
+| Tests that download real tools (oxfmt)                                                             | `JPM_FORMAT_LIVE=1 jpm test --tag live`                                                       |
 | Build                                                                                              | `jpm build`                                                                                   |
 | Self-check (formatting and lint of jpm-format's own code, among them: no `//` or `/* */` comments) | `jpm start -- --check`                                                                        |
 | Format files                                                                                       | `jpm start -- <files>`                                                                        |
@@ -25,6 +26,10 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   and the metadata in `src/assets/META-INF/native-image/` serve that build and `jpm build --native` alike.
 - `src/dev/jpm/format/Main.java`: the command line. `Engine.java`: the formatting pipeline. `Lsp.java`: the
   language server.
+- `src/dev/jpm/format/SpotlessSteps.java`: the steps of files other than Java and their defaults by extension.
+  `NativeTools.java`: native formatters downloaded from their releases, pinned by SHA-256 and cached in
+  `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. Tests never download:
+  those that do are tagged `live` and need `JPM_FORMAT_LIVE=1`.
 - `src/dev/jpm/format/intellij/`: `Layout`, the IntelliJ style's layout engine (ADR 0006), and the rules after it
   that adjust its output toward IntelliJ's code style. `src/dev/jpm/format/rules/`:
   lint rules. `src/dev/jpm/format/inspections/`: IntelliJ's default inspections, one nested class each, named by

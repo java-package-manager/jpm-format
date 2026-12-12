@@ -37,9 +37,15 @@ public final class Engine {
     }
 
     /**
-     * What happened to one file.
+     * What happened to one file; {@code partial} if a formatter was skipped because its native tool could not be had,
+     * so the result is not cached.
      */
-    public record Result(String path, String original, String output, List<Finding> findings, boolean syntaxError) {
+    public record Result(String path, String original, String output, List<Finding> findings, boolean syntaxError,
+                         boolean partial) {
+        public Result(String path, String original, String output, List<Finding> findings, boolean syntaxError) {
+            this(path, original, output, findings, syntaxError, false);
+        }
+
         public boolean changed() {
             return !original.equals(output);
         }
@@ -231,12 +237,13 @@ public final class Engine {
      */
     private Result steps(String rel, String text, List<SpotlessSteps.Step> steps, Mode mode) {
         Lint rule = registry.rules.get(TrailingComma.ID);
-        if (rule == null || !TrailingComma.applies(rel)) return SpotlessSteps.run(config.root, steps, rel, text, mode);
+        if (rule == null || !TrailingComma.applies(rel))
+            return SpotlessSteps.run(config.root, steps, rel, text, mode, warn);
         Config.Settings settings = config.settings(rel);
         Severity level = level(settings, rule, mode);
-        if (level == Severity.OFF) return SpotlessSteps.run(config.root, steps, rel, text, mode);
+        if (level == Severity.OFF) return SpotlessSteps.run(config.root, steps, rel, text, mode, warn);
         String in = mode == Mode.FORMAT && (all || settings.quickFix(TrailingComma.ID)) ? TrailingComma.remove(text) : text;
-        Result formatted = SpotlessSteps.run(config.root, steps, rel, in, mode);
+        Result formatted = SpotlessSteps.run(config.root, steps, rel, in, mode, warn);
         String linted = mode == Mode.FORMAT ? formatted.output() : text;
         List<Finding> findings = new ArrayList<>(formatted.findings());
         for (TrailingComma.Problem p : TrailingComma.lint(rel, linted, level)) {
@@ -245,7 +252,7 @@ public final class Engine {
                     start[0], start[1], start[0], start[1] + 1, p.message(), p.fix()));
         }
         findings.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
-        return new Result(rel, text, mode == Mode.FORMAT ? formatted.output() : text, findings, false);
+        return new Result(rel, text, mode == Mode.FORMAT ? formatted.output() : text, findings, formatted.syntaxError(), formatted.partial());
     }
 
     private Result finish(Pending p, Supplier<TypeInfo> types) {

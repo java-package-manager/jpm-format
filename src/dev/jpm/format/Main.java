@@ -421,6 +421,7 @@ public final class Main {
             }
             if (cache != null
                     && !r.syntaxError()
+                    && !r.partial()
                     && r.findings().stream().noneMatch(f -> f.category().equals("internal"))) {
                 boolean formatted = mode == Engine.Mode.FORMAT || !hasFormatFinding(r, ws);
                 cache.put(r.path(), r.output(), formatted, r.findings());

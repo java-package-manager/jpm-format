@@ -619,7 +619,7 @@ class EngineTest {
                 ws.engine.run("pom.xml", "<project>\r\n<a/>\r\n</project>\r\n", Engine.Mode.FORMAT).output());
         Engine.Result check = ws.engine.run("pom.xml", "<project>\n<a/>\n</project>\n", Engine.Mode.CHECK);
         assertEquals("Not formatted by xml", check.findings().getFirst().message());
-        assertEquals(List.of("flexmark"), SpotlessSteps.stepsFor(List.of(), "README.md").stream().map(SpotlessSteps.Step::name).toList());
+        assertEquals(List.of("oxfmt"), SpotlessSteps.stepsFor(List.of(), "README.md").stream().map(SpotlessSteps.Step::name).toList());
         assertEquals(List.of("gherkinUtils"), SpotlessSteps.stepsFor(List.of(), "a.feature").stream().map(SpotlessSteps.Step::name).toList());
         assertEquals(List.of(), SpotlessSteps.stepsFor(List.of(), "build.gradle"));
     }
@@ -630,7 +630,8 @@ class EngineTest {
         Workspace plain = open();
         assertEquals("{\n  \"a\": [\n    1\n  ]\n}\n", plain.engine.run("d.json", "{\n\"a\": [\n1]\n}\n", Engine.Mode.FORMAT).output(),
                 "no default section: each type its own default");
-        assertEquals("a:\n  b: 1\n", plain.engine.run("c.yml", "a:\n    b: 1\n", Engine.Mode.FORMAT).output());
+        assertEquals(Map.of(), SpotlessSteps.oxfmtOptions(plain.config.steps("c.yml").getFirst()),
+                "no default section: YAML is oxfmt's default");
         write("jpm-format.jsonc", "{ \"default\": { \"indentWidth\": 3 },"
                 + " \"java\": { \"indentWidth\": 2 }, \"json\": { \"style\": \"pretty\" } }");
         Workspace ws = open();
@@ -638,6 +639,8 @@ class EngineTest {
         assertEquals("{\n   \"a\": 1\n}\n", ws.engine.run("d.json", "{\"a\": 1}\n", Engine.Mode.FORMAT).output(),
                 "the default's indentWidth, the json section's style");
         assertEquals("<a>\n   <b/>\n</a>\n", ws.engine.run("x.xml", "<a>\n<b/>\n</a>\n", Engine.Mode.FORMAT).output());
+        assertEquals(Map.of("tabWidth", 3), SpotlessSteps.oxfmtOptions(ws.config.steps("c.yml").getFirst()),
+                "the default's indentWidth, as oxfmt's tabWidth");
         write("jpm-format.jsonc", "{ \"json\": { \"tabs\": 1 } }");
         assertTrue(assertThrows(FormatException.class, this::open).getMessage().contains("unknown key \"tabs\""));
         write("jpm-format.jsonc", "{ \"formatter\": { \"indentWidth\": 2 } }");

@@ -43,6 +43,10 @@ public final class XmlFormat {
     private final int indent;
     private final int maxBlank;
     private int pos;
+    private int scanned;
+    private int lineStart;
+    private int columnAt;
+    private int columnValue;
 
     private XmlFormat(String text, int indent, int maxBlank) {
         this.text = text;
@@ -178,7 +182,7 @@ public final class XmlFormat {
             }
             pending = 0;
             gap = false;
-            int column = out.length() - out.lastIndexOf("\n") - 1;
+            int column = outColumn(out);
             switch (node) {
                 case Markup m -> out.append(shift(m.text(), column - m.column()));
                 case Element e -> element(e, level, column, out);
@@ -221,7 +225,7 @@ public final class XmlFormat {
             }
             pending = 0;
             gap = false;
-            int col = out.length() - out.lastIndexOf("\n") - 1;
+            int col = outColumn(out);
             switch (c) {
                 case Markup m -> out.append(shift(m.text(), col - m.column()));
                 case Element child -> element(child, level + 1, col, out);
@@ -258,11 +262,19 @@ public final class XmlFormat {
         return startTag.matches("(?s).*\\sxml:space\\s*=\\s*[\"']preserve[\"'].*");
     }
 
+    /**
+     * The column of {@code offset} in the input, tabs to multiples of 4. Parsing moves forward, so it goes on from the
+     * offset asked for last.
+     */
     private int column(int offset) {
-        int col = 0;
-        for (int k = text.lastIndexOf('\n', offset - 1) + 1; k < offset; k++) {
-            col = text.charAt(k) == '\t' ? col / 4 * 4 + 4 : col + 1;
+        int k = offset >= columnAt ? columnAt : text.lastIndexOf('\n', offset - 1) + 1;
+        int col = offset >= columnAt ? columnValue : 0;
+        for (; k < offset; k++) {
+            char c = text.charAt(k);
+            col = c == '\n' ? 0 : c == '\t' ? col / 4 * 4 + 4 : col + 1;
         }
+        columnAt = offset;
+        columnValue = col;
         return col;
     }
 
@@ -293,6 +305,17 @@ public final class XmlFormat {
         int n = 0;
         for (int k = 0; k < s.length(); k++) if (s.charAt(k) == c) n++;
         return n;
+    }
+
+    /**
+     * The column the end of {@code out} is at. Only what was appended since the last call is scanned: {@code out} only
+     * grows, except for {@link #strip}, which never removes a line break.
+     */
+    private int outColumn(StringBuilder out) {
+        if (scanned > out.length()) scanned = out.length();
+        for (int k = scanned; k < out.length(); k++) if (out.charAt(k) == '\n') lineStart = k + 1;
+        scanned = out.length();
+        return out.length() - lineStart;
     }
 
     private static void strip(StringBuilder out) {

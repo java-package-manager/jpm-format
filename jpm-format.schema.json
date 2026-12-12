@@ -283,28 +283,36 @@
       }
     },
     "toml": {
-      "description": "TOML files",
+      "description": "TOML files, formatted by oxfmt (its tabWidth, printWidth and useTabs; what is not set is oxfmt's default)",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "indentWidth": {
           "$ref": "#/definitions/indentWidth"
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
     "yaml": {
-      "description": "YAML files",
+      "description": "YAML files, formatted by oxfmt (its tabWidth, printWidth and useTabs; what is not set is oxfmt's default)",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "indentWidth": {
           "$ref": "#/definitions/indentWidth"
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
@@ -639,7 +647,7 @@
           "default": "off"
         },
         "UnnecessaryFullyQualifiedName": {
-          "description": "*Needs types.* A type named by its package where its simple name already means the same type, such as `java.util.List` with `java.util.List` imported, or `java.lang.String`. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unnecessaryfullyqualifiedname",
+          "description": "_Needs types._ A type named by its package where its simple name already means the same type, such as `java.util.List` with `java.util.List` imported, or `java.lang.String`. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unnecessaryfullyqualifiedname",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -648,7 +656,7 @@
           "default": "warn"
         },
         "FullyQualifiedNameCanBeImported": {
-          "description": "*Needs types.* A type named by its package that is not imported, where an import would let its simple name mean it. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#fullyqualifiednamecanbeimported",
+          "description": "_Needs types._ A type named by its package that is not imported, where an import would let its simple name mean it. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#fullyqualifiednamecanbeimported",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -1284,7 +1292,7 @@
           "default": "warn"
         },
         "RedundantSuppression": {
-          "description": "*Needs types.* A warning by default. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#redundantsuppression",
+          "description": "_Needs types._ A warning by default. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#redundantsuppression",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2257,7 +2265,7 @@
             "jsonSimple",
             "jacksonYaml",
             "dbeaverSql",
-            "flexmark",
+            "oxfmt",
             "gherkinUtils",
             "greclipse",
             "sortPom",
@@ -2275,7 +2283,7 @@
         {
           "description": "A step with its formatter's version after @",
           "type": "string",
-          "pattern": "^(ktfmt|ktlint|scalafmt|flexmark|gherkinUtils|greclipse|sortPom)@\\S+$"
+          "pattern": "^(ktfmt|ktlint|scalafmt|gherkinUtils|greclipse|sortPom)@\\S+$"
         },
         {
           "$ref": "#/definitions/step.ktfmt"
@@ -2299,7 +2307,7 @@
           "$ref": "#/definitions/step.dbeaverSql"
         },
         {
-          "$ref": "#/definitions/step.flexmark"
+          "$ref": "#/definitions/step.oxfmt"
         },
         {
           "$ref": "#/definitions/step.gherkinUtils"
@@ -2463,8 +2471,8 @@
         }
       }
     },
-    "step.flexmark": {
-      "description": "Markdown, with Flexmark",
+    "step.oxfmt": {
+      "description": "Markdown (by default), JavaScript, TypeScript, CSS, HTML, GraphQL, Vue and more, with oxfmt's standalone binary, which jpm-format downloads (no Node needed); code blocks and front matter are left as written",
       "type": "object",
       "required": [
         "step"
@@ -2472,39 +2480,15 @@
       "additionalProperties": false,
       "properties": {
         "step": {
-          "const": "flexmark"
+          "const": "oxfmt"
         },
-        "version": {
-          "$ref": "#/definitions/version"
-        },
-        "emulationProfile": {
-          "description": "Flexmark's emulation profile, such as \"COMMONMARK\"",
+        "config": {
+          "description": "An oxfmt config file (.oxfmtrc.json) in the project, used instead of jpm-format's options",
           "type": "string"
         },
-        "extensions": {
-          "description": "Flexmark extensions, such as [\"Tables\", \"YamlFrontMatter\"]",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "pegdownExtensions": {
-          "description": "Pegdown extensions",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "formatterOptions": {
-          "description": "Flexmark Formatter options with integer, boolean or string values ({\"RIGHT_MARGIN\": 100})",
-          "type": "object",
-          "additionalProperties": {
-            "type": [
-              "integer",
-              "boolean",
-              "string"
-            ]
-          }
+        "options": {
+          "description": "oxfmt options (https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html) on top of jpm-format's {\"embeddedLanguageFormatting\": \"off\"}, such as {\"proseWrap\": \"always\", \"printWidth\": 120}",
+          "type": "object"
         }
       }
     },
@@ -2784,7 +2768,7 @@
       }
     },
     "step.toml": {
-      "description": "jpm-format's own TOML formatter",
+      "description": "TOML with oxfmt, with the toml section's settings as its options",
       "type": "object",
       "required": [
         "step"
@@ -2795,19 +2779,22 @@
           "const": "toml"
         },
         "indent": {
-          "description": "Spaces per indent level, 0 to 16",
+          "description": "oxfmt's tabWidth, 0 to 16",
           "type": "integer",
           "minimum": 0,
-          "maximum": 16,
-          "default": 4
+          "maximum": 16
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
     "step.yaml": {
-      "description": "jpm-format's own YAML formatter",
+      "description": "YAML with oxfmt, with the yaml section's settings as its options",
       "type": "object",
       "required": [
         "step"
@@ -2818,14 +2805,17 @@
           "const": "yaml"
         },
         "indent": {
-          "description": "Spaces per indent level, 0 to 16",
+          "description": "oxfmt's tabWidth, 0 to 16",
           "type": "integer",
           "minimum": 0,
-          "maximum": 16,
-          "default": 2
+          "maximum": 16
         },
-        "maxBlankLines": {
-          "$ref": "#/definitions/maxBlankLines"
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
