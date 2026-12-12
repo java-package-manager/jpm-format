@@ -4,9 +4,11 @@ import dev.jpm.format.api.RuleTester;
 import dev.jpm.format.rules.JavaFormat;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 /**
  * The IntelliJ rules, each right after the layout engine as jpm format runs them.
@@ -21,6 +23,20 @@ class IntelliJRulesTest {
                 new JavadocLayout(),
                 new LineCommentSpacing(),
                 new ImportBlankLines());
+    }
+
+    @Test
+    void aClassWithThousandsOfDocumentedMembersGetsItsBlankLinesInLinearTime() {
+        StringBuilder in = new StringBuilder("class A {\n"), out = new StringBuilder("class A {\n");
+        for (int k = 0; k < 20000; k++) {
+            String member = "    // m" + k + "\n    /** Doc " + k + ". */\n    void m" + k + "() {\n    }\n";
+            in.append(member);
+            out.append(member.replace("    /**", "\n    /**"));
+        }
+        in.append("}\n");
+        out.append("}\n");
+        String formatted = assertTimeout(Duration.ofSeconds(5), () -> RuleTester.of(new MemberBlankLines()).format(in.toString()));
+        assertEquals(out.toString(), formatted);
     }
 
     @Test

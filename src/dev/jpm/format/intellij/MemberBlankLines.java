@@ -34,6 +34,7 @@ public final class MemberBlankLines implements IntelliJRule {
         String src = ctx.source();
         String nl = Source.newline(src);
         List<Fix.Edit> edits = new ArrayList<>();
+        List<Comments.Comment> comments = Comments.scan(src);
         new TreeScanner<Void, Void>() {
             @Override
             public Void visitClass(ClassTree c, Void v) {
@@ -46,7 +47,7 @@ public final class MemberBlankLines implements IntelliJRule {
                     members.add(m);
                 }
                 if (!members.isEmpty() && spaced(members.getFirst())) {
-                    int doc = javadocLine(ctx, src, members.getFirst());
+                    int doc = javadocLine(ctx, src, comments, members.getFirst());
                     if (doc > 1 && afterComment(ctx, src, doc)) {
                         edits.add(new Fix.Edit(ctx.lineStart(doc), ctx.lineStart(doc), nl));
                     }
@@ -54,7 +55,7 @@ public final class MemberBlankLines implements IntelliJRule {
                 for (int k = 1; k < members.size(); k++) {
                     Tree prev = members.get(k - 1), next = members.get(k);
                     if (!spaced(prev) && !spaced(next)) continue;
-                    int doc = javadocLine(ctx, src, next);
+                    int doc = javadocLine(ctx, src, comments, next);
                     if (doc < 0 && blankBetween(ctx, src, prev, ctx.line(ctx.start(next)))) continue;
                     int at = doc > 0 ? lineBefore(ctx, src, prev, doc) : insertionLine(ctx, src, prev, next);
                     if (at > 0) edits.add(new Fix.Edit(ctx.lineStart(at), ctx.lineStart(at), nl));
@@ -67,16 +68,22 @@ public final class MemberBlankLines implements IntelliJRule {
 
     /**
      * The line of the Javadoc comment right before {@code m}, or -1. IntelliJ counts it as part of the member, but not
-     * the other comments before it, so the blank line goes between those and the Javadoc.
+     * the other comments before it, so the blank line goes between those and the Javadoc. Only the last of
+     * {@code comments} (the file's, in order) that ends before {@code m} can be right before it: any other has that one
+     * between it and {@code m}. It is found by binary search, as a class can have thousands of members.
      */
-    static int javadocLine(Context ctx, String src, Tree m) {
+    static int javadocLine(Context ctx, String src, List<Comments.Comment> comments, Tree m) {
         int start = ctx.start(m);
-        for (Comments.Comment c : Comments.scan(src)) {
-            if (c.end() > start) break;
-            if (!c.line() && c.text().startsWith("/**") && src.substring(c.end(), start).isBlank())
-                return ctx.line(c.start());
+        int lo = 0, hi = comments.size();
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (comments.get(mid).end() <= start) lo = mid + 1;
+            else hi = mid;
         }
-        return -1;
+        if (lo == 0) return -1;
+        Comments.Comment c = comments.get(lo - 1);
+        boolean javadoc = !c.line() && c.text().startsWith("/**");
+        return javadoc && Comments.blank(src, c.end(), start) ? ctx.line(c.start()) : -1;
     }
 
     /**

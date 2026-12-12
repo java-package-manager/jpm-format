@@ -273,10 +273,11 @@ public final class Engine {
         boolean clean = p.clean();
         List<int[]> protectedRegions = null;
         List<Finding> formatting = new ArrayList<>();
+        FileContext.Javac javac = javac(cur);
         for (Active a : rules) {
             if (a.rule() instanceof Formatter && (mode == Mode.FORMAT || clean)) continue;
             List<Finding> sink = new ArrayList<>();
-            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, null, javac(cur));
+            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, null, javac);
             try {
                 if (a.rule() instanceof Formatter f && defaultCheck(f)) {
                     Source at = cur;
@@ -493,12 +494,26 @@ public final class Engine {
     }
 
     /**
-     * {@link FileContext.Javac} for a file; null without types. No warnings are given for a lint category that a rule
-     * of the run is named after or reads as an alias, since its suppressions are that rule's too.
+     * The versions of a file {@link FileContext.Javac#check} keeps the result for, so that rules asking for the same
+     * version (as {@code UnnecessaryFullyQualifiedName} and {@code FullyQualifiedNameCanBeImported} do) start one
+     * javac task for it, not one each.
      */
-    private FileContext.Javac javac(Source s) {
+    static final int CHECKS_KEPT = 4;
+
+    /**
+     * {@link FileContext.Javac} for a file, shared by the rules that run on it; null without types. No warnings are
+     * given for a lint category that a rule of the run is named after or reads as an alias, since its suppressions are
+     * that rule's too. The last {@value #CHECKS_KEPT} versions checked are kept.
+     */
+    FileContext.Javac javac(Source s) {
         if (!project.typed()) return null;
         Path file = project.root.resolve(s.path);
+        Map<String, Project.Checked> checked = new LinkedHashMap<>(CHECKS_KEPT * 2, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, Project.Checked> eldest) {
+                return size() > CHECKS_KEPT;
+            }
+        };
         return new FileContext.Javac() {
             @Override
             public List<Long> warnings(String text, String lint) {
@@ -507,8 +522,11 @@ public final class Engine {
             }
 
             @Override
-            public Project.Checked check(String text) {
-                return project.check(file, text);
+            public synchronized Project.Checked check(String text) {
+                if (checked.containsKey(text)) return checked.get(text);
+                Project.Checked c = project.check(file, text);
+                checked.put(text, c);
+                return c;
             }
         };
     }
