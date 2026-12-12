@@ -29,7 +29,9 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -282,6 +284,28 @@ class EngineTest {
                 typed.attributeAll(Map.of(
                                 dir.resolve("src/com/acme/Base.java"), base, dir.resolve("src/com/acme/Cow.java"), cow))
                         .size());
+    }
+
+    @Test
+    void rulesThatCheckTheSameVersionOfAFileShareOneJavacTask() throws IOException {
+        String code = "package com.acme;\n\nclass A {\n    java.util.List<String> names;\n}\n";
+        write("src/com/acme/A.java", code);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
+        FileContext.Javac javac = ws.engine.javac(new Source("src/com/acme/A.java", code));
+        String shortened = code.replace("java.util.List", "List");
+        Project.Checked first = javac.check(shortened);
+        assertTrue(first.errors(), "List is not imported");
+        assertSame(first, javac.check(shortened));
+        Project.Checked other = javac.check(code);
+        assertNotSame(first, other);
+        assertFalse(other.errors());
+        for (int i = 0; i < Engine.CHECKS_KEPT; i++) javac.check(code + "\n".repeat(i + 1));
+        assertNotSame(first, javac.check(shortened), "only the last versions are kept");
+        assertNotSame(first, ws.engine.javac(new Source("src/com/acme/A.java", code)).check(shortened),
+                "each file has its own");
     }
 
     @Test
