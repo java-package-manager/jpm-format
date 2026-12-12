@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -334,6 +335,154 @@ class EngineTest {
                 "an error may hide a use");
         assertEquals(Map.of(), open().engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK, 512),
                 "off by default and needs types");
+    }
+
+    @Test
+    void membersJUnitFindsByNameAreNeverUnused() throws IOException {
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"WeakerAccess\": \"warn\" },"
+                + " \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
+        for (String a : new String[]{"params.provider.MethodSource", "params.provider.FieldSource",
+                "api.condition.EnabledIf", "api.condition.DisabledIf", "api.Test"}) {
+            String pkg = "org.junit.jupiter." + a.substring(0, a.lastIndexOf('.'));
+            String name = a.substring(a.lastIndexOf('.') + 1);
+            boolean array = name.endsWith("Source");
+            write("test/" + pkg.replace('.', '/') + "/" + name + ".java", "package " + pkg + ";\n\n"
+                    + "public @interface " + name + " {\n"
+                    + (name.equals("Test") ? "" : "    String" + (array ? "[]" : "") + " value()"
+                    + (array ? " default {}" : "") + ";\n") + "}\n");
+        }
+        write("test/junit/framework/TestCase.java", "package junit.framework;\n\npublic class TestCase {\n}\n");
+        write("test/a/Factories.java", """
+                package a;
+
+                public class Factories {
+                    public static java.util.List<String> shared() {
+                        return java.util.List.of();
+                    }
+
+                    public static java.util.List<String> unused() {
+                        return java.util.List.of();
+                    }
+                }
+                """);
+        write("test/a/ShapeTest.java", """
+                package a;
+
+                import org.junit.jupiter.api.Test;
+                import org.junit.jupiter.api.condition.DisabledIf;
+                import org.junit.jupiter.api.condition.EnabledIf;
+                import org.junit.jupiter.params.provider.FieldSource;
+                import org.junit.jupiter.params.provider.MethodSource;
+
+                @EnabledIf("enabled")
+                class ShapeTest {
+                    static java.util.List<String> names = java.util.List.of();
+                    static java.util.List<String> sameName = java.util.List.of();
+
+                    static boolean enabled() {
+                        return true;
+                    }
+
+                    static boolean disabled() {
+                        return false;
+                    }
+
+                    static java.util.List<String> sides() {
+                        return java.util.List.of();
+                    }
+
+                    static java.util.List<String> sides(int n) {
+                        return java.util.List.of();
+                    }
+
+                    static java.util.List<String> own() {
+                        return java.util.List.of();
+                    }
+
+                    @Test
+                    void plain() {
+                    }
+
+                    @MethodSource({"sides()", "a.Factories#shared"})
+                    @FieldSource("names")
+                    @DisabledIf("disabled")
+                    void param(String s) {
+                    }
+
+                    @MethodSource
+                    @FieldSource
+                    void own(String s) {
+                    }
+
+                    @FieldSource
+                    void sameName(String s) {
+                    }
+                }
+                """);
+        write("test/a/OldTest.java", """
+                package a;
+
+                public class OldTest extends junit.framework.TestCase {
+                    public void testSomething() {
+                    }
+
+                    public void helper() {
+                    }
+                }
+                """);
+        Project typed = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("test")), List.of())), null);
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
+        Map<String, List<Finding>> found = ws.engine.projectFindings(
+                List.of("test/a/ShapeTest.java", "test/a/Factories.java", "test/a/OldTest.java"), Engine.Mode.CHECK, 512);
+        assertEquals(Map.of(
+                        "test/a/Factories.java", List.of("8:42 correctness/UnusedDeclaration Method 'unused()' is never used"),
+                        "test/a/OldTest.java", List.of("7:17 correctness/UnusedDeclaration Method 'helper()' is never used")),
+                found.entrySet().stream().collect(Collectors.toMap(
+                        Map.Entry::getKey, e -> e.getValue().stream().map(Finding::brief).toList())));
+    }
+
+    @Test
+    void testsOfAModularProjectSeeItsMainSources() throws IOException {
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
+        write("src/module-info.java", "import java.lang.Deprecated;\n\n/* module not.this { */\n@Deprecated\n"
+                + "module com.acme {\n    exports com.acme;\n}\n");
+        write("src/com/acme/Shape.java", """
+                package com.acme;
+
+                public class Shape {
+                    public int sides() {
+                        return 3;
+                    }
+
+                    public int unused() {
+                        return 0;
+                    }
+                }
+                """);
+        write("test/com/acme/test/ShapeTest.java", """
+                package com.acme.test;
+
+                import com.acme.Shape;
+
+                class ShapeTest {
+                    int g() {
+                        return new Shape().sides();
+                    }
+                }
+                """);
+        Project typed = new Project(
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("src"), dir.resolve("test")), List.of())),
+                null);
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
+        for (int chunk : new int[]{1, 512}) {
+            Map<String, List<Finding>> found = ws.engine.projectFindings(
+                    List.of("src/com/acme/Shape.java"), Engine.Mode.CHECK, chunk);
+            assertEquals(List.of("8:16 correctness/UnusedDeclaration Method 'unused()' is never used"),
+                    found.get("src/com/acme/Shape.java").stream().map(Finding::brief).toList());
+        }
     }
 
     @Test

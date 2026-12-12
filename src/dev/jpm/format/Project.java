@@ -33,6 +33,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The project being formatted: its root folder and, when known, each module's classpath for type-aware rules.
@@ -204,6 +206,35 @@ public final class Project {
             () -> new InMemoryAware(Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8)));
 
     /**
+     * File managers with a module patched, by {@code --patch-module} value: javac's file manager keeps a patch once
+     * given and refuses the same module's patch again, so each patch gets a file manager of its own.
+     */
+    private static final ThreadLocal<Map<String, JavaFileManager>> PATCHED_FILE_MANAGERS =
+            ThreadLocal.withInitial(HashMap::new);
+
+    /**
+     * A javac task for {@code units} with {@link #options}; a {@code --patch-module} among them is given to its own
+     * file manager, once, instead of to every task.
+     */
+    private static JavacTask task(DiagnosticCollector<JavaFileObject> diags, List<String> opts,
+                                  Iterable<? extends JavaFileObject> units) {
+        JavaFileManager fm = FILE_MANAGERS.get();
+        int i = opts.indexOf("--patch-module");
+        if (i >= 0) {
+            String patch = opts.get(i + 1);
+            List<String> rest = new ArrayList<>(opts);
+            rest.subList(i, i + 2).clear();
+            opts = rest;
+            fm = PATCHED_FILE_MANAGERS.get().computeIfAbsent(patch, p -> {
+                StandardJavaFileManager s = Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8);
+                s.handleOption("--patch-module", List.of(p).iterator());
+                return new InMemoryAware(s);
+            });
+        }
+        return (JavacTask) Source.JAVAC.getTask(Source.quiet(), fm, diags, opts, null, units);
+    }
+
+    /**
      * javac's file manager only knows its own file objects: in module mode it asks which source folder holds
      * each file, and throws for the in-memory ones we attribute (their text may not be on disk yet). This
      * answers from the file's path instead.
@@ -269,8 +300,7 @@ public final class Project {
         for (Map.Entry<Path, String> e : texts.entrySet())
             units.add(Source.fileObject(e.getKey().toAbsolutePath().normalize(), e.getValue()));
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
-        JavacTask task = (JavacTask)
-                Source.JAVAC.getTask(Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, units);
+        JavacTask task = task(diags, opts, units);
         try {
             List<CompilationUnitTree> cus = new ArrayList<>();
             for (CompilationUnitTree u : task.parse()) cus.add(u);
@@ -315,8 +345,7 @@ public final class Project {
         opts.add(String.valueOf(Integer.MAX_VALUE));
         JavaFileObject unit = Source.fileObject(abs, text);
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
-        JavacTask task = (JavacTask)
-                Source.JAVAC.getTask(Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, List.of(unit));
+        JavacTask task = task(diags, opts, List.of(unit));
         try {
             task.parse();
             task.analyze();
@@ -353,8 +382,7 @@ public final class Project {
         for (String o : base) opts.add(o.equals("-XDshould-stop.ifNoError=ATTR") ? "-XDshould-stop.ifNoError=FLOW" : o);
         JavaFileObject unit = Source.fileObject(abs, text);
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
-        JavacTask task = (JavacTask)
-                Source.JAVAC.getTask(Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, List.of(unit));
+        JavacTask task = task(diags, opts, List.of(unit));
         try {
             task.parse();
             task.analyze();
@@ -387,8 +415,7 @@ public final class Project {
         List<String> opts = options(abs);
         if (opts == null) return null;
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
-        JavacTask task = (JavacTask) Source.JAVAC.getTask(
-                Source.quiet(), FILE_MANAGERS.get(), diags, opts, null, List.of(Source.fileObject(abs, text)));
+        JavacTask task = task(diags, opts, List.of(Source.fileObject(abs, text)));
         try {
             CompilationUnitTree cu = task.parse().iterator().next();
             task.analyze();
@@ -432,7 +459,9 @@ public final class Project {
     }
 
     /**
-     * javac's options for attributing a file, or null if the file has no module.
+     * javac's options for attributing a file, or null if the file has no module. A file of a plain folder (the tests)
+     * beside a modular one joins that module with {@code --patch-module}, so it sees the main sources; the libraries
+     * only the tests use are read from the classpath.
      */
     private List<String> options(Path file) {
         Module m = moduleOf(file);
@@ -460,6 +489,17 @@ public final class Project {
             path.addAll(plain);
             opts.add("-sourcepath");
             opts.add(join(path));
+        } else if (patchedModule(srcs) instanceof Map.Entry<Path, String> main) {
+            opts.add("--module-path");
+            opts.add(join(m.classpath()));
+            opts.add("-classpath");
+            opts.add(join(m.classpath()));
+            opts.add("-sourcepath");
+            opts.add(main.getKey().toString());
+            opts.add("--patch-module");
+            opts.add(main.getValue() + "=" + join(plain));
+            opts.add("--add-reads");
+            opts.add(main.getValue() + "=ALL-UNNAMED");
         } else {
             opts.add("-classpath");
             opts.add(join(m.classpath()));
@@ -469,6 +509,25 @@ public final class Project {
             }
         }
         return opts;
+    }
+
+    private static final Pattern MODULE_NAME = Pattern.compile("\\bmodule\\s+([\\w.]+)\\s*\\{");
+
+    /**
+     * The first of {@code srcs} with a {@code module-info.java}, and the name of the module it declares; null if there
+     * is none or its name cannot be read.
+     */
+    private static Map.Entry<Path, String> patchedModule(List<Path> srcs) {
+        for (Path d : srcs) {
+            Path info = d.resolve("module-info.java");
+            if (!Files.isRegularFile(info)) continue;
+            String text = Workspace.read(info);
+            if (text == null) return null;
+            String code = text.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ");
+            Matcher name = MODULE_NAME.matcher(code);
+            return name.find() ? Map.entry(d, name.group(1)) : null;
+        }
+        return null;
     }
 
     private static String join(List<Path> ps) {

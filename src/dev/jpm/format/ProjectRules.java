@@ -18,6 +18,7 @@ import com.sun.source.util.TreePathScanner;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.TypeInfo;
 
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -57,6 +58,17 @@ final class ProjectRules {
             "serialVersionUID", "serialPersistentFields", "writeObject", "readObject", "readObjectNoData",
             "writeReplace", "readResolve");
 
+    /**
+     * JUnit's annotations that name methods or fields in strings, by qualified name, and whether they name fields: the
+     * factories of {@code @MethodSource} and {@code @FieldSource}, and the conditions of {@code @EnabledIf} and
+     * {@code @DisabledIf}.
+     */
+    private static final Map<String, Boolean> JUNIT_REFERENCES = Map.of(
+            "org.junit.jupiter.params.provider.MethodSource", false,
+            "org.junit.jupiter.params.provider.FieldSource", true,
+            "org.junit.jupiter.api.condition.EnabledIf", false,
+            "org.junit.jupiter.api.condition.DisabledIf", false);
+
     private static final Pattern ACCESS = Pattern.compile("\\b(public|protected)\\b\\s*");
 
     private ProjectRules() {
@@ -85,10 +97,11 @@ final class ProjectRules {
     }
 
     /**
-     * One file's part: its declarations, its uses, the methods that override another (by their keys), and those that
-     * another overrides.
+     * One file's part: its declarations, its uses, the methods that override another (by their keys), those that
+     * another overrides, and the members a framework finds by their name, such as JUnit's argument factories.
      */
-    record Facts(List<Decl> decls, List<Use> uses, Set<String> overriding, Set<String> overridden) {
+    record Facts(List<Decl> decls, List<Use> uses, Set<String> overriding, Set<String> overridden,
+                 Set<String> reflected) {
     }
 
     /**
@@ -121,7 +134,7 @@ final class ProjectRules {
     static Facts facts(TypeInfo ti, String rel, String text) {
         List<Decl> decls = new ArrayList<>();
         List<Use> uses = new ArrayList<>();
-        Set<String> overriding = new HashSet<>(), overridden = new HashSet<>();
+        Set<String> overriding = new HashSet<>(), overridden = new HashSet<>(), reflected = new HashSet<>();
         CompilationUnitTree cu = ti.tree();
         SourcePositions pos = ti.trees().getSourcePositions();
         String pkg = cu.getPackageName() == null ? "" : cu.getPackageName().toString();
@@ -136,6 +149,7 @@ final class ProjectRules {
                 if (e instanceof TypeElement te) {
                     if (topLevel == null) topLevel = ti.elements().getBinaryName(te).toString();
                     overrides(ti, te, overriding, overridden);
+                    junitReferences(ti, te, te, reflected);
                     if (declaresMembers(te)) declarations(c, te);
                 }
                 super.visitClass(c, v);
@@ -145,6 +159,9 @@ final class ProjectRules {
 
             @Override
             public Void visitMethod(MethodTree m, Void v) {
+                if (ti.trees().getElement(getCurrentPath()) instanceof ExecutableElement x
+                        && x.getEnclosingElement() instanceof TypeElement owner)
+                    junitReferences(ti, x, owner, reflected);
                 return within(ti.trees().getElement(getCurrentPath()), () -> super.visitMethod(m, v));
             }
 
@@ -198,7 +215,8 @@ final class ProjectRules {
                     Element e = ti.trees().getElement(p);
                     if (e == null) continue;
                     Decl d = switch (member) {
-                        case MethodTree m when e instanceof ExecutableElement x && candidate(te, x) ->
+                        case MethodTree m when e instanceof ExecutableElement x && candidate(te, x)
+                                && !junit3Test(ti, te, x) ->
                                 decl(member, m.getModifiers(), m.getName().toString(), true, x, m.getReturnType(), true);
                         case VariableTree f when e instanceof VariableElement x && x.getKind() == ElementKind.FIELD
                                 && !SERIAL.contains(x.getSimpleName().toString()) ->
@@ -228,7 +246,7 @@ final class ProjectRules {
                         javadocStart(text, from), to, modsAt, removable);
             }
         }.scan(cu, null);
-        return new Facts(decls, uses, overriding, overridden);
+        return new Facts(decls, uses, overriding, overridden, reflected);
     }
 
     /**
@@ -258,6 +276,67 @@ final class ProjectRules {
         if (owner.getKind() == ElementKind.RECORD && m.getParameters().isEmpty()
                 && owner.getRecordComponents().stream().anyMatch(c -> c.getSimpleName().contentEquals(n))) return false;
         return !(owner.getKind() == ElementKind.ENUM && (n.equals("values") || n.equals("valueOf")));
+    }
+
+    /**
+     * Adds to {@code out} the keys of the methods and fields that JUnit's annotations on {@code e} name in strings
+     * ({@link #JUNIT_REFERENCES}): {@code "name"}, {@code "name(params)"} or {@code "com.acme.Type#name(params)"},
+     * looked up in {@code owner} unless a type is given; every overload of the name counts. A
+     * {@code @MethodSource} or {@code @FieldSource} without a value names the member of the test method's own name.
+     */
+    private static void junitReferences(TypeInfo ti, Element e, TypeElement owner, Set<String> out) {
+        for (var a : e.getAnnotationMirrors()) {
+            String type = ((TypeElement) a.getAnnotationType().asElement()).getQualifiedName().toString();
+            Boolean fields = JUNIT_REFERENCES.get(type);
+            if (fields == null) continue;
+            List<String> names = new ArrayList<>();
+            a.getElementValues().forEach((k, v) -> {
+                if (!k.getSimpleName().contentEquals("value")) return;
+                if (v.getValue() instanceof List<?> list) {
+                    for (Object o : list) {
+                        if (o instanceof AnnotationValue av && av.getValue() instanceof String str) names.add(str);
+                    }
+                } else if (v.getValue() instanceof String str) {
+                    names.add(str);
+                }
+            });
+            names.removeIf(String::isBlank);
+            if (names.isEmpty() && e instanceof ExecutableElement && type.endsWith("Source"))
+                names.add(e.getSimpleName().toString());
+            for (String ref : names) {
+                String name = ref.strip();
+                int paren = name.indexOf('(');
+                if (paren >= 0) name = name.substring(0, paren);
+                TypeElement in = owner;
+                int hash = name.indexOf('#');
+                if (hash >= 0) {
+                    String cls = name.substring(0, hash);
+                    in = ti.elements().getTypeElement(cls);
+                    if (in == null) in = ti.elements().getTypeElement(cls.replace('$', '.'));
+                    name = name.substring(hash + 1);
+                }
+                if (in == null) continue;
+                for (Element m : ti.elements().getAllMembers(in)) {
+                    boolean kind = fields ? m.getKind() == ElementKind.FIELD : m.getKind() == ElementKind.METHOD;
+                    if (!kind || !m.getSimpleName().contentEquals(name)) continue;
+                    String k = key(ti, m);
+                    if (k != null) out.add(k);
+                }
+            }
+        }
+    }
+
+    /**
+     * True for a JUnit 3 test method, which JUnit finds by its name: a public method named {@code test...} of a
+     * subclass of {@code junit.framework.TestCase}.
+     */
+    private static boolean junit3Test(TypeInfo ti, TypeElement owner, ExecutableElement m) {
+        if (!m.getSimpleName().toString().startsWith("test") || !m.getModifiers().contains(Modifier.PUBLIC))
+            return false;
+        for (TypeElement s : supertypes(ti, owner)) {
+            if (s.getQualifiedName().contentEquals("junit.framework.TestCase")) return true;
+        }
+        return false;
     }
 
     /**
@@ -336,22 +415,23 @@ final class ProjectRules {
      * What each declaration of the files in {@code report} can become, from the facts of every file of the project:
      * unused if nothing uses it; {@code private} if every use is in its top-level class; package-private if every use
      * is in its package and it is {@code public} or {@code protected}. Methods that override another, or that another
-     * overrides, are left alone.
+     * overrides, and members a framework finds by their name, are left alone.
      */
     static List<Verdict> judge(List<Facts> all, Set<String> report) {
         Map<String, List<Use>> uses = new HashMap<>();
-        Set<String> overriding = new HashSet<>(), overridden = new HashSet<>();
+        Set<String> overriding = new HashSet<>(), overridden = new HashSet<>(), reflected = new HashSet<>();
         Map<String, Integer> declared = new HashMap<>();
         for (Facts f : all) {
             for (Use u : f.uses()) uses.computeIfAbsent(u.key(), k -> new ArrayList<>()).add(u);
             overriding.addAll(f.overriding());
             overridden.addAll(f.overridden());
+            reflected.addAll(f.reflected());
             for (Decl d : f.decls()) declared.merge(d.key(), 1, Integer::sum);
         }
         List<Verdict> out = new ArrayList<>();
         for (Facts f : all) {
             for (Decl d : f.decls()) {
-                if (!report.contains(d.rel()) || declared.get(d.key()) > 1) continue;
+                if (!report.contains(d.rel()) || declared.get(d.key()) > 1 || reflected.contains(d.key())) continue;
                 if (d.method() && (overriding.contains(d.key()) || overridden.contains(d.key()))) continue;
                 List<Use> us = uses.getOrDefault(d.key(), List.of());
                 if (us.isEmpty()) {
