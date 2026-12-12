@@ -282,7 +282,10 @@ t.assertFormats(input, expected); // also checks idempotence
 Java and the [other file types](#other-file-types) (Properties, JSON, XML, Markdown, YAML, TOML and those `"files"`
 gives steps). It gives diagnostics as you type, document formatting, quick fixes for each finding, and "Format and
 apply safe fixes"; formatting a selection works in Java files. A file that is not formatted is one diagnostic on the
-lines formatting would change, with the formatted lines as its quick fix. Other files are left alone. In
+lines formatting would change, with the formatted lines as its quick fix. Other files are left alone. While you
+type, a file is checked once you pause (150 ms) rather than on every keystroke, and requests the editor has
+cancelled are skipped; "Format and apply safe fixes" formats the file only when you pick it, in editors that
+resolve code actions (IntelliJ, VS Code). In
 `project.jsonc` it shows jpm's own warnings and errors (what `jpm check` reports for the manifest, its
 dependencies, license and paths) at the line they are about, when the file is opened and saved, as
 jpm-intellij does.

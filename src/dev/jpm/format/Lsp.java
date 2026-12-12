@@ -16,11 +16,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
@@ -36,9 +41,23 @@ final class Lsp {
     private final Map<String, String> docs = new ConcurrentHashMap<>();
     private final Map<String, List<Finding>> findings = new ConcurrentHashMap<>();
     private final Map<String, List<Object>> problems = new ConcurrentHashMap<>();
+    private final Map<String, Engine.Result> formatted = new ConcurrentHashMap<>();
+    private final BlockingQueue<Map<String, Object>> inbox = new LinkedBlockingQueue<>();
+    private final Set<Object> cancelled = ConcurrentHashMap.newKeySet();
+    private final Set<String> stale = new LinkedHashSet<>();
     private Workspace ws;
     private Path root;
     private boolean shutdown;
+    private boolean resolvesEdits;
+
+    /**
+     * How long typing pauses before the changed files are checked.
+     */
+    static final long SETTLE_MS = 150;
+
+    private static final int REQUEST_CANCELLED = -32800;
+    private static final String FIX_ALL = "source.fixAll";
+    private static final Map<String, Object> END = Map.of();
     private final Function<Path, List<Problem>> checker;
     private final Executor checks;
 
@@ -62,14 +81,44 @@ final class Lsp {
         this.checks = checks;
     }
 
+    /**
+     * Handles the messages in order. A thread of its own reads them, so the loop sees what is still waiting: a
+     * request whose {@code $/cancelRequest} is already in is answered as cancelled without doing its work, and the
+     * files changed while you type are checked once you pause for {@value #SETTLE_MS} ms, or before a request about
+     * one of them, rather than once for every keystroke.
+     */
     int run() {
+        Thread reader = new Thread(this::readAll, "jpm-format-lsp-read");
+        reader.setDaemon(true);
+        reader.start();
+        return loop();
+    }
+
+    /**
+     * Like {@link #run()}, but reads the input to its end before handling it, so what is waiting at each message
+     * does not depend on timing; for tests.
+     */
+    int runBuffered() {
+        readAll();
+        return loop();
+    }
+
+    private int loop() {
         try {
             while (true) {
-                Map<String, Object> msg = read();
-                if (msg == null) return shutdown ? 0 : 1;
+                Map<String, Object> msg = next();
+                if (msg == END) return shutdown ? 0 : 1;
                 Object id = msg.get("id");
                 String method = (String) msg.get("method");
                 if (method == null) continue;
+                if (method.equals("$/cancelRequest")) {
+                    cancelled.remove(params(msg).get("id"));
+                    continue;
+                }
+                if (id != null && cancelled.remove(id)) {
+                    respond(id, null, error(REQUEST_CANCELLED, "cancelled"));
+                    continue;
+                }
                 try {
                     Object result = handle(method, params(msg));
                     if (method.equals("exit")) return shutdown ? 0 : 1;
@@ -81,9 +130,46 @@ final class Lsp {
                     if (id != null) respond(id, null, error(-32601, "Unknown method " + method));
                 }
             }
-        } catch (IOException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             return 1;
         }
+    }
+
+    /**
+     * The next message; while none is waiting and files changed since they were last checked, waits
+     * {@value #SETTLE_MS} ms for one and checks those files if none comes.
+     */
+    private Map<String, Object> next() throws InterruptedException {
+        Map<String, Object> msg = inbox.poll();
+        if (msg != null) return msg;
+        if (!stale.isEmpty()) {
+            msg = inbox.poll(SETTLE_MS, TimeUnit.MILLISECONDS);
+            if (msg != null) return msg;
+            for (String uri : List.copyOf(stale)) lintIfStale(uri);
+        }
+        return inbox.take();
+    }
+
+    private void readAll() {
+        try {
+            Map<String, Object> msg;
+            while ((msg = read()) != null) {
+                if ("$/cancelRequest".equals(msg.get("method"))) {
+                    Object id = params(msg).get("id");
+                    if (id != null) cancelled.add(id);
+                }
+                inbox.add(msg);
+            }
+        } catch (IOException | RuntimeException e) {
+            log("reading: " + e.getMessage());
+        } finally {
+            inbox.add(END);
+        }
+    }
+
+    private void lintIfStale(String uri) {
+        if (stale.remove(uri)) lint(uri);
     }
 
     @SuppressWarnings("unchecked")
@@ -102,13 +188,16 @@ final class Lsp {
                         : Path.of("").toAbsolutePath();
                 root = Project.findRoot(root);
                 reload();
+                resolvesEdits = resolvesEdits(p);
                 Map<String, Object> caps = new LinkedHashMap<>();
                 caps.put(
                         "textDocumentSync",
                         Map.of("openClose", true, "change", 1, "save", Map.of("includeText", false)));
                 caps.put("documentFormattingProvider", true);
                 caps.put("documentRangeFormattingProvider", true);
-                caps.put("codeActionProvider", Map.of("codeActionKinds", List.of("quickfix", "source.fixAll")));
+                caps.put(
+                        "codeActionProvider",
+                        Map.of("codeActionKinds", List.of("quickfix", FIX_ALL), "resolveProvider", resolvesEdits));
                 return Map.of(
                         "capabilities", caps, "serverInfo", Map.of("name", "jpm-format", "version", Main.VERSION));
             }
@@ -116,6 +205,7 @@ final class Lsp {
                 return null;
             }
             case "shutdown" -> {
+                for (String uri : List.copyOf(stale)) lintIfStale(uri);
                 shutdown = true;
                 return null;
             }
@@ -131,7 +221,7 @@ final class Lsp {
                 List<Object> changes = (List<Object>) p.get("contentChanges");
                 Map<String, Object> last = (Map<String, Object>) changes.getLast();
                 docs.put(uri, (String) last.get("text"));
-                lint(uri);
+                stale.add(uri);
                 return null;
             }
             case "textDocument/didSave" -> {
@@ -139,6 +229,7 @@ final class Lsp {
                 String name = Path.of(URI.create(uri)).getFileName().toString();
                 if (name.equals("project.jsonc") || name.equals(Config.FILE) || uri.contains("/rules/")) {
                     reload();
+                    stale.clear();
                     for (String u : docs.keySet()) lint(u);
                 }
                 if (isManifest(uri)) checkManifest(uri);
@@ -147,6 +238,8 @@ final class Lsp {
             case "textDocument/didClose" -> {
                 String uri = uri(p);
                 docs.remove(uri);
+                stale.remove(uri);
+                formatted.remove(uri);
                 findings.remove(uri);
                 problems.remove(uri);
                 publish(uri, List.of(), "");
@@ -156,7 +249,7 @@ final class Lsp {
                 String uri = uri(p);
                 String text = docs.get(uri);
                 if (text == null || !formats(uri)) return List.of();
-                Engine.Result r = ws.engine.run(rel(uri), text, Engine.Mode.FORMAT);
+                Engine.Result r = format(uri, text);
                 return r.changed() ? List.of(edit(text, 0, text.length(), r.output())) : List.of();
             }
             case "textDocument/rangeFormatting" -> {
@@ -171,7 +264,12 @@ final class Lsp {
                 return outText.equals(text) ? List.of() : List.of(edit(text, 0, text.length(), outText));
             }
             case "textDocument/codeAction" -> {
-                return codeActions(uri(p), (Map<String, Object>) p.get("range"));
+                String uri = uri(p);
+                lintIfStale(uri);
+                return codeActions(uri, (Map<String, Object>) p.get("range"), (Map<String, Object>) p.get("context"));
+            }
+            case "codeAction/resolve" -> {
+                return resolve(p);
             }
             default -> {
                 if (method.startsWith("$/")) return null;
@@ -182,6 +280,33 @@ final class Lsp {
 
     private void reload() {
         ws = Workspace.open(root, false, this::log);
+        formatted.clear();
+    }
+
+    /**
+     * Whether the client fills in a code action's {@code edit} by asking {@code codeAction/resolve}, as its
+     * {@code initialize} params say: then the whole file is formatted only when "Format and apply safe fixes" is
+     * picked, not each time the editor asks which actions there are.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean resolvesEdits(Map<String, Object> p) {
+        Object caps = p.get("capabilities");
+        for (String key : List.of("textDocument", "codeAction", "resolveSupport")) {
+            if (!(caps instanceof Map)) return false;
+            caps = ((Map<String, Object>) caps).get(key);
+        }
+        return caps instanceof Map<?, ?> m && m.get("properties") instanceof List<?> l && l.contains("edit");
+    }
+
+    /**
+     * {@code text} formatted, from the last time it was if the file has not changed since.
+     */
+    private Engine.Result format(String uri, String text) {
+        Engine.Result r = formatted.get(uri);
+        if (r != null && r.original().equals(text)) return r;
+        r = ws.engine.run(rel(uri), text, Engine.Mode.FORMAT);
+        formatted.put(uri, r);
+        return r;
     }
 
     @SuppressWarnings("unchecked")
@@ -295,31 +420,74 @@ final class Lsp {
         notify("textDocument/publishDiagnostics", Map.of("uri", uri, "diagnostics", diags));
     }
 
-    private List<Object> codeActions(String uri, Map<String, Object> range) {
+    /**
+     * The fixes of the findings in {@code range}, and "Format and apply safe fixes" for the whole file, of the kinds
+     * {@code context}'s {@code only} asks for. The file is formatted to find out whether that changes it only when
+     * the client cannot resolve the edit later and the file has findings: with none, {@code jpm format} leaves it as
+     * it is.
+     */
+    @SuppressWarnings("unchecked")
+    private List<Object> codeActions(String uri, Map<String, Object> range, Map<String, Object> context) {
         String text = docs.get(uri);
         List<Object> out = new ArrayList<>();
         if (text == null || !formats(uri)) return out;
-        Source src = new Source(uri, text);
-        int s = offset(src, cast(range.get("start"))), e = offset(src, cast(range.get("end")));
-        for (Finding f : findings.getOrDefault(uri, List.of())) {
-            if (f.fix() == null || f.end() < s || f.start() > e) continue;
-            List<Object> edits = new ArrayList<>();
-            for (Fix.Edit ed : f.fix().edits()) edits.add(edit(text, ed.start(), ed.end(), ed.replacement()));
-            Map<String, Object> a = new LinkedHashMap<>();
-            a.put("title", f.fix().description() + " (" + f.rule() + ")");
-            a.put("kind", "quickfix");
-            a.put("edit", Map.of("changes", Map.of(uri, edits)));
-            out.add(a);
+        List<Finding> fs = findings.getOrDefault(uri, List.of());
+        List<String> only = context != null && context.get("only") instanceof List<?> l ? (List<String>) l : null;
+        if (wanted(only, "quickfix")) {
+            Source src = new Source(uri, text);
+            int s = offset(src, cast(range.get("start"))), e = offset(src, cast(range.get("end")));
+            for (Finding f : fs) {
+                if (f.fix() == null || f.end() < s || f.start() > e) continue;
+                List<Object> edits = new ArrayList<>();
+                for (Fix.Edit ed : f.fix().edits()) edits.add(edit(text, ed.start(), ed.end(), ed.replacement()));
+                Map<String, Object> a = new LinkedHashMap<>();
+                a.put("title", f.fix().description() + " (" + f.rule() + ")");
+                a.put("kind", "quickfix");
+                a.put("edit", Map.of("changes", Map.of(uri, edits)));
+                out.add(a);
+            }
         }
-        Engine.Result r = ws.engine.run(rel(uri), text, Engine.Mode.FORMAT);
-        if (r.changed()) {
-            Map<String, Object> a = new LinkedHashMap<>();
-            a.put("title", "Format and apply safe fixes (jpm format)");
-            a.put("kind", "source.fixAll");
-            a.put("edit", Map.of("changes", Map.of(uri, List.of(edit(text, 0, text.length(), r.output())))));
+        if (!wanted(only, FIX_ALL) || fs.isEmpty()) return out;
+        Engine.Result known = formatted.get(uri);
+        if (known != null && known.original().equals(text) && !known.changed()) return out;
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("title", "Format and apply safe fixes (jpm format)");
+        a.put("kind", FIX_ALL);
+        if (resolvesEdits) {
+            a.put("data", Map.of("uri", uri));
             out.add(a);
+            return out;
         }
+        Engine.Result r = format(uri, text);
+        if (!r.changed()) return out;
+        a.put("edit", fixAll(uri, text, r));
+        out.add(a);
         return out;
+    }
+
+    /**
+     * Fills in the {@code edit} of "Format and apply safe fixes", formatting the file as it is now.
+     */
+    private Map<String, Object> resolve(Map<String, Object> action) {
+        Map<String, Object> out = new LinkedHashMap<>(action);
+        if (!(action.get("data") instanceof Map<?, ?> data) || !(data.get("uri") instanceof String uri)) return out;
+        String text = docs.get(uri);
+        if (text == null || !formats(uri)) return out;
+        out.put("edit", fixAll(uri, text, format(uri, text)));
+        return out;
+    }
+
+    private static Map<String, Object> fixAll(String uri, String text, Engine.Result r) {
+        List<Object> edits = r.changed() ? List.of(edit(text, 0, text.length(), r.output())) : List.of();
+        return Map.of("changes", Map.of(uri, edits));
+    }
+
+    /**
+     * Whether a code action of {@code kind} is among those {@code only} asks for: all are when it is absent, and
+     * {@code source} takes in {@code source.fixAll}.
+     */
+    private static boolean wanted(List<String> only, String kind) {
+        return only == null || only.stream().anyMatch(k -> kind.equals(k) || kind.startsWith(k + "."));
     }
 
     @SuppressWarnings("unchecked")

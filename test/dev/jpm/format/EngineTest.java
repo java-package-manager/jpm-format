@@ -1157,6 +1157,64 @@ class EngineTest {
     }
 
     @Test
+    void languageServerKeepsUpWithTyping() throws IOException {
+        Files.writeString(dir.resolve("project.jsonc"), "{ \"name\": \"demo\" }");
+        String uri = dir.resolve("src/T.java").toUri().toString();
+        String q = Json.quote(uri);
+        String range = "\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":60}}";
+        List<String> msgs = new ArrayList<>(List.of(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"rootUri\":"
+                        + Json.quote(dir.toUri().toString())
+                        + ",\"capabilities\":{\"textDocument\":{\"codeAction\":{\"resolveSupport\":{\"properties\":[\"edit\"]}}}}}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":" + q
+                        + ",\"languageId\":\"java\",\"version\":1,\"text\":\"class T {}\\n\"}}}"));
+        String typed = "class T { void f() { if (b == true) {} } boolean b; }\n";
+        for (int i = 2; i <= 5; i++) {
+            msgs.add("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":" + q
+                    + ",\"version\":" + i + "},\"contentChanges\":[{\"text\":" + Json.quote(typed) + "}]}}");
+        }
+        msgs.addAll(List.of(
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/codeAction\",\"params\":{\"textDocument\":{\"uri\":"
+                        + q + "}," + range + ",\"context\":{\"diagnostics\":[]}}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"$/cancelRequest\",\"params\":{\"id\":2}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"textDocument/codeAction\",\"params\":{\"textDocument\":{\"uri\":"
+                        + q + "}," + range + ",\"context\":{\"diagnostics\":[],\"only\":[\"quickfix\"]}}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"textDocument/codeAction\",\"params\":{\"textDocument\":{\"uri\":"
+                        + q + "}," + range + ",\"context\":{\"diagnostics\":[]}}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"codeAction/resolve\",\"params\":{\"title\":\"Format and apply safe fixes (jpm format)\",\"kind\":\"source.fixAll\",\"data\":{\"uri\":"
+                        + q + "}}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"shutdown\"}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}"));
+        StringBuilder in = new StringBuilder();
+        for (String m : msgs) {
+            in.append("Content-Length: ").append(m.getBytes(StandardCharsets.UTF_8).length).append("\r\n\r\n").append(m);
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int code = new Lsp(new ByteArrayInputStream(in.toString().getBytes(StandardCharsets.UTF_8)), out).runBuffered();
+        assertEquals(0, code);
+        String o = out.toString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> messages = new ArrayList<>();
+        for (String frame : o.split("Content-Length: \\d+\r\n\r\n")) {
+            if (!frame.isEmpty()) messages.add(Json.object(frame, "LSP message"));
+        }
+        assertEquals(2, messages.stream().filter(m -> "textDocument/publishDiagnostics".equals(m.get("method"))).count(), o);
+        Map<Object, Map<String, Object>> byId = new HashMap<>();
+        for (Map<String, Object> m : messages) if (m.containsKey("id")) byId.put(m.get("id"), m);
+        assertEquals(-32800L, ((Map<?, ?>) byId.get(2L).get("error")).get("code"), o);
+        List<?> quickfixes = (List<?>) byId.get(3L).get("result");
+        assertEquals(List.of("quickfix"), quickfixes.stream().map(a -> ((Map<?, ?>) a).get("kind")).distinct().toList(), o);
+        Map<?, ?> fixAll = ((List<?>) byId.get(4L).get("result")).stream()
+                .map(a -> (Map<?, ?>) a)
+                .filter(a -> "source.fixAll".equals(a.get("kind")))
+                .findFirst()
+                .orElseThrow();
+        assertFalse(fixAll.containsKey("edit"), o);
+        assertEquals(Map.of("uri", uri), fixAll.get("data"));
+        Map<?, ?> resolved = (Map<?, ?>) byId.get(5L).get("result");
+        assertTrue(String.valueOf(resolved.get("edit")).contains("boolean b;"), o);
+    }
+
+    @Test
     void languageServerShowsJpmsProblemsInTheManifest() throws IOException {
         Path manifest = dir.resolve("project.jsonc");
         String text = "{\n  \"name\": \"demo\",\n  \"dependencies\": { \"g:a\": \"1\" }\n}\n";
