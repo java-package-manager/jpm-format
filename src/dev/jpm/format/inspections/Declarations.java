@@ -34,6 +34,7 @@ import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import dev.jpm.format.Comments;
 import dev.jpm.format.api.Fix;
+import dev.jpm.format.api.Severity;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
@@ -998,7 +999,13 @@ final class Declarations {
     static final class WrongPackageStatement extends Inspection {
         WrongPackageStatement() {
             super("WrongPackageStatement", "correctness", Types.NONE,
-                    "A `package` declaration that does not match the folder the file is in.");
+                    "An error by default: a `package` declaration that does not match the folder the file is in,"
+                            + " which javac and build tools reject or misplace.");
+        }
+
+        @Override
+        public Severity severity() {
+            return Severity.ERROR;
         }
 
         @Override

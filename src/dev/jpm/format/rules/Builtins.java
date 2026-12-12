@@ -6,12 +6,26 @@ import dev.jpm.format.inspections.Inspections;
 import dev.jpm.format.intellij.IntelliJ;
 
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * The built-in rules, compiled into jpm-format. Formatters run in this order: license header, unused imports,
  * redundant modifiers, import order, the layout itself, then the IntelliJ adjustments to it.
  */
 public final class Builtins {
+    /**
+     * The built-in lint rules whose ids are not also the names of IntelliJ inspections, so that an unused
+     * {@code @SuppressWarnings} or {@code //noinspection} of them is certain to be unused.
+     */
+    public static final Set<String> OWN = Set.of(
+            "NonJavadocComment", "BareJavadocUrl", "TrailingComma", "FullyQualifiedNameCanBeImported", "DeprecatedWithoutJavadoc",
+            "DuplicateKey", "JsonComment", "NullnessAnnotations");
+
+    /**
+     * The rules the engine runs over every file of the project at once ({@code ProjectRules}), not file by file.
+     */
+    public static final Set<String> PROJECT = Set.of(WeakerAccess.ID, UnusedDeclaration.ID);
+
     static final String DOCS = "https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#";
 
     private Builtins() {
@@ -30,7 +44,10 @@ public final class Builtins {
         rules.add(new BareJavadocUrl());
         rules.add(new StringEquality());
         rules.add(new SequencedCollectionMethodCanBeUsed());
+        rules.add(new MathClampMigration());
         rules.add(new TrailingComma());
+        rules.add(new DuplicateKey());
+        rules.add(new JsonComment());
         rules.add(new LocalCanBeFinal());
         rules.add(new UnnecessaryFullyQualifiedName());
         rules.add(new FullyQualifiedNameCanBeImported());
@@ -40,9 +57,17 @@ public final class Builtins {
         rules.add(new SameReturnValue());
         rules.add(new RedundantSuppression());
         rules.add(new UnusedLocalVariable());
+        rules.add(new UnusedParameter());
+        rules.add(new UnusedAssignment());
         rules.add(new UnusedPrivateMember());
         rules.add(new EqualsAndHashcode());
         rules.add(new DeprecatedWithoutJavadoc());
+        rules.add(new ClassCanBeRecord());
+        rules.add(new AutoCloseableResource());
+        rules.add(new MissingSerialAnnotation());
+        rules.add(new NullnessAnnotations());
+        rules.add(new WeakerAccess());
+        rules.add(new UnusedDeclaration());
         for (Inspection i : Inspections.all()) rules.add(i);
     }
 

@@ -32,8 +32,8 @@ import java.util.function.Predicate;
  *       and {@code all} work too.
  * </ul>
  * <p>
- * Unused {@code jpm-ignore} comments are reported. {@code @SuppressWarnings} and {@code //noinspection} are not,
- * because javac and IntelliJ read them too.
+ * Unused {@code jpm-ignore} comments are reported, and so are {@code @SuppressWarnings} keys and
+ * {@code //noinspection} names of jpm-format's own rules; those javac and IntelliJ read too are not.
  */
 final class Suppressions {
     static final String UNUSED = "UnusedSuppression";
@@ -54,6 +54,10 @@ final class Suppressions {
 
         final int from, to;
         final boolean jpm;
+        /**
+         * Where the target is written: the string literal of an annotation, the name in a noinspection comment.
+         */
+        int keyStart, keyEnd;
         boolean used;
 
         Entry(Comments.Comment comment, String target, int from, int to, boolean jpm) {
@@ -62,6 +66,12 @@ final class Suppressions {
             this.from = from;
             this.to = to;
             this.jpm = jpm;
+        }
+
+        Entry at(int start, int end) {
+            keyStart = start;
+            keyEnd = end;
+            return this;
         }
     }
 
@@ -73,12 +83,14 @@ final class Suppressions {
 
     private final List<Entry> entries = new ArrayList<>();
     final List<Problem> problems = new ArrayList<>();
+    private final Registry registry;
 
-    private Suppressions() {
+    private Suppressions(Registry registry) {
+        this.registry = registry;
     }
 
     static Suppressions of(Source src, Registry registry) {
-        Suppressions s = new Suppressions();
+        Suppressions s = new Suppressions(registry);
         s.comments(src, registry);
         if (src.errors().isEmpty()) s.annotations(src);
         return s;
@@ -91,8 +103,13 @@ final class Suppressions {
             if (b.startsWith("noinspection ") && c.line() && src.errors().isEmpty()) {
                 int[] el = Elements.next(src, c.end());
                 if (el == null) continue;
+                int from = src.text.indexOf("noinspection", c.start()) + "noinspection".length();
                 for (String n : b.substring("noinspection ".length()).split(",")) {
-                    if (!n.isBlank()) entries.add(new Entry(c, n.strip(), el[0], el[1], false));
+                    if (n.isBlank()) continue;
+                    int at = src.text.indexOf(n.strip(), from);
+                    if (at < 0 || at >= c.end()) at = c.start();
+                    entries.add(new Entry(c, n.strip(), el[0], el[1], false).at(at, Math.min(c.end(), at + n.strip().length())));
+                    from = at + n.strip().length();
                 }
                 continue;
             }
@@ -230,13 +247,26 @@ final class Suppressions {
                                 : List.of(val);
                         for (ExpressionTree x : vals) {
                             if (x instanceof LiteralTree lt && lt.getValue() instanceof String s) {
-                                entries.add(new Entry(null, s, src.start(owner), src.end(owner), false));
+                                entries.add(new Entry(null, s, javadocStart(src, src.start(owner)), src.end(owner), false)
+                                        .at(src.start(lt), src.end(lt)));
                             }
                         }
                     }
                 }
             }
         }.scan(src.tree(), null);
+    }
+
+    /**
+     * Where the Javadoc comment right before {@code start} begins, as IntelliJ's suppressions cover it too; else
+     * {@code start}.
+     */
+    private static int javadocStart(Source src, int start) {
+        for (Comments.Comment c : src.comments()) {
+            if (c.end() <= start && !c.line() && c.text().startsWith("/**") && Comments.blank(src.text, c.end(), start))
+                return c.start();
+        }
+        return start;
     }
 
     /**
@@ -268,10 +298,18 @@ final class Suppressions {
     }
 
     /**
-     * Unused jpm-ignore comments whose target rules all ran (so "unused" is certain).
+     * Unused jpm-ignore comments whose target rules all ran (so "unused" is certain), and unused
+     * {@code @SuppressWarnings} keys and {@code //noinspection} names of rules that ran and only jpm-format knows
+     * ({@link Registry#ownName}): javac and IntelliJ read the others, and may need them where jpm-format does not.
      */
     List<Problem> unused(Predicate<String> ran) {
         List<Problem> out = new ArrayList<>();
+        for (Entry e : entries) {
+            if (e.jpm || e.used) continue;
+            Lint r = registry.rules.get(e.target);
+            if (r == null || !registry.ownName(r) || !ran.test("lint/" + r.category() + "/" + r.id())) continue;
+            out.add(new Problem(e.keyStart, e.keyEnd, UNUSED, "Unused suppression: " + r.id() + " reports nothing here"));
+        }
         for (Entry e : entries) {
             if (!e.jpm || e.used || e.comment == null) continue;
             if (!ran.test(e.target)) continue;

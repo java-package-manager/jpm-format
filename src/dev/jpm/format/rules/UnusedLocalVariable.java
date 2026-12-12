@@ -2,21 +2,20 @@ package dev.jpm.format.rules;
 
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ForLoopTree;
-import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
 import dev.jpm.format.api.Context;
+import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Lint;
 
-import javax.lang.model.element.Modifier;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Local variables never read or written after their declaration, and parameters of private methods that the
- * body never uses. Reported only: removing a variable could drop an initializer's side effects. Names
- * starting with {@code ignored} or {@code unused}, and {@code _}, are skipped. Suppress with {@code unused}.
+ * Local variables never read or written after their declaration ({@link UnusedParameter} has the parameters).
+ * Reported only: removing a variable could drop an initializer's side effects. Names starting with
+ * {@code ignored} or {@code unused}, and {@code _}, are skipped. Suppress with {@code unused}.
  */
 public final class UnusedLocalVariable implements Lint {
     @Override
@@ -74,21 +73,6 @@ public final class UnusedLocalVariable implements Lint {
                 }
                 return super.visitForLoop(f, v);
             }
-
-            @Override
-            public Void visitMethod(MethodTree m, Void v) {
-                if (m.getBody() != null
-                        && m.getModifiers().getFlags().contains(Modifier.PRIVATE)
-                        && !Trees2.hasAnnotation(m.getModifiers(), "Override")) {
-                    for (VariableTree p : m.getParameters()) {
-                        String n = p.getName().toString();
-                        if (!skipName(n) && !Trees2.usesIdentifier(m.getBody(), n)) {
-                            report(ctx, p, "Parameter '" + n + "' is never used");
-                        }
-                    }
-                }
-                return super.visitMethod(m, v);
-            }
         }.scan(ctx.tree(), null);
     }
 
@@ -96,6 +80,13 @@ public final class UnusedLocalVariable implements Lint {
      * Reports at the variable's name.
      */
     static void report(Context ctx, VariableTree var, String message) {
+        report(ctx, var, message, null);
+    }
+
+    /**
+     * Reports at the variable's name, with a fix.
+     */
+    static void report(Context ctx, VariableTree var, String message, Fix fix) {
         String src = ctx.source();
         String name = var.getName().toString();
         int from = ctx.start(var);
@@ -103,7 +94,7 @@ public final class UnusedLocalVariable implements Lint {
         int to = ctx.end(var) > from ? ctx.end(var) : src.length();
         int at = indexOfWord(src, name, from, to);
         if (at < 0) at = ctx.start(var);
-        ctx.report(at, at + name.length(), message, null);
+        ctx.report(at, at + name.length(), message, fix);
     }
 
     private static int indexOfWord(String src, String w, int from, int to) {

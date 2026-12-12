@@ -4,7 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * JSON and JSONC files with IntelliJ IDEA's default spacing and indents, but their line breaks kept: IntelliJ puts
@@ -324,6 +326,52 @@ public final class JsonFormat {
             int next = i + 1;
             while (next < tokens.size() && tokens.get(next).comment()) next++;
             if (next < tokens.size() && tokens.get(next).closes()) out.add(tokens.get(i).start());
+        }
+        return out;
+    }
+
+    /**
+     * The ranges of the comments in {@code text}; empty when the text does not lex as JSON or its brackets do not
+     * match.
+     */
+    public static List<int[]> comments(String text) {
+        List<Token> tokens = lex(text);
+        List<int[]> out = new ArrayList<>();
+        if (tokens == null || !balanced(tokens)) return out;
+        for (Token t : tokens) if (t.comment()) out.add(new int[]{t.start(), t.end()});
+        return out;
+    }
+
+    /**
+     * The keys of {@code text}'s objects that the same object has before them; empty when the text does not lex as
+     * JSON or its brackets do not match.
+     */
+    public static List<Keys.Duplicate> duplicateKeys(String text) {
+        List<Token> tokens = lex(text);
+        List<Keys.Duplicate> out = new ArrayList<>();
+        if (tokens == null || !balanced(tokens)) return out;
+        Deque<Set<String>> objects = new ArrayDeque<>();
+        Deque<Boolean> isObject = new ArrayDeque<>();
+        Token prev = null;
+        for (int i = 0; i < tokens.size(); i++) {
+            Token t = tokens.get(i);
+            if (t.comment()) continue;
+            if (t.opens()) {
+                isObject.push(t.is('{'));
+                objects.push(new HashSet<>());
+            } else if (t.closes()) {
+                isObject.pop();
+                objects.pop();
+            } else if (t.kind() == Kind.STRING && !isObject.isEmpty() && isObject.peek()
+                    && (prev != null && (prev.is('{') || prev.is(',')))) {
+                int next = i + 1;
+                while (next < tokens.size() && tokens.get(next).comment()) next++;
+                if (next < tokens.size() && tokens.get(next).is(':')) {
+                    String key = t.text().substring(1, t.text().length() - 1);
+                    if (!objects.peek().add(key)) out.add(new Keys.Duplicate(t.start(), t.end(), key));
+                }
+            }
+            prev = t;
         }
         return out;
     }

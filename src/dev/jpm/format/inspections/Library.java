@@ -3,6 +3,7 @@ package dev.jpm.format.inspections;
 import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.CatchTree;
 import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.ImportTree;
@@ -16,12 +17,16 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.UnaryTree;
 import com.sun.source.util.TreePath;
 
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeKind;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * IntelliJ's inspections about test assertions and logging calls.
+ * IntelliJ's inspections about test assertions, logging calls and the JDK's own classes.
  */
 final class Library {
     private Library() {
@@ -33,7 +38,8 @@ final class Library {
                 new SimplifiableAssertion(),
                 new LoggerInitializedWithForeignClass(),
                 new LoggingPlaceholderCountMatchesArgumentCount(),
-                new StringConcatenationArgumentToLogCall());
+                new StringConcatenationArgumentToLogCall(),
+                new ResultOfMethodCallIgnored());
     }
 
     /**
@@ -265,6 +271,68 @@ final class Library {
                     if (e instanceof LiteralTree) return true;
                     if (e instanceof BinaryTree b) return constant(b.getLeftOperand()) && constant(b.getRightOperand());
                     return constantLike(e);
+                }
+            }.run();
+        }
+    }
+
+    static final class ResultOfMethodCallIgnored extends Inspection {
+        /**
+         * Classes whose every method that returns something does nothing else: they are immutable.
+         */
+        static final Set<String> IMMUTABLE = Set.of(
+                "java.lang.String",
+                "java.math.BigDecimal",
+                "java.math.BigInteger",
+                "java.time.Duration",
+                "java.time.Instant",
+                "java.time.LocalDate",
+                "java.time.LocalDateTime",
+                "java.time.LocalTime",
+                "java.time.MonthDay",
+                "java.time.OffsetDateTime",
+                "java.time.OffsetTime",
+                "java.time.Period",
+                "java.time.Year",
+                "java.time.YearMonth",
+                "java.time.ZonedDateTime");
+
+        /**
+         * Methods of {@code Optional} that only compute their result.
+         */
+        static final Set<String> OPTIONAL = Set.of("map", "flatMap", "filter", "or", "isPresent", "isEmpty", "orElse", "stream");
+
+        ResultOfMethodCallIgnored() {
+            super("ResultOfMethodCallIgnored", "suspicious", Types.REQUIRED,
+                    "A call whose only effect is its result, thrown away: a method of an immutable class of the JDK"
+                            + " (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such"
+                            + " as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as"
+                            + " `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s"
+                            + " `map`, `filter`, `orElse` and the like.");
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Visitor(s) {
+                @Override
+                public Void visitExpressionStatement(ExpressionStatementTree e, Void v) {
+                    if (Scan.strip(e.getExpression()) instanceof MethodInvocationTree m) check(m);
+                    return super.visitExpressionStatement(e, v);
+                }
+
+                private void check(MethodInvocationTree m) {
+                    if (!(s.element(m) instanceof ExecutableElement ee) || ee.getReturnType().getKind() == TypeKind.VOID
+                            || !(ee.getEnclosingElement() instanceof TypeElement owner)) {
+                        return;
+                    }
+                    String o = owner.getQualifiedName().toString();
+                    String name = ee.getSimpleName().toString();
+                    boolean pure = IMMUTABLE.contains(o)
+                            || o.equals("java.util.Optional") && OPTIONAL.contains(name)
+                            || o.startsWith("java.util.stream.") && s.isA(ee.getReturnType(), "java.util.stream.BaseStream");
+                    if (!pure) return;
+                    int end = s.end(m.getMethodSelect());
+                    s.report(end - name.length(), end, "Result of '" + owner.getSimpleName() + "." + name + "()' is ignored", null);
                 }
             }.run();
         }

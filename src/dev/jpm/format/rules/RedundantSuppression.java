@@ -24,22 +24,25 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A {@code @SuppressWarnings("unchecked")} with no unchecked warning to suppress. javac decides: the file is
- * attributed again with every {@code "unchecked"} of its {@code @SuppressWarnings} turned into a key that suppresses
- * nothing and only {@code -Xlint:unchecked} on, and a suppression is redundant when no warning javac then reports
+ * A {@code @SuppressWarnings} key of javac's ({@code "unchecked"}, {@code "deprecation"}, {@code "removal"},
+ * {@code "cast"}, {@code "fallthrough"}, {@code "serial"}) with no such warning to suppress. javac decides: for each key,
+ * the file is attributed again with every use of the key in its {@code @SuppressWarnings} turned into one that
+ * suppresses nothing and only that lint category on, and a suppression is redundant when no warning javac then reports
  * is inside the declaration it annotates. A warning inside nested suppressions keeps all of them, so removing any
  * number of the ones reported adds no warning. Nothing is reported when that is not certain: javac reports an error
  * or a warning without a position, a {@code @SuppressWarnings} value is not a string literal, one has no place in the
  * source (javac copies a record component's annotations to the members it generates), or a rule of the run reads
- * {@code "unchecked"} itself. The fix removes the key, or the annotation if it is its only one.
+ * the key itself. The fix removes the key, or the annotation if it is its only one.
  */
 public final class RedundantSuppression implements Lint {
-    static final String KEY = "unchecked";
-    private static final String LITERAL = "\"" + KEY + "\"";
-    private static final String INERT = "\"" + "x".repeat(KEY.length()) + "\"";
+    /**
+     * javac's lint categories whose suppressions are judged: {@code "rawtypes"} waits until it is clear how far
+     * IntelliJ's own use of the key goes beyond javac's.
+     */
+    static final List<String> KEYS = List.of("unchecked", "deprecation", "removal", "cast", "fallthrough", "serial");
 
     /**
-     * One {@code "unchecked"}: the literal, the values of its annotation and the declaration the annotation is on.
+     * One use of a key: the literal, the values of its annotation and the declaration the annotation is on.
      */
     private record Use(AnnotationTree annotation, List<ExpressionTree> values, LiteralTree literal, Tree declaration) {
     }
@@ -67,12 +70,19 @@ public final class RedundantSuppression implements Lint {
     @Override
     public void check(Context ctx) {
         TypeInfo ti = ctx.types().orElse(null);
-        if (ti == null || !ctx.source().contains(LITERAL)) return;
-        List<Use> uses = uses(ctx, ti);
+        if (ti == null) return;
+        for (String key : KEYS) check(ctx, ti, key);
+    }
+
+    private static void check(Context ctx, TypeInfo ti, String key) {
+        String literal = "\"" + key + "\"";
+        if (!ctx.source().contains(literal)) return;
+        List<Use> uses = uses(ctx, ti, key);
         if (uses == null || uses.isEmpty()) return;
+        String inertLiteral = "\"" + "x".repeat(key.length()) + "\"";
         StringBuilder inert = new StringBuilder(ctx.source());
-        for (Use u : uses) inert.replace(start(ti, u.literal()), end(ti, u.literal()), INERT);
-        List<Long> warnings = ((FileContext) ctx).javacWarnings(inert.toString(), KEY);
+        for (Use u : uses) inert.replace(start(ti, u.literal()), end(ti, u.literal()), inertLiteral);
+        List<Long> warnings = ((FileContext) ctx).javacWarnings(inert.toString(), key);
         if (warnings == null || warnings.contains(-1L)) return;
         for (Use u : uses) {
             int start = start(ti, u.declaration()), end = end(ti, u.declaration());
@@ -80,16 +90,16 @@ public final class RedundantSuppression implements Lint {
             ctx.report(
                     start(ti, u.literal()),
                     end(ti, u.literal()),
-                    "Redundant suppression: javac reports no unchecked warning here",
-                    fix(ctx, ti, u));
+                    "Redundant suppression: javac reports no " + key + " warning here",
+                    fix(ctx, ti, u, key));
         }
     }
 
     /**
-     * Every {@code "unchecked"} in the file's {@code @SuppressWarnings}, or null if one of them may suppress it in a
-     * way this rule does not follow.
+     * Every {@code key} in the file's {@code @SuppressWarnings}, or null if one of them may suppress it in a way this
+     * rule does not follow.
      */
-    private static List<Use> uses(Context ctx, TypeInfo ti) {
+    private static List<Use> uses(Context ctx, TypeInfo ti, String key) {
         List<Use> out = new ArrayList<>();
         boolean[] unsure = {false};
         new TreePathScanner<Void, Void>() {
@@ -114,14 +124,14 @@ public final class RedundantSuppression implements Lint {
                         unsure[0] = true;
                         continue;
                     }
-                    if (!s.equals(KEY)) continue;
+                    if (!s.equals(key)) continue;
                     boolean declared = parent instanceof ModifiersTree
                             && (declaration instanceof ClassTree
                             || declaration instanceof MethodTree
                             || declaration instanceof VariableTree);
                     int from = start(ti, l), to = end(ti, l);
                     boolean written = from >= 0 && to > from && to <= ctx.source().length()
-                            && ctx.source().substring(from, to).equals(LITERAL);
+                            && ctx.source().substring(from, to).equals("\"" + key + "\"");
                     if (!declared || !written) {
                         unsure[0] = true;
                         continue;
@@ -163,7 +173,7 @@ public final class RedundantSuppression implements Lint {
     /**
      * Removes the key from its annotation's values, or the annotation, and its line if nothing else is on it.
      */
-    private static Fix fix(Context ctx, TypeInfo ti, Use u) {
+    private static Fix fix(Context ctx, TypeInfo ti, Use u, String key) {
         String text = ctx.source();
         List<ExpressionTree> values = u.values();
         if (values.size() == 1) {
@@ -177,8 +187,8 @@ public final class RedundantSuppression implements Lint {
         }
         int i = values.indexOf(u.literal());
         if (i + 1 < values.size()) {
-            return Fix.delete("Remove \"" + KEY + "\"", start(ti, u.literal()), start(ti, values.get(i + 1)));
+            return Fix.delete("Remove \"" + key + "\"", start(ti, u.literal()), start(ti, values.get(i + 1)));
         }
-        return Fix.delete("Remove \"" + KEY + "\"", end(ti, values.get(i - 1)), end(ti, u.literal()));
+        return Fix.delete("Remove \"" + key + "\"", end(ti, values.get(i - 1)), end(ti, u.literal()));
     }
 }

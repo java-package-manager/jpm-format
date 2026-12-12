@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 149 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 159 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -45,7 +45,7 @@ A `compare(a, b)` that does not use one of its parameters, so it cannot be a val
 
 ### WrongPackageStatement
 
-A `package` declaration that does not match the folder the file is in.
+An error by default: a `package` declaration that does not match the folder the file is in, which javac and build tools reject or misplace.
 
 ### PackageInfoWithoutPackage
 
@@ -150,6 +150,10 @@ A format string (`String.format`, `printf`, `formatted`) with an unknown convers
 ### LoggingPlaceholderCountMatchesArgumentCount
 
 An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count). Without types, loggers are recognized by the names `log` and `logger`.
+
+### DataFlowIssue
+
+Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` in JSpecify `@NullMarked` code. Also suppressed by `ConstantConditions`, its old name.
 
 ## suspicious
 
@@ -302,6 +306,14 @@ A date pattern with `YYYY` (week-based year) next to month and day, or `DD` (day
 ### LoggerInitializedWithForeignClass
 
 A logger created with another class, `LoggerFactory.getLogger(Other.class)`, usually copied from another file: its messages are logged under the wrong name.
+
+### ResultOfMethodCallIgnored
+
+A call whose only effect is its result, thrown away: a method of an immutable class of the JDK (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s `map`, `filter`, `orElse` and the like. **Needs types.**
+
+### ConstantValue
+
+A null check of a local variable or parameter whose outcome is known: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). Reported only. Also suppressed by `ConstantConditions`.
 
 ## complexity
 
@@ -610,6 +622,34 @@ A `\uXXXX` escape for a printable ASCII character in a literal, `\u0041` for `A`
 ### SystemGetProperty
 
 `System.getProperty()` of a property the library gives directly: `line.separator` is `System.lineSeparator()`, `file.separator` and `path.separator` are `File.separator` and `File.pathSeparator`. The fix uses them.
+
+### PatternVariableCanBeUsed
+
+`if (o instanceof String) { String s = (String) o; ... }`, where `s` can be a pattern variable: `if (o instanceof String s)`. Only when `o` is a name that the `if` never assigns, the cast is to the same type as the test, and no other variable in the method has the name. The fix moves the name into the test and deletes the declaration.
+
+### EnhancedSwitchMigration
+
+A `switch` statement with `case ...:` labels whose cases all return a value, or all assign one variable and `break`, and that has a `default`: it can be a `switch` expression with `->` cases, `return switch (x) { case A -> 1; default -> 2; };`. Cases that only `throw` are kept as they are; cases that fall through, have more statements, patterns or guards, and switches with comments are left alone. The fix rewrites it.
+
+### ForCanBeForeach
+
+`for (int i = 0; i < a.length; i++)` whose body only reads `a[i]` (or, with types, a `List`'s `list.get(i)`), never assigns `i`, `a` or an element of `a`, and does not use `i` otherwise: an enhanced `for`, `for (T x : a)`. The fix rewrites the loop.
+
+### Convert2Diamond
+
+`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments; without, only a variable's initializer that names the variable's own type with the same arguments. The fix replaces the arguments with `<>`.
+
+### Convert2Lambda
+
+An anonymous class of a functional interface whose only member is the method it implements, and whose body does not use `this`, `super` or the members of the class it would no longer be in: a lambda. javac confirms that the lambda has the same type and that a call it is passed to calls the same method. The fix rewrites it. **Needs types.**
+
+### Convert2MethodRef
+
+A lambda that only calls one method or constructor with its parameters, in order: a method reference, `x -> foo(x)` as `this::foo`, `s -> s.trim()` as `String::trim`, `() -> new A()` as `A::new`. Only when the receiver is `this`, `super`, a type or a local variable, so that nothing is evaluated earlier than before, and javac confirms that the reference has the lambda's type. The fix rewrites it. **Needs types.**
+
+### TextBlockMigration
+
+A concatenation of three or more string literals, each but the last ending in `\n`, with no other line break: a text block reads better. The fix writes the text block, escaping what needs it, such as trailing spaces as `\s`.
 
 ### MisorderedAssertEqualsArguments
 

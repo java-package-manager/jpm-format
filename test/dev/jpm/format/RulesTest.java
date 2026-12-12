@@ -33,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -479,12 +478,11 @@ class RulesTest {
     }
 
     @Test
-    void unusedLocalsAndParameters() {
+    void unusedLocals() {
         RuleTester t = RuleTester.of(new UnusedLocalVariable());
         assertEquals(
                 List.of(
                         "3:13 correctness/UnusedLocalVariable Local variable 'a' is never used",
-                        "6:34 correctness/UnusedLocalVariable Parameter 'q' is never used",
                         "8:18 correctness/UnusedLocalVariable Local variable 'k' is never used"),
                 t.findings("""
                         class A {
@@ -658,9 +656,10 @@ class RulesTest {
                 List.of(
                         "5:5 style/FullyQualifiedNameCanBeImported 'java.util.Set' can be 'Set' with an import",
                         "5:35 style/FullyQualifiedNameCanBeImported 'java.util.HashSet' can be 'HashSet' with an import",
+                        "8:5 style/FullyQualifiedNameCanBeImported 'java.util.Date' can be 'Date' with an import",
                         "11:5 style/FullyQualifiedNameCanBeImported 'java.util.function.Function' can be 'Function' with an import"),
                 t.findings(in),
-                "not: an imported name, another List, two Dates, a name in Javadoc");
+                "not: an imported name, another List, the second Date, a name in Javadoc");
         String fixed = t.check(in).getFirst().fix().apply(in);
         assertTrue(fixed.startsWith("import java.util.List;\nimport java.util.Set;\n"), fixed);
         assertTrue(fixed.contains("\n    Set<String> s = new java.util.HashSet<>();"), fixed);
@@ -703,7 +702,7 @@ class RulesTest {
                 "Reader is only in Javadoc");
         assertTrue(found.get(1).fix().apply(in).contains("import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\n"));
         assertTrue(found.get(2).fix().apply(in).contains("import java.util.*;\nimport static"), "unused: removed");
-        assertNull(found.get(3).fix(), "static: reported only");
+        assertTrue(found.get(3).fix().apply(in).contains("import static java.util.Objects.hash;\n"), "static: the members used");
         assertTrue(assertThrows(FormatException.class, () -> RuleTester.of(new OnDemandImport())
                 .config("{\"imports\": {\"wildcardThreshold\": 5}, \"linter\": {\"rules\": {\"style\": {\"OnDemandImport\": \"warn\"}}}}")
                 .findings("class A {}")).getMessage().contains("turn one of them off"));

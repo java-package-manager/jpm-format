@@ -19,12 +19,15 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
+import dev.jpm.format.FileContext;
+import dev.jpm.format.Project;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Severity;
 
 import javax.lang.model.element.Modifier;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -39,8 +42,10 @@ import java.util.regex.Pattern;
  * IntelliJ's inspection of the same name reports; off by default, as there. It counts: parameters of methods, constructors and lambdas'
  * enclosing methods that have a body; local variables declared with an initializer, one per declaration; for-each
  * variables; and the parameter of a catch that catches one type. Resources, multi-catch parameters and pattern
- * variables are already final, lambda parameters and variables declared without an initializer are left alone.
- * Nothing that may be assigned is reported: any assignment, compound assignment, {@code ++} or {@code --} of a
+ * variables are already final, and lambda parameters are left alone. A variable declared without an initializer
+ * ({@code int x; if (c) x = 1; else x = 2;}) is reported when, with types, javac's flow analysis accepts it as
+ * {@code final}: the file is analyzed again with such variables final, and those it reports an error for dropped.
+ * Of the others, nothing that may be assigned is reported: any assignment, compound assignment, {@code ++} or {@code --} of a
  * simple name that is the variable's, anywhere in its scope (a whole {@code switch} for a variable in one of its
  * cases), keeps it, even if the name means another variable there. The fix adds {@code final} after the
  * declaration's annotations; it is offered, and applied only if the rule is in {@code linter.quickFix}.
@@ -69,6 +74,7 @@ public final class LocalCanBeFinal implements Lint {
     @Override
     public void check(Context ctx) {
         Map<Tree, Set<String>> assignedIn = new IdentityHashMap<>();
+        List<VariableTree> later = new ArrayList<>();
         new TreePathScanner<Void, Void>() {
             @Override
             public Void visitMethod(MethodTree m, Void v) {
@@ -122,8 +128,12 @@ public final class LocalCanBeFinal implements Lint {
                     if (s instanceof VariableTree var) starts.merge(ctx.start(var), 1, Integer::sum);
                 }
                 for (StatementTree s : statements) {
-                    if (s instanceof VariableTree var && var.getInitializer() != null && starts.get(ctx.start(var)) == 1) {
+                    if (!(s instanceof VariableTree var) || starts.get(ctx.start(var)) != 1) continue;
+                    if (var.getInitializer() != null) {
                         candidate(var, scope, "Variable");
+                    } else if (!var.getModifiers().getFlags().contains(Modifier.FINAL)
+                            && assignedIn.computeIfAbsent(scope, LocalCanBeFinal::assigned).contains(var.getName().toString())) {
+                        later.add(var);
                     }
                 }
             }
@@ -137,7 +147,44 @@ public final class LocalCanBeFinal implements Lint {
                 ctx.report(at, at + name.length(), kind + " '" + name + "' can be final", fix(ctx, var));
             }
         }.scan(new TreePath(ctx.tree()), null);
+        if (!later.isEmpty() && ctx instanceof FileContext fc) assignedOnce(ctx, fc, later);
     }
+
+    private static final Pattern VARIABLE = Pattern.compile("\\bvariable (\\w+)\\b");
+
+    /**
+     * Reports the variables of {@code later}, declared without an initializer, that javac's flow analysis lets be
+     * {@code final}: the file with all of them final is analyzed, those an error names are dropped, and the rest
+     * tried again. Nothing is reported if an error names none of them, or after {@value #ROUNDS} rounds.
+     */
+    private static void assignedOnce(Context ctx, FileContext fc, List<VariableTree> later) {
+        List<VariableTree> left = new ArrayList<>(later);
+        for (int round = 0; round < ROUNDS && !left.isEmpty(); round++) {
+            List<Fix.Edit> edits = new ArrayList<>();
+            for (VariableTree v : left) edits.addAll(fix(ctx, v).edits());
+            List<Project.Error> errors = fc.flowErrors(Fix.apply(ctx.source(), edits));
+            if (errors == null) return;
+            if (errors.isEmpty()) {
+                for (VariableTree v : left) {
+                    int at = nameAt(ctx, v);
+                    if (at >= 0)
+                        ctx.report(at, at + v.getName().length(), "Variable '" + v.getName() + "' can be final", fix(ctx, v));
+                }
+                return;
+            }
+            Set<String> bad = new HashSet<>();
+            for (Project.Error e : errors) {
+                Matcher m = VARIABLE.matcher(e.message());
+                if (!m.find()) return;
+                bad.add(m.group(1));
+            }
+            int before = left.size();
+            left.removeIf(v -> bad.contains(v.getName().toString()));
+            if (left.size() == before) return;
+        }
+    }
+
+    static final int ROUNDS = 3;
 
     /**
      * The simple names assigned, compound-assigned, incremented or decremented anywhere in {@code scope}.

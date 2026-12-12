@@ -209,12 +209,70 @@ the list before `.size()` must be the same expression, as written, as the one be
 offered, and applied only if the rule is in `linter.quickFix`: on an empty list the new `get` and `remove`
 methods throw `NoSuchElementException`, not `IndexOutOfBoundsException`.
 
+### MathClampMigration
+
+_Needs types._ A warning by default. A value bounded with `Math.max` and `Math.min` where Java 21's `Math.clamp`
+says it directly: `Math.max(lo, Math.min(v, hi))` and `Math.min(hi, Math.max(v, lo))`, with the arguments of
+either call in any order, become `Math.clamp(v, lo, hi)`. Both calls must be written `Math.max` and `Math.min`,
+and the three operands must have the same primitive type (`int`, counting `byte`, `short` and `char`, `long`,
+`float` or `double`), so that `clamp` returns what the calls did. Of the inner call's two operands, the bound is
+a constant if one of them is, and the second otherwise. Two constant bounds with `lo > hi` are left alone. Like
+`SequencedCollectionMethodCanBeUsed`, turn it off for code that targets a release before Java 21.
+
+The fix is offered, and applied only if the rule is in `linter.quickFix`: `Math.clamp` throws
+`IllegalArgumentException` when `lo > hi`, where the two calls returned a bound. It is not offered when it would
+change the order in which two operands that call methods or have side effects run.
+
 ### DeprecatedWithoutJavadoc
 
 A warning by default. A class, method or field with `@Deprecated` whose Javadoc has no `@deprecated` tag saying
 what to use instead, and one with a `@deprecated` tag but without `@Deprecated` (javac's `dep-ann`), which
 compilers and IDEs then do not warn about. The fix for the second adds `@Deprecated`; it is offered, and applied
 only if the rule is in `linter.quickFix`.
+
+### ClassCanBeRecord
+
+A final class that only holds data, which a record says in fewer lines. A warning by default. Only a top-level or
+static class that extends nothing and is not `Serializable` (records serialize differently), whose instance fields
+are all private and final, set by its one constructor from parameters of the same names and types, in order, with
+`this.x = x;` and nothing else. It must declare `equals` and `hashCode` itself, since a record's own would compare
+what the class's identity compared before, and its other members may only be accessors (`x()`, `getX()` or `isX()`
+returning a field), `toString` and static members. Annotations on the class, its fields or its constructor keep it a
+class, since frameworks may read them. The fix rewrites the class as a record, deleting the fields, the constructor
+and the `x()` accessors the record has itself, and keeping the rest; it is not offered when a comment would be lost.
+
+### MissingSerialAnnotation
+
+A member of a serializable class that serialization calls by its name, without `@java.io.Serial`:
+`serialVersionUID`, `serialPersistentFields`, `writeObject`, `readObject`, `readObjectNoData`, `writeReplace` and
+`readResolve`, with the signatures serialization looks for. The annotation lets javac check them. Off by default, as
+is IntelliJ's inspection of the same name, since `@Serial` needs Java 14; turn it on with
+`"linter": { "rules": { "style": { "MissingSerialAnnotation": "warn" } } }`. A class is serializable if, with types,
+it is a `Serializable`; without, if it names `Serializable` or `Externalizable` after `implements`. Enums and
+records are left alone. The fix adds `@Serial` and its import.
+
+### NullnessAnnotations
+
+A warning by default. A nullness annotation from another library than the one the project uses: JSpecify
+(`org.jspecify.annotations`) unless the option `preferred` names another. The libraries, by the name `preferred`
+takes: `jspecify`, `jetbrains` (`org.jetbrains.annotations`), `jsr305` (`javax.annotation`), `jakarta`
+(`jakarta.annotation`), `spotbugs` (`edu.umd.cs.findbugs.annotations`, FindBugs' package too), `checker` (the
+Checker Framework's `org.checkerframework.checker.nullness.qual`), `android` (`androidx.annotation`),
+`android-support` (`android.support.annotation`), `eclipse` (`org.eclipse.jdt.annotation`) and `spring`
+(`org.springframework.lang`). Lombok's `@NonNull`, which generates a check, and Bean Validation's `@NotNull` are
+not nullness annotations here. With `"preferred": "any"`, no library is preferred, and an annotation from a second
+library in a file that uses one already is reported instead:
+
+```jsonc
+"linter": { "rules": { "style": { "NullnessAnnotations": { "level": "warn", "options": { "preferred": "jetbrains" } } } } }
+```
+
+Annotations are found by the file's imports and qualified names, so no types are needed. The fix moves every
+annotation of that library in the file to the preferred one (`@NotNull` becomes JSpecify's `@NonNull`) and
+replaces its imports. It is offered only when each of them is the library's nullable or non-null annotation,
+imported by name, and stands on a simple type: on an array (`@Nullable String[]`) or a qualified type, a type-use
+annotation such as JSpecify's says something else than a declaration annotation such as `javax.annotation`'s. The
+preferred library must be on the classpath for the result to compile.
 
 ### LocalCanBeFinal
 
@@ -223,10 +281,12 @@ as is IntelliJ's inspection of the same name; turn it on with
 `"linter": { "rules": { "style": { "LocalCanBeFinal": "warn" } } }`. It counts parameters of methods and constructors with
 a body, local variables declared with an initializer (one per declaration: `int a = 1, b = 2;` is left alone),
 for-each variables and the parameter of a catch that catches one type. Resources, multi-catch parameters and
-pattern variables are already final; lambda parameters and variables declared without an initializer are left
-alone. It only reports what cannot be assigned: any assignment, compound assignment, `++` or `--` of the
-variable's name anywhere in its scope (the whole `switch` for a variable declared in a case) keeps it, even where
-the name means something else. The fix adds `final` (after the declaration's annotations); it is offered, and
+pattern variables are already final; lambda parameters are left alone. It only reports what cannot be assigned:
+any assignment, compound assignment, `++` or `--` of the variable's name anywhere in its scope (the whole `switch`
+for a variable declared in a case) keeps it, even where the name means something else. A variable declared without
+an initializer and assigned once on every path (`int x; if (c) x = 1; else x = 2;`) is reported too, with types:
+javac's flow analysis decides, as the file is analyzed again with such variables `final` and those it reports an
+error for are dropped. The fix adds `final` (after the declaration's annotations); it is offered, and
 applied only if the rule is in `linter.quickFix`.
 
 ### UnnecessaryFullyQualifiedName
@@ -246,9 +306,10 @@ _Needs types._ A type named by its package that is not imported, where an import
 it. A warning by default. javac decides, as for `UnnecessaryFullyQualifiedName`: the file is compiled again with the
 imports added and the names shortened, and a name is reported only if the short one resolves to the same type and
 the file still compiles. Left alone: names `UnnecessaryFullyQualifiedName` reports, types in `java.lang` or the
-file's own package, a simple name two such types share (`java.util.Date` and `java.sql.Date`), and a simple name
-that already means another type in the file or appears in its Javadoc, since the import would change what it means
-there. The fix adds the import and shortens the name; it is offered, and applied only if the rule is in
+file's own package, and a simple name that already means another type in the file or appears in its Javadoc, since
+the import would change what it means there. Of several such types with one simple name (`java.util.Date` and
+`java.sql.Date`), the one named most often is imported (the first of those named equally often) and the others stay
+qualified, as IntelliJ does. The fix adds the import and shortens the name; it is offered, and applied only if the rule is in
 `linter.quickFix`.
 
 ### OnDemandImport
@@ -256,10 +317,34 @@ there. The fix adds the import and shortens the name; it is offered, and applied
 An on-demand (`*`) import such as `import java.util.*;`. Off by default, as is IntelliJ's inspection of the same
 name; turn it on with `"linter": { "rules": { "style": { "OnDemandImport": "warn" } } }`. Static ones are reported
 too. With types, the fix of a non-static one replaces it with a single-type import for each type of the package
-(or class) the file names, in code and in Javadoc (where a name that no longer resolves would break a link), or
-removes it if the file names none; it is offered only if javac compiles the file with the replacement and every
-type name means the same type as before, and applied only if the rule is in `linter.quickFix`.
+(or class) the file names, in code and in Javadoc (where a name that no longer resolves would break a link), and that
+of a static one with a single-static import for each member the file names by its simple name; either removes the
+import if the file names nothing from it. It is offered only if javac compiles the file with the replacement and
+every name means the same as before, and applied only if the rule is in `linter.quickFix`.
 `imports.wildcardThreshold` makes such imports, so turning both on is a config error.
+
+### WeakerAccess
+
+_Needs types; off by default; project-wide._ A method or field whose access can be weaker: every use is in its own
+top-level class, so it can be `private`, or every use is in its own package and it is `public` or `protected`, so
+it can be package-private. A use is a call, a read or write, or a method reference, anywhere in the project's
+modules, tests included; a use inside the member itself does not count.
+
+It is off by default because a library's `public` and `protected` members are there for other projects, which
+jpm-format cannot see; turn it on for applications:
+`"linter": { "rules": { "style": { "WeakerAccess": "warn" } } }`. Left alone, so that it only reports what is
+certain: constructors; members of interfaces, annotations, local and anonymous classes; methods that override
+another or that another overrides or implements through a subclass; abstract and native methods; `main`;
+serialization members; record accessors; and members that have, or whose classes have, an annotation other
+than `@Override`, `@Deprecated`, `@SuppressWarnings` and `@SafeVarargs` (frameworks find those by reflection).
+Reflection and service files are not followed. A change to `private` is checked with javac in its file. The fix
+changes the modifier; it is offered, never applied by `jpm format`.
+
+Project-wide rules run after the files, over every Java file of the project's modules at once (the files given
+on the command line only choose where findings are reported), so they cost as much as attributing the whole
+project with javac, on every run: their findings are not cached. If javac reports an error in any of the
+project's files, they report nothing and say so, since a use may not resolve. The language server does not run
+them.
 
 ### TrailingComma
 
@@ -269,7 +354,29 @@ runs on the JSON files jpm-format formats. The fix removes the comma, and `jpm f
 `linter.quickFix`, since it cannot change what the file means; to keep trailing commas, turn the rule off:
 `"linter": { "rules": { "style": { "TrailingComma": "off" } } }`.
 
+Files that are JSONC by convention count as `.jsonc`: those in `.vscode/`, `tsconfig*.json` and `jsconfig*.json`,
+`.devcontainer/devcontainer.json`, `.devcontainer.json`, `.eslintrc.json`, `.babelrc.json` and `turbo.json`.
+
+The rules for files that are not Java (`TrailingComma`, `DuplicateKey`, `JsonComment`) run wherever those files are
+checked, the language server included. `jpm-ignore` comments suppress them: `//` and `/* */` in JSONC, and
+lines starting with `#` in YAML, TOML and `.properties` (or `!` there), such as
+`# jpm-ignore lint/correctness/DuplicateKey: <reason>`.
+
 ## correctness
+
+### DuplicateKey
+
+A warning by default. A key that a JSON object, a YAML mapping, a TOML table or a `.properties` file has twice:
+readers keep one of the values, often the last, and the other is lost without a word. TOML forbids it, so in
+`.toml` files it is an error at any level other than `off`. It runs on the files jpm-format formats, and reports
+only what it is certain of: a YAML file is read up to the first thing that is not a plain key, a sequence item, a
+block scalar or a comment (such as a complex key, a flow mapping over several lines or a tab in an indent), the
+merge key `<<` may repeat, and in TOML a table that both a dotted key and a table header define is left alone.
+
+### JsonComment
+
+An error by default. A `//` or `/* */` comment in a `.json` file: JSON does not allow comments, and strict parsers
+reject the file. Files that are JSONC by convention (see `TrailingComma`) may have them, as may `.jsonc` files.
 
 ### StringEquality
 
@@ -278,15 +385,42 @@ with `null` are fine. The fix, `a.equals(b)`, is offered, not applied: it throws
 
 ### UnusedLocalVariable
 
-A local variable never used after its declaration, or a parameter of a private method that its body never
-uses. Names starting with `ignored` or `unused`, and `_`, are skipped. Reported only, since removing the
-variable could drop side effects of its initializer. Also suppressed by `unused`.
+A local variable never used after its declaration (`UnusedParameter` reports parameters). Names starting with
+`ignored` or `unused`, and `_`, are skipped. Reported only, since removing the variable could drop side effects of
+its initializer. Also suppressed by `unused`.
+
+### UnusedParameter
+
+A parameter of a private method or constructor that its body never uses. Only private ones, since every call of
+them is in the file. The fix removes the parameter, its `@param` tag and the argument from every call; it is
+offered only when that certainly means the same: every argument it removes is free of side effects (a name, a
+literal, a field), no method reference names the method, and javac (with types) compiles the file with the change,
+or (without types) no other method or constructor of the class has the name. Names starting with `ignored` or
+`unused`, `_`, varargs, annotated parameters, `@Override` methods and the private methods of serialization are
+skipped. Also suppressed by `unused`.
+
+### AutoCloseableResource
+
+_Needs types._ An `AutoCloseable` created with `new` into a local variable and never closed. Only what is certain:
+every use of the variable is a call on it, none is `close()`, and none returns something that could hold it, so the
+object is neither closed, returned, stored nor passed on. Classes whose `close()` does nothing (in-memory streams,
+readers and writers and the streams of `java.util.stream`) are left alone, and so are wrappers of a closeable not
+created with them, such as `new BufferedReader(new InputStreamReader(System.in))`. A try-with-resources closes it. Also suppressed by `resource`.
 
 ### UnusedPrivateMember
 
 A private field or method that nothing in the file refers to. Annotated members (frameworks may use them),
 serialization members (`serialVersionUID`, `readObject` …), record components and files that import Lombok
 are skipped. Also suppressed by `unused`.
+
+### UnusedDeclaration
+
+_Needs types; off by default; project-wide._ A method or field that is not private and that nothing in the
+project uses (`UnusedPrivateMember` reports private ones; uses inside the member itself, such as recursion, do
+not count). Off by default, like `WeakerAccess`, as a library's members are used by other projects; it skips the
+same members as `WeakerAccess`, and runs as it does. The fix deletes the member with its Javadoc; it is offered
+for methods, and for fields whose initializer is a literal or a name, never applied by `jpm format`. Also
+suppressed by `unused`.
 
 ### EqualsAndHashcode
 
@@ -303,15 +437,17 @@ simpler form has a different static type.
 
 ### RedundantSuppression
 
-_Needs types._ A warning by default. A `"unchecked"` in a `@SuppressWarnings` that suppresses nothing. javac
-decides: the file is compiled again with every such `"unchecked"` turned off and only `-Xlint:unchecked` on, and a
-suppression is reported when javac then reports no warning anywhere in the class, method, field or variable it
-annotates. A warning inside nested suppressions keeps all of them, so removing every suppression reported adds no
-warning. Nothing in a file is reported when that is not certain: javac reports an error in it, a
-`@SuppressWarnings` value is not a string literal (such as a constant), or another rule of the run reads
-`"unchecked"` itself. Other keys (`"rawtypes"`, IntelliJ's inspection names) are left alone, and a compiler other
-than javac (such as Eclipse's) may warn where javac does not. The fix removes the key, or the annotation, with its
-line, if it is its only key; it is offered, and applied only if the rule is in `linter.quickFix`.
+_Needs types._ A warning by default. A key of javac's lint categories in a `@SuppressWarnings` that suppresses
+nothing: `"unchecked"`, `"deprecation"`, `"removal"`, `"cast"`, `"fallthrough"` and `"serial"`. javac decides: for
+each key, the file is compiled again with every use of the key turned off and only that category on (`-Xlint:cast`,
+say), and a suppression is reported when javac then reports no warning anywhere in the class, method, field or
+variable it annotates. A warning inside nested suppressions keeps all of them, so removing every suppression
+reported adds no warning. Nothing in a file is reported for a key when that is not certain: javac reports an error in
+it, a `@SuppressWarnings` value is not a string literal (such as a constant), or another rule of the run reads the key
+itself. `"rawtypes"` is left alone until it is clear how far IntelliJ's use of it goes beyond javac's, and so are
+IntelliJ's inspection names; a compiler other than javac (such as Eclipse's) may warn where javac does not. The fix
+removes the key, or the annotation, with its line, if it is its only key; it is offered, and applied only if the rule
+is in `linter.quickFix`.
 
 ## suspicious
 
@@ -319,6 +455,15 @@ line, if it is its only key; it is offered, and applied only if the rule is in `
 
 A catch block with nothing in it hides the exception. A comment in the block, or a parameter named
 `ignored`, `ignore`, `expected` or `_`, marks it as deliberate. Reported only.
+
+### UnusedAssignment
+
+A value assigned to a local variable that is never read: the variable is assigned again before any read, or the
+block that declares it ends. It is followed only through the statements of that block, one after another; a
+statement that names the variable anywhere else, in a nested block, a loop or a condition, counts as a read. That is
+certain, since nothing outside the block sees the variable and lambdas cannot capture one that is assigned again.
+An initializer the variable loses before it is read is reported too. The fix deletes the assignment, or the
+initializer, when its value has no side effects. Also suppressed by `unused`.
 
 ### SameReturnValue
 
@@ -332,7 +477,10 @@ them, not for the method around them. Reported only.
 
 ### UnusedSuppression
 
-A `jpm-ignore` comment that suppresses nothing. Only reported when the rules it names ran.
+A `jpm-ignore` comment that suppresses nothing, or a `@SuppressWarnings` key or `//noinspection` name of a rule only
+jpm-format has (a custom rule, or a built-in one whose name is not also an IntelliJ inspection's, such as
+`BareJavadocUrl` or `NonJavadocComment`) that suppresses nothing. Only reported when the rules it names ran. Names
+javac and IntelliJ read too are left alone, since they may warn where jpm-format does not.
 
 ### InvalidSuppression
 

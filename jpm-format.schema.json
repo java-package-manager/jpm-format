@@ -628,6 +628,15 @@
           ],
           "default": "warn"
         },
+        "MathClampMigration": {
+          "description": "`Math.max(lo, Math.min(v, hi))` and the like instead of Java 21's `Math.clamp(v, lo, hi)` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#mathclampmigration",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "TrailingComma": {
           "description": "A comma after the last value of an object or array in a JSON file. https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#trailingcomma",
           "allOf": [
@@ -681,6 +690,42 @@
             }
           ],
           "default": "warn"
+        },
+        "ClassCanBeRecord": {
+          "description": "Final classes that only hold data and can be records https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#classcanberecord",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MissingSerialAnnotation": {
+          "description": "Serialization members without `@Serial` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#missingserialannotation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
+        },
+        "NullnessAnnotations": {
+          "description": "Nullness annotations of another library than the project's (JSpecify by default) https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#nullnessannotations",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "WeakerAccess": {
+          "description": "Members whose uses are all in their class or package, project-wide https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#weakeraccess",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
         },
         "ConditionalBreakInInfiniteLoop": {
           "description": "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#conditionalbreakininfiniteloop",
@@ -880,6 +925,69 @@
           ],
           "default": "warn"
         },
+        "PatternVariableCanBeUsed": {
+          "description": "`if (o instanceof String) { String s = (String) o; ... }`, where `s` can be a pattern variable: `if (o instanceof String s)`. Only when `o` is a name that the `if` never assigns, the cast is to the same type as the test, and no other variable in the method has the name. The fix moves the name into the test and deletes the declaration. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#patternvariablecanbeused",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EnhancedSwitchMigration": {
+          "description": "A `switch` statement with `case ...:` labels whose cases all return a value, or all assign one variable and `break`, and that has a `default`: it can be a `switch` expression with `->` cases, `return switch (x) { case A -> 1; default -> 2; };`. Cases that only `throw` are kept as they are; cases that fall through, have more statements, patterns or guards, and switches with comments are left alone. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#enhancedswitchmigration",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ForCanBeForeach": {
+          "description": "`for (int i = 0; i < a.length; i++)` whose body only reads `a[i]` (or, with types, a `List`'s `list.get(i)`), never assigns `i`, `a` or an element of `a`, and does not use `i` otherwise: an enhanced `for`, `for (T x : a)`. The fix rewrites the loop. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#forcanbeforeach",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Convert2Diamond": {
+          "description": "`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments; without, only a variable's initializer that names the variable's own type with the same arguments. The fix replaces the arguments with `<>`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#convert2diamond",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Convert2Lambda": {
+          "description": "An anonymous class of a functional interface whose only member is the method it implements, and whose body does not use `this`, `super` or the members of the class it would no longer be in: a lambda. javac confirms that the lambda has the same type and that a call it is passed to calls the same method. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#convert2lambda",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Convert2MethodRef": {
+          "description": "A lambda that only calls one method or constructor with its parameters, in order: a method reference, `x -> foo(x)` as `this::foo`, `s -> s.trim()` as `String::trim`, `() -> new A()` as `A::new`. Only when the receiver is `this`, `super`, a type or a local variable, so that nothing is evaluated earlier than before, and javac confirms that the reference has the lambda's type. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#convert2methodref",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TextBlockMigration": {
+          "description": "A concatenation of three or more string literals, each but the last ending in `\\n`, with no other line break: a text block reads better. The fix writes the text block, escaping what needs it, such as trailing spaces as `\\s`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#textblockmigration",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "MisorderedAssertEqualsArguments": {
           "description": "`assertEquals(actual, CONSTANT)` with the constant second: JUnit takes the expected value first, so failure messages come out backwards. TestNG, which takes it second, is recognized by its imports. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#misorderedassertequalsarguments",
           "allOf": [
@@ -946,8 +1054,35 @@
           ],
           "default": "warn"
         },
+        "DuplicateKey": {
+          "description": "Keys a JSON, YAML, TOML or `.properties` file has twice (an error in TOML) https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#duplicatekey",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "JsonComment": {
+          "description": "Comments in `.json` files that are not JSONC by convention https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#jsoncomment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
         "UnusedLocalVariable": {
-          "description": "Unused locals and private-method parameters https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedlocalvariable",
+          "description": "Unused local variables https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedlocalvariable",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnusedParameter": {
+          "description": "Unused parameters of private methods and constructors https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedparameter",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -972,6 +1107,24 @@
             }
           ],
           "default": "warn"
+        },
+        "AutoCloseableResource": {
+          "description": "`AutoCloseable`s created and never closed https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#autocloseableresource",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnusedDeclaration": {
+          "description": "Members that are not private and that nothing in the project uses https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unuseddeclaration",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
         },
         "InfiniteLoopStatement": {
           "description": "A `while (true)`, `for (;;)` or `do ... while (true)` loop that nothing leaves: no `break` to it, `return`, `throw`, `System.exit` or `fail(...)`, so it can only end with an exception. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#infiniteloopstatement",
@@ -1028,13 +1181,13 @@
           "default": "warn"
         },
         "WrongPackageStatement": {
-          "description": "A `package` declaration that does not match the folder the file is in. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#wrongpackagestatement",
+          "description": "An error by default: a `package` declaration that does not match the folder the file is in, which javac and build tools reject or misplace. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#wrongpackagestatement",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
             }
           ],
-          "default": "warn"
+          "default": "error"
         },
         "PackageInfoWithoutPackage": {
           "description": "A `package-info.java` without a `package` declaration, so its Javadoc and annotations apply to nothing. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#packageinfowithoutpackage",
@@ -1263,6 +1416,15 @@
         },
         "LoggingPlaceholderCountMatchesArgumentCount": {
           "description": "An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count). Without types, loggers are recognized by the names `log` and `logger`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#loggingplaceholdercountmatchesargumentcount",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DataFlowIssue": {
+          "description": "Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` in JSpecify `@NullMarked` code. Also suppressed by `ConstantConditions`, its old name. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#dataflowissue",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -1663,6 +1825,15 @@
           ],
           "default": "warn"
         },
+        "UnusedAssignment": {
+          "description": "Values assigned to a local variable and never read https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedassignment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "EmptyStatementBody": {
           "description": "An `if`, loop or `switch` whose body is empty: `;` or `{}` with no comment in it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#emptystatementbody",
           "allOf": [
@@ -1995,6 +2166,24 @@
             }
           ],
           "default": "warn"
+        },
+        "ResultOfMethodCallIgnored": {
+          "description": "A call whose only effect is its result, thrown away: a method of an immutable class of the JDK (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s `map`, `filter`, `orElse` and the like. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#resultofmethodcallignored",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ConstantValue": {
+          "description": "A null check of a local variable or parameter whose outcome is known: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). Reported only. Also suppressed by `ConstantConditions`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#constantvalue",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
         }
       },
       "additionalProperties": {
@@ -2186,7 +2375,7 @@
           "default": "error"
         },
         "UnusedSuppression": {
-          "description": "A `jpm-ignore` comment that suppresses nothing.",
+          "description": "A `jpm-ignore` comment that suppresses nothing, or a `@SuppressWarnings` key or `//noinspection` name of a rule only jpm-format has (a custom rule, or a built-in one whose name is not also an IntelliJ inspection's, such as `BareJavadocUrl` or `NonJavadocComment`) that suppresses nothing.",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

@@ -157,15 +157,26 @@ line.
 | `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments                                                                                |
 | `BareJavadocUrl`                     | style       | lint, warn              | URLs in Javadoc that are not in `<a href>`                                                               |
 | `SequencedCollectionMethodCanBeUsed` | style       | lint, needs types, warn | `get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` …     |
+| `MathClampMigration`                 | style       | lint, needs types, warn | `Math.max(lo, Math.min(v, hi))` and the like instead of Java 21's `Math.clamp(v, lo, hi)`                |
+| `WeakerAccess`                       | style       | lint, types, off        | Members whose uses are all in their class or package, project-wide                                       |
+| `NullnessAnnotations`                | style       | lint, warn              | Nullness annotations of another library than the project's (JSpecify by default)                         |
 | `DeprecatedWithoutJavadoc`           | style       | lint, warn              | `@Deprecated` without a `@deprecated` Javadoc tag, and the other way round                               |
+| `ClassCanBeRecord`                   | style       | lint, warn              | Final classes that only hold data and can be records                                                     |
+| `MissingSerialAnnotation`            | style       | lint, off by default    | Serialization members without `@Serial`                                                                  |
 | `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |
-| `UnusedLocalVariable`                | correctness | lint                    | Unused locals and private-method parameters                                                              |
+| `UnusedLocalVariable`                | correctness | lint                    | Unused local variables                                                                                   |
+| `UnusedParameter`                    | correctness | lint                    | Unused parameters of private methods and constructors                                                    |
+| `AutoCloseableResource`              | correctness | lint, needs types       | `AutoCloseable`s created and never closed                                                                |
+| `DuplicateKey`                       | correctness | lint, warn              | Keys a JSON, YAML, TOML or `.properties` file has twice (an error in TOML)                               |
+| `JsonComment`                        | correctness | lint, error             | Comments in `.json` files that are not JSONC by convention                                               |
 | `UnusedPrivateMember`                | correctness | lint                    | Unused private fields and methods                                                                        |
+| `UnusedDeclaration`                  | correctness | lint, types, off        | Members that are not private and that nothing in the project uses                                        |
 | `EqualsAndHashcode`                  | correctness | lint, warn              | Classes that override one of `equals(Object)` and `hashCode()` but not the other                         |
 | `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                               |
 | `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                     |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
-| 149 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
+| `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                       |
+| 157 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
 
 Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspection names, so existing
 `@SuppressWarnings` and `//noinspection` suppressions carry over.
@@ -190,8 +201,9 @@ int probe = compute();
   before a statement, as in IntelliJ. Aliases work too: `@SuppressWarnings("unused")`.
 - `// jpm-ignore format` keeps the next element as written. `// @formatter:off` and `// @formatter:on`,
   as used by IntelliJ and Eclipse, are honoured too.
-- Unused `jpm-ignore` comments are reported (`suppressions/UnusedSuppression`), so they do not pile up.
-  `@SuppressWarnings` and `//noinspection` are not, since javac and IntelliJ read them too.
+- Unused `jpm-ignore` comments are reported (`suppressions/UnusedSuppression`), so they do not pile up, and so
+  are `@SuppressWarnings` keys and `//noinspection` names of rules only jpm-format has (such as `BareJavadocUrl`).
+  Those javac and IntelliJ read too are not; `complexity/RedundantSuppression` judges javac's.
 
 ## Custom rules
 

@@ -25,6 +25,8 @@ public final class FileContext implements Context {
         List<Long> warnings(String text, String lint);
 
         Project.Checked check(String text);
+
+        List<Project.Error> flowErrors(String text);
     }
 
     private final Source src;
@@ -108,6 +110,14 @@ public final class FileContext implements Context {
      */
     public Project.Checked check(String text) {
         return javac == null ? null : javac.check(text);
+    }
+
+    /**
+     * The errors of {@code text}, a version of this file, attributed and flow-analyzed on its own
+     * ({@link Project#flowErrors}), for built-in rules; null when the file has no types or that fails.
+     */
+    public List<Project.Error> flowErrors(String text) {
+        return javac == null ? null : javac.flowErrors(text);
     }
 
     /**

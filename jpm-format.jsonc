@@ -8,7 +8,8 @@
       "complexity": ["RedundantSuppression"]
     },
     "rules": {
-      "style": { "NonJavadocComment": "error" }
+      // its bounds cross here (an empty file has no lines), where Math.clamp would throw
+      "style": { "NonJavadocComment": "error", "MathClampMigration": "off" }
     }
   },
   // generated: by jpm-changeset and by `UPDATE_DOCS=1 jpm test`

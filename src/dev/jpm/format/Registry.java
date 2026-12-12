@@ -1,6 +1,7 @@
 package dev.jpm.format;
 
 import dev.jpm.format.api.Context;
+import dev.jpm.format.api.Formatter;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.api.Severity;
@@ -76,6 +77,16 @@ public final class Registry {
 
     public boolean builtin(Lint rule) {
         return builtin.contains(rule.id());
+    }
+
+    /**
+     * True if only jpm-format knows {@code rule}'s id: a custom rule, or a built-in lint rule whose id is not also the
+     * name of one of IntelliJ's inspections ({@link Builtins#OWN}). javac and IntelliJ read the other names in
+     * {@code @SuppressWarnings} too.
+     */
+    boolean ownName(Lint rule) {
+        if (internal(rule) || rule instanceof Formatter) return false;
+        return !builtin(rule) || Builtins.OWN.contains(rule.id());
     }
 
     static boolean internal(Lint rule) {

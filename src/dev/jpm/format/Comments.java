@@ -23,6 +23,28 @@ public final class Comments {
     private Comments() {
     }
 
+    /**
+     * The comments that take a whole line and start with one of {@code markers} ({@code #} in YAML, TOML and
+     * {@code .properties}, which has {@code !} too). Their text is given as {@code //} and the rest, so that
+     * {@link Comment#body()} reads them as it reads Java's.
+     */
+    public static List<Comment> lineComments(String s, String markers) {
+        List<Comment> out = new ArrayList<>();
+        int start = 0;
+        while (start < s.length()) {
+            int nl = s.indexOf('\n', start);
+            int end = nl < 0 ? s.length() : nl;
+            int k = start;
+            while (k < end && (s.charAt(k) == ' ' || s.charAt(k) == '\t')) k++;
+            if (k < end && markers.indexOf(s.charAt(k)) >= 0) {
+                int e = end > k && s.charAt(end - 1) == '\r' ? end - 1 : end;
+                out.add(new Comment(k, e, "//" + s.substring(k + 1, e), true));
+            }
+            start = end + 1;
+        }
+        return out;
+    }
+
     public static List<Comment> scan(String s) {
         List<Comment> out = new ArrayList<>();
         int n = s.length();
