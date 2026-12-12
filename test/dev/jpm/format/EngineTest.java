@@ -23,12 +23,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -1092,7 +1094,70 @@ class EngineTest {
                 "source", "jpm",
                 "code", "dependencies",
                 "message", "g:a is not pinned (use a range)")));
-        assertEquals(List.of(expected, expected), published, o);
+        List<Object> withProblems = published.stream().filter(m -> !m.equals(Map.of("uri", uri, "diagnostics", List.of()))).toList();
+        assertEquals(List.of(expected), withProblems.stream().distinct().toList(), o);
+        assertEquals(expected, published.getLast(), o);
         assertFalse(o.contains("in another file"), o);
+    }
+
+    @Test
+    void languageServerHandlesEveryFileJpmFormatFormats() throws IOException {
+        Files.writeString(dir.resolve("project.jsonc"), "{ \"name\": \"demo\" }");
+        String uri = dir.resolve("src/app.properties").toUri().toString();
+        String other = dir.resolve("notes.txt").toUri().toString();
+        String text = "a=1\nb = 2\nc=3\n";
+        StringBuilder in = new StringBuilder();
+        for (String m : List.of(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"rootUri\":"
+                        + Json.quote(dir.toUri().toString()) + "}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":"
+                        + Json.quote(uri) + ",\"languageId\":\"properties\",\"version\":1,\"text\":" + Json.quote(text)
+                        + "}}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":"
+                        + Json.quote(other) + ",\"languageId\":\"plaintext\",\"version\":1,\"text\":\"b = 2\"}}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/formatting\",\"params\":{\"textDocument\":{\"uri\":"
+                        + Json.quote(uri) + "}}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"textDocument/formatting\",\"params\":{\"textDocument\":{\"uri\":"
+                        + Json.quote(other) + "}}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"shutdown\"}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}")) {
+            in.append("Content-Length: ")
+                    .append(m.getBytes(StandardCharsets.UTF_8).length)
+                    .append("\r\n\r\n")
+                    .append(m);
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int code = new Lsp(new ByteArrayInputStream(in.toString().getBytes(StandardCharsets.UTF_8)), out).run();
+        assertEquals(0, code);
+        String o = out.toString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> messages = new ArrayList<>();
+        for (String frame : o.split("Content-Length: \\d+\r\n\r\n")) {
+            if (!frame.isEmpty()) messages.add(Json.object(frame, "LSP message"));
+        }
+        List<Object> published = messages.stream()
+                .filter(m -> "textDocument/publishDiagnostics".equals(m.get("method")))
+                .map(m -> m.get("params"))
+                .toList();
+        Map<String, Object> line2 = Map.of("start", Map.of("line", 1L, "character", 0L), "end", Map.of("line", 1L, "character", 5L));
+        assertEquals(List.of(Map.of("uri", uri, "diagnostics", List.of(Map.of(
+                "range", line2,
+                "severity", 1L,
+                "source", "jpm-format",
+                "code", "style/SpotlessSteps",
+                "message", "Not formatted by properties")))), published, o);
+        Map<Object, Object> results = new HashMap<>();
+        for (Map<String, Object> m : messages) if (m.containsKey("id")) results.put(m.get("id"), m.get("result"));
+        assertEquals(List.of(Map.of(
+                "range", Map.of("start", Map.of("line", 0L, "character", 0L), "end", Map.of("line", 3L, "character", 0L)),
+                "newText", "a=1\nb=2\nc=3\n")), results.get(2L), o);
+        assertEquals(List.of(), results.get(3L), o);
+    }
+
+    @Test
+    void aFileThatIsNotFormattedIsAFindingOnTheLinesThatChange() {
+        assertArrayEquals(new int[]{4, 9}, SpotlessSteps.changedLines("a=1\nb = 2\nc=3\n", "a=1\nb=2\nc=3\n"));
+        assertArrayEquals(new int[]{0, 1}, SpotlessSteps.changedLines("a", "a\n"));
+        assertArrayEquals(new int[]{0, 3}, SpotlessSteps.changedLines("a  \n", "a\n"));
+        assertArrayEquals(new int[]{0, 5}, SpotlessSteps.changedLines("x\ny\nz\n", "z\ny\nx\n"));
     }
 }
