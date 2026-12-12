@@ -5,7 +5,9 @@ import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.RuleTester;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.rules.BareJavadocUrl;
+import dev.jpm.format.rules.DeprecatedWithoutJavadoc;
 import dev.jpm.format.rules.EmptyCatchBlock;
+import dev.jpm.format.rules.EqualsAndHashcode;
 import dev.jpm.format.rules.FullyQualifiedNameCanBeImported;
 import dev.jpm.format.rules.ImportOrder;
 import dev.jpm.format.rules.JavaFormat;
@@ -839,5 +841,47 @@ class RulesTest {
                 List.of(),
                 RuleTester.of(new StringEquality())
                         .findings("class A { boolean eq(String a, String b) { return a == b; } }"));
+    }
+
+    @Test
+    void equalsWithoutHashCodeAndTheOtherWayRound() {
+        RuleTester t = RuleTester.of(new EqualsAndHashcode());
+        assertEquals(
+                List.of(
+                        "1:26 correctness/EqualsAndHashcode Class overrides 'equals(Object)' but not 'hashCode()'",
+                        "2:22 correctness/EqualsAndHashcode Class overrides 'hashCode()' but not 'equals(Object)'",
+                        "5:34 correctness/EqualsAndHashcode Class overrides 'equals(Object)' but not 'hashCode()'"),
+                t.findings("""
+                        class A { public boolean equals(Object o) { return false; } }
+                        class B { public int hashCode() { return 1; } }
+                        class C { public boolean equals(Object o) { return false; } public int hashCode() { return 1; } }
+                        class D { public boolean equals(D o) { return false; } static int hashCode(int x) { return x; } }
+                        record R(int x) { public boolean equals(Object o) { return false; } }
+                        interface I { boolean equals(Object o); }"""));
+    }
+
+    @Test
+    void deprecatedWithoutItsJavadocTagAndTheOtherWayRound() {
+        RuleTester t = RuleTester.of(new DeprecatedWithoutJavadoc());
+        assertEquals(
+                List.of(
+                        "2:5 style/DeprecatedWithoutJavadoc 'f' is @Deprecated but its Javadoc has no @deprecated tag"
+                                + " saying what to use instead",
+                        "4:10 style/DeprecatedWithoutJavadoc 'g' has a @deprecated Javadoc tag but no @Deprecated",
+                        "7:9 style/DeprecatedWithoutJavadoc 'x' has a @deprecated Javadoc tag but no @Deprecated",
+                        "9:5 style/DeprecatedWithoutJavadoc 'B' is @Deprecated but its Javadoc has no @deprecated tag"
+                                + " saying what to use instead"),
+                t.findings("""
+                        class A {
+                            @Deprecated void f() {}
+                            /** @deprecated use {@link #f()} */
+                            void g() {}
+                            /**
+                             * @deprecated gone */
+                            int x;
+                            /** @deprecated use h */ @Deprecated void h() {}
+                            @Deprecated class B {}
+                            void local() { @Deprecated int y = 0; }
+                        }"""));
     }
 }

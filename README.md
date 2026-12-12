@@ -157,9 +157,11 @@ line.
 | `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments                                                                                |
 | `BareJavadocUrl`                     | style       | lint, warn              | URLs in Javadoc that are not in `<a href>`                                                               |
 | `SequencedCollectionMethodCanBeUsed` | style       | lint, needs types, warn | `get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` …     |
+| `DeprecatedWithoutJavadoc`           | style       | lint, warn              | `@Deprecated` without a `@deprecated` Javadoc tag, and the other way round                               |
 | `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |
 | `UnusedLocalVariable`                | correctness | lint                    | Unused locals and private-method parameters                                                              |
 | `UnusedPrivateMember`                | correctness | lint                    | Unused private fields and methods                                                                        |
+| `EqualsAndHashcode`                  | correctness | lint, warn              | Classes that override one of `equals(Object)` and `hashCode()` but not the other                         |
 | `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                               |
 | `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                     |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
