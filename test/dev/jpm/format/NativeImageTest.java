@@ -53,4 +53,38 @@ class NativeImageTest {
         assertTrue(e.getMessage().contains("jpm 0.25.0 or newer passes it in JPM_EXTENSION_CLASSPATH"), e.getMessage());
         assertTrue(e.getMessage().contains("-bundle.jar"), e.getMessage());
     }
+
+    @Test
+    void theNewestJavaOfTheProjectAndItsWorkspaceMembers() throws IOException {
+        Files.writeString(dir.resolve("project.jsonc"), """
+                {
+                  "name": "p",
+                  "java": 21, // the root's
+                  "workspace": ["api", "plugin", "missing"]
+                }
+                """);
+        Files.createDirectories(dir.resolve("api"));
+        Files.writeString(dir.resolve("api/project.jsonc"), "{ \"name\": \"api\", \"java\": \"25\" }");
+        Files.createDirectories(dir.resolve("plugin"));
+        Files.writeString(dir.resolve("plugin/project.jsonc"), "{ \"name\": \"plugin\" }");
+        assertEquals(25, NativeImage.projectJava(dir));
+    }
+
+    @Test
+    void noJavaIsZero() throws IOException {
+        assertEquals(0, NativeImage.projectJava(dir));
+        Files.writeString(dir.resolve("project.jsonc"), "{ \"name\": \"p\" }");
+        assertEquals(0, NativeImage.projectJava(dir));
+        Files.writeString(dir.resolve("project.jsonc"), "{ not json");
+        assertEquals(0, NativeImage.projectJava(dir));
+    }
+
+    @Test
+    void javaVersions() {
+        assertEquals(25, NativeImage.javaVersion(25L));
+        assertEquals(21, NativeImage.javaVersion("21"));
+        assertEquals(25, NativeImage.javaVersion("25-graal"));
+        assertEquals(0, NativeImage.javaVersion("latest"));
+        assertEquals(0, NativeImage.javaVersion(null));
+    }
 }

@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -141,6 +142,53 @@ final class NativeImage {
         throw new FormatException(what + ": this runs on a JVM, and jpm-format's native binary has no classpath for"
                 + " one: jpm 0.25.0 or newer passes it in JPM_EXTENSION_CLASSPATH, `jpm build --bundle --native` puts"
                 + " jpm-format-" + Main.VERSION + "-bundle.jar next to the binary, and JPM_FORMAT_CLASSPATH names one");
+    }
+
+    /**
+     * The newest Java version the project at {@code root} compiles for: the {@code "java"} of its
+     * {@code project.jsonc} and of its workspace members' ({@code "workspace"}), or 0 if none names one. javac in the
+     * image cannot read class files of a Java newer than {@link #JAVAC}, so type-aware rules would find no types.
+     */
+    static int projectJava(Path root) {
+        Map<String, Object> m = manifest(root);
+        if (m == null) return 0;
+        int java = javaVersion(m.get("java"));
+        if (m.get("workspace") instanceof List<?> members) {
+            for (Object member : members) {
+                if (!(member instanceof String dir)) continue;
+                Map<String, Object> mm = manifest(root.resolve(dir));
+                if (mm != null) java = Math.max(java, javaVersion(mm.get("java")));
+            }
+        }
+        return java;
+    }
+
+    private static Map<String, Object> manifest(Path dir) {
+        Path file = dir.resolve("project.jsonc");
+        if (!Files.isRegularFile(file)) return null;
+        try {
+            return Json.object(Files.readString(file, StandardCharsets.UTF_8), file.toString());
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    static int javaVersion(Object v) {
+        String s = v instanceof Number n ? Long.toString(n.longValue()) : v instanceof String str ? str.strip() : "";
+        int end = 0;
+        while (end < s.length() && Character.isDigit(s.charAt(end))) end++;
+        if (end == 0 || end > 4) return 0;
+        return Integer.parseInt(s.substring(0, end));
+    }
+
+    /**
+     * The {@code java} of the JDK {@code jpm java home <java>} names (jpm installs it if missing), or null.
+     */
+    static String javaOf(int java) {
+        String home = Jdks.fromJpm(Integer.toString(java));
+        if (home == null) return null;
+        Path exe = Path.of(home, "bin", windows() ? "java.exe" : "java");
+        return Files.isRegularFile(exe) ? exe.toString() : null;
     }
 
     private static boolean windows() {
