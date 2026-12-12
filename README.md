@@ -278,8 +278,11 @@ t.assertFormats(input, expected); // also checks idempotence
 
 ## Editor support
 
-`jpm format lsp` is a language server for VS Code, Zed, Neovim and others: diagnostics as you type,
-document and range formatting, quick fixes for each finding, and "Format and apply safe fixes". In
+`jpm format lsp` is a language server for VS Code, Zed, Neovim and others, for every file `jpm format` formats:
+Java and the [other file types](#other-file-types) (Properties, JSON, XML, Markdown, YAML, TOML and those `"files"`
+gives steps). It gives diagnostics as you type, document formatting, quick fixes for each finding, and "Format and
+apply safe fixes"; formatting a selection works in Java files. A file that is not formatted is one diagnostic on the
+lines formatting would change, with the formatted lines as its quick fix. Other files are left alone. In
 `project.jsonc` it shows jpm's own warnings and errors (what `jpm check` reports for the manifest, its
 dependencies, license and paths) at the line they are about, when the file is opened and saved, as
 jpm-intellij does.

@@ -357,8 +357,8 @@ runs on the JSON files jpm-format formats. The fix removes the comma, and `jpm f
 Files that are JSONC by convention count as `.jsonc`: those in `.vscode/`, `tsconfig*.json` and `jsconfig*.json`,
 `.devcontainer/devcontainer.json`, `.devcontainer.json`, `.eslintrc.json`, `.babelrc.json` and `turbo.json`.
 
-The rules for files that are not Java (`TrailingComma`, `DuplicateKey`, `JsonComment`) also run in the language
-server, without the file's formatting steps. `jpm-ignore` comments suppress them: `//` and `/* */` in JSONC, and
+The rules for files that are not Java (`TrailingComma`, `DuplicateKey`, `JsonComment`) run wherever those files are
+checked, the language server included. `jpm-ignore` comments suppress them: `//` and `/* */` in JSONC, and
 lines starting with `#` in YAML, TOML and `.properties` (or `!` there), such as
 `# jpm-ignore lint/correctness/DuplicateKey: <reason>`.
 

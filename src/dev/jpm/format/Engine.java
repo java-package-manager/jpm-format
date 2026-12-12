@@ -300,8 +300,8 @@ public final class Engine {
     }
 
     /**
-     * The lint findings of a file that is not Java, for editors: its rules run on {@code text} as it is, and its steps
-     * (which may start a native tool or a JVM) do not.
+     * The lint findings of a file that is not Java: its rules run on {@code text} as it is, and its steps (which may
+     * start a native tool or a JVM) do not.
      */
     public List<Finding> lintFile(String rel, String text) {
         if (config.steps(rel).isEmpty()) return List.of();

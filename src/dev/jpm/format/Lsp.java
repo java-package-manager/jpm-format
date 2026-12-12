@@ -25,8 +25,9 @@ import java.util.function.Function;
 
 /**
  * {@code jpm format lsp} ({@code jpm-format lsp}): a language server over stdio for VS Code, Zed, Neovim and
- * other editors. It publishes findings as diagnostics while you type, formats documents and selections, and
- * offers each finding's fix as a quick fix. In {@code project.jsonc} it shows jpm's own warnings and errors, from
+ * other editors. For every file {@code jpm format} formats (Java, and the files that have steps) it publishes
+ * findings as diagnostics while you type, formats documents, and offers each finding's fix as a quick fix; it
+ * formats selections of Java files. In {@code project.jsonc} it shows jpm's own warnings and errors, from
  * {@code jpm check} over jpm's protocol, when the file is opened and saved.
  */
 final class Lsp {
@@ -34,6 +35,7 @@ final class Lsp {
     private final OutputStream out;
     private final Map<String, String> docs = new ConcurrentHashMap<>();
     private final Map<String, List<Finding>> findings = new ConcurrentHashMap<>();
+    private final Map<String, List<Object>> problems = new ConcurrentHashMap<>();
     private Workspace ws;
     private Path root;
     private boolean shutdown;
@@ -146,13 +148,14 @@ final class Lsp {
                 String uri = uri(p);
                 docs.remove(uri);
                 findings.remove(uri);
+                problems.remove(uri);
                 publish(uri, List.of(), "");
                 return null;
             }
             case "textDocument/formatting" -> {
                 String uri = uri(p);
                 String text = docs.get(uri);
-                if (text == null || !isJava(uri)) return List.of();
+                if (text == null || !formats(uri)) return List.of();
                 Engine.Result r = ws.engine.run(rel(uri), text, Engine.Mode.FORMAT);
                 return r.changed() ? List.of(edit(text, 0, text.length(), r.output())) : List.of();
             }
@@ -190,6 +193,14 @@ final class Lsp {
         return uri.endsWith(".java");
     }
 
+    /**
+     * True if jpm-format formats the file at {@code uri}, as {@code jpm format} would pick it: a Java file, or one
+     * that has steps by its extension or the config's {@code "files"}.
+     */
+    private boolean formats(String uri) {
+        return isJava(uri) || !ws.config.steps(rel(uri)).isEmpty();
+    }
+
     private static boolean isManifest(String uri) {
         return uri.startsWith("file:") && uri.endsWith("/project.jsonc");
     }
@@ -220,11 +231,11 @@ final class Lsp {
         });
     }
 
-    private void publishProblems(String uri, Path file, List<Problem> problems, String text) {
+    private void publishProblems(String uri, Path file, List<Problem> found, String text) {
         Source src = new Source(uri, text);
         Path self = file.toAbsolutePath().normalize();
         List<Object> diags = new ArrayList<>();
-        for (Problem p : problems) {
+        for (Problem p : found) {
             if (p.file() != null && !p.file().toAbsolutePath().normalize().equals(self)) continue;
             int line = Math.max(1, Math.min(p.line() == null ? 1 : p.line(), src.lineCount()));
             int start = src.lineStart(line);
@@ -241,7 +252,8 @@ final class Lsp {
             d.put("message", p.message() + (p.hint() == null ? "" : " (" + p.hint() + ")"));
             diags.add(d);
         }
-        notify("textDocument/publishDiagnostics", Map.of("uri", uri, "diagnostics", diags));
+        problems.put(uri, diags);
+        publish(uri, findings.getOrDefault(uri, List.of()), text);
     }
 
     private String rel(String uri) {
@@ -249,27 +261,26 @@ final class Lsp {
         return Config.rel(root, p);
     }
 
-    /**
-     * Publishes the findings of a document: of every rule for Java, and of the rules for other files (duplicate keys,
-     * trailing commas, comments in JSON) for the files jpm-format formats, without running their steps. A
-     * {@code project.jsonc} shows jpm's problems instead ({@link #checkManifest}).
-     */
     private void lint(String uri) {
         String text = docs.get(uri);
-        if (text == null || isManifest(uri)) return;
+        if (text == null || !formats(uri)) return;
         String rel = rel(uri);
         if (ws.config.ignored(rel)) {
             publish(uri, List.of(), text);
             return;
         }
-        List<Finding> found = isJava(uri) ? ws.engine.run(rel, text, Engine.Mode.CHECK).findings() : ws.engine.lintFile(rel, text);
-        findings.put(uri, found);
-        publish(uri, found, text);
+        Engine.Result r = ws.engine.run(rel, text, Engine.Mode.CHECK);
+        findings.put(uri, r.findings());
+        publish(uri, r.findings(), text);
     }
 
+    /**
+     * Publishes {@code fs} together with jpm's problems with the file, if it is a project.jsonc: each publication
+     * replaces the file's diagnostics, so both go in every one.
+     */
     private void publish(String uri, List<Finding> fs, String text) {
         Source src = new Source(uri, text);
-        List<Object> diags = new ArrayList<>();
+        List<Object> diags = new ArrayList<>(problems.getOrDefault(uri, List.of()));
         for (Finding f : fs) {
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("range", range(src, f.start(), f.end()));
@@ -287,7 +298,7 @@ final class Lsp {
     private List<Object> codeActions(String uri, Map<String, Object> range) {
         String text = docs.get(uri);
         List<Object> out = new ArrayList<>();
-        if (text == null) return out;
+        if (text == null || !formats(uri)) return out;
         Source src = new Source(uri, text);
         int s = offset(src, cast(range.get("start"))), e = offset(src, cast(range.get("end")));
         for (Finding f : findings.getOrDefault(uri, List.of())) {
@@ -300,8 +311,8 @@ final class Lsp {
             a.put("edit", Map.of("changes", Map.of(uri, edits)));
             out.add(a);
         }
-        Engine.Result r = isJava(uri) ? ws.engine.run(rel(uri), text, Engine.Mode.FORMAT) : null;
-        if (r != null && r.changed()) {
+        Engine.Result r = ws.engine.run(rel(uri), text, Engine.Mode.FORMAT);
+        if (r.changed()) {
             Map<String, Object> a = new LinkedHashMap<>();
             a.put("title", "Format and apply safe fixes (jpm format)");
             a.put("kind", "source.fixAll");
