@@ -1,6 +1,6 @@
 // jpm-format: the `jpm format` extension. Install with `jpm add -g github:java-package-manager/jpm-format`.
 // Installing it needs jpm 0.25.0 or newer, which knows "native" below and gives the binary its JVM classpath.
-// Building it needs jpm 0.14.0 or newer, which builds an extension with its own "java" (21), so "javacArgs" can
+// Building it needs jpm 0.14.0 or newer, which builds an extension with its own "java" (25), so "javacArgs" can
 // open javac.
 {
   "name": "jpm-format",
@@ -9,7 +9,7 @@
   "license": "MIT",
   "description": "Format and lint jpm projects: an IntelliJ-style formatter, built-in inspections and custom rules",
   "url": "https://github.com/java-package-manager/jpm-format",
-  "java": "21",
+  "java": "25",
   "main": "dev.jpm.format.Main",
   // native-image's options, for `jpm build --native` and for jpm's native build of the extension ("native" below):
   // javac in the image, reading the platform classes from a JDK's lib/modules (NativeImage); the reflection and

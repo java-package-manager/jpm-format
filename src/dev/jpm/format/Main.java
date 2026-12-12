@@ -106,6 +106,14 @@ public final class Main {
                 NativeImage.Jvm to = NativeImage.jvm(jvm);
                 return relaunch(args, to.classpath(), to.javaOrJdk(), false);
             }
+            int java = NativeImage.projectJava(Project.findRoot(Path.of("")));
+            if (java > NativeImage.JAVAC) {
+                String exe = NativeImage.javaOf(java);
+                if (exe != null) {
+                    NativeImage.Jvm to = NativeImage.jvm("a project on Java " + java);
+                    return relaunch(args, to.classpath(), exe, false);
+                }
+            }
             NativeImage.useJdk();
         }
         boolean child = System.getenv("JPM_FORMAT_CHILD") != null;
@@ -426,25 +434,63 @@ public final class Main {
         Path root = Project.findRoot(Path.of(""));
         Workspace ws = Workspace.open(root, Project.untyped(root, "listing rules"), false, Main::warn);
         Config.Settings s = ws.config.settings("x.java");
-        Map<String, List<Lint>> byCat = new LinkedHashMap<>();
+        List<String[]> rows = new ArrayList<>();
         for (Lint l : ws.registry.rules.all()) {
             if (Registry.internal(l)) continue;
-            byCat.computeIfAbsent(l.category(), k -> new ArrayList<>()).add(l);
+            List<String> notes = new ArrayList<>();
+            if (l.typeAware()) notes.add("needs types");
+            if (!ws.registry.builtin(l)) notes.add("custom");
+            rows.add(new String[]{
+                    l.category(),
+                    l.id(),
+                    s.level(l, ws.registry.builtin(l)).toString(),
+                    l instanceof Formatter ? "formatter" : "lint",
+                    String.join(", ", notes)});
         }
-        for (Map.Entry<String, List<Lint>> e : byCat.entrySet()) {
-            System.out.println(e.getKey());
-            for (Lint l : e.getValue()) {
-                Severity lv = s.level(l, ws.registry.builtin(l));
-                String kind = l instanceof Formatter ? "formatter" : "lint";
-                System.out.printf(
-                        "  %-28s %-6s %-9s%s%s%n",
-                        l.id(),
-                        lv,
-                        kind,
-                        l.typeAware() ? " (needs types)" : "",
-                        ws.registry.builtin(l) ? "" : " (custom)");
-            }
-        }
+        boolean color = System.console() != null && System.getenv("NO_COLOR") == null;
+        System.out.print(rulesTable(rows, color));
         return 0;
+    }
+
+    /**
+     * {@code jpm format rules}' output: each category's rules, in the order the categories first appear, ({@code {category, id, level, kind, notes}}) in
+     * columns lined up across the whole table; with {@code color}, the category bold, the level colored and the
+     * rules that are off dimmed.
+     */
+    static String rulesTable(List<String[]> rows, boolean color) {
+        int id = 0, level = 0, kind = 0;
+        for (String[] r : rows) {
+            id = Math.max(id, r[1].length());
+            level = Math.max(level, r[2].length());
+            kind = Math.max(kind, r[3].length());
+        }
+        Map<String, List<String[]>> byCategory = new LinkedHashMap<>();
+        for (String[] r : rows) byCategory.computeIfAbsent(r[0], k -> new ArrayList<>()).add(r);
+        StringBuilder out = new StringBuilder();
+        String category = null;
+        for (String[] r : byCategory.values().stream().flatMap(List::stream).toList()) {
+            if (!r[0].equals(category)) {
+                category = r[0];
+                out.append(ansi(color, "1", category)).append('\n');
+            }
+            boolean off = r[2].equals("off");
+            String levelCode = switch (r[2]) {
+                case "error" -> "31";
+                case "warn" -> "33";
+                default -> "2";
+            };
+            String line = "  " + pad(r[1], id) + "  " + ansi(color && !off, levelCode, pad(r[2], level)) + "  "
+                    + (r[4].isEmpty() ? r[3] : pad(r[3], kind) + "  (" + r[4] + ")");
+            out.append(off ? ansi(color, "2", line) : line).append('\n');
+        }
+        return out.toString();
+    }
+
+    private static String pad(String s, int width) {
+        return s + " ".repeat(Math.max(0, width - s.length()));
+    }
+
+    private static String ansi(boolean color, String code, String s) {
+        return color ? "\u001b[" + code + "m" + s + "\u001b[0m" : s;
     }
 }

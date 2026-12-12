@@ -41,6 +41,8 @@ public final class Builtins {
         rules.add(new RedundantSuppression());
         rules.add(new UnusedLocalVariable());
         rules.add(new UnusedPrivateMember());
+        rules.add(new EqualsAndHashcode());
+        rules.add(new DeprecatedWithoutJavadoc());
         for (Inspection i : Inspections.all()) rules.add(i);
     }
 

@@ -99,7 +99,6 @@ Each only reports what is certain, with a fix where one is mechanical.
 - [ ] **ClassCanBeRecord**: a final class whose fields are all private and final and set from the constructor's
   parameters, with only accessors, `equals`, `hashCode` and `toString`.
 - [ ] **TextBlockCanBeUsed**: a concatenation of three or more string literals ending in `\n`.
-- [ ] **EqualsAndHashcode**: a class that overrides one of `equals` and `hashCode` but not the other.
 - [ ] **ResultOfMethodCallIgnored**: the result of a method whose only effect is its result, such as
   `String.trim()`, `BigDecimal.add()` or `Stream.map()`, thrown away.
 - [ ] **AutoCloseableResource**: an `AutoCloseable` created in a method and neither closed, returned nor stored.
@@ -111,8 +110,6 @@ Each only reports what is certain, with a fix where one is mechanical.
   most) and keep the other qualified, as IntelliJ does; today both stay qualified.
 - [ ] **MissingSerialAnnotation**: `serialVersionUID`, `writeObject`, `readObject` and the other serialization
   members without `@Serial` (Java 14 and newer).
-- [ ] **DeprecatedWithoutJavadoc**: `@Deprecated` without a `@deprecated` Javadoc tag that says what to use
-  instead, and the other way round (javac's `dep-ann`).
 - [ ] **Project-wide rules**: members whose access can be weaker, and public members used nowhere, need every file
   of the module at once.
 - [ ] **JSON, YAML, `.properties` and TOML**: duplicate keys; comments in `.json` files (an error, as trailing
@@ -122,11 +119,8 @@ Each only reports what is certain, with a fix where one is mechanical.
 
 ## Running
 
-- [ ] **A readable `jpm format rules`**: its columns are indented unevenly and the list is hard to read; line the
-  columns up and add color (category, level, off rules dimmed).
-
 - [ ] **Prebuilt native binaries**: jpm 0.25.0 builds jpm-format natively when it installs it (ADR 0008), which
   takes a minute and a few GB of memory on every machine, once per version. A release job could build it with
-  Mandrel 21 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub
+  Mandrel 25 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub
   release; jpm would need to download such a binary, check it as `jpm upgrade` does for jpm, and fall back to
   building it.

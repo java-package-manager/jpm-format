@@ -209,6 +209,13 @@ the list before `.size()` must be the same expression, as written, as the one be
 offered, and applied only if the rule is in `linter.quickFix`: on an empty list the new `get` and `remove`
 methods throw `NoSuchElementException`, not `IndexOutOfBoundsException`.
 
+### DeprecatedWithoutJavadoc
+
+A warning by default. A class, method or field with `@Deprecated` whose Javadoc has no `@deprecated` tag saying
+what to use instead, and one with a `@deprecated` tag but without `@Deprecated` (javac's `dep-ann`), which
+compilers and IDEs then do not warn about. The fix for the second adds `@Deprecated`; it is offered, and applied
+only if the rule is in `linter.quickFix`.
+
 ### LocalCanBeFinal
 
 A local variable or parameter that is never assigned after it is initialized, so it can be `final`. Off by default,
@@ -280,6 +287,11 @@ variable could drop side effects of its initializer. Also suppressed by `unused`
 A private field or method that nothing in the file refers to. Annotated members (frameworks may use them),
 serialization members (`serialVersionUID`, `readObject` …), record components and files that import Lombok
 are skipped. Also suppressed by `unused`.
+
+### EqualsAndHashcode
+
+A warning by default. A class, enum or record that overrides one of `equals(Object)` and `hashCode()` but not
+the other: equal objects may then have different hash codes, and `HashMap` and `HashSet` lose them. Reported only.
 
 ## complexity
 

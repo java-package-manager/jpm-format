@@ -285,6 +285,43 @@ class EngineTest {
     }
 
     @Test
+    void classFilesJavacCannotReadAreReportedOnce() throws IOException {
+        Path lib = dir.resolve("lib");
+        Path libSrc = write("libsrc/com/lib/Base.java", "package com.lib;\n\npublic class Base {\n    public void f() {\n    }\n}\n");
+        int rc = javax.tools.ToolProvider.getSystemJavaCompiler()
+                .run(null, null, null, "-d", lib.toString(), libSrc.toString());
+        assertEquals(0, rc);
+        Path cls = lib.resolve("com/lib/Base.class");
+        byte[] bytes = Files.readAllBytes(cls);
+        bytes[6] = 0;
+        bytes[7] = 99;
+        Files.write(cls, bytes);
+        String code = "package com.acme;\n\npublic class A extends com.lib.Base {\n    public void f() {\n    }\n}\n";
+        write("src/com/acme/A.java", code);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(lib))), null);
+        List<String> warnings = new ArrayList<>();
+        Workspace ws = Workspace.open(dir, typed, false, warnings::add);
+        ws.engine.run("src/com/acme/A.java", code, Engine.Mode.CHECK);
+        ws.engine.run("src/com/acme/A.java", code, Engine.Mode.CHECK);
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.getFirst().contains("could not read the classpath, so type-aware rules may miss findings"),
+                warnings.getFirst());
+        assertTrue(warnings.getFirst().contains("class file has wrong version 99.0"), warnings.getFirst());
+    }
+
+    @Test
+    void aModuleDeclarationOutsideAModularSourceFolderIsAttributedWithoutAWarning() throws IOException {
+        write("src/com/acme/A.java", "package com.acme;\n\nclass A {\n}\n");
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        List<String> warnings = new ArrayList<>();
+        Workspace ws = Workspace.open(dir, typed, false, warnings::add);
+        ws.engine.run("X.java", "module com.acme {\n}\n", Engine.Mode.CHECK);
+        assertEquals(List.of(), warnings);
+    }
+
+    @Test
     void theCacheKeyIncludesJpmFormatsOwnCode() {
         String code = Workspace.codeFingerprint();
         assertEquals(64, code.length(), "a SHA-256 of the classes this test runs");

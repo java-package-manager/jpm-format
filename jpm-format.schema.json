@@ -665,6 +665,15 @@
           ],
           "default": "off"
         },
+        "DeprecatedWithoutJavadoc": {
+          "description": "`@Deprecated` without a `@deprecated` Javadoc tag, and the other way round https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#deprecatedwithoutjavadoc",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "ConditionalBreakInInfiniteLoop": {
           "description": "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#conditionalbreakininfiniteloop",
           "allOf": [
@@ -940,6 +949,15 @@
         },
         "UnusedPrivateMember": {
           "description": "Unused private fields and methods https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#unusedprivatemember",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EqualsAndHashcode": {
+          "description": "Classes that override one of `equals(Object)` and `hashCode()` but not the other https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#equalsandhashcode",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

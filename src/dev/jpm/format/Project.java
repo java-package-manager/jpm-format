@@ -29,7 +29,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The project being formatted: its root folder and, when known, each module's classpath for type-aware rules.
@@ -54,6 +57,9 @@ public final class Project {
      * Why there is no classpath, or null.
      */
     public final String noTypesReason;
+
+    private final AtomicReference<String> typeProblem = new AtomicReference<>();
+    private final AtomicBoolean typeProblemTaken = new AtomicBoolean();
 
     public Project(Path root, List<Module> modules, String noTypesReason) {
         this.root = root;
@@ -211,7 +217,9 @@ public final class Project {
         public boolean contains(Location location, FileObject fo) throws IOException {
             if (!(fo instanceof Source.InMemory)) return super.contains(location, fo);
             Path p = Path.of(fo.toUri());
-            for (Path dir : fileManager.getLocationAsPaths(location)) if (p.startsWith(dir)) return true;
+            Iterable<? extends Path> dirs = fileManager.getLocationAsPaths(location);
+            if (dirs == null) return false;
+            for (Path dir : dirs) if (p.startsWith(dir)) return true;
             return false;
         }
 
@@ -259,6 +267,7 @@ public final class Project {
             List<CompilationUnitTree> cus = new ArrayList<>();
             for (CompilationUnitTree u : task.parse()) cus.add(u);
             task.analyze();
+            noteUnreadable(diags);
             Trees trees = Trees.instance(task);
             Map<Path, TypeInfo> out = new HashMap<>();
             for (CompilationUnitTree cu : cus) {
@@ -268,6 +277,7 @@ public final class Project {
             }
             return out;
         } catch (IOException | RuntimeException e) {
+            noteFailure(e);
             return Map.of();
         }
     }
@@ -300,7 +310,9 @@ public final class Project {
         try {
             task.parse();
             task.analyze();
+            noteUnreadable(diags);
         } catch (IOException | RuntimeException e) {
+            noteFailure(e);
             return null;
         }
         List<Long> out = new ArrayList<>();
@@ -333,11 +345,43 @@ public final class Project {
         try {
             CompilationUnitTree cu = task.parse().iterator().next();
             task.analyze();
+            noteUnreadable(diags);
             boolean errors = diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR);
             return new Checked(new TypeInfo(cu, Trees.instance(task), task.getTypes(), task.getElements()), errors);
         } catch (IOException | RuntimeException e) {
+            noteFailure(e);
             return null;
         }
+    }
+
+    /**
+     * Why type-aware rules may have found less than they should, the first time it is asked after javac could not
+     * read the classpath (a class file of a newer Java, say) or failed; null otherwise, and on every later call.
+     */
+    public String takeTypeProblem() {
+        String p = typeProblem.get();
+        return p != null && typeProblemTaken.compareAndSet(false, true) ? p : null;
+    }
+
+    /**
+     * Records the first class file javac could not read among {@code diags}.
+     */
+    private void noteUnreadable(DiagnosticCollector<JavaFileObject> diags) {
+        if (typeProblem.get() != null) return;
+        for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+            String code = d.getCode() == null ? "" : d.getCode();
+            String msg = d.getMessage(Locale.ROOT);
+            if (code.equals("compiler.err.cant.access") || msg.contains("bad class file")) {
+                typeProblem.compareAndSet(null, "javac " + Runtime.version().feature()
+                        + " could not read the classpath, so type-aware rules may miss findings: "
+                        + msg.replaceAll("\\s*Please remove.*", "").replaceAll("\\s+", " ").strip());
+                return;
+            }
+        }
+    }
+
+    private void noteFailure(Exception e) {
+        typeProblem.compareAndSet(null, "javac failed, so type-aware rules may miss findings: " + e);
     }
 
     /**
