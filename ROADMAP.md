@@ -10,7 +10,6 @@ What jpm-format does not do yet. jpm's own plan is in its
   - [ ] the "comment" lint should always ignore fixme and todo comments
 - [ ] add linting rule to report deprecated usage
 - [ ] add linting rule (off by default) to flag javadocs that have no `@since` tag
-- [ ] print javac errors with hints on how to fix them
 
 ## Formatting
 

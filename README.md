@@ -184,7 +184,10 @@ Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspe
 **Type-aware rules** use javac's attribution against the project's classpath, from `JPM_CLASSPATH` or
 jpm over its protocol (`jpm api`, jpm 0.12.0 or newer, with jpm's client `dev.jpm:jpm-api`). Outside a jpm
 project, with an older jpm, or when jpm cannot load the project, they are skipped with a warning that says
-why; formatting and the other rules still run.
+why; formatting and the other rules still run. javac attributes each module with the `"javacArgs"` jpm reports for it
+(jpm 0.32.0 or newer) that change what resolves: `--add-exports`, `--add-reads`,
+`--add-modules`, `--limit-modules` and `--enable-preview`; the others (`-Werror`, lint and annotation processing) are
+left out.
 
 ## Suppressions
 

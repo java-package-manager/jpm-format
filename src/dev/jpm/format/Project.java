@@ -45,9 +45,20 @@ import java.util.regex.Pattern;
  */
 public final class Project {
     /**
-     * A module: its folder, the folders its sources live in, and its compile classpath.
+     * A module: its folder, the folders its sources live in, its compile classpath, and the {@code "javacArgs"} jpm
+     * compiles it with (the workspace root's, then its own), as jpm reports them.
      */
-    public record Module(Path dir, List<Path> sourceDirs, List<Path> classpath) {
+    public record Module(Path dir, List<Path> sourceDirs, List<Path> classpath, List<String> javacArgs) {
+        public Module {
+            javacArgs = List.copyOf(javacArgs);
+        }
+
+        /**
+         * A module without {@code "javacArgs"}.
+         */
+        public Module(Path dir, List<Path> sourceDirs, List<Path> classpath) {
+            this(dir, sourceDirs, classpath, List.of());
+        }
     }
 
     public final Path root;
@@ -160,10 +171,49 @@ public final class Project {
                 if (pkg.classes() != null) cp.add(pkg.classes());
                 cp.addAll(pkg.jars());
             }
-            mods.add(new Module(m.dir(), srcs, cp));
+            mods.add(new Module(m.dir(), srcs, cp, m.javacArgs()));
         }
         if (mods.isEmpty()) return untyped(root, "jpm reported no modules");
         return new Project(root, mods, null);
+    }
+
+    /**
+     * The {@code "javacArgs"} that change which names and types javac resolves, and the values they take: module
+     * graph options and {@code --enable-preview}. The rest (lint, {@code -Werror}, annotation processing, output
+     * folders) would make attribution report what is not an error, run what it should not, or write files.
+     */
+    private static final List<String> RESOLVING = List.of("--add-reads", "--add-exports", "--add-modules", "--limit-modules");
+
+    /**
+     * Of {@code args}, those of {@link #RESOLVING}, as separate option and value; {@code --enable-preview} with
+     * {@code --source} of this javac, which javac requires with it.
+     */
+    static List<String> resolvingArgs(List<String> args) {
+        List<String> out = new ArrayList<>();
+        boolean preview = false;
+        for (int i = 0; i < args.size(); i++) {
+            String a = args.get(i);
+            if (a.equals("--enable-preview")) {
+                preview = true;
+                continue;
+            }
+            int eq = a.indexOf('=');
+            String name = a.startsWith("--") && eq > 0 ? a.substring(0, eq) : a;
+            if (!RESOLVING.contains(name)) continue;
+            if (eq > 0 && name.length() < a.length()) {
+                out.add(name);
+                out.add(a.substring(eq + 1));
+            } else if (i + 1 < args.size()) {
+                out.add(name);
+                out.add(args.get(++i));
+            }
+        }
+        if (preview) {
+            out.add("--enable-preview");
+            out.add("--source");
+            out.add(Integer.toString(Runtime.version().feature()));
+        }
+        return out;
     }
 
     /**
@@ -189,6 +239,8 @@ public final class Project {
         StringBuilder sb = new StringBuilder();
         for (Module m : modules) {
             sb.append(m.dir()).append('\n');
+            for (String a : m.javacArgs()) sb.append(a).append('\0');
+            sb.append('\n');
             for (Path p : m.classpath()) {
                 sb.append(p);
                 try {
@@ -508,6 +560,7 @@ public final class Project {
                 opts.add(join(plain));
             }
         }
+        opts.addAll(resolvingArgs(m.javacArgs()));
         return opts;
     }
 
