@@ -9,6 +9,7 @@ import dev.jpm.api.client.JpmNotInstalled;
 import dev.jpm.api.client.LoadOptions;
 import dev.jpm.api.client.ProtocolMismatch;
 import dev.jpm.api.model.Classpaths;
+import dev.jpm.api.model.ModuleSplit;
 import dev.jpm.api.model.Package;
 import dev.jpm.api.model.Problem;
 import dev.jpm.format.api.TypeInfo;
@@ -45,19 +46,37 @@ import java.util.regex.Pattern;
  */
 public final class Project {
     /**
-     * A module: its folder, the folders its sources live in, its compile classpath, and the {@code "javacArgs"} jpm
-     * compiles it with (the workspace root's, then its own), as jpm reports them.
+     * A module: its folder, the folders its sources live in, its compile classpath, the {@code "javacArgs"} jpm
+     * compiles it with (the workspace root's, then its own), and for a named module ({@code module-info.java}) which of
+     * the classpath goes on the module path, as jpm reports them; {@code split} is null when jpm reports none.
      */
-    public record Module(Path dir, List<Path> sourceDirs, List<Path> classpath, List<String> javacArgs) {
+    public record Module(Path dir, List<Path> sourceDirs, List<Path> classpath, List<String> javacArgs, Split split) {
         public Module {
             javacArgs = List.copyOf(javacArgs);
         }
 
         /**
-         * A module without {@code "javacArgs"}.
+         * A module without {@code "javacArgs"} and without a split.
          */
         public Module(Path dir, List<Path> sourceDirs, List<Path> classpath) {
-            this(dir, sourceDirs, classpath, List.of());
+            this(dir, sourceDirs, classpath, List.of(), null);
+        }
+
+        /**
+         * A module without a split.
+         */
+        public Module(Path dir, List<Path> sourceDirs, List<Path> classpath, List<String> javacArgs) {
+            this(dir, sourceDirs, classpath, javacArgs, null);
+        }
+    }
+
+    /**
+     * How jpm compiles a named module: its name (null if javac could not read it) and the entries of the classpath
+     * that go on the module path; the rest go on the class path, which the module reads.
+     */
+    public record Split(String name, List<Path> modulePath) {
+        public Split {
+            modulePath = List.copyOf(modulePath);
         }
     }
 
@@ -171,7 +190,9 @@ public final class Project {
                 if (pkg.classes() != null) cp.add(pkg.classes());
                 cp.addAll(pkg.jars());
             }
-            mods.add(new Module(m.dir(), srcs, cp, m.javacArgs()));
+            ModuleSplit ms = m.modulePath() != null ? m.modulePath() : c.modulePath();
+            Split split = ms == null ? null : new Split(ms.name(), ms.modulePath());
+            mods.add(new Module(m.dir(), srcs, cp, m.javacArgs(), split));
         }
         if (mods.isEmpty()) return untyped(root, "jpm reported no modules");
         return new Project(root, mods, null);
@@ -534,24 +555,22 @@ public final class Project {
                 .filter(d -> !Files.isRegularFile(d.resolve("module-info.java")))
                 .toList();
         if (modular != null) {
-            opts.add("--module-path");
-            opts.add(join(m.classpath()));
+            String name = m.split() != null && m.split().name() != null ? m.split().name() : moduleName(modular);
+            modulePaths(opts, m, name, false);
             List<Path> path = new ArrayList<>();
             path.add(modular);
             path.addAll(plain);
             opts.add("-sourcepath");
             opts.add(join(path));
         } else if (patchedModule(srcs) instanceof Map.Entry<Path, String> main) {
-            opts.add("--module-path");
-            opts.add(join(m.classpath()));
-            opts.add("-classpath");
-            opts.add(join(m.classpath()));
+            String name = m.split() != null && m.split().name() != null ? m.split().name() : main.getValue();
+            modulePaths(opts, m, name, true);
             opts.add("-sourcepath");
             opts.add(main.getKey().toString());
             opts.add("--patch-module");
-            opts.add(main.getValue() + "=" + join(plain));
+            opts.add(name + "=" + join(plain));
             opts.add("--add-reads");
-            opts.add(main.getValue() + "=ALL-UNNAMED");
+            opts.add(name + "=ALL-UNNAMED");
         } else {
             opts.add("-classpath");
             opts.add(join(m.classpath()));
@@ -562,6 +581,47 @@ public final class Project {
         }
         opts.addAll(resolvingArgs(m.javacArgs()));
         return opts;
+    }
+
+    /**
+     * The module path and class path of a named module's sources: jpm's split of the classpath, with the module reading
+     * the class path; without a split, the whole classpath on the module path, and on the class path too if
+     * {@code patched} (tests compiled into the module), as before jpm reported one. Putting every jar on the
+     * module path makes javac resolve jars that are not modules as automatic modules, and two of those with a package
+     * in common are an error that stops attribution.
+     */
+    private static void modulePaths(List<String> opts, Module m, String name, boolean patched) {
+        if (m.split() == null) {
+            opts.add("--module-path");
+            opts.add(join(m.classpath()));
+            if (patched) {
+                opts.add("-classpath");
+                opts.add(join(m.classpath()));
+            }
+            return;
+        }
+        List<Path> onModulePath = m.split().modulePath();
+        List<Path> onClassPath = m.classpath().stream().filter(p -> !onModulePath.contains(p)).toList();
+        if (!onModulePath.isEmpty()) {
+            opts.add("--module-path");
+            opts.add(join(onModulePath));
+        }
+        if (!onClassPath.isEmpty()) {
+            opts.add("-classpath");
+            opts.add(join(onClassPath));
+            if (name != null) {
+                opts.add("--add-reads");
+                opts.add(name + "=ALL-UNNAMED");
+            }
+        }
+    }
+
+    /**
+     * The name of the module {@code dir}'s {@code module-info.java} declares, or null.
+     */
+    private static String moduleName(Path dir) {
+        Map.Entry<Path, String> e = patchedModule(List.of(dir));
+        return e == null ? null : e.getValue();
     }
 
     private static final Pattern MODULE_NAME = Pattern.compile("\\bmodule\\s+([\\w.]+)\\s*\\{");
