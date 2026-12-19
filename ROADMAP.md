@@ -6,12 +6,18 @@ What jpm-format does not do yet. jpm's own plan is in its
 - [ ] improve check performance with type information
       running format --check in [CharacterPlugin.java](../characters/plugin/src/net/thenextlvl/character/plugin/CharacterPlugin.java) takes around 8 seconds cold
       the LSP can't keep up like that in any scenario
+- [ ] add linting rule to print warning for fixme and todo comments (warn by default)
+  - [ ] the "comment" lint should always ignore fixme and todo comments
+- [ ] add linting rule to report deprecated usage
+- [ ] add linting rule (off by default) to flag javadocs that have no `@since` tag
+- [ ] print javac errors with hints on how to fix them
 
 ## Formatting
 
 Parity is measured against IntelliJ's own formatter on real projects (`checks/Parity.java`, see
 [CONTRIBUTING.md](CONTRIBUTING.md)); rules go in `src/dev/jpm/format/intellij/`.
 
+- [ ] "Unnecessary semicolon ';'" should automatically remove them
 - [ ] **Differences found in Paper** (92 lines in Paper's own 3,096 files, `paper-api` and `paper-server/src/main`):
   - `};` after an anonymous class or enum body becomes `}`, a blank line and `;`: about 10 lines;
   - indents, spacing and Javadoc shapes: about 80 lines.
