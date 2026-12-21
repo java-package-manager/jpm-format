@@ -175,10 +175,23 @@ adds it (offered, not applied).
 
 Off by default. A `//` or `/* */` comment, for projects that keep decisions in documents and explanations in
 Javadoc. Javadoc, suppression comments (`jpm-ignore`, `noinspection`) and comment markers inside strings,
-character literals and text blocks are left alone. The fix removes the comment, a comment on a line of its own
+character literals and text blocks are left alone, and so are comments with a `TODO` or `FIXME`, always: they are
+[TodoComment](#todocomment)'s, even when that rule is off. The fix removes the comment, a comment on a line of its own
 with its line and a trailing one with the space before it; it is offered, not applied. Turn it on with
 `"linter": { "rules": { "style": { "NonJavadocComment": "error" } } }`, and leave out vendored code with
 `ignore` or `overrides`.
+
+### TodoComment
+
+A warning by default. A `TODO` or `FIXME` in a `//`, `/* */` or Javadoc comment of a Java file; the message has the
+text from the marker to the end of its line. As in IntelliJ's default TODO patterns, the marker is a whole word in any
+case, anywhere in the comment: `// todo: x`, `//FIXME(ann) x` and `// a todo list` are reported, `TODO_LIST`, `todos`
+and `$todo` are not. Each line with a marker is one finding, at its first marker. String literals and text blocks are
+not comments. In Javadoc (and `///` comments), `{@code}`, `{@literal}`, `{@link}`, `{@linkplain}`, `{@value}`,
+`{@snippet}`, `<code>`, `<pre>`, backticks, HTML tags and the names after `@param` and `@see` are left alone, and so
+are suppression comments (`jpm-ignore`, `noinspection`) everywhere. Reported only. Keep one with
+`// jpm-ignore lint/style/TodoComment: <reason>` or `//noinspection TodoComment` on the line before it, or turn the
+rule off with `"linter": { "rules": { "style": { "TodoComment": "off" } } }`.
 
 ### BareJavadocUrl
 

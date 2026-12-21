@@ -18,3 +18,7 @@ Status: accepted
   takes the list up, and IntelliJ keeps the indentation of the lines after it; formatted again, it strips them,
   as for a list on the tag's line. jpm-format gives the second result the first time, so its output passes
   `--check`; 20 of the lines the parity check counts.
+- `TodoComment`: the marker is matched as IntelliJ's default TODO patterns match it (`\btodo\b.*` and `\bfixme\b.*`,
+  in any case), so both show the same comments, except that `$` counts as part of a word and that code, references and
+  parameter names in Javadoc do not count. `NonJavadocComment` ignores the same comments even when `TodoComment` is off:
+  its fix would delete a note about unfinished work.

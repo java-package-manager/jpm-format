@@ -602,13 +602,22 @@
           "default": "warn"
         },
         "NonJavadocComment": {
-          "description": "`//` and `/* */` comments https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#nonjavadoccomment",
+          "description": "`//` and `/* */` comments other than `TODO` and `FIXME` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#nonjavadoccomment",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
             }
           ],
           "default": "off"
+        },
+        "TodoComment": {
+          "description": "`TODO` and `FIXME` comments https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#todocomment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
         },
         "BareJavadocUrl": {
           "description": "URLs in Javadoc that are not in `<a href>` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#barejavadocurl",

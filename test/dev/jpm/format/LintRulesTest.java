@@ -3,13 +3,16 @@ package dev.jpm.format;
 import dev.jpm.format.api.Finding;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.RuleTester;
+import dev.jpm.format.api.Severity;
 import dev.jpm.format.rules.AutoCloseableResource;
 import dev.jpm.format.rules.ClassCanBeRecord;
 import dev.jpm.format.rules.LocalCanBeFinal;
 import dev.jpm.format.rules.MathClampMigration;
 import dev.jpm.format.rules.MissingSerialAnnotation;
+import dev.jpm.format.rules.NonJavadocComment;
 import dev.jpm.format.rules.NullnessAnnotations;
 import dev.jpm.format.rules.RedundantSuppression;
+import dev.jpm.format.rules.TodoComment;
 import dev.jpm.format.rules.UnusedAssignment;
 import dev.jpm.format.rules.UnusedParameter;
 import org.junit.jupiter.api.Test;
@@ -383,5 +386,117 @@ class LintRulesTest {
                 .config("{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
                         + " \"options\": {\"preferred\": \"jetbrains\"}}}}}}");
         assertEquals(1, jetbrains.check(in).size());
+    }
+
+    @Test
+    void todoComments() {
+        String in = """
+                /**
+                 * Adds. TODO: overflow
+                 * and more
+                 * fixme later */
+                class A {
+                    //TODO
+                    int a; // see below, Todo(ann) rename, FIXME too
+                    /* FIXME one */
+                    /*
+                     * TODO two
+                     * todo three
+                     */
+                    int b;
+                    /// TODO markdown
+                    int c;
+                }
+                """;
+        List<Finding> found = RuleTester.of(new TodoComment()).check(in);
+        assertEquals(List.of(
+                "2:10 style/TodoComment Unresolved TODO: overflow",
+                "4:4 style/TodoComment Unresolved fixme later",
+                "6:7 style/TodoComment Unresolved TODO",
+                "7:26 style/TodoComment Unresolved Todo(ann) rename, FIXME too",
+                "8:8 style/TodoComment Unresolved FIXME one",
+                "10:8 style/TodoComment Unresolved TODO two",
+                "11:8 style/TodoComment Unresolved todo three",
+                "14:9 style/TodoComment Unresolved TODO markdown"), found.stream().map(Finding::brief).toList());
+        assertTrue(found.stream().allMatch(f -> f.severity() == Severity.WARN && f.fix() == null));
+        assertEquals("TODO", in.substring(found.getFirst().start(), found.getFirst().end()));
+        assertEquals("fixme", in.substring(found.get(1).start(), found.get(1).end()));
+        assertEquals(List.of("1:4 style/TodoComment Unresolved TODO a", "2:4 style/TodoComment Unresolved FIXME b"),
+                RuleTester.of(new TodoComment()).findings("/* TODO a\r\n * FIXME b */\r\nclass A {}\r\n"));
+    }
+
+    @Test
+    void todoOutsideCommentsAndInsideOtherWordsIsNotReported() {
+        assertEquals(List.of(), RuleTester.of(new TodoComment()).findings("""
+                /**
+                 * Runs {@code //TODO}, {@link #todo}, <code>FIXME</code>, <a href="todo.html">it</a> and
+                 * {@code a {
+                 * TODO }}.
+                 * <pre>
+                 * FIXME
+                 * </pre>
+                 *
+                 * @param <T> any
+                 * @see #todo
+                 */
+                class A<T> {
+                    // TODO_LIST todos mytodo $todo todo1 fixmes prefixme \u00e9todo
+                    String s = "// TODO no";
+                    String t = \"""
+                        // FIXME no
+                        /* TODO no */
+                        \""";
+                    char c = '"'; int todo;
+                    /// Calls `todo` first.
+                    void todo() { int fixme = todo; }
+                    /** @param todo what is left */
+                    void f(int todo) {}
+                }
+                """));
+    }
+
+    @Test
+    void todoCommentsCanBeSuppressed() {
+        RuleTester t = RuleTester.withBuiltins();
+        assertEquals(List.of("8:8 style/TodoComment Unresolved TODO reported"), t.findings("""
+                class A {
+                    // jpm-ignore lint/style/TodoComment: this TODO waits for a release
+                    // TODO kept
+                    int a;
+                    //noinspection TodoComment
+                    // FIXME kept
+                    int b;
+                    // TODO reported
+                    int c;
+                }
+                """).stream().filter(f -> f.contains("TodoComment") || f.contains("suppressions/")).toList());
+    }
+
+    @Test
+    void nonJavadocCommentIgnoresTodoComments() {
+        String in = """
+                class A {
+                    // TODO kept
+                    int a; // fixme kept
+                    /*
+                     * Several lines,
+                     * TODO in one of them
+                     */
+                    int b;
+                    // gone, about TODO_LIST
+                    int c;
+                }
+                """;
+        for (String todo : List.of("warn", "off")) {
+            RuleTester t = RuleTester.of(new NonJavadocComment(), new TodoComment()).config(
+                    "{\"linter\": {\"rules\": {\"style\": {\"NonJavadocComment\": \"error\", \"TodoComment\": \"" + todo + "\"}}}}");
+            List<Finding> found = t.check(in);
+            List<Finding> comments = found.stream().filter(f -> f.rule().equals("NonJavadocComment")).toList();
+            assertEquals(List.of("9:5 style/NonJavadocComment Comment that is not Javadoc"),
+                    comments.stream().map(Finding::brief).toList());
+            assertEquals(in.replace("    // gone, about TODO_LIST\n", ""), comments.getFirst().fix().apply(in));
+            assertEquals(todo.equals("warn") ? List.of(2, 3, 6) : List.of(),
+                    found.stream().filter(f -> f.rule().equals("TodoComment")).map(Finding::line).toList());
+        }
     }
 }

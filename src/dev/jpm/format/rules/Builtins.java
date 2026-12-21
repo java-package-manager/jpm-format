@@ -41,6 +41,7 @@ public final class Builtins {
 
         rules.add(new MissingOverrideAnnotation());
         rules.add(new NonJavadocComment());
+        rules.add(new TodoComment());
         rules.add(new BareJavadocUrl());
         rules.add(new StringEquality());
         rules.add(new SequencedCollectionMethodCanBeUsed());

@@ -154,7 +154,8 @@ line.
 | `UnusedImport`                       | style       | formatter               | Unused, redundant and duplicate imports                                                                  |
 | `UnnecessaryModifier`                | style       | formatter               | Modifiers the language implies, such as `public` on interface methods                                    |
 | `MissingOverrideAnnotation`          | style       | lint, needs types       | Overriding methods without `@Override`                                                                   |
-| `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments                                                                                |
+| `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments other than `TODO` and `FIXME`                                                  |
+| `TodoComment`                        | style       | lint, warn              | `TODO` and `FIXME` comments                                                                              |
 | `BareJavadocUrl`                     | style       | lint, warn              | URLs in Javadoc that are not in `<a href>`                                                               |
 | `SequencedCollectionMethodCanBeUsed` | style       | lint, needs types, warn | `get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` …     |
 | `MathClampMigration`                 | style       | lint, needs types, warn | `Math.max(lo, Math.min(v, hi))` and the like instead of Java 21's `Math.clamp(v, lo, hi)`                |
@@ -197,7 +198,7 @@ int probe = compute();
 ```
 
 - `// jpm-ignore lint/<category>/<rule>: <reason>` covers the next line (and the whole statement or
-  declaration that starts there, so reformatting cannot move code out of it). `jpm-ignore-all` covers the
+  declaration that starts there, so reformatting cannot move code out of it), and comments between. `jpm-ignore-all` covers the
   file, `jpm-ignore-start` … `jpm-ignore-end` a range. The target can also be `lint/<category>` or `lint`.
   A reason is required.
 - `@SuppressWarnings("RuleName")` on a class, method, field or variable, and `//noinspection RuleName`

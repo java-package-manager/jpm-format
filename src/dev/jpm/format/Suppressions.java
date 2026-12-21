@@ -24,7 +24,7 @@ import java.util.function.Predicate;
  *
  * <ul>
  *   <li>{@code // jpm-ignore lint/<category>/<rule>: <reason>} for the next line (and all of a statement or
- *       declaration that starts there); {@code jpm-ignore-all} for the
+ *       declaration that starts there, and the comments before it); {@code jpm-ignore-all} for the
  *       whole file; {@code jpm-ignore-start} and {@code jpm-ignore-end} for a range. The target can also be
  *       {@code lint/<category>} or {@code lint}. A reason is required.
  *   <li>{@code @SuppressWarnings("RuleName")} on a class, method, field or variable, and {@code //noinspection
@@ -108,7 +108,7 @@ final class Suppressions {
                     if (n.isBlank()) continue;
                     int at = src.text.indexOf(n.strip(), from);
                     if (at < 0 || at >= c.end()) at = c.start();
-                    entries.add(new Entry(c, n.strip(), el[0], el[1], false).at(at, Math.min(c.end(), at + n.strip().length())));
+                    entries.add(new Entry(c, n.strip(), c.end(), el[1], false).at(at, Math.min(c.end(), at + n.strip().length())));
                     from = at + n.strip().length();
                 }
                 continue;
@@ -162,7 +162,8 @@ final class Suppressions {
                 case "-all" -> entries.add(new Entry(c, target, 0, src.text.length(), true));
                 case "-start" -> open.add(new Entry(c, target, c.end(), src.text.length(), true));
                 default -> {
-                    int line = src.line(c.end()) + 1;
+                    int next = src.line(c.end()) + 1;
+                    int line = next;
                     while (line <= src.lineCount() && codeless(src, line)) line++;
                     int from = src.lineStart(line);
                     int to = Math.max(from, src.lineStart(line + 1) - 1);
@@ -170,7 +171,7 @@ final class Suppressions {
                         int[] el = Elements.next(src, from);
                         if (el != null && src.line(el[0]) == line) to = Math.max(to, el[1]);
                     }
-                    entries.add(new Entry(c, target, from, to, true));
+                    entries.add(new Entry(c, target, src.lineStart(next), to, true));
                 }
             }
         }

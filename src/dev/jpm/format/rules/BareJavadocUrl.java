@@ -121,7 +121,7 @@ public final class BareJavadocUrl implements Lint {
         return lower.substring(from, i);
     }
 
-    private static int closingBrace(String s, int open) {
+    static int closingBrace(String s, int open) {
         int depth = 0;
         for (int i = open; i < s.length(); i++) {
             char ch = s.charAt(i);

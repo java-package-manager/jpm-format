@@ -80,7 +80,7 @@ class EngineTest {
     }
 
     /**
-     * Upper-cases "todo" comments; a formatter with the built-in check.
+     * Upper-cases {@code // todo}; a formatter with the built-in check.
      */
     static final class Upper implements Formatter {
         @Override
