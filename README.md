@@ -161,6 +161,7 @@ line.
 | `WeakerAccess`                       | style       | lint, types, off        | Members whose uses are all in their class or package, project-wide                                       |
 | `NullnessAnnotations`                | style       | lint, warn              | Nullness annotations of another library than the project's (JSpecify by default)                         |
 | `DeprecatedWithoutJavadoc`           | style       | lint, warn              | `@Deprecated` without a `@deprecated` Javadoc tag, and the other way round                               |
+| `MissingSinceTag`                    | style       | lint, off by default    | Javadoc without an `@since` tag                                                                          |
 | `ClassCanBeRecord`                   | style       | lint, warn              | Final classes that only hold data and can be records                                                     |
 | `MissingSerialAnnotation`            | style       | lint, off by default    | Serialization members without `@Serial`                                                                  |
 | `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |

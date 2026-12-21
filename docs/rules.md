@@ -230,6 +230,20 @@ what to use instead, and one with a `@deprecated` tag but without `@Deprecated` 
 compilers and IDEs then do not warn about. The fix for the second adds `@Deprecated`; it is offered, and applied
 only if the rule is in `linter.quickFix`.
 
+### MissingSinceTag
+
+Off by default. Javadoc without an `@since` block tag, which says in which version something was added. Turn it on
+with `"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`, and leave out tests with `overrides`.
+
+- Counted: the Javadoc of types, methods, constructors, fields and enum constants, whatever their access, of a module,
+  and of the package in `package-info.java`. A member is reported also when its class has the tag.
+- Left alone: declarations without Javadoc, methods with `@Override`, Javadoc that is only `{@inheritDoc}`, record
+  components (`@param` documents them), a comment before `package` in any other file (Javadoc does not read it), and
+  Markdown doc comments (`///`).
+- An `@since` within a sentence or in an inline tag such as `{@code}` or `{@snippet}` is not a tag.
+
+There is no fix, as the version is not known.
+
 ### ClassCanBeRecord
 
 A final class that only holds data, which a record says in fewer lines. A warning by default. Only a top-level or
