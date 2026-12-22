@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -43,28 +44,28 @@ class ProjectIndexTest {
         write("jpm-format.jsonc", BOTH);
         write("src/a/Shape.java", """
                 package a;
-                
+
                 public class Shape {
                     public int sides() {
                         return 3;
                     }
-                
+
                     public Color color() {
                         return new Color();
                     }
-                
+
                     public void unused() {
                     }
                 }
                 """);
         write("src/a/Color.java", """
                 package a;
-                
+
                 public class Color {
                     public int red(Object o) {
                         return 1;
                     }
-                
+
                     public int red(String s) {
                         return 2;
                     }
@@ -72,7 +73,7 @@ class ProjectIndexTest {
                 """);
         write("src/b/User.java", """
                 package b;
-                
+
                 class User {
                     int f(a.Shape s) {
                         return s.color().red("");
@@ -81,7 +82,7 @@ class ProjectIndexTest {
                 """);
         write("src/b/Alone.java", """
                 package b;
-                
+
                 class Alone {
                     int g() {
                         return g();
@@ -272,5 +273,34 @@ class ProjectIndexTest {
         List<String> names = new ArrayList<>();
         ProjectIndex.names("a.\\u0042c /* d\\x */ \"e-f\"", names::add);
         assertEquals(List.of("a", "Bc", "d", "x", "e", "f"), names);
+    }
+
+    @Test
+    void resultsDependOnWhatAFileCallsButNotOnOverridableBodies() {
+        Map<String, String> before = new HashMap<>(Map.of(
+                "A.java", "final class A { static String name(boolean b) { return B.name(); } }",
+                "B.java", "class B { static String name() { return \"x\"; } int size() { return 1; } }",
+                "C.java", "class C { int f() { return A.name(true).length(); } }",
+                "D.java", "class D { }"));
+        assertEquals(Set.of(), changed(before, "D.java", "class D {  }"));
+        assertEquals(Set.of("D.java"), changed(before, "D.java", "class D { int x; }"));
+        assertEquals(Set.of(), changed(before, "B.java", before.get("B.java").replace("return 1", "return 2")));
+        assertEquals(Set.of("A.java", "B.java", "C.java"), changed(before, "B.java", before.get("B.java").replace("\"x\"", "null")));
+        assertEquals(Set.of("B.java", "C.java", "A.java"), changed(before, "B.java", before.get("B.java").replace("int size", "long size")));
+        assertEquals(before.keySet(), changed(before, "B.java", "class B { static String name() {"), "a file that does not parse may hold anything");
+        assertEquals(Set.of("A.java", "B.java", "C.java", "D.java"), new ProjectIndex().uses(before, "other").entrySet().stream()
+                .filter(e -> !e.getValue().equals(new ProjectIndex().uses(before, "").get(e.getKey()))).map(Map.Entry::getKey)
+                .collect(Collectors.toSet()));
+    }
+
+    private static Set<String> changed(Map<String, String> before, String file, String text) {
+        ProjectIndex index = new ProjectIndex();
+        Map<String, String> old = index.uses(before, ""), after = new HashMap<>(before);
+        after.put(file, text);
+        Set<String> out = new HashSet<>();
+        index.uses(after, "").forEach((k, v) -> {
+            if (!v.equals(old.get(k))) out.add(k);
+        });
+        return out;
     }
 }

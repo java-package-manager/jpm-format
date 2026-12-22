@@ -594,6 +594,26 @@ public final class Engine {
     private static final int MIN_BATCH = 16, MAX_BATCH = 512;
 
     /**
+     * What the findings in each Java file of the project depend on besides its own text ({@link ProjectIndex#uses}), by
+     * path; empty without types, as rules then look at nothing else. The declarations of modules and packages count for all
+     * files, as an annotation such as {@code @NullMarked} there does.
+     */
+    Map<String, String> uses(ProjectIndex index) {
+        Set<Path> all = project.typed() ? projectSources() : Set.of();
+        if (all == null) return Map.of();
+        Map<String, String> texts = new LinkedHashMap<>();
+        StringBuilder shared = new StringBuilder();
+        for (Path f : all) {
+            String text = Workspace.read(f), rel = Config.rel(config.root, f);
+            if (text == null) continue;
+            if (f.endsWith("module-info.java") || f.endsWith("package-info.java"))
+                shared.append(rel).append('\n').append(text).append('\n');
+            else texts.put(rel, text);
+        }
+        return index.uses(texts, Hashing.sha256(shared.toString()));
+    }
+
+    /**
      * Every source file of the project's modules, by absolute path; null, with a warning, if a folder cannot be listed.
      */
     private Set<Path> projectSources() {
@@ -604,7 +624,7 @@ public final class Engine {
                 try (var walk = Files.walk(dir)) {
                     walk.filter(f -> f.toString().endsWith(".java") && Files.isRegularFile(f)).forEach(f -> out.add(f.toAbsolutePath().normalize()));
                 } catch (IOException | UncheckedIOException e) {
-                    warn.accept("project-wide rules skipped: could not list " + dir + ": " + e.getMessage());
+                    warn.accept("project-wide rules skipped, and results of files that did not change may be out of date: could not list " + dir + ": " + e.getMessage());
                     return null;
                 }
             }

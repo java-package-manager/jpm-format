@@ -6,6 +6,7 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreeScanner;
 
+import javax.lang.model.element.Modifier;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
@@ -39,9 +40,14 @@ final class ProjectIndex {
     /**
      * What other files see of a file whose text has the hash {@code text}: the hash of its declarations, which is the
      * text without the bodies of methods and initializers, the names of its top-level types, and every name in its
-     * declarations.
+     * declarations. {@code contracts} and {@code called} are the same hash and names with the bodies of the methods that
+     * nothing can override, as {@link dev.jpm.format.nullness.Contracts} reads what these do for their callers.
      */
-    record Outline(String text, String declarations, Set<String> types, Set<String> names) {
+    record Outline(String text, String declarations, Set<String> types, Set<String> names, String contracts,
+                   Set<String> called) {
+        private Outline withContracts() {
+            return new Outline(text, contracts, types, called, contracts, called);
+        }
     }
 
     /**
@@ -52,7 +58,7 @@ final class ProjectIndex {
     record Entry(String key, Set<String> seen, ProjectRules.Facts facts, Set<String> asked, Set<String> compiles) {
     }
 
-    private static final int FORMAT = 1;
+    private static final int FORMAT = 2;
 
     private final Path file;
     private final Map<String, Outline> outlines = new ConcurrentHashMap<>();
@@ -104,7 +110,35 @@ final class ProjectIndex {
             dirty = true;
             return true;
         });
-        return parsed ? new Keys(texts, base) : null;
+        return parsed ? new Keys(texts, base, outlines) : null;
+    }
+
+    /**
+     * What the findings of each of the files {@code texts} depend on besides its own text, by path: {@code shared}, and
+     * the declarations and contracts of the files it reaches. A file that does not parse counts with all of its text.
+     */
+    Map<String, String> uses(Map<String, String> texts, String shared) {
+        Map<String, Outline> all = new ConcurrentHashMap<>();
+        texts.entrySet().parallelStream().forEach(e -> {
+            String hash = Hashing.sha256(e.getValue());
+            Outline o = outlines.get(e.getKey());
+            if (o == null || !o.text().equals(hash)) {
+                o = outline(e.getKey(), e.getValue(), hash);
+                if (o != null) {
+                    outlines.put(e.getKey(), o);
+                    dirty = true;
+                } else {
+                    Set<String> names = new HashSet<>();
+                    names(e.getValue(), names::add);
+                    o = new Outline(hash, hash, names, names, hash, names);
+                }
+            }
+            all.put(e.getKey(), o.withContracts());
+        });
+        Keys keys = new Keys(texts, rel -> shared, all);
+        Map<String, String> out = new ConcurrentHashMap<>();
+        texts.keySet().parallelStream().forEach(rel -> out.put(rel, keys.uses(rel)));
+        return out;
     }
 
     /**
@@ -117,11 +151,13 @@ final class ProjectIndex {
         private final List<String> files;
         private final Map<String, String> texts;
         private final Function<String, String> base;
+        private final Map<String, Outline> outlines;
         private final Map<String, BitSet> byName = new HashMap<>();
         private final List<BitSet> reach = new ArrayList<>();
         private final Map<BitSet, String> digests = new ConcurrentHashMap<>();
 
-        private Keys(Map<String, String> texts, Function<String, String> base) {
+        private Keys(Map<String, String> texts, Function<String, String> base, Map<String, Outline> outlines) {
+            this.outlines = outlines;
             this.texts = texts;
             this.base = base;
             files = texts.keySet().stream().sorted().toList();
@@ -159,6 +195,14 @@ final class ProjectIndex {
          * The key of {@code rel}, in which javac met the types {@code seen}.
          */
         String key(String rel, Set<String> seen) {
+            return Hashing.sha256(base.apply(rel) + "\n" + rel + "\n" + outlines.get(rel).text() + "\n" + reached(rel, seen));
+        }
+
+        private String uses(String rel) {
+            return Hashing.sha256(base.apply(rel) + "\n" + reached(rel, Set.of()));
+        }
+
+        private String reached(String rel, Set<String> seen) {
             String text = texts.get(rel);
             BitSet first = named(seen);
             names(text, n -> {
@@ -166,7 +210,7 @@ final class ProjectIndex {
             });
             BitSet all = new BitSet();
             for (int k = first.nextSetBit(0); k >= 0; k = first.nextSetBit(k + 1)) all.or(reach.get(k));
-            return Hashing.sha256(base.apply(rel) + "\n" + rel + "\n" + outlines.get(rel).text() + "\n" + digests.computeIfAbsent(all, this::digest));
+            return digests.computeIfAbsent(all, this::digest);
         }
 
         private String digest(BitSet reached) {
@@ -192,22 +236,50 @@ final class ProjectIndex {
         if (!src.errors().isEmpty()) return null;
         Set<String> types = new HashSet<>();
         for (Tree t : src.tree().getTypeDecls()) if (t instanceof ClassTree c) types.add(c.getSimpleName().toString());
+        String declarations = without(src, text, false), contracts = without(src, text, true);
+        Set<String> names = new HashSet<>(), called = new HashSet<>();
+        names(declarations, names::add);
+        names(contracts, called::add);
+        return new Outline(hash, hash(declarations), types, names, hash(contracts), called);
+    }
+
+    private static String hash(String declarations) {
+        return Hashing.sha256(declarations.replaceAll("\\s+", " "));
+    }
+
+    /**
+     * {@code text} without the bodies of initializers and methods; with those of methods nothing can override if
+     * {@code fixed}.
+     */
+    private static String without(Source src, String text, boolean fixed) {
         StringBuilder declarations = new StringBuilder();
         int[] at = {0};
         new TreeScanner<Void, Void>() {
+            private ClassTree in;
+
             @Override
             public Void visitClass(ClassTree c, Void v) {
+                ClassTree outer = in;
+                in = c;
                 for (Tree m : c.getMembers()) {
                     if (m instanceof BlockTree b) leaveOut(b);
                     else scan(m, v);
                 }
+                in = outer;
                 return null;
             }
 
             @Override
             public Void visitMethod(MethodTree m, Void v) {
-                if (m.getBody() != null) leaveOut(m.getBody());
+                if (m.getBody() != null && !(fixed && isFixed(m))) leaveOut(m.getBody());
                 return null;
+            }
+
+            private boolean isFixed(MethodTree m) {
+                Set<Modifier> mods = m.getModifiers().getFlags();
+                return m.getReturnType() == null || mods.contains(Modifier.STATIC) || mods.contains(Modifier.PRIVATE)
+                        || mods.contains(Modifier.FINAL) || in.getModifiers().getFlags().contains(Modifier.FINAL)
+                        || in.getKind() == Tree.Kind.RECORD || in.getKind() == Tree.Kind.ENUM;
             }
 
             private void leaveOut(BlockTree b) {
@@ -217,10 +289,7 @@ final class ProjectIndex {
                 at[0] = end;
             }
         }.scan(src.tree(), null);
-        declarations.append(text, at[0], text.length());
-        Set<String> names = new HashSet<>();
-        names(declarations, names::add);
-        return new Outline(hash, Hashing.sha256(declarations.toString().replaceAll("\\s+", " ")), types, names);
+        return declarations.append(text, at[0], text.length()).toString();
     }
 
     /**
@@ -292,6 +361,8 @@ final class ProjectIndex {
             w.string(o.declarations());
             w.strings(o.types());
             w.strings(o.names());
+            w.string(o.contracts());
+            w.strings(o.called());
         }
         w.out.writeInt(entries.size());
         for (Map.Entry<String, Entry> e : new TreeMap<>(entries).entrySet()) {
@@ -317,7 +388,7 @@ final class ProjectIndex {
                 pool.add(new String(in.readNBytes(in.readInt()), StandardCharsets.UTF_8));
             Reader r = new Reader(in, pool);
             for (int n = in.readInt(); n > 0; n--)
-                outlines.put(r.string(), new Outline(r.string(), r.string(), r.strings(), r.strings()));
+                outlines.put(r.string(), new Outline(r.string(), r.string(), r.strings(), r.strings(), r.string(), r.strings()));
             for (int n = in.readInt(); n > 0; n--) entries.put(r.string(), r.entry());
         } catch (IOException | RuntimeException e) {
             outlines.clear();

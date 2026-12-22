@@ -261,37 +261,37 @@ class EngineTest {
                 + " \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
         write("src/a/Shape.java", """
                 package a;
-                
+
                 public class Shape implements Runnable {
                     public int sides = 3;
                     public static final int MAX = 10;
-                
+
                     /** Not used. */
                     public void unused() {
                     }
-                
+
                     public int area() {
                         return helper() * sides;
                     }
-                
+
                     public int helper() {
                         return 1;
                     }
-                
+
                     void tidy() {
                         tidy();
                     }
-                
+
                     public void run() {
                     }
-                
+
                     public static void main(String[] args) {
                     }
                 }
                 """);
         write("src/a/User.java", """
                 package a;
-                
+
                 class User {
                     int f(Shape s) {
                         return s.area() + Shape.MAX;
@@ -300,7 +300,7 @@ class EngineTest {
                 """);
         write("test/b/ShapeTest.java", """
                 package b;
-                
+
                 class ShapeTest {
                     int g(a.Shape s) {
                         return s.sides;
@@ -346,12 +346,12 @@ class EngineTest {
                 + " \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
         write("src/a/A.java", """
                 package a;
-                
+
                 public class A {
                     public int one, two;
                     public int three, four;
                     int five, six;
-                
+
                     static int sum(A a) {
                         return a.one + a.two + a.three + a.four + a.five;
                     }
@@ -387,12 +387,12 @@ class EngineTest {
         write("test/junit/framework/TestCase.java", "package junit.framework;\n\npublic class TestCase {\n}\n");
         write("test/a/Factories.java", """
                 package a;
-                
+
                 public class Factories {
                     public static java.util.List<String> shared() {
                         return java.util.List.of();
                     }
-                
+
                     public static java.util.List<String> unused() {
                         return java.util.List.of();
                     }
@@ -400,53 +400,53 @@ class EngineTest {
                 """);
         write("test/a/ShapeTest.java", """
                 package a;
-                
+
                 import org.junit.jupiter.api.Test;
                 import org.junit.jupiter.api.condition.DisabledIf;
                 import org.junit.jupiter.api.condition.EnabledIf;
                 import org.junit.jupiter.params.provider.FieldSource;
                 import org.junit.jupiter.params.provider.MethodSource;
-                
+
                 @EnabledIf("enabled")
                 class ShapeTest {
                     static java.util.List<String> names = java.util.List.of();
                     static java.util.List<String> sameName = java.util.List.of();
-                
+
                     static boolean enabled() {
                         return true;
                     }
-                
+
                     static boolean disabled() {
                         return false;
                     }
-                
+
                     static java.util.List<String> sides() {
                         return java.util.List.of();
                     }
-                
+
                     static java.util.List<String> sides(int n) {
                         return java.util.List.of();
                     }
-                
+
                     static java.util.List<String> own() {
                         return java.util.List.of();
                     }
-                
+
                     @Test
                     void plain() {
                     }
-                
+
                     @MethodSource({"sides()", "a.Factories#shared"})
                     @FieldSource("names")
                     @DisabledIf("disabled")
                     void param(String s) {
                     }
-                
+
                     @MethodSource
                     @FieldSource
                     void own(String s) {
                     }
-                
+
                     @FieldSource
                     void sameName(String s) {
                     }
@@ -454,11 +454,11 @@ class EngineTest {
                 """);
         write("test/a/OldTest.java", """
                 package a;
-                
+
                 public class OldTest extends junit.framework.TestCase {
                     public void testSomething() {
                     }
-                
+
                     public void helper() {
                     }
                 }
@@ -482,12 +482,12 @@ class EngineTest {
                 + "module com.acme {\n    exports com.acme;\n}\n");
         write("src/com/acme/Shape.java", """
                 package com.acme;
-                
+
                 public class Shape {
                     public int sides() {
                         return 3;
                     }
-                
+
                     public int unused() {
                         return 0;
                     }
@@ -495,9 +495,9 @@ class EngineTest {
                 """);
         write("test/com/acme/test/ShapeTest.java", """
                 package com.acme.test;
-                
+
                 import com.acme.Shape;
-                
+
                 class ShapeTest {
                     int g() {
                         return new Shape().sides();
@@ -848,12 +848,12 @@ class EngineTest {
     void aJarWithARuleSetFormats() throws Exception {
         Path src = write("fmt/up/Upper.java", """
                 package up;
-                
+
                 import dev.jpm.format.api.Context;
                 import dev.jpm.format.api.Formatter;
                 import dev.jpm.format.api.RuleSet;
                 import dev.jpm.format.api.Rules;
-                
+
                 public class Upper implements RuleSet, Formatter {
                     public void register(Rules rules) { rules.add(this); }
                     public String id() { return "Upper"; }
@@ -1047,40 +1047,40 @@ class EngineTest {
         write("project.jsonc", "{}");
         String in = """
                 import java.util.List;;
-                
+
                 class A {
                     int x;;
-                
+
                     void f(List<String> l) {
                         ;
                         for (;;) ;
                     };
-                
+
                     ;
-                
+
                     // kept
                     ;
                     enum E {
                         X, Y;
-                
+
                         int y;
                     };
                 };
                 """;
         String out = """
                 import java.util.List;
-                
+
                 class A {
                     int x;
-                
+
                     void f(List<String> l) {
                         for (; ; ) ;
                     }
-                
+
                     // kept
                     enum E {
                         X, Y;
-                
+
                         int y;
                     }
                 }
@@ -1209,7 +1209,7 @@ class EngineTest {
                 import com.sun.source.tree.MemberSelectTree;
                 import com.sun.source.util.TreeScanner;
                 import dev.jpm.format.api.*;
-                
+
                 public class NoPrintln implements Lint {
                     public String id() { return "NoPrintln"; }
                     public void check(Context ctx) {
@@ -1225,7 +1225,7 @@ class EngineTest {
         write("rules/Ordered.java", """
                 package demo.rules;
                 import dev.jpm.format.api.*;
-                
+
                 public class Ordered implements RuleSet {
                     public void register(Rules rules) {
                         rules.addBefore("JavaFormat", new Formatter() {
@@ -1262,15 +1262,16 @@ class EngineTest {
     @Test
     void cacheSkipsUnchangedFiles() {
         Workspace ws = open();
-        Cache c = Cache.open(dir, ws.cacheKey);
+        Cache c = Cache.open(dir, ws.cacheKey, Map.of());
         Engine.Result r = ws.engine.run("A.java", "class A { void f() { int x; } }\n", Engine.Mode.CHECK);
         c.put("A.java", r.output(), false, r.findings());
         c.save();
-        Cache again = Cache.open(dir, ws.cacheKey);
+        Cache again = Cache.open(dir, ws.cacheKey, Map.of());
         Cache.Entry e = again.get("A.java", "class A { void f() { int x; } }\n");
         assertEquals(r.findings(), e.findings());
         assertNull(again.get("A.java", "class B {}\n"));
-        assertNull(Cache.open(dir, "other-config").get("A.java", "class A { void f() { int x; } }\n"));
+        assertNull(Cache.open(dir, ws.cacheKey, Map.of("A.java", "changed")).get("A.java", "class A { void f() { int x; } }\n"));
+        assertNull(Cache.open(dir, "other-config", Map.of()).get("A.java", "class A { void f() { int x; } }\n"));
     }
 
     @Test
@@ -1286,7 +1287,7 @@ class EngineTest {
                         if (b == true) {
                         }
                     }
-                
+
                     boolean b;
                 }
                 """, Files.readString(in.resolveSibling("Sample.expected.java")));

@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Results of earlier runs, in {@code .cache/format/results.json}, so unchanged files are skipped. An entry is
- * keyed by the file's content; the whole cache by the tool version and its code ({@link Workspace#codeFingerprint}), the config (with custom rules) and, when
+ * keyed by the file's content and what its findings depend on in other files ({@link Engine#uses}); the whole cache by the tool version and its code ({@link Workspace#codeFingerprint}), the config (with custom rules) and, when
  * type-aware rules run, the classpath. Any change to those starts afresh.
  */
 final class Cache {
@@ -28,16 +28,21 @@ final class Cache {
 
     private final Path file;
     private final String key;
+    private final Map<String, String> uses;
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private volatile boolean dirty;
 
-    private Cache(Path file, String key) {
+    private Cache(Path file, String key, Map<String, String> uses) {
         this.file = file;
         this.key = key;
+        this.uses = uses;
     }
 
-    static Cache open(Path root, String key) {
-        Cache c = new Cache(root.resolve(".cache").resolve("format").resolve("results.json"), key);
+    /**
+     * {@code uses}: what the findings of a file depend on besides its text, by path.
+     */
+    static Cache open(Path root, String key, Map<String, String> uses) {
+        Cache c = new Cache(root.resolve(".cache").resolve("format").resolve("results.json"), key, uses);
         c.load();
         return c;
     }
@@ -59,8 +64,8 @@ final class Cache {
         }
     }
 
-    static String hash(String text) {
-        return Hashing.sha256(text);
+    private String hash(String rel, String text) {
+        return Hashing.sha256(uses.getOrDefault(rel, "") + "\n" + text);
     }
 
     /**
@@ -68,11 +73,11 @@ final class Cache {
      */
     Entry get(String rel, String text) {
         Entry e = entries.get(rel);
-        return e != null && e.hash().equals(hash(text)) ? e : null;
+        return e != null && e.hash().equals(hash(rel, text)) ? e : null;
     }
 
     void put(String rel, String text, boolean formatted, List<Finding> findings) {
-        entries.put(rel, new Entry(hash(text), formatted, List.copyOf(findings)));
+        entries.put(rel, new Entry(hash(rel, text), formatted, List.copyOf(findings)));
         dirty = true;
     }
 
