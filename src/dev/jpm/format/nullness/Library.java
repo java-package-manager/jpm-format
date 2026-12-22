@@ -20,6 +20,28 @@ final class Library {
     record Order(int first, int second, boolean mayBeEqual) {}
 
     /**
+     * What a method returns that has to do with a length: that of its receiver, or a list with as many elements as the call has
+     * arguments or the first one says.
+     */
+    enum Returned {
+        LENGTH,
+        LIST_OF_ARGUMENTS,
+        LIST_OF_FIRST,
+        OTHER
+    }
+
+    /**
+     * A parameter that has to be less than a length, or may also be the length itself.
+     */
+    record Index(int param, boolean mayBeLength) {}
+
+    /**
+     * What a method has to do with the length, called {@code name}, of its receiver, or of its parameter {@code array} if that is
+     * not -1. {@code lasts} if that length never changes.
+     */
+    record Lengths(Returned returned, List<Index> indexes, int array, String name, boolean lasts) {}
+
+    /**
      * What the length of an array, a string or a collection may be.
      */
     static final Range LENGTH = new Range(0, Integer.MAX_VALUE);
@@ -103,7 +125,87 @@ final class Library {
     static final Pattern ALWAYS_SET =
             Pattern.compile("(java|os|user)\\.\\w+(\\.\\w+)*|(file|path|line)\\.separator|native\\.encoding");
 
+    private static final Set<String> LISTS =
+            Set.of("java.util.List", "java.util.ArrayList", "java.util.LinkedList", "java.util.Vector");
+    private static final Set<String> TEXTS = Set.of(
+            "java.lang.CharSequence",
+            "java.lang.AbstractStringBuilder",
+            "java.lang.StringBuilder",
+            "java.lang.StringBuffer");
+
+    private static final Set<String> READING = Set.of("get", "size", "length", "charAt", "isEmpty");
+    private static final Set<String> FILLING = Set.of("add", "put", "append", "addFirst", "addLast", "push");
+
     private Library() {}
+
+    /**
+     * What {@code m} has to do with lengths, or null.
+     */
+    static Lengths lengths(ExecutableElement m) {
+        String owner = m.getEnclosingElement().toString(), name = m.getSimpleName().toString();
+        String call = name + "/" + m.getParameters().size();
+        if (LISTS.contains(owner)) {
+            boolean number =
+                    !m.getParameters().isEmpty() && m.getParameters().getFirst().asType().getKind() == TypeKind.INT;
+            if (name.equals("of") && owner.equals("java.util.List"))
+                return new Lengths(Returned.LIST_OF_ARGUMENTS, List.of(), -1, "size", true);
+            return switch (call) {
+                case "size/0" -> new Lengths(Returned.LENGTH, List.of(), -1, "size", false);
+                case "get/1", "set/2", "remove/1" -> number ? indexes("size", new Index(0, false)) : null;
+                case "add/2" -> number ? indexes("size", new Index(0, true)) : null;
+                case "subList/2" -> indexes("size", new Index(0, true), new Index(1, true));
+                default -> null;
+            };
+        }
+        if (owner.equals("java.lang.String") || TEXTS.contains(owner)) {
+            return switch (call) {
+                case "length/0" -> new Lengths(
+                        Returned.LENGTH, List.of(), -1, "length", owner.equals("java.lang.String"));
+                case "charAt/1", "codePointAt/1", "setCharAt/2", "deleteCharAt/1" -> indexes(
+                        "length", new Index(0, false));
+                case "substring/1" -> indexes("length", new Index(0, true));
+                case "substring/2" -> indexes("length", new Index(0, true), new Index(1, true));
+                default -> null;
+            };
+        }
+        return switch (owner + "." + call) {
+            case "java.util.Arrays.asList/1", "java.util.Collections.singletonList/1" -> new Lengths(
+                    Returned.LIST_OF_ARGUMENTS, List.of(), -1, "size", true);
+            case "java.util.Collections.nCopies/2" -> new Lengths(Returned.LIST_OF_FIRST, List.of(), -1, "size", true);
+            case "java.util.Arrays.copyOfRange/3" -> new Lengths(
+                    Returned.OTHER, List.of(new Index(1, true)), 0, "length", true);
+            default -> null;
+        };
+    }
+
+    private static Lengths indexes(String name, Index... all) {
+        return new Lengths(Returned.OTHER, List.of(all), -1, name, false);
+    }
+
+    /**
+     * True if {@code m} only reads the list or string it is called on.
+     */
+    static boolean reads(ExecutableElement m) {
+        String owner = m.getEnclosingElement().toString();
+        return (LISTS.contains(owner) || TEXTS.contains(owner)) && READING.contains(m.getSimpleName().toString());
+    }
+
+    /**
+     * True if {@code m} puts something into the collection or text it is called on, and calls no code it is given.
+     */
+    static boolean fills(ExecutableElement m) {
+        String owner = m.getEnclosingElement().toString();
+        return (owner.startsWith("java.util.") || TEXTS.contains(owner))
+                && FILLING.contains(m.getSimpleName().toString());
+    }
+
+    /**
+     * True if {@code m} is {@code isEmpty()} of a string.
+     */
+    static boolean saysEmpty(ExecutableElement m) {
+        return m.getSimpleName().contentEquals("isEmpty")
+                && m.getEnclosingElement().toString().equals("java.lang.String");
+    }
 
     private static Map.Entry<String, List<Contracts.Failure>> first(String method, Range when) {
         return Map.entry(method, List.of(new Contracts.Failure(0, when)));

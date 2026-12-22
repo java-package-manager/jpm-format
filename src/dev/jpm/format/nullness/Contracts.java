@@ -59,10 +59,17 @@ public final class Contracts {
     /**
      * What is known about a method. {@code explicit} if the clauses come from an annotation; {@code pure} if a call does
      * nothing but compute its result; {@code failures} are the numbers for which its body throws, which no clause can say;
-     * {@code ends} if it never returns, but because it ends the program or runs forever, not because it throws.
+     * {@code ends} if it never returns, but because it ends the program or runs forever, not because it throws. {@code lengths}
+     * is what it has to do with the length of something, or null.
      */
-    public record Known(List<Clause> clauses, boolean explicit, boolean pure, List<Failure> failures, boolean ends) {
-        static final Known NOTHING = new Known(List.of(), false, false, List.of(), false);
+    public record Known(
+            List<Clause> clauses,
+            boolean explicit,
+            boolean pure,
+            List<Failure> failures,
+            boolean ends,
+            Library.Lengths lengths) {
+        static final Known NOTHING = new Known(List.of(), false, false, List.of(), false, null);
 
         /**
          * True if the method throws for some arguments, by a clause or a number.
@@ -232,7 +239,7 @@ public final class Contracts {
     }
 
     private Known unseen(ExecutableElement m) {
-        return new Known(jdkOrExplicit(m), false, explicitlyPure(m), List.of(), false);
+        return new Known(jdkOrExplicit(m), false, explicitlyPure(m), List.of(), false, null);
     }
 
     /**
@@ -353,7 +360,13 @@ public final class Contracts {
                 : clauses.stream().anyMatch(c -> c.unconditional() && c.effect() == Clause.Effect.FAIL)
                 ? List.of()
                 : failures(path, m);
-        return new Known(clauses, explicit, explicitlyPure(m) || pure(m, new HashSet<>()), failures, ends);
+        return new Known(
+                clauses,
+                explicit,
+                explicitlyPure(m) || pure(m, new HashSet<>()),
+                failures,
+                ends,
+                path == null ? Library.lengths(m) : null);
     }
 
     private List<Clause> jdkOrExplicit(ExecutableElement m) {

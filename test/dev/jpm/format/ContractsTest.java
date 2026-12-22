@@ -10,11 +10,13 @@ import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * The rules about nullness annotations and method contracts, on a project that has the annotations of JetBrains, JSpecify
@@ -459,6 +461,255 @@ class ContractsTest {
                             private static int sub(int from, int to) { if (from > to) throw new IllegalArgumentException(); return to - from; }
                             void i(String... all) { List.of(all); String[] none = null; Arrays.asList("a", null); }
                         }"""));
+    }
+
+    @Test
+    void indexesThatAreOutOfBounds() throws IOException {
+        assertEquals(
+                List.of(
+                        "Array index is out of bounds: the index is the length of 'a'",
+                        "Array index is out of bounds: the index is 3, and the length is 3",
+                        "Array index is out of bounds: the index is 2, and the length is 2",
+                        "Array index is out of bounds: the index is -1",
+                        "Array index is out of bounds: the index is less than 0",
+                        "Array index is out of bounds: the index is not less than the length of 'a'",
+                        "Array index is out of bounds: the index is greater than the length of 'a'",
+                        "Array index is out of bounds: the index is the length of 'b'",
+                        "Array index is out of bounds: the index is the length of 'a'",
+                        "Array index is out of bounds: the index is 3, and the length is 3",
+                        "Array index is out of bounds: the index is 4, and the length is 4",
+                        "Array index is out of bounds: the index is 1, and the length is 1",
+                        "Array index is out of bounds: the index is at least 6, and the length is at most 5",
+                        "Array index is out of bounds: the index is -1",
+                        "Array index is out of bounds: the index is not less than the length of 'a'",
+                        "Array index is out of bounds: the index is 120, and the length is 3",
+                        "Array index is out of bounds: the index is 2, and the length is 2",
+                        "Array index is out of bounds: the index is the length of 'a'",
+                        "Array index is out of bounds: the index is the length of 'this.all'",
+                        "Array index is out of bounds: the index is 0, and the length is 0",
+                        "Array index is out of bounds: on one path, the index is 2, and the length is 1"),
+                marked("DataFlowIssue", "correctness", """
+                        class Use {
+                            int[] all; volatile int[] shared; final int[] fixed = {1};
+                            int a(int[] a) { return »a[a.length]; }
+                            void b() { int[] a = new int[3]; a[2] = 1; »a[3] = 1; }
+                            void c() { String[] a = {"1", "2"}; a[1].trim(); »a[2].trim(); }
+                            void d(int[] a) { »a[-1]++; }
+                            void e(int[] a, int i) { if (i < 0) »a[i] += 1; a[i] += 1; }
+                            void f(int[] a, int i) { if (i >= a.length) System.out.println(»a[i]); }
+                            void g(int[] a, int i) { if (a.length < i) »a[i] = 0; }
+                            void h(int[] a) { int[] b = a; int n = a.length; System.out.println(); »b[n] = 1; }
+                            void i(int n) { int[] a = new int[n]; »a[n] = 1; }
+                            void j() { int[][] a = new int[3][4]; a[2][3] = 1; »a[3][0] = 1; }
+                            void k() { int[][] a = new int[3][4]; »a[0][4] = 1; }
+                            void l(String[] a) { if (a.length == 1) »a[1].trim(); a[1].trim(); }
+                            void m(int n, int i) { if (n <= 5 && i > 5) { int[] a = new int[n]; »a[i] = 1; } }
+                            void n(int[] a, String s) { int i = s.indexOf("x"); if (i == -1) »a[i] = 1; a[i] = 1; }
+                            void o(int[] a) { »a[a.length + 1] = 1; }
+                            void p() { int[] a = new int[3]; char c = 'x'; »a[c] = 1; }
+                            void q(boolean b) { int[] a = b ? new int[1] : new int[2]; a[1] = 1; »a[2] = 1; }
+                            void r(int[] a) { int i = a.length; Runnable x = () -> System.out.println(»a[i]); }
+                            void s() { »this.all[this.all.length] = 1; }
+                            void t(String... a) { if (a.length > 0) return; »a[0].trim(); }
+                            void u(boolean b) { int[] a = b ? new int[1] : new int[2]; »a[2] = 1; }
+                        }"""));
+    }
+
+    @Test
+    void indexesOfListsAndStrings() throws IOException {
+        assertEquals(
+                List.of(
+                        "The call to 'get' always fails: the index is the size of 'l'",
+                        "The call to 'charAt' always fails: the index is the length of 's'",
+                        "The call to 'get' always fails: the index is 2, and the size is 2",
+                        "The call to 'get' always fails: it throws if argument 1 is less than 0, and it is -1",
+                        "The call to 'set' always fails: the index is the size of 'l'",
+                        "The call to 'remove' always fails: the index is the size of 'l'",
+                        "The call to 'add' always fails: the index is greater than the size of 'l'",
+                        "The call to 'charAt' always fails: the index is 3, and the length is 3",
+                        "The call to 'charAt' always fails: the index is 0, and the length is 0",
+                        "The call to 'substring' always fails: the index is greater than the length of 's'",
+                        "The call to 'substring' always fails: the index is 4, and the length is 3",
+                        "The call to 'subList' always fails: the index is 3, and the size is 2",
+                        "The call to 'copyOfRange' always fails: the index is 4, and the length is 3",
+                        "The call to 'get' always fails: the index is 3, and the size is 3",
+                        "The call to 'get' always fails: the collection is empty",
+                        "The call to 'set' always fails: the index is 0, and the size is 0",
+                        "The call to 'charAt' always fails: the index is the length of 'b'",
+                        "The call to 'get' always fails: the index is 1, and the size is at most 1",
+                        "The call to 'charAt' always fails: it throws if argument 1 is less than 0, and it is -1",
+                        "The call to 'get' always fails: the index is the size of 'm'"),
+                marked("DataFlowIssue", "correctness", """
+                        class Use {
+                            static final String ABC = "abc";
+                            void a(List<String> l) { »l.get(l.size()); }
+                            void b(String s) { »s.charAt(s.length()); }
+                            void c() { List.of("a", "b").get(1); »List.of("a", "b").get(2); }
+                            void d(List<String> l) { »l.get(-1); }
+                            void e(List<String> l) { »l.set(l.size(), ""); }
+                            void f(List<String> l) { »l.remove(l.size()); }
+                            void g(List<String> l, int i) { l.add(l.size(), ""); if (i > l.size()) »l.add(i, ""); }
+                            void h() { ABC.charAt(2); »ABC.charAt(3); }
+                            void i(String s) { if (s.isEmpty()) »s.charAt(0); s.charAt(0); }
+                            void j(String s, int i) { s.substring(s.length()); s.substring(0, s.length()); if (i > s.length()) »s.substring(i); }
+                            void k() { String s = "abc"; s.substring(3); s.substring(1, 3); »s.substring(1, 4); }
+                            void l() { List<String> l = Arrays.asList("a", "b"); l.subList(0, 2); »l.subList(0, 3); }
+                            void m() { int[] a = {1, 2, 3}; Arrays.copyOfRange(a, 3, 9); »Arrays.copyOfRange(a, 4, 9); }
+                            void n() { List<String> l = Collections.nCopies(3, ""); l.get(2); »l.get(3); }
+                            void o() { List<String> l = new ArrayList<>(10); »l.get(0); }
+                            void p() { List<String> l = new ArrayList<>(); »l.set(0, ""); }
+                            void q(StringBuilder b) { »b.charAt(b.length()); }
+                            void r(List<String> l) { if (l.size() < 2) »l.get(1); l.get(1); }
+                            void s(String s) { int i = s.indexOf("x"); if (i < 0) »s.charAt(i); }
+                            void t(List<String> l) { int n = l.size(); List<String> m = l; »m.get(n); }
+                        }"""));
+    }
+
+    @Test
+    void indexesThatMayBeRight() throws IOException {
+        marked("DataFlowIssue", "correctness", """
+                class Use {
+                    int[] all; final int[] fixed = {1}; volatile int[] shared;
+                    void a(int[] a, int i) { a[a.length - 1] = 1; a[a.length / 2] = 1; if (i <= a.length) a[i] = 1; if (i != a.length) a[i] = 1; if (i > 5) a[i] = 1; a[i] = 1; }
+                    void b(int[] a) { int n = a.length; a = new int[n + 1]; a[n] = 1; }
+                    void c(int[] a, int i) { if (i >= a.length) a = Arrays.copyOf(a, i + 1); a[i] = 1; }
+                    void d(int[] a, int i) { if (i == a.length) i--; a[i] = 1; if (i >= a.length) i = 0; a[i] = 1; }
+                    void e() { int n = all.length; grow(); all[n] = 1; } void grow() { all = new int[all.length + 1]; }
+                    void f(int n) { if (n == all.length) grow(); all[n] = 1; }
+                    void g(List<String> l) { int n = l.size(); l.add(""); l.get(n); }
+                    void h(List<String> l) { int n = l.size(); fill(l); l.get(n); } void fill(List<String> l) { l.add(""); }
+                    void i(List<String> l) { int n = l.size(); Runnable r = () -> l.add(""); r.run(); l.get(n); }
+                    void j(List<String> l, int i) { while (i >= l.size()) l.add(""); l.get(i); }
+                    void k(List<String> l) { l.set(l.size(), String.valueOf(l.add(""))); }
+                    void l(List<String> l, List<String> m) { l.get(m.size()); int n = l.size(); List<String> o = l; o.add(""); l.get(n); }
+                    void m(int[] a, int[] b) { a[b.length] = 1; }
+                    void n(int[] a) { int i = a.length; i--; a[i] = 1; i = a.length; a[--i] = 1; int j = a.length; while (j-- > 0) a[j] = 1; }
+                    void o(boolean b) { int[] a = b ? new int[1] : new int[3]; a[2] = 1; }
+                    void p(int[] a) { try { a[a.length] = 1; } catch (ArrayIndexOutOfBoundsException e) {} }
+                    void q(int[] a) { assertThrows(() -> a[a.length] = 1); } void assertThrows(Runnable r) {}
+                    @Test(expected = RuntimeException.class) public void r() { int[] a = {}; a[0] = 1; } @interface Test { Class<?> expected(); }
+                    void s() { int[][] a = new int[3][4]; a[0] = new int[9]; a[0][5] = 1; int[][] b = new int[3][4]; widen(b); b[0][5] = 1; int[][] c = new int[2][]; c[0] = new int[5]; c[0][4] = 1; }
+                    void widen(int[][] a) { a[0] = new int[9]; }
+                    void t(StringBuilder b) { int n = b.length(); b.append("x"); b.charAt(n); }
+                    void u() { int[] a = new int[2]; if (a.length > 2) a[2] = 1; if (a.length == 0) a[0] = 1; else a[1] = 1; }
+                    void v(int[] a, int i) { if (i >= a.length) return; a[i] = 1; }
+                    void w(int[] a) { byte b = (byte) a.length; a[b] = 1; short s = 1; a[s] = 1; a[(int) 3L] = 1; long n = a.length; a[(int) (n % 7)] = 1; }
+                    void x(int[] a, int k) { int n = a.length + k; a[n] = 1; int m = k + 1; if (m < 0) return; a[m] = 1; }
+                    void y() { int n = shared.length; shared[n - 1] = 1; if (n == 3) shared[3] = 1; }
+                    void z(List<Integer> l, Integer o) { l.remove(o); l.remove(Integer.valueOf(-1)); List.of(new String[] {"a", "b", "c"}).get(2); String[] a = {"a", "b", "c"}; Arrays.asList(a).get(2); List.of(a).get(2); }
+                    void aa() { List<String> l = new ArrayList<>(List.of("a", "b")); l.get(1); l.remove(0); l.add(1, "c"); l.get(1); }
+                    void ab(int[] a, boolean b) { int i = 0; while (i < a.length && a[i] != 3) i++; a[i] = 1; int j = b ? a.length : 0; a[j] = 1; }
+                    void ac(List<String> l) { int n = l.size(); try { l.add(""); } finally { l.get(n); } }
+                    void ad(int[] a, int n) { int[] b = new int[n]; n--; b[n] = 1; n = 7; b[n] = 1; }
+                    void ae(int[] a) { int i = 0; for (int x : a) { if (i == a.length) i = 0; a[i++] = x; } }
+                    void af(String s) { String t = s; int n = s.length(); s = s + "x"; s.charAt(n); }
+                }""");
+    }
+
+    @Test
+    void loopsThatGoOneTooFar() throws IOException {
+        assertEquals(
+                List.of(
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "The call to 'get' fails in the last round of the loop: the index is the size of 'l'",
+                        "The call to 'charAt' fails in the last round of the loop: the index is the length of 's'",
+                        "Array index is out of bounds in the last round of the loop: the index is 3, and the length is "
+                                + "3",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "Array index is out of bounds in the last round of the loop: the index is 3, and the length is "
+                                + "3",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "The call to 'get' fails in the last round of the loop: the index is the size of 'l'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "Array index is out of bounds: the index is the length of 'a'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of "
+                                + "'fixed'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'"),
+                marked("DataFlowIssue", "correctness", """
+                        class Use {
+                            final int[] fixed; Use(int[] f) { fixed = f; }
+                            void a(int[] a) { for (int i = 0; i <= a.length; i++) »a[i] = 1; }
+                            void b(List<String> l) { for (int i = 0; i <= l.size(); i++) System.out.println(»l.get(i)); }
+                            void c(String s) { int n = 0; for (int i = 0; s.length() >= i; ++i) if (»s.charAt(i) == 'x') n++; }
+                            void d() { int[] a = new int[3]; for (int i = 0; i <= 3; i++) »a[i] = i; }
+                            void e(int n) { int[] a = new int[n]; for (int i = 0; i <= n; i++) »a[i] = i; }
+                            void f() { int[] a = new int[3]; for (int i = 0; i < 4; i += 1) »a[i] = i; }
+                            void g(int[] a, boolean b) { for (int i = 0; i <= a.length; i++) { if (b) System.out.println(); int k = »a[i]; if (k == 1) continue; use(k); } }
+                            void h(int[] a) { int n = a.length; for (int i = 1; i <= n; i++) { use(a[i - 1]); use(»a[i]); } } void use(int n) {}
+                            void i(List<String> l) { List<String> out = new ArrayList<>(); for (int i = 0; i <= l.size(); i++) out.add(»l.get(i)); }
+                            void j(int[][] a) { for (int i = 0; i <= a.length; i++) for (int j = 0; j < »a[i].length; j++) a[i][j] = 1; }
+                            void k(int[][] b) { for (int[] a : b) for (int i = 0; i <= a.length; i++) »a[i] = 1; }
+                            void l(int[] a) { for (int i = a.length; i >= 0; i--) »a[i] = 1; }
+                            void m() { for (int i = 0; i <= fixed.length; i++) { use(1); use(»fixed[i]); } }
+                            void n(int[] a) { for (int i = 0; i <= a.length; i++) { switch (i) { case 1: break; default: } for (;;) { break; } »a[i] = 1; } }
+                            void o(int[] a, boolean b) { for (int i = 0; i <= a.length; i++) { if (b) { use(»a[i]); } else { »a[i] = 2; } } }
+                            void p(int[] a) { if (a.length > 0) use(a[0]); for (int i = 1; i <= a.length; i++) use(»a[i]); }
+                        }"""));
+    }
+
+    @Test
+    void loopsThatEndInTime() throws IOException {
+        marked("DataFlowIssue", "correctness", """
+                class Use {
+                    int[] all; List<String> list;
+                    void a(int[] a) { for (int i = 0; i <= a.length; i++) if (i < a.length && a[i] == 1) use(i); }
+                    void b(int[] a) { for (int i = 0; i <= a.length; i++) { if (a[i] == 1) break; } }
+                    int c(int[] a) { for (int i = 0; i <= a.length; i++) { if (a[i] == 1) return i; } return -1; }
+                    void d(int[] a) { for (int i = 0; i <= a.length; i++) { if (i == a.length) continue; a[i] = 1; } }
+                    void e(int[] a) { for (int i = 0; i <= a.length; i++) { if (a[i] == 1) throw new IllegalStateException(); } }
+                    void f(int[] a) { for (int i = 0; i <= a.length; i++) { if (a[i] == 1) i++; } }
+                    void g(int[] a) { for (int i = 0; i <= a.length; i += 2) a[i] = 1; }
+                    void h(int[] a) { for (int i = 1; i <= a.length; i++) a[i - 1] = 1; for (int i = 0; i < a.length; i++) a[i] = 1; }
+                    void i(int[] a) { for (int i = 0; i <= a.length; i++) { a = Arrays.copyOf(a, i + 2); a[i] = 1; } }
+                    void j(int[] a, boolean b) { for (int i = 0; i <= a.length; i++) { if (b) a[i] = 1; } for (int i = 0; i <= a.length; i++) { int x = i == a.length ? 0 : a[i]; } }
+                    void k(List<String> l) { for (int i = 0; i <= l.size(); i++) l.remove(i); for (int i = 0; i <= l.size(); i++) take(l.get(i)); }
+                    void take(String s) { list.remove(s); }
+                    void l() { for (int i = 0; i <= all.length; i++) { all[i] = 1; shrink(); } } void shrink() { all = new int[0]; }
+                    void m(int[] a) { outer: for (;;) { for (int i = 0; i <= a.length; i++) { if (a[i] == 1) break outer; } } }
+                    void n(int[] a) { for (int i = 0; i <= a.length; i++) { try { a[i] = 1; } catch (RuntimeException e) {} } }
+                    void o(int[] a) { try { for (int i = 0; i <= a.length; i++) a[i] = 1; } catch (ArrayIndexOutOfBoundsException e) {} }
+                    void p(int[] a) { for (int i = 0; i <= a.length; i++) { if (a[i] == 1) fail(); } } static void fail() { throw new IllegalStateException(); }
+                    void q(int[] a, int n) { for (int i = 0; i <= n; i++) a[i] = 1; int[] b = new int[n + 1]; for (int i = 0; i <= n; i++) b[i] = 1; }
+                    void r(int[] a) { for (byte i = 0; i <= a.length; i++) a[i] = 1; for (int i = 0; i <= a.length && a[i] != 0; i++) a[i] = 1; }
+                    void s() { int[] a = new int[3]; for (int i = 5; i < 4; i++) a[i] = 1; for (int i = 0; i < 3; i++) a[i] = 1; }
+                    void t(int[] a, int[] b) { for (int i = 0; i <= a.length; i++) b[i] = 1; }
+                    void u(int[] a) { for (int i = 0; i <= a.length; i++) for (int j = i; j < a.length; j++) a[j] = a[i]; }
+                    void v(List<String> l, List<String> out) { for (int i = 0; i <= l.size(); i++) out.add(l.get(i)); }
+                    void w(List<String> l) { List<String> out = l; for (int i = 0; i <= l.size(); i++) out.add(l.get(i)); }
+                    void x(int[] a) { for (int i = 0; i <= a.length; i++) { int j = i; Runnable r = () -> use(a[j]); } }
+                    void y(int[] a) { for (int i = 0; i <= a.length; i++) { while (true) { if (i == 3) break; } if (i > 2) use(a[0]); } }
+                    void z(int n) { int[] a = new int[n]; n++; for (int i = 0; i < n; i++) a[i] = 1; for (int i = 0; i <= n; i++) use(i); }
+                    void use(int n) {}
+                }""");
+    }
+
+    @Test
+    void lengthsMakeNoConditionConstant() throws IOException {
+        marked("ConstantValue", "suspicious", """
+                class Use {
+                    void a(int[] a) { for (int i = 0; i < a.length; i++) { if (i < a.length) {} if (i < a.length - 1) {} if (»i >= 0) {} } if (»a.length < 0) {} }
+                    void b() { String[] a = {"a"}; if (a.length > 1) {} if (a.length == 1) {} int n = a.length; if (n > 3) {} if (»n == a.length) {} for (int i = 0; i < a.length; i++) if (i == 0) {} }
+                    void c(List<String> l) { int n = l.size(); if (l.size() == n) {} if (l.isEmpty()) { if (l.size() > 0) {} } }
+                    void d() { String s = ""; if (s.isEmpty()) {} if (s.length() > 0) {} boolean any = false; int[] a = new int[0]; if (a.length > 0) any = true; if (any) {} }
+                    void e(int[] a, int i) { if (i >= a.length) { if (i < a.length) {} if (i == a.length) {} } int n = a.length + i; if (n < a.length) {} }
+                    int[] all; static final String NAME = "a";
+                    void f() { if (all.length > 0) {} else if (»all.length <= 0) {} }
+                    void g(String s) { if (s == null) s = NAME; if (s != null) {} if (NAME != null) {} }
+                }""");
+    }
+
+    @Test
+    void loopsWithUnnamedVariables() {
+        assertTimeoutPreemptively(Duration.ofSeconds(30), () -> marked("ConstantValue", "suspicious", """
+                class Use {
+                    int n;
+                    void a(List<String> l) { n = 1; for (String _ : l) System.out.println(); if (n == 2) {} }
+                }"""));
     }
 
     @Test
