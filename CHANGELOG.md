@@ -1,5 +1,18 @@
 # jpm-format
 
+## 0.20.0
+
+### Minor Changes
+
+- `java.licenseHeader` is only the text: jpm-format makes it a comment, on one line if it fits and otherwise wrapped between `/*` and `*/`, and keeps the year of headers in another form. A header that is written as a comment is now an error: remove its `/*`, `*/` or `//`
+- UnusedDeclaration is on by default, as a warning, and it and WeakerAccess leave alone what a module exports or opens
+- jpm lint reports formatting differences and lint findings, as jpm format --check does
+- On by default, as warnings: `MissingSinceTag` for what a module exports, `MissingContract` for the same where JetBrains' annotations are on the class or module path, and `MissingSerialAnnotation` for Java 14 and newer; with `--all`, the first two look at code that is not exported, too
+
+### Patch Changes
+
+- Rules that need types see every module of the JDK in the tests of a project with a module-info.java, as jpm compiles them; before, one such use silenced the project-wide rules everywhere
+
 ## 0.19.0
 
 ### Minor Changes
