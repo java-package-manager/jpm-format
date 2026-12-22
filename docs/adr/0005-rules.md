@@ -35,6 +35,17 @@ Status: accepted
   is right for reasons the analysis cannot see (a stack that is never empty there), so they are opt-in.
 - That a collection is empty is forgotten as soon as anything runs that may change any collection; that it is unmodifiable, or
   that a reader is closed, stays true.
+- `DataFlowIssue` reports an index that is out of bounds on every path to it, or in the last round of a loop. The latter is
+  certain only in this sense: whenever the loop gets that far, it fails. So it is reported for a `for` loop that counts up in
+  steps of one to a constant, a length or a variable that the loop does not change, if no path leads through the round with the
+  greatest number, and the body has no `return`, `throw`, `break` out of it or call that is known to fail. That another call
+  may throw before cannot be seen and does not count. A `while` loop is not looked at.
+- The length of an array or a string never changes, so what is known of it lasts as long as the value; that of a list or a
+  `StringBuilder` is forgotten as soon as anything runs that may change any list, as with empty collections. In a loop up to
+  the size of a list, only calls that cannot change it are allowed: those that only read, `print`, and adding to another
+  collection that the method made itself. `new ArrayList<>(n)` is empty: `n` is no size.
+- Lengths make no condition constant: `ConstantValue` reports `a.length < 0`, but not `a.length > 1` after `int[] a = {1}`, nor
+  `i < a.length` where it was checked before. These are settings or harmless, and the paths they rule out are followed all the same.
 - `ConstantValue` does not report comparisons of two constants or constant booleans (`if (DEBUG)`): these are settings.
 - `NotNullFieldNotInitialized` reports only fields that nothing a constructor runs can have assigned, not those assigned on
   some of its paths.
@@ -72,5 +83,5 @@ Status: accepted
 - `RedundantSuppression` judges `"rawtypes"` more carefully than javac does: IntelliJ's `RawUseOfParameterizedType` reads the
   same key and also reports raw types in casts, so any raw type that is written in the declaration keeps the suppression.
 - `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.
-- A call that always fails by its contract is not reported in a `try` with a `catch` or in an assertion that expects an
-  exception: there the failure is the point.
+- A call that always fails by its contract is not reported in a `try` with a `catch`, in an assertion that expects an
+  exception or in a test that is annotated with the one it expects (`@Test(expected = …)`): there the failure is the point.

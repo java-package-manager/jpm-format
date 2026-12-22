@@ -1,5 +1,6 @@
 package dev.jpm.format.nullness;
 
+import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
@@ -78,14 +79,20 @@ public final class Bodies {
     }
 
     /**
-     * True if the code at {@code tree} is there to see it throw: in a lambda for a method such as {@code assertThrows}, or
-     * in a {@code try} that catches something.
+     * True if the code at {@code tree} is there to see it throw: in a lambda for a method such as {@code assertThrows}, in
+     * a {@code try} that catches something, or in a test whose annotation names the exception, as in JUnit 4 and TestNG.
      */
     public static boolean expectedToThrow(CompilationUnitTree unit, Tree tree) {
         Tree child = null;
         for (TreePath p = TreePath.getPath(unit, tree); p != null; p = p.getParentPath()) {
             Tree t = p.getLeaf();
-            if (t instanceof MethodTree || t instanceof ClassTree) return false;
+            if (t instanceof MethodTree m) {
+                return m.getModifiers().getAnnotations().stream()
+                        .flatMap(a -> a.getArguments().stream())
+                        .anyMatch(a -> a instanceof AssignmentTree x
+                                && x.getVariable().toString().matches("expected(Exceptions)?"));
+            }
+            if (t instanceof ClassTree) return false;
             if (t instanceof TryTree y && !y.getCatches().isEmpty() && child == y.getBlock()) return true;
             if (t instanceof MethodInvocationTree m && child instanceof LambdaExpressionTree) {
                 String name = m.getMethodSelect() instanceof MemberSelectTree s

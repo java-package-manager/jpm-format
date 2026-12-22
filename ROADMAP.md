@@ -45,8 +45,9 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 Each rule only reports what is certain, with a fix where one is mechanical.
 
 - [ ] **More of IntelliJ's data flow**: values are followed through branches, calls, loops and `try` blocks, with simple
-      arithmetic on integers and how two of them compare. Not followed: fields after a call that may change them, what
-      strings contain, indexes compared with the length of an array, and how two numbers compare after one of them changed.
+      arithmetic on integers and how two of them compare, and indexes with the length of an array, a list or a string. Not
+      followed: fields after a call that may change them, what strings contain, how two numbers compare after one of them
+      changed, `while` loops that count one too far, and the lengths of the arrays in an array once a loop or a call ran.
 - [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there.
 
 ## Running
