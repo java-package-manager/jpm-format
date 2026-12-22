@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -203,10 +204,10 @@ class EngineTest {
     @Test
     void crlfFilesKeepTheirLineEndings() {
         String out = RuleTester.withBuiltins()
-                .config("{\"java\": {\"licenseHeader\": \"/*\\n * Acme\\n */\"}}")
+                .config("{\"java\": {\"licenseHeader\": \"Acme\\n\\nMIT\"}}")
                 .format("import b.B;\r\nimport java.util.List;\r\nimport a.A;\r\nclass C { A a; B b; List<A> l; }\r\n");
         assertEquals(
-                "/*\r\n * Acme\r\n */\r\n\r\nimport a.A;\r\nimport b.B;\r\n\r\nimport java.util.List;\r\n\r\n"
+                "/*\r\nAcme\r\n\r\nMIT\r\n*/\r\n\r\nimport a.A;\r\nimport b.B;\r\n\r\nimport java.util.List;\r\n\r\n"
                         + "class C {\r\n    A a;\r\n    B b;\r\n    List<A> l;\r\n}\r\n",
                 out);
     }
@@ -343,6 +344,187 @@ class EngineTest {
                 Map.of(),
                 open().engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK),
                 "off by default and needs types");
+    }
+
+    @Test
+    void whatAModuleExportsIsNeverUnused() throws IOException {
+        String members = "    public int open;\n    protected int sub;\n    int own;\n\n"
+                + "    static class Hidden {\n        public int inner;\n    }\n}\n";
+        write("src/module-info.java", "module m {\n    exports api;\n    opens data;\n}\n");
+        for (String pkg : List.of("api", "data", "impl"))
+            write("src/" + pkg + "/A.java", "package " + pkg + ";\n\npublic class A {\n" + members);
+        Project typed =
+                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Map<String, List<Finding>> found = Workspace.open(dir, typed, false, w -> {}).engine.projectFindings(
+                List.of("src/api/A.java", "src/data/A.java", "src/impl/A.java"), Engine.Mode.CHECK);
+        List<String> kept = List.of(
+                "6:9 correctness/UnusedDeclaration Field 'own' is never used",
+                "9:20 correctness/UnusedDeclaration Field 'inner' is never used");
+        assertEquals(kept, found.get("src/api/A.java").stream().map(Finding::brief).toList());
+        assertEquals(kept, found.get("src/data/A.java").stream().map(Finding::brief).toList());
+        assertEquals(4, found.get("src/impl/A.java").size(), "on by default");
+    }
+
+    private List<String> styles(Project.Module module, boolean all, String rel) throws IOException {
+        Workspace ws = Workspace.open(dir, new Project(dir, List.of(module), null), false, w -> {});
+        ws.engine.all = all;
+        Set<String> rules = Set.of("MissingSinceTag", "MissingSerialAnnotation", "MissingContract");
+        return ws.engine.run(rel, Files.readString(dir.resolve(rel)), Engine.Mode.CHECK)
+                .findings()
+                .stream()
+                .filter(f -> rules.contains(f.rule()))
+                .map(f -> f.line() + " " + f.rule())
+                .toList();
+    }
+
+    @Test
+    void sinceTagsAreAskedForWhereAModuleExports() throws IOException {
+        Project.Module module = new Project.Module(dir, List.of(dir.resolve("src"), dir.resolve("test")), List.of());
+        write("src/module-info.java", "/** Docs. */\nmodule m {\n    exports api;\n    exports friends to n;\n}\n");
+        String code = """
+                package %s;
+
+                /** Docs. */
+                public class A {
+                    /** Docs. */
+                    protected int open;
+                    /** Docs. */
+                    int own;
+                    /** Docs. */
+                    private int hidden;
+
+                    /** Docs. */
+                    public interface I {
+                        /** Docs. */
+                        void f();
+
+                        /** Docs. */
+                        class C {}
+                    }
+
+                    /** Docs. */
+                    public enum E {
+                        /** Docs. */
+                        ONE;
+
+                        /** Docs. */
+                        E() {}
+                    }
+
+                    static class Hidden {
+                        /** Docs. */
+                        public int inner;
+                    }
+
+                    public Object g() {
+                        return new Object() {
+                            /** Docs. */
+                            public int local;
+                        };
+                    }
+                }
+                """;
+        for (String pkg : List.of("api", "friends", "impl")) {
+            write("src/" + pkg + "/A.java", code.formatted(pkg));
+            write("src/" + pkg + "/package-info.java", "/** Docs. */\npackage " + pkg + ";\n");
+        }
+        write("test/api/T.java", "package api;\n\n/** Docs. */\npublic class T {}\n");
+        assertEquals(
+                Stream.of(4, 6, 13, 15, 18, 22, 24).map(n -> n + " MissingSinceTag").toList(),
+                styles(module, false, "src/api/A.java"));
+        assertEquals(List.of("2 MissingSinceTag"), styles(module, false, "src/api/package-info.java"));
+        assertEquals(List.of("2 MissingSinceTag"), styles(module, false, "src/module-info.java"));
+        for (String rel : List.of(
+                "src/impl/A.java", "src/impl/package-info.java", "src/friends/A.java", "test/api/T.java"))
+            assertEquals(List.of(), styles(module, false, rel), rel);
+        assertEquals(12, styles(module, true, "src/impl/A.java").size());
+        assertEquals(List.of("4 MissingSinceTag"), styles(module, true, "test/api/T.java"));
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"MissingSinceTag\": \"error\" } } } }");
+        assertEquals(List.of(), styles(module, false, "src/impl/A.java"), "still only what is exported");
+        write("src/module-info.java", "module m {\n}\n");
+        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
+        Files.delete(dir.resolve("src/module-info.java"));
+        assertEquals(12, styles(module, false, "src/impl/A.java").size(), "without a module, the config decides");
+    }
+
+    @Test
+    void serialIsAskedForSinceJava14() throws IOException {
+        write(
+                "src/A.java",
+                "class A implements java.io.Serializable {\n    private static final long serialVersionUID = 1;\n}\n");
+        for (Integer release : new Integer[] {null, 14, 11}) {
+            Project.Module module =
+                    new Project.Module(dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release);
+            assertEquals(
+                    release != null && release < 14 ? List.of() : List.of("2 MissingSerialAnnotation"),
+                    styles(module, false, "src/A.java"));
+        }
+    }
+
+    @Test
+    void contractsAreAskedForWhereAModuleExportsAndTheyCanBeWritten() throws IOException {
+        Project.Module module = new Project.Module(dir, List.of(dir.resolve("src")), List.of());
+        String code = """
+                package %s;
+
+                public final class A {
+                    public static boolean open(Object o) {
+                        return o == null;
+                    }
+
+                    static boolean own(Object o) {
+                        return o == null;
+                    }
+
+                    private static boolean hidden(Object o) {
+                        return o == null;
+                    }
+
+                    static final class Inner {
+                        public static boolean inner(Object o) {
+                            return o == null;
+                        }
+                    }
+                }
+                """;
+        write("src/module-info.java", "module m {\n    exports api;\n}\n");
+        write("src/api/A.java", code.formatted("api"));
+        write("src/impl/A.java", code.formatted("impl"));
+        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
+        assertEquals(List.of(), styles(module, true, "src/api/A.java"), "it cannot be written");
+        write(
+                "src/org/jetbrains/annotations/Contract.java",
+                "package org.jetbrains.annotations;\n\npublic @interface Contract {\n    String value();\n}\n");
+        assertEquals(List.of("4 MissingContract"), styles(module, false, "src/api/A.java"));
+        assertEquals(List.of(), styles(module, false, "src/impl/A.java"));
+        List<String> every = List.of("4 MissingContract", "8 MissingContract", "17 MissingContract");
+        assertEquals(every, styles(module, true, "src/impl/A.java"));
+        Files.delete(dir.resolve("src/module-info.java"));
+        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"MissingContract\": \"warn\" } } } }");
+        assertEquals(every, styles(module, false, "src/api/A.java"), "without a module, the config decides");
+    }
+
+    /**
+     * Tests run on the class path, where they see modules of the JDK that the main module does not require.
+     */
+    @Test
+    void testsOfAModuleSeeTheWholeJdk() throws IOException {
+        write("src/module-info.java", "module m {\n}\n");
+        write("src/a/A.java", "package a;\n\nclass A {\n    static int unused;\n}\n");
+        write(
+                "test/a/ATest.java",
+                "package a;\n\nimport com.sun.net.httpserver.HttpServer;\n\nclass ATest {\n    private HttpServer s;\n"
+                        + "    private java.sql.Connection c;\n}\n");
+        Project typed = new Project(
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("src"), dir.resolve("test")), List.of())),
+                null);
+        List<String> warnings = new ArrayList<>();
+        Map<String, List<Finding>> found = Workspace.open(dir, typed, false, warnings::add)
+                .engine.projectFindings(List.of("src/a/A.java"), Engine.Mode.CHECK);
+        assertEquals(List.of(), warnings);
+        assertEquals(1, found.get("src/a/A.java").size());
     }
 
     /**
@@ -509,8 +691,7 @@ class EngineTest {
                 "{ \"linter\": { \"rules\": { \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
         write(
                 "src/module-info.java",
-                "import java.lang.Deprecated;\n\n/* module not.this { */\n@Deprecated\n"
-                        + "module com.acme {\n    exports com.acme;\n}\n");
+                "import java.lang.Deprecated;\n\n/* module not.this { */\n@Deprecated\n" + "module com.acme {\n}\n");
         write("src/com/acme/Shape.java", """
                 package com.acme;
 

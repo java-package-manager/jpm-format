@@ -364,7 +364,8 @@ public final class Engine {
         for (Active a : rules) {
             if (a.rule() instanceof Formatter && (mode == Mode.FORMAT || clean)) continue;
             List<Finding> sink = new ArrayList<>();
-            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, javac);
+            FileContext ctx =
+                    new FileContext(cur, a.rule(), a.level(), settings, types, sink, javac, all && mode == Mode.CHECK);
             try {
                 if (a.rule() instanceof Formatter f && defaultCheck(f)) {
                     Source at = cur;
@@ -885,6 +886,12 @@ public final class Engine {
             @Override
             public List<Project.Error> flowErrors(String text) {
                 return project.flowErrors(file, text);
+            }
+
+            @Override
+            public Integer release() {
+                Project.Module m = project.moduleOf(file);
+                return m == null ? null : m.release();
             }
 
             @Override

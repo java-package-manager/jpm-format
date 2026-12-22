@@ -130,6 +130,7 @@ public final class RuleTester {
     /**
      * Fails unless {@code check(input)} reports exactly these findings, as {@link Finding#brief()} strings.
      */
+    @SuppressWarnings("unused")
     public void assertFindings(String input, String... expected) {
         List<String> got = findings(input);
         if (!got.equals(List.of(expected))) {

@@ -85,10 +85,6 @@ public final class Scan {
         return ctx.source().substring(start(t), end(t));
     }
 
-    public int column(int offset) {
-        return ctx.column(offset);
-    }
-
     public void report(Tree t, String message) {
         ctx.report(start(t), end(t), message, null);
     }

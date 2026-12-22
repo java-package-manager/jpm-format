@@ -27,6 +27,11 @@ public final class FileContext implements Context {
         Project.Checked check(String text);
 
         List<Project.Error> flowErrors(String text);
+
+        /**
+         * The Java version the file is compiled for, or null if that is not known.
+         */
+        Integer release();
     }
 
     private final Source src;
@@ -36,6 +41,7 @@ public final class FileContext implements Context {
     private final Supplier<TypeInfo> types;
     private final List<Finding> sink;
     private final Javac javac;
+    private final boolean everywhere;
 
     FileContext(
             Source src,
@@ -44,7 +50,7 @@ public final class FileContext implements Context {
             Config.Settings settings,
             Supplier<TypeInfo> types,
             List<Finding> sink) {
-        this(src, rule, level, settings, types, sink, null);
+        this(src, rule, level, settings, types, sink, null, false);
     }
 
     FileContext(
@@ -54,8 +60,10 @@ public final class FileContext implements Context {
             Config.Settings settings,
             Supplier<TypeInfo> types,
             List<Finding> sink,
-            Javac javac) {
+            Javac javac,
+            boolean everywhere) {
         this.javac = javac;
+        this.everywhere = everywhere;
         this.src = src;
         this.rule = rule;
         this.level = level;
@@ -68,7 +76,22 @@ public final class FileContext implements Context {
      * This context for another version of the file.
      */
     public FileContext with(String text) {
-        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, javac);
+        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, javac, everywhere);
+    }
+
+    /**
+     * True with {@code --all}: a rule that by default only looks at some code looks at all of it.
+     */
+    public boolean everywhere() {
+        return everywhere;
+    }
+
+    /**
+     * True if the file is known to be compiled for a Java version older than {@code version}.
+     */
+    public boolean isBefore(int version) {
+        Integer release = javac == null ? null : javac.release();
+        return release != null && release < version;
     }
 
     /**

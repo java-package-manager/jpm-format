@@ -269,8 +269,7 @@ class RulesTest {
 
     @Test
     void licenseHeaderIsAddedAndKeepsItsYear() {
-        RuleTester t =
-                RuleTester.of(new LicenseHeader()).config("{\"java\": {\"licenseHeader\": \"/* (c) $YEAR Acme */\"}}");
+        RuleTester t = RuleTester.of(new LicenseHeader()).config("{\"java\": {\"licenseHeader\": \"(c) $YEAR Acme\"}}");
         int year = Year.now().getValue();
         t.assertFormats(
                 "// old header\npackage p;\nclass A {}\n", "/* (c) " + year + " Acme */\n\npackage p;\nclass A {}\n");
@@ -281,11 +280,48 @@ class RulesTest {
     }
 
     @Test
-    void licenseHeaderMustBeAComment() {
-        FormatException e = assertThrows(FormatException.class, () -> RuleTester.of(new LicenseHeader())
-                .config("{\"java\": {\"licenseHeader\": \"Copyright me\"}}")
-                .format("class A {}"));
-        assertTrue(e.getMessage().contains("must be a Java comment"), e.getMessage());
+    void licenseHeadersThatDoNotFitGetTheirOwnLines() {
+        String code = "package p;\n\nclass A {}\n";
+        String fits = "a".repeat(34);
+        RuleTester t = RuleTester.withBuiltins()
+                .config("{\"java\": {\"lineWidth\": 40, \"licenseHeader\": \"" + fits + "\"}}");
+        t.assertFormats(code, "/* " + fits + " */\n\n" + code);
+        t = RuleTester.withBuiltins().config("{\"java\": {\"lineWidth\": 40, \"licenseHeader\": \"" + fits + "b\"}}");
+        t.assertFormats(code, "/*\n" + fits + "b\n*/\n\n" + code);
+        t = RuleTester.withBuiltins().config("{\"java\": {\"lineWidth\": 40, \"licenseHeader\":"
+                + " \"Copyright (c) $YEAR Acme and all of its many contributors\\n\\n  MIT\"}}");
+        String want = "/*\nCopyright (c) 2019 Acme and all of its\nmany contributors\n\n  MIT\n*/\n\n";
+        t.assertFormats(want + code, want + code);
+        t.assertFormats(
+                "/*\n * Copyright (c) 2019 Acme and all\n * of its many contributors\n *\n * MIT\n */\n" + code,
+                want + code);
+        t.assertFormats("// Copyright (c) 2019 Acme and all of its many contributors\n// MIT\n" + code, want + code);
+    }
+
+    @Test
+    void aLicenseHeaderInAnotherFormIsReplacedNotRepeated() {
+        RuleTester t = RuleTester.of(new LicenseHeader()).config("{\"java\": {\"licenseHeader\": \"(c) $YEAR Acme\"}}");
+        t.assertFormats("/*\n * (c) 2019 Acme\n */\nclass A {}\n", "/* (c) 2019 Acme */\n\nclass A {}\n");
+        t.assertFormats("/* (c) 2019 Acme */\nclass A {}\n", "/* (c) 2019 Acme */\nclass A {}\n");
+    }
+
+    @Test
+    void theLicenseHeaderIsNoCommentToRemove() {
+        RuleTester t = RuleTester.of(new NonJavadocComment()).config("{\"java\": {\"licenseHeader\": \"Acme\"},"
+                + " \"linter\": {\"rules\": {\"style\": {\"NonJavadocComment\": \"warn\"}}}}");
+        assertEquals(
+                List.of("4:1 style/NonJavadocComment Comment that is not Javadoc"),
+                t.findings("/* Acme */\n\npackage p;\n// no\n"));
+    }
+
+    @Test
+    void licenseHeaderIsWrittenWithoutCommentMarks() {
+        for (String bad : List.of("/* Acme */", "// Acme", "a */ b", " ")) {
+            FormatException e = assertThrows(FormatException.class, () -> RuleTester.of(new LicenseHeader())
+                    .config("{\"java\": {\"licenseHeader\": \"" + bad + "\"}}")
+                    .format("class A {}"));
+            assertTrue(e.getMessage().startsWith("java.licenseHeader is"), e.getMessage());
+        }
     }
 
     @Test

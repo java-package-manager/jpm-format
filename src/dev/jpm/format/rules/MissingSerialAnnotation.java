@@ -9,6 +9,7 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Lint;
@@ -29,8 +30,8 @@ import java.util.List;
  * {@code readObjectNoData}, {@code writeReplace} and {@code readResolve}, with the signatures serialization looks for.
  * The annotation lets javac check them. A class is serializable if, with types, it is a {@code Serializable}; without,
  * if it names {@code Serializable} or {@code Externalizable} after {@code implements}. Enums and records are left
- * alone, as serialization ignores these members of enums. Off by default, as is IntelliJ's inspection of the same name
- * (the annotation needs Java 14). The fix adds {@code @Serial} and its import.
+ * alone, as serialization ignores these members of enums, and so is code for a Java version before 14. The fix adds
+ * {@code @Serial} and its import.
  */
 public final class MissingSerialAnnotation implements Lint {
     @Override
@@ -45,7 +46,7 @@ public final class MissingSerialAnnotation implements Lint {
 
     @Override
     public Severity severity() {
-        return Severity.OFF;
+        return Severity.WARN;
     }
 
     @Override
@@ -55,6 +56,7 @@ public final class MissingSerialAnnotation implements Lint {
 
     @Override
     public void check(Context ctx) {
+        if (((FileContext) ctx).isBefore(14)) return;
         TypeInfo ti = ctx.types().orElse(null);
         List<Tree> missing = new ArrayList<>();
         new TreePathScanner<Void, Void>() {

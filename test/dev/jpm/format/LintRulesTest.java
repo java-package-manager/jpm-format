@@ -237,9 +237,7 @@ class LintRulesTest {
                     private static final long other = 1L;
                 }
                 """;
-        assertEquals(List.of(), RuleTester.of(new MissingSerialAnnotation()).findings(in), "off by default");
-        RuleTester t = RuleTester.of(new MissingSerialAnnotation())
-                .config("{\"linter\": {\"rules\": {\"style\": {\"MissingSerialAnnotation\": \"warn\"}}}}");
+        RuleTester t = RuleTester.of(new MissingSerialAnnotation());
         List<Finding> found = t.check(in);
         assertEquals(
                 List.of(
@@ -638,7 +636,7 @@ class LintRulesTest {
                     }
                 }
                 """;
-        assertEquals(List.of(), RuleTester.of(new MissingSinceTag()).findings(in), "off by default");
+        assertEquals(List.of(), RuleTester.of(new MissingSinceTag()).findings(in), "nothing is exported");
         List<Finding> found = missingSince().check(in);
         assertEquals(
                 List.of(

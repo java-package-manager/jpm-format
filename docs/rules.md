@@ -99,9 +99,27 @@ Imports with comments between them are left alone. Off with `imports.sort: false
 
 ### LicenseHeader
 
-Puts `java.licenseHeader` (a comment, or `{ "file": "…" }`) at the top of every file, replacing the
-comments before the `package` line, like Spotless. `$YEAR` is the current year, but a year or range already in
-a matching header is kept. In a file without a package, other leading comments such as a class's Javadoc are
+Puts the text `java.licenseHeader` (or that in `{ "file": "…" }`) at the top of every file, replacing the comments before
+the `package` line, like Spotless. The text is written without `/*`, `*/` or `//`: jpm-format makes it a comment. One line
+that fits into `lineWidth` stays on one line:
+
+```java
+/* Copyright 2026 Acme */
+```
+
+Longer text is wrapped at `lineWidth`, and goes between `/*` and `*/` on lines of their own, as does text with line breaks,
+which are kept:
+
+```java
+/*
+Copyright 2026 Acme
+
+Licensed under the MIT License.
+*/
+```
+
+`$YEAR` is the current year, but a year or range already in a header with the same text is kept, also when that is
+laid out differently. In a file without a package, other leading comments such as a class's Javadoc are
 kept after the header. Only runs when a header is configured.
 
 ## style
@@ -198,11 +216,15 @@ only if the rule is in `linter.quickFix`.
 
 ### MissingSinceTag
 
-Off by default. Javadoc without an `@since` block tag, which says in which version something was added. Turn it on
-with `"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`, and leave out tests with `overrides`.
+A warning by default, for what a module exports. Javadoc without an `@since` block tag, which says in which version
+something was added.
 
-- Counted: the Javadoc of types, methods, constructors, fields and enum constants, whatever their access, of a module,
-  and of the package in `package-info.java`. A member is reported also when its class has the tag.
+- Where: what other modules can use, that is the `public` and `protected` declarations in the packages that the
+  `module-info.java` exports to everyone. Tests are left alone. In code without a `module-info.java` the rule reports nothing,
+  unless the config turns it on (`"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`): then everything counts
+  there, as it does everywhere with `--all`.
+- Counted: the Javadoc of types, methods, constructors, fields and enum constants, of a module, and of the package in
+  `package-info.java`. A member is reported also when its class has the tag.
 - Left alone: declarations without Javadoc, methods with `@Override`, Javadoc that is only `{@inheritDoc}`, record
   components (`@param` documents them), a comment before `package` in any other file (Javadoc does not read it), and
   Markdown doc comments (`///`).
@@ -225,9 +247,8 @@ and the `x()` accessors the record has itself, and keeping the rest; it is not o
 
 A member of a serializable class that serialization calls by its name, without `@java.io.Serial`:
 `serialVersionUID`, `serialPersistentFields`, `writeObject`, `readObject`, `readObjectNoData`, `writeReplace` and
-`readResolve`, with the signatures serialization looks for. The annotation lets javac check them. Off by default, as
-is IntelliJ's inspection of the same name, since `@Serial` needs Java 14; turn it on with
-`"linter": { "rules": { "style": { "MissingSerialAnnotation": "warn" } } }`. A class is serializable if, with types,
+`readResolve`, with the signatures serialization looks for. The annotation lets javac check them. A warning
+by default, except in modules for a Java version before 14, which has no `@Serial`. A class is serializable if, with types,
 it is a `Serializable`; without, if it names `Serializable` or `Externalizable` after `implements`. Enums and
 records are left alone. The fix adds `@Serial` and its import.
 
@@ -304,13 +325,16 @@ are reported by [NotNullFieldNotInitialized](inspections.md#notnullfieldnotiniti
 
 ### MissingContract
 
-_Needs types._ Off by default. A method whose body shows a contract that its callers cannot see if they do not have the
-source, as those of a library: the fix writes it as JetBrains' `@Contract`, such as
-`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it. Turn it on with
-`"linter": { "rules": { "style": { "MissingContract": "warn" } } }`. Only methods and constructors that are not private and
-cannot be overridden, and that have no `@Contract` themselves, are looked at, and only if `org.jetbrains.annotations.Contract`
-is on the classpath. What nullness annotations say already is left out. The numbers for which a method throws cannot be
-written as a contract.
+_Needs types._ A warning by default, for what a module exports. A method whose body shows a contract that its callers cannot see
+if they do not have the source: the fix writes it as JetBrains' `@Contract`, such as
+`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it.
+
+- Where: only if `org.jetbrains.annotations.Contract` is on the class or module path. By default, the `public` and `protected`
+  methods in the packages that the `module-info.java` exports to everyone, but not tests. In code without a `module-info.java`
+  the rule reports nothing, unless the config turns it on: then all that are not private count there, as they do everywhere
+  with `--all`.
+- Counted: methods and constructors that cannot be overridden and have no `@Contract` themselves.
+- What nullness annotations say already is left out. The numbers for which a method throws cannot be written as a contract.
 
 ### LocalCanBeFinal
 
@@ -368,10 +392,10 @@ top-level class, so it can be `private`, or every use is in its own package and 
 it can be package-private. A use is a call, a read or write, or a method reference, anywhere in the project's
 modules, tests included; a use inside the member itself does not count.
 
-It is off by default because a library's `public` and `protected` members are there for other projects, which
-jpm-format cannot see; turn it on for applications:
+It is off by default because access that is wider than needed does no harm by itself; turn it on with
 `"linter": { "rules": { "style": { "WeakerAccess": "warn" } } }`. Left alone, so that it only reports what is
-certain: constructors; members of interfaces, annotations, local and anonymous classes; methods that override
+certain: `public` and `protected` members that a module exports or opens (its `module-info.java` names their
+package, and their classes can be seen from outside), as other projects may use them; constructors; members of interfaces, annotations, local and anonymous classes; methods that override
 another or that another overrides or implements through a subclass; abstract and native methods; `main`;
 serialization members; record accessors; and members that have, or whose classes have, an annotation other
 than `@Override`, `@Deprecated`, `@SuppressWarnings` and `@SafeVarargs` (frameworks find those by reflection).
@@ -455,10 +479,11 @@ are skipped. Also suppressed by `unused`.
 
 ### UnusedDeclaration
 
-_Needs types; off by default; project-wide._ A method or field that is not private and that nothing in the
+_Needs types; project-wide._ A warning by default. A method or field that is not private and that nothing in the
 project uses (`UnusedPrivateMember` reports private ones; uses inside the member itself, such as recursion, do
-not count). Off by default, like `WeakerAccess`, as a library's members are used by other projects; it skips the
-same members as `WeakerAccess`, and runs as it does. The fix deletes the member with its Javadoc; it is offered
+not count). It skips the same members as [`WeakerAccess`](#weakeraccess), among them the API that a module exports, and
+runs as it does. The API of a library without a `module-info.java` cannot be told from the rest: suppress what only other
+projects use with `@SuppressWarnings("unused")`, or turn the rule off. The fix deletes the member with its Javadoc; it is offered
 for methods, and for fields whose initializer is a literal or a name, never applied by `jpm format`. Also
 suppressed by `unused`.
 
