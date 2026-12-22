@@ -1,5 +1,5 @@
-// jpm-format: the `jpm format` extension. Install with `jpm add -g github:java-package-manager/jpm-format`.
-// Installing it needs jpm 0.25.0 or newer, which knows "native" below and gives the binary its JVM classpath.
+// jpm-format: the `jpm format` extension. Install with `jpm add github:java-package-manager/jpm-format`.
+// Installing it needs jpm 0.35.0 or newer, which knows "lsp" below.
 // Building it needs jpm 0.14.0 or newer, which builds an extension with its own "java" (25), so "javacArgs" can
 // open javac.
 {
@@ -28,6 +28,12 @@
     // jpm 0.25.0 and newer build dev.jpm.format.Main natively when they install the extension, with "nativeArgs",
     // and run that, passing it the JVM classpath for what still needs a JVM (jpm's ADR 0024; docs/adr/0008)
     "native": true,
+    // every file: which ones jpm-format formats depends on the "files" of jpm-format.jsonc, too
+    "lsp": {
+      "run": ["java:dev.jpm.format.Main", "lsp"],
+      "files": ["*"],
+      "features": ["diagnostics", "formatting", "rangeFormatting", "codeActions"]
+    },
     "commands": {
       "format": {
         "description": "Format every file and apply every safe fix",

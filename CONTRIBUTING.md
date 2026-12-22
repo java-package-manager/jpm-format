@@ -66,7 +66,7 @@ unformatted code (`.input`) and what becomes of it (`.output`); `LayoutTest` run
   checked a second time as a push).
 - Releases are made with [jpm-changeset](https://github.com/java-package-manager/jpm-changeset), and only with
   it: never change `"version"` in `project.jsonc` by hand, and never create a tag. A release is a tag, which
-  `jpm add -g github:java-package-manager/jpm-format` resolves.
+  `jpm add github:java-package-manager/jpm-format` resolves.
 - Every change comes with a changeset in `.changeset/`, committed with it; `jpm check` (CI) fails without one.
 
   ```sh

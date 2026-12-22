@@ -18,7 +18,7 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
 ## Where things live
 
 - `project.jsonc`'s `"extension"` block (jpm's ADR 0023 manifest): the id `java-package-manager/jpm-format`, every
-  command (`format`, `format check`, `format lsp`, `format test`, `format rules`) with the `run` jpm starts
+  command (`format`, `format check`, `lint`, `format lsp`, `format test`, `format rules`) with the `run` jpm starts
   (`java:dev.jpm.format.Main` and the arguments that pick the subcommand), its options and arguments, and the check
   `format`. jpm passes a command only what it declares there: a new option goes there, into `Main.HELP` and into
   `README.md`. `"native": true` there makes jpm build `Main` natively on install (ADR 0008); its `nativeArgs`
