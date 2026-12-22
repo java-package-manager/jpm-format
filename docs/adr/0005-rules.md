@@ -72,6 +72,8 @@ Status: accepted
   paths that they were joined: it is no longer known then which values go together.
 - A `catch` starts with what the variables were before the `try` and after each assignment in it, as any code may throw.
 - `equals` returns false for `null`, also where a class of the project overrides it: its documentation asks for that.
+- `RedundantSuppression` judges `"rawtypes"` more carefully than javac does: IntelliJ's `RawUseOfParameterizedType` reads the
+  same key and also reports raw types in casts, so any raw type that is written in the declaration keeps the suppression.
 - `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.
 - A call that always fails by its contract is not reported in a `try` with a `catch` or in an assertion that expects an
   exception: there the failure is the point.

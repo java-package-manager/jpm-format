@@ -69,8 +69,6 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
 Each rule only reports what is certain, with a fix where one is mechanical.
 
-- [ ] **RedundantSuppression for `"rawtypes"`**, once it is clear how far IntelliJ's own use of the key goes beyond
-      javac's.
 - [ ] **More of IntelliJ's data flow**: values are followed through branches, calls, loops and `try` blocks, with simple
       arithmetic on integers and how two of them compare. Not followed: fields after a call that may change them, what
       strings contain, indexes compared with the length of an array, and how two numbers compare after one of them changed.

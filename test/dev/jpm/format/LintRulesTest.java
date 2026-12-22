@@ -263,7 +263,9 @@ class LintRulesTest {
         RuleTester t = RuleTester.of(new RedundantSuppression()).withTypes();
         assertEquals(List.of(
                         "5:23 complexity/RedundantSuppression Redundant suppression: javac reports no cast warning here",
-                        "11:23 complexity/RedundantSuppression Redundant suppression: javac reports no deprecation warning here"),
+                        "11:23 complexity/RedundantSuppression Redundant suppression: javac reports no deprecation warning here",
+                        "14:23 complexity/RedundantSuppression Redundant suppression: javac reports no rawtypes warning here",
+                        "32:23 complexity/RedundantSuppression Redundant suppression: javac reports no rawtypes warning here"),
                 t.findings("""
                         class A {
                             @SuppressWarnings("cast")
@@ -280,6 +282,24 @@ class LintRulesTest {
 
                             @SuppressWarnings("rawtypes")
                             int e() { return 1; }
+
+                            @SuppressWarnings("rawtypes")
+                            java.util.List f() { return null; }
+
+                            @SuppressWarnings("rawtypes")
+                            int g(Object o) { return ((java.util.List) o).size(); }
+
+                            @SuppressWarnings("rawtypes")
+                            boolean h(Object o) { return o instanceof java.util.Map.Entry; }
+
+                            @SuppressWarnings("rawtypes")
+                            Object i() { return new java.util.List[1]; }
+
+                            @SuppressWarnings("rawtypes")
+                            Object j(java.util.Map<String, java.util.List> m) { return m; }
+
+                            @SuppressWarnings("rawtypes")
+                            Object k(java.util.Map.Entry<String, ?> e) { return java.util.List.of(e, java.util.List.class, new java.util.ArrayList<>()); }
                         }
                         """));
     }

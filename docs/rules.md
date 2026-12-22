@@ -523,14 +523,14 @@ simpler form has a different static type.
 ### RedundantSuppression
 
 _Needs types._ A warning by default. A key of javac's lint categories in a `@SuppressWarnings` that suppresses
-nothing: `"unchecked"`, `"deprecation"`, `"removal"`, `"cast"`, `"fallthrough"` and `"serial"`. javac decides: for
+nothing: `"unchecked"`, `"deprecation"`, `"removal"`, `"cast"`, `"fallthrough"`, `"serial"` and `"rawtypes"`. javac decides: for
 each key, the file is compiled again with every use of the key turned off and only that category on (`-Xlint:cast`,
 say), and a suppression is reported when javac then reports no warning anywhere in the class, method, field or
 variable it annotates. A warning inside nested suppressions keeps all of them, so removing every suppression
 reported adds no warning. Nothing in a file is reported for a key when that is not certain: javac reports an error in
 it, a `@SuppressWarnings` value is not a string literal (such as a constant), or another rule of the run reads the key
-itself. `"rawtypes"` is left alone until it is clear how far IntelliJ's use of it goes beyond javac's, and so are
-IntelliJ's inspection names; a compiler other than javac (such as Eclipse's) may warn where javac does not. The fix
+itself. `"rawtypes"` is IntelliJ's key too, and IntelliJ reports raw types that javac does not, such as those in casts:
+it is kept wherever the declaration names a generic type without type arguments. IntelliJ's inspection names are left alone; a compiler other than javac (such as Eclipse's) may warn where javac does not. The fix
 removes the key, or the annotation, with its line, if it is its only key; it is offered, and applied only if the rule
 is in `linter.quickFix`.
 
