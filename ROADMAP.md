@@ -60,6 +60,10 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 
 ## Running
 
+- [ ] **A parallel garbage collector in the native binary**: with types, much of its time goes to native-image's serial collector.
+      On jpm's 336 files `jpm format check` takes 12 s with it and 5 s with `--gc=G1`, for 1 GB more memory. Only Oracle
+      GraalVM has G1, on Linux, and `"nativeArgs"` are the same for every native-image, so jpm needs arguments that only apply
+      where they are supported.
 - [ ] **Prebuilt native binaries**: jpm 0.25.0 builds jpm-format natively when it installs it (ADR 0008), which
       takes a minute and a few GB of memory on every machine, once per version. A release job could build it with
       Mandrel 25 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub

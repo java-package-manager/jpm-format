@@ -151,10 +151,8 @@ final class Breaks {
         this.indent = indent;
         this.continuation = continuation;
         int length = ctx.source().length();
-        startAt = new int[length + 1];
+        startAt = syn.index;
         endAt = new int[length + 1];
-        Arrays.fill(startAt, -1);
-        Arrays.fill(endAt, -1);
         from = new int[toks.size()];
         by = new int[toks.size()];
         Arrays.fill(from, -1);
@@ -162,8 +160,7 @@ final class Breaks {
         solid = new int[toks.size() + 1];
         for (int i = 0; i < toks.size(); i++) {
             Tokens.Token t = toks.get(i);
-            startAt[t.start()] = i;
-            endAt[t.end()] = i;
+            endAt[t.end()] = i + 1;
             before[i + 1] = before[i] + (i == 0 ? 0 : gap.applyAsInt(i)) + t.text().length();
             boolean body = t.op("{") && syn.match[i] > i + 1 && syn.brace[i] != Syntax.ARRAY;
             boolean table = t.op("{") && syn.brace[i] == Syntax.ARRAY && i + 1 < toks.size() && lines[i + 1] > 0;
@@ -197,12 +194,12 @@ final class Breaks {
 
     private int first(Tree t) {
         int s = t == null ? -1 : ctx.start(t);
-        return s < 0 ? -1 : startAt[s];
+        return s < 0 ? -1 : startAt[s] - 1;
     }
 
     private int last(Tree t) {
         int e = t == null ? -1 : ctx.end(t);
-        return e < 0 ? -1 : endAt[e];
+        return e < 0 ? -1 : endAt[e] - 1;
     }
 
     /**

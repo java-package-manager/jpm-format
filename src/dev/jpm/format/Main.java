@@ -446,13 +446,14 @@ public final class Main {
      * The files split into the units that run in parallel. Files that javac attributes alike ({@link Project#batchKey})
      * stay together, in chunks of equal size, so each javac task reads the classpath and enters the sources the files
      * share once per chunk instead of once per file. Files one run of a tool formats together ({@link SpotlessSteps#batch})
-     * are grouped too, and other files run one by one. A chunk holds up to
+     * are grouped too, Java files without types run {@link #UNTYPED_CHUNK} at a time, and other files run one by one. A chunk holds up to
      * {@link #MAX_CHUNK} files, and fewer when that gives every one of the {@code threads} a chunk, down to
      * {@link #MIN_CHUNK}.
      */
     static List<List<Path>> chunks(Workspace ws, List<Path> files, int threads) {
         Map<String, List<Path>> groups = new LinkedHashMap<>();
         Map<SpotlessSteps.Step, List<Path>> batches = new LinkedHashMap<>();
+        List<Path> untyped = new ArrayList<>();
         List<List<Path>> out = new ArrayList<>();
         for (Path f : files) {
             String key = ws.project.typed() ? ws.project.batchKey(f) : null;
@@ -460,10 +461,12 @@ public final class Main {
                     ? null
                     : SpotlessSteps.batch(ws.config.steps(Config.rel(ws.root, f)));
             if (batch != null) batches.computeIfAbsent(batch, k -> new ArrayList<>()).add(f);
+            else if (key == null && f.toString().endsWith(".java")) untyped.add(f);
             else if (key == null) out.add(List.of(f));
             else groups.computeIfAbsent(key, k -> new ArrayList<>()).add(f);
         }
         int typed = groups.values().stream().mapToInt(List::size).sum();
+        split(List.of(untyped), UNTYPED_CHUNK, out);
         int batched = batches.values().stream().mapToInt(List::size).sum();
         split(groups.values(), Math.clamp((typed + threads - 1) / Math.max(1, threads), MIN_CHUNK, MAX_CHUNK), out);
         split(batches.values(), Math.clamp((batched + threads - 1) / Math.max(1, threads), MIN_BATCH, MAX_BATCH), out);
@@ -498,6 +501,11 @@ public final class Main {
      * 32, 14 s.
      */
     static final int MIN_CHUNK = 32;
+
+    /**
+     * The Java files without types that are parsed together ({@link Source#parseAll}).
+     */
+    static final int UNTYPED_CHUNK = 8;
 
     static Map<Path, Engine.Result> process(Workspace ws, Cache cache, List<Path> chunk, Engine.Mode mode) {
         return process(ws, cache, chunk, mode, null);

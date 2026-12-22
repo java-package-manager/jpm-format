@@ -283,12 +283,14 @@ public final class Analysis {
      */
     private record State(Map<String, Val> vars, Map<String, Boolean> facts, boolean tainted, boolean joined) {
         State put(String key, Val v) {
+            if (v.equals(vars.get(key))) return this;
             Map<String, Val> m = new HashMap<>(vars);
             m.put(key, v);
             return new State(m, facts, tainted, joined);
         }
 
         State fact(String text, boolean value) {
+            if (Boolean.valueOf(value).equals(facts.get(text))) return this;
             Map<String, Boolean> m = new HashMap<>(facts);
             m.put(text, value);
             return new State(vars, m, tainted, joined);
@@ -334,6 +336,9 @@ public final class Analysis {
          */
         State replace(Val v, Val to) {
             if (v.equals(to)) return this;
+            boolean any = false;
+            for (Val x : vars.values()) any |= x.id() == v.id();
+            if (!any) return this;
             Map<String, Val> m = new HashMap<>(vars);
             m.replaceAll((k, x) -> x.id() == v.id() ? to : x);
             return new State(m, facts, tainted, joined);
@@ -562,8 +567,8 @@ public final class Analysis {
 
     private boolean isBoxed(Tree t) {
         TypeMirror m = type(t);
-        if (m == null || m.getKind() != TypeKind.DECLARED) return false;
-        return switch (m.toString().replaceAll("@\\S+ ", "")) {
+        if (!(m instanceof DeclaredType d) || !(d.asElement() instanceof TypeElement e)) return false;
+        return switch (e.getQualifiedName().toString()) {
             case "java.lang.Boolean", "java.lang.Byte", "java.lang.Short", "java.lang.Character", "java.lang.Integer",
                     "java.lang.Long", "java.lang.Float", "java.lang.Double" -> true;
             default -> false;
@@ -785,7 +790,7 @@ public final class Analysis {
                 });
                 State s = later(forget(mode == Mode.LENIENT ? guessed(end, assigned, assigned) : end, own));
                 if (covered(s, seen) || covered(s, found)) continue;
-                Map<String, String> known = signature(s);
+                Map<String, Integer> known = signature(s);
                 for (State before : seen) {
                     if (!signature(before).equals(known)) continue;
                     s = widened(before, s, counters, k < MAX_ROUNDS / 2 ? limits : Collections.emptyNavigableSet());
@@ -1041,7 +1046,7 @@ public final class Analysis {
      */
     private List<State> limit(List<State> states) {
         if (states.size() <= maxStates) return states;
-        Map<Map<String, String>, List<State>> groups = new LinkedHashMap<>();
+        Map<Map<String, Integer>, List<State>> groups = new LinkedHashMap<>();
         for (State s : states) groups.computeIfAbsent(signature(s), k -> new ArrayList<>()).add(s);
         List<State> out = new ArrayList<>();
         for (List<State> g : groups.values()) out.add(join(g));
@@ -1053,10 +1058,11 @@ public final class Analysis {
     /**
      * What is known about the values in {@code s} other than numbers.
      */
-    private static Map<String, String> signature(State s) {
-        Map<String, String> out = new HashMap<>();
+    private static Map<String, Integer> signature(State s) {
+        Map<String, Integer> out = new HashMap<>();
         s.vars().forEach((k, v) -> {
-            if (v.n() != Null.UNKNOWN || v.bool() != null) out.put(k, v.n() + "/" + v.bool());
+            int bool = v.bool() == null ? 0 : v.bool() ? 1 : 2;
+            if (v.n() != Null.UNKNOWN || bool != 0) out.put(k, v.n().ordinal() * 3 + bool);
         });
         return out;
     }

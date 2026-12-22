@@ -68,7 +68,10 @@ public final class Contracts {
          * True if the method throws for some arguments, by a clause or a number.
          */
         public boolean fails() {
-            return !failures.isEmpty() || clauses.stream().anyMatch(c -> c.effect() == Clause.Effect.FAIL);
+            if (!failures.isEmpty()) return true;
+            for (Clause c : clauses)
+                if (c.effect() == Clause.Effect.FAIL) return true;
+            return false;
         }
     }
 

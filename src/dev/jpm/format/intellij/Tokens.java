@@ -40,10 +40,41 @@ final class Tokens {
         "*=", "/=", "%=", "&=", "|=", "^=", "<<", ">>"
     };
 
+    /**
+     * The characters below 128, by code: letters, digits, {@code _}, {@code $} and what else is part of a Java word.
+     */
+    private static final boolean[] WORD_PART = new boolean[128];
+    /**
+     * The operators of one character, by code, so that they need no string of their own.
+     */
+    private static final String[] SINGLE = new String[128];
+
+    static {
+        for (char c = 0; c < 128; c++) {
+            WORD_PART[c] = Character.isJavaIdentifierPart(c) || c == '\\';
+            SINGLE[c] = String.valueOf(c);
+        }
+    }
+
     private Tokens() {}
 
+    private static boolean isWordPart(char c) {
+        return c < 128 ? WORD_PART[c] : Character.isJavaIdentifierPart(c);
+    }
+
+    /**
+     * The length of the operator at {@code i}.
+     */
+    private static int operator(String s, int i) {
+        char next = i + 1 < s.length() ? s.charAt(i + 1) : ' ';
+        if ("=<>&|+-:.".indexOf(next) < 0) return 1;
+        for (String op : OPERATORS)
+            if (s.startsWith(op, i)) return op.length();
+        return 1;
+    }
+
     static List<Token> scan(String s) {
-        List<Token> out = new ArrayList<>();
+        List<Token> out = new ArrayList<>(s.length() / 6 + 16);
         int n = s.length();
         int i = 0;
         while (i < n) {
@@ -61,7 +92,7 @@ final class Tokens {
                 int close = s.indexOf("*/", i + 2);
                 i = close < 0 ? n : close + 2;
                 kind = Kind.BLOCK_COMMENT;
-            } else if (s.startsWith("\"\"\"", i)) {
+            } else if (c == '"' && s.startsWith("\"\"\"", i)) {
                 i += 3;
                 while (i < n && !s.startsWith("\"\"\"", i)) i += s.charAt(i) == '\\' ? 2 : 1;
                 i = Math.min(n, i + 3);
@@ -73,7 +104,7 @@ final class Tokens {
                 kind = c == '"' ? Kind.STRING : Kind.CHAR;
             } else if (Character.isJavaIdentifierStart(c) || c == '\\') {
                 i++;
-                while (i < n && (Character.isJavaIdentifierPart(s.charAt(i)) || s.charAt(i) == '\\')) i++;
+                while (i < n && isWordPart(s.charAt(i))) i++;
                 kind = Kind.WORD;
             } else if (Character.isDigit(c) || (c == '.' && i + 1 < n && Character.isDigit(s.charAt(i + 1)))) {
                 boolean hex = c == '0' && i + 1 < n && (s.charAt(i + 1) == 'x' || s.charAt(i + 1) == 'X');
@@ -90,17 +121,10 @@ final class Tokens {
                 }
                 kind = Kind.NUMBER;
             } else {
-                int len = 1;
-                for (String op : OPERATORS) {
-                    if (s.startsWith(op, i)) {
-                        len = op.length();
-                        break;
-                    }
-                }
-                i += len;
+                i += operator(s, i);
                 kind = Kind.OP;
             }
-            out.add(new Token(kind, start, i, s.substring(start, i)));
+            out.add(new Token(kind, start, i, i == start + 1 && c < 128 ? SINGLE[c] : s.substring(start, i)));
         }
         return out;
     }

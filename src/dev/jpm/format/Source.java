@@ -37,7 +37,6 @@ public final class Source {
     public final String text;
     private int[] lineStarts;
     private CompilationUnitTree tree;
-    private SourcePositions positions;
     private List<SyntaxError> errors;
     private List<Comments.Comment> comments;
 
@@ -99,6 +98,50 @@ public final class Source {
         };
     }
 
+    /**
+     * Where the nodes of any parsed tree are. javac reads that from the tree alone, but only gives it out with a {@link Trees},
+     * which sets up most of a compiler: 0.5 MB and more that would live as long as the tree if every file had its own.
+     */
+    private static final class Positions {
+        static final SourcePositions ALL = positions();
+
+        private static SourcePositions positions() {
+            JavacTask task = (JavacTask) JAVAC.getTask(quiet(), null, null, List.of("-proc:none"), null, List.of());
+            return Trees.instance(task).getSourcePositions();
+        }
+    }
+
+    /**
+     * Parses {@code files} together, unless one of them has a syntax error: then each is parsed on its own when it is asked for,
+     * so that what javac reports of one does not depend on the others. A javac task has a compiler of its own, of 0.5 MB, which
+     * lives as long as the trees it made.
+     */
+    static void parseAll(List<Source> files) {
+        if (files.size() < 2 || JAVAC == null) return;
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        List<JavaFileObject> objects = new ArrayList<>();
+        for (Source s : files) objects.add(fileObject(s.path, s.text));
+        JavacTask task =
+                (JavacTask) JAVAC.getTask(quiet(), null, diags, List.of("-proc:none", "-Xlint:none"), null, objects);
+        List<CompilationUnitTree> trees = new ArrayList<>();
+        try {
+            for (CompilationUnitTree u : task.parse()) trees.add(u);
+        } catch (Exception | Error e) {
+            return;
+        }
+        boolean errors = diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR);
+        if (errors || trees.size() != files.size()) return;
+        for (int i = 0; i < trees.size(); i++)
+            if (!trees.get(i).getSourceFile().toUri().equals(objects.get(i).toUri())) return;
+        for (int i = 0; i < trees.size(); i++) files.get(i).parsed(trees.get(i));
+    }
+
+    private synchronized void parsed(CompilationUnitTree cu) {
+        if (tree != null || errors != null) return;
+        errors = List.of();
+        tree = cu;
+    }
+
     private synchronized void parse() {
         if (tree != null || errors != null) return;
         if (JAVAC == null) throw new FormatException("jpm-format needs a JDK (with javac), not a JRE");
@@ -122,7 +165,6 @@ public final class Source {
         errors = errs;
         if (errs.isEmpty()) {
             tree = cu;
-            positions = Trees.instance(task).getSourcePositions();
         }
     }
 
@@ -142,12 +184,12 @@ public final class Source {
 
     public int start(Tree node) {
         parse();
-        return (int) positions.getStartPosition(tree, node);
+        return (int) Positions.ALL.getStartPosition(tree, node);
     }
 
     public int end(Tree node) {
         parse();
-        return (int) positions.getEndPosition(tree, node);
+        return (int) Positions.ALL.getEndPosition(tree, node);
     }
 
     public synchronized List<Comments.Comment> comments() {

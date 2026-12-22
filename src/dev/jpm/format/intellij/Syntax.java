@@ -172,6 +172,10 @@ final class Syntax {
     final boolean[] blankBefore;
     final int[] alignTo;
     final int[] inner;
+    /**
+     * By offset in the text, one more than the number of the token that starts there, or 0.
+     */
+    int[] index;
     int[] nodeStart;
     int[] nodeParent;
     boolean[] nodeBinary;
@@ -214,10 +218,11 @@ final class Syntax {
         List<Tokens.Token> raw = Tokens.scan(text);
         Facts facts = new Facts(ctx, raw, text);
         facts.scan(ctx.tree());
+        facts.forgetNowhere();
         List<Tokens.Token> split = new ArrayList<>(raw.size());
         for (Tokens.Token t : raw) {
             boolean shift = t.op(">>") || t.op(">>>");
-            if (shift && facts.role[t.start()] != BIN) {
+            if (shift && facts.role[facts.index[t.start()]] != BIN) {
                 for (int k = 0; k < t.text().length(); k++) {
                     split.add(new Tokens.Token(Tokens.Kind.OP, t.start() + k, t.start() + k + 1, ">"));
                 }
@@ -227,30 +232,33 @@ final class Syntax {
         }
         Syntax s = new Syntax(split);
         for (int i = 0; i < split.size(); i++) {
-            int at = split.get(i).start();
-            s.role[i] = facts.role[at];
-            s.brace[i] = facts.brace[at];
-            s.align[i] = facts.align[at];
-            s.wrapIfLong[i] = facts.wrapIfLong[at];
-            s.patternWrap[i] = facts.patternWrap[at];
-            s.annotationComment[i] = facts.annotationComment[at];
-            s.start[i] = facts.start[at];
-            s.flags[i] = facts.flags[at];
-            s.breakBefore[i] = facts.breakBefore[at];
-            s.joinBefore[i] = facts.joinBefore[at];
-            s.blankBefore[i] = facts.blankBefore[at];
+            int k = facts.index[split.get(i).start()];
+            s.role[i] = facts.role[k];
+            s.brace[i] = facts.brace[k];
+            s.align[i] = facts.align[k];
+            s.wrapIfLong[i] = facts.wrapIfLong[k];
+            s.patternWrap[i] = facts.patternWrap[k];
+            s.annotationComment[i] = facts.annotationComment[k];
+            s.start[i] = facts.start[k];
+            s.flags[i] = facts.flags[k];
+            s.breakBefore[i] = facts.breakBefore[k];
+            s.joinBefore[i] = facts.joinBefore[k];
+            s.blankBefore[i] = facts.blankBefore[k];
         }
-        int[] index = new int[text.length() + 1];
-        Arrays.fill(index, -1);
-        for (int i = 0; i < split.size(); i++) index[split.get(i).start()] = i;
+        int[] raws = new int[split.size()];
+        for (int i = 0; i < split.size(); i++) raws[i] = facts.index[split.get(i).start()];
+        int[] index = facts.index;
+        for (int i = 0; i < split.size(); i++) index[split.get(i).start()] = i + 1;
+        s.index = index;
         for (int i = 0; i < split.size(); i++) {
-            int o = facts.owner[split.get(i).start()];
-            if (o >= 0) s.owner[i] = index[o];
-            int a = facts.alignTo[split.get(i).start()];
-            if (a >= 0) s.alignTo[i] = index[a];
-            s.inner[i] = facts.inner[split.get(i).start()];
-            s.joinIfFits[i] = facts.joinIfFits[split.get(i).start()];
-            int end = facts.forBodyEnd[split.get(i).start()];
+            int r = raws[i];
+            int o = facts.owner[r];
+            if (o >= 0) s.owner[i] = index[o] - 1;
+            int a = facts.alignTo[r];
+            if (a >= 0) s.alignTo[i] = index[a] - 1;
+            s.inner[i] = facts.inner[r];
+            s.joinIfFits[i] = facts.joinIfFits[r];
+            int end = facts.forBodyEnd[r];
             if (end > 0) {
                 int last = i;
                 while (last + 1 < split.size() && split.get(last + 1).start() < end) last++;
@@ -261,7 +269,7 @@ final class Syntax {
         s.nodeParent = new int[facts.nodeStart.size()];
         s.nodeBinary = new boolean[facts.nodeStart.size()];
         for (int k = 0; k < s.nodeStart.length; k++) {
-            s.nodeStart[k] = index[facts.nodeStart.get(k)];
+            s.nodeStart[k] = index[facts.nodeStart.get(k)] - 1;
             s.nodeParent[k] = facts.nodeParent.get(k);
             s.nodeBinary[k] = facts.nodeBinary.get(k);
         }
@@ -323,6 +331,11 @@ final class Syntax {
         final int[] forBodyEnd;
         final int[] alignTo;
         final int[] inner;
+        /**
+         * By offset in the text, one more than the number of the token that starts there, or 0: where the arrays here have what is
+         * known of it. What is said of a place without a token goes to 0, which {@link #forgetNowhere} clears.
+         */
+        final int[] index;
         final List<Integer> nodeStart = new ArrayList<>();
         final List<Integer> nodeParent = new ArrayList<>();
         final List<Boolean> nodeBinary = new ArrayList<>();
@@ -331,31 +344,44 @@ final class Syntax {
         private final Set<ClassTree> anonymous = Collections.newSetFromMap(new IdentityHashMap<>());
 
         Facts(Context ctx, List<Tokens.Token> tokens, String text) {
-            int length = text.length();
+            index = new int[text.length() + 1];
+            for (int i = 0; i < tokens.size(); i++) index[tokens.get(i).start()] = i + 1;
             this.ctx = ctx;
             this.text = text;
             this.tokens = tokens;
             starts = new int[tokens.size()];
             for (int i = 0; i < starts.length; i++) starts[i] = tokens.get(i).start();
-            role = new byte[length + 1];
-            brace = new byte[length + 1];
-            align = new boolean[length + 1];
-            wrapIfLong = new boolean[length + 1];
-            patternWrap = new boolean[length + 1];
-            annotationComment = new byte[length + 1];
-            start = new byte[length + 1];
-            flags = new int[length + 1];
-            owner = new int[length + 1];
-            breakBefore = new boolean[length + 1];
-            joinBefore = new boolean[length + 1];
-            blankBefore = new boolean[length + 1];
-            alignTo = new int[length + 1];
-            joinIfFits = new boolean[length + 1];
-            forBodyEnd = new int[length + 1];
-            inner = new int[length + 1];
+            role = new byte[tokens.size() + 1];
+            brace = new byte[tokens.size() + 1];
+            align = new boolean[tokens.size() + 1];
+            wrapIfLong = new boolean[tokens.size() + 1];
+            patternWrap = new boolean[tokens.size() + 1];
+            annotationComment = new byte[tokens.size() + 1];
+            start = new byte[tokens.size() + 1];
+            flags = new int[tokens.size() + 1];
+            owner = new int[tokens.size() + 1];
+            breakBefore = new boolean[tokens.size() + 1];
+            joinBefore = new boolean[tokens.size() + 1];
+            blankBefore = new boolean[tokens.size() + 1];
+            alignTo = new int[tokens.size() + 1];
+            joinIfFits = new boolean[tokens.size() + 1];
+            forBodyEnd = new int[tokens.size() + 1];
+            inner = new int[tokens.size() + 1];
             Arrays.fill(owner, -1);
             Arrays.fill(alignTo, -1);
             Arrays.fill(inner, -1);
+        }
+
+        /**
+         * Clears what was said of places without a token: the parts of a split {@code >>} are looked up there.
+         */
+        void forgetNowhere() {
+            role[0] = brace[0] = annotationComment[0] = start[0] = 0;
+            align[0] =
+                    wrapIfLong[0] =
+                            patternWrap[0] = breakBefore[0] = joinBefore[0] = blankBefore[0] = joinIfFits[0] = false;
+            flags[0] = forBodyEnd[0] = 0;
+            owner[0] = alignTo[0] = inner[0] = -1;
         }
 
         void scan(CompilationUnitTree cu) {
@@ -374,7 +400,7 @@ final class Syntax {
                 top.add(cu.getPackage());
                 for (AnnotationTree a : cu.getPackage().getAnnotations()) {
                     int next = code(e(a));
-                    if (next < tokens.size() && start[at(next)] == 0) start[at(next)] = ANNOTATED;
+                    if (next < tokens.size() && start[index[at(next)]] == 0) start[index[at(next)]] = ANNOTATED;
                 }
             }
             top.addAll(cu.getImports());
@@ -383,8 +409,8 @@ final class Syntax {
             if (cu.getModule() != null) {
                 for (AnnotationTree a : cu.getModule().getAnnotations()) {
                     int next = code(e(a));
-                    if (next < tokens.size() && start[at(next)] == 0) start[at(next)] = ANNOTATED;
-                    if (next < tokens.size()) breakBefore[at(next)] = true;
+                    if (next < tokens.size() && start[index[at(next)]] == 0) start[index[at(next)]] = ANNOTATED;
+                    if (next < tokens.size()) breakBefore[index[at(next)]] = true;
                 }
             }
             for (Tree t : top) {
@@ -399,7 +425,7 @@ final class Syntax {
                         end = tokens.get(i).end();
                         i++;
                     }
-                    if (i < tokens.size()) blankBefore[at(i)] = true;
+                    if (i < tokens.size()) blankBefore[index[at(i)]] = true;
                 }
                 previous = t;
                 if (t instanceof ModuleTree m) {
@@ -478,13 +504,13 @@ final class Syntax {
             if (prev >= 0 && tokens.get(prev).op(",")) return;
             if (t instanceof BlockTree && prev >= 0 && tokens.get(prev).word("static")) i = prev;
             int at = at(i);
-            if (start[at] == 0 || start[at] == ANNOTATED) start[at] = STATEMENT;
-            if (breakLine) breakBefore[at] = true;
+            if (start[index[at]] == 0 || start[index[at]] == ANNOTATED) start[index[at]] = STATEMENT;
+            if (breakLine) breakBefore[index[at]] = true;
         }
 
         private void mark(int i, byte r) {
             int at = at(i);
-            if (at >= 0) role[at] = r;
+            if (at >= 0) role[index[at]] = r;
         }
 
         private void operatorAfter(Tree left) {
@@ -501,7 +527,7 @@ final class Syntax {
                     Tokens.Token t = tokens.get(i);
                     if (t.kind() != Tokens.Kind.WORD || !MODIFIERS.contains(t.text())) continue;
                     if (i > 0 && tokens.get(i - 1).op("@")) continue;
-                    if (i + 1 < tokens.size() && !tokens.get(i + 1).comment()) joinBefore[at(i + 1)] = true;
+                    if (i + 1 < tokens.size() && !tokens.get(i + 1).comment()) joinBefore[index[at(i + 1)]] = true;
                 }
             }
             int expected = code(s(mods));
@@ -515,11 +541,11 @@ final class Syntax {
                 expected = next;
                 if (next >= tokens.size()) continue;
                 int at = at(next);
-                if (start[at] == 0) start[at] = ANNOTATED;
+                if (start[index[at]] == 0) start[index[at]] = ANNOTATED;
                 boolean kept = a == mods.getAnnotations().getLast()
                         && !lineBetween(e(a), at)
                         && (typeUseNullness(a, next) || tokens.get(next - 1).comment());
-                if (wrap && leading && !kept) breakBefore[at] = true;
+                if (wrap && leading && !kept) breakBefore[index[at]] = true;
             }
         }
 
@@ -541,7 +567,7 @@ final class Syntax {
             boolean commented = first > 0
                     && tokens.get(first - 1).comment()
                     && (first == 1 || lineBetween(tokens.get(first - 2).end(), tokens.get(first - 1).start()));
-            if (block || commented) flags[at(next)] |= CONTINUED;
+            if (block || commented) flags[index[at(next)]] |= CONTINUED;
         }
 
         /**
@@ -556,7 +582,7 @@ final class Syntax {
                 if (k < tokens.size()
                         && tokens.get(k).kind() == Tokens.Kind.LINE_COMMENT
                         && !lineBetween(e(a), at(k)))
-                    annotationComment[at(k)] = IF_LONG;
+                    annotationComment[index[at(k)]] = IF_LONG;
             }
         }
 
@@ -581,12 +607,12 @@ final class Syntax {
                 Tokens.Token c = tokens.get(k);
                 boolean trailing = c.kind() == Tokens.Kind.LINE_COMMENT && !lineBetween(e(a), c.start());
                 if (a != last || !mods.getFlags().isEmpty() || typeUseNullness(a, next)) {
-                    if (trailing) annotationComment[c.start()] = IF_LONG;
+                    if (trailing) annotationComment[index[c.start()]] = IF_LONG;
                     continue;
                 }
-                if (trailing) breakBefore[c.start()] = true;
+                if (trailing) breakBefore[index[c.start()]] = true;
                 if (!doc)
-                    for (int j = k; j < next; j++) annotationComment[at(j)] = SHIFTED;
+                    for (int j = k; j < next; j++) annotationComment[index[at(j)]] = SHIFTED;
             }
         }
 
@@ -608,7 +634,7 @@ final class Syntax {
 
         private void brace(int i, byte kind) {
             int at = at(i);
-            if (at >= 0 && tokens.get(i).op("{") && brace[at] == 0) brace[at] = kind;
+            if (at >= 0 && tokens.get(i).op("{") && brace[index[at]] == 0) brace[index[at]] = kind;
         }
 
         private int braceAfter(int from) {
@@ -642,7 +668,7 @@ final class Syntax {
             }
             for (int k = from + 1; k <= name && k < tokens.size(); k++) {
                 if (tokens.get(k).comment() || tokens.get(k - 1).comment()) continue;
-                joinBefore[at(k)] = true;
+                joinBefore[index[at(k)]] = true;
             }
         }
 
@@ -651,34 +677,34 @@ final class Syntax {
             int i = code(s(body));
             if (i >= tokens.size()) return;
             int at = at(i);
-            start[at] = BODY;
-            this.owner[at] = s(owner) < 0 ? -1 : at(code(s(owner)));
+            start[index[at]] = BODY;
+            this.owner[index[at]] = s(owner) < 0 ? -1 : at(code(s(owner)));
             if (body instanceof LabeledStatementTree l) {
                 int labeled = at(code(s(l.getStatement())));
-                start[labeled] = LABELED;
-                this.owner[labeled] = at;
+                start[index[labeled]] = LABELED;
+                this.owner[index[labeled]] = at;
             }
         }
 
         private void header(int open) {
             if (open < 0) return;
-            align[at(open)] = true;
-            flags[at(open)] |= HEADER;
+            align[index[at(open)]] = true;
+            flags[index[at(open)]] |= HEADER;
         }
 
         private void forBody(StatementTree body, Tree owner) {
             body(body, owner);
             if (body == null || body instanceof BlockTree) return;
             int i = code(s(body));
-            if (i < tokens.size()) forBodyEnd[at(i)] = e(body);
+            if (i < tokens.size()) forBodyEnd[index[at(i)]] = e(body);
         }
 
         private void continuation(int keyword, Tree owner) {
             if (keyword < 0) return;
             int at = at(keyword);
-            this.owner[at] = at(code(s(owner)));
+            this.owner[index[at]] = at(code(s(owner)));
             int prev = codeBefore(keyword);
-            if (prev >= 0 && tokens.get(prev).op("}") && prev == keyword - 1) joinBefore[at] = true;
+            if (prev >= 0 && tokens.get(prev).op("}") && prev == keyword - 1) joinBefore[index[at]] = true;
         }
 
         @Override
@@ -708,7 +734,7 @@ final class Syntax {
             nodeParent.add(nodes.isEmpty() ? -1 : nodes.peek());
             nodeBinary.add(t instanceof BinaryTree);
             for (int i = first; i < tokens.size() && tokens.get(i).start() < end; i++)
-                inner[tokens.get(i).start()] = id;
+                inner[index[tokens.get(i).start()]] = id;
             nodes.push(id);
             try {
                 return super.scan(t, v);
@@ -762,10 +788,12 @@ final class Syntax {
         public Void visitLabeledStatement(LabeledStatementTree t, Void v) {
             int i = find(s(t), ":");
             if (i >= 0) mark(i, LABEL_COLON);
-            if (i >= 0 && tokens.get(i + 1).kind() == Tokens.Kind.LINE_COMMENT && start[at(code(s(t)))] == STATEMENT) {
-                breakBefore[at(i + 1)] = true;
+            if (i >= 0
+                    && tokens.get(i + 1).kind() == Tokens.Kind.LINE_COMMENT
+                    && start[index[at(code(s(t)))]] == STATEMENT) {
+                breakBefore[index[at(i + 1)]] = true;
             }
-            if (start[at(code(s(t.getStatement())))] != LABELED) statement(t.getStatement(), true);
+            if (start[index[at(code(s(t.getStatement())))]] != LABELED) statement(t.getStatement(), true);
             return super.visitLabeledStatement(t, v);
         }
 
@@ -781,7 +809,7 @@ final class Syntax {
             if (t.getBody() instanceof BlockTree b) brace(code(s(b)), LAMBDA);
             else if (t.getBody() != null) {
                 int i = code(s(t.getBody()));
-                if (i < tokens.size()) owner[at(i)] = at(code(s(t)));
+                if (i < tokens.size()) owner[index[at(i)]] = at(code(s(t)));
             }
             return super.visitLambdaExpression(t, v);
         }
@@ -789,7 +817,7 @@ final class Syntax {
         @Override
         public Void visitNewClass(NewClassTree t, Void v) {
             int p = find(e(t.getIdentifier()), "(");
-            if (p >= 0 && at(p) < e(t)) flags[at(p)] |= FIXED_ARGUMENTS;
+            if (p >= 0 && at(p) < e(t)) flags[index[at(p)]] |= FIXED_ARGUMENTS;
             if (t.getClassBody() != null) {
                 anonymous.add(t.getClassBody());
                 int from = t.getArguments().isEmpty() ? e(t.getIdentifier()) : e(t.getArguments().getLast());
@@ -811,14 +839,15 @@ final class Syntax {
                 if (t.getKind() == Tree.Kind.RECORD) {
                     int p = find(from, "(");
                     if (p >= 0) {
-                        align[at(p)] = true;
-                        wrapIfLong[at(p)] = true;
+                        align[index[at(p)]] = true;
+                        wrapIfLong[index[at(p)]] = true;
                         int depth = 0;
                         for (int i = p; i < tokens.size(); i++) {
                             Tokens.Token c = tokens.get(i);
                             if (c.op("(")) depth++;
                             else if (c.op(")") && --depth == 0) break;
-                            else if (c.kind() == Tokens.Kind.LINE_COMMENT) annotationComment[c.start()] = IF_LONG;
+                            else if (c.kind() == Tokens.Kind.LINE_COMMENT)
+                                annotationComment[index[c.start()]] = IF_LONG;
                         }
                     }
                 }
@@ -830,12 +859,12 @@ final class Syntax {
                         && tokens.get(b + 1).op("}")
                         && !lineBetween(s(t), at(b))
                         && t.getKind() != Tree.Kind.ENUM) {
-                    breakBefore[at(b + 1)] = true;
+                    breakBefore[index[at(b + 1)]] = true;
                 }
             }
             Tree lastConstant = null;
             boolean firstConstant = !simpleEnum(t, body);
-            if (!firstConstant) brace[body] = SIMPLE_ENUM;
+            if (!firstConstant) brace[index[body]] = SIMPLE_ENUM;
             for (Tree m : t.getMembers()) {
                 if (s(m) < 0 || s(m) < body) continue;
                 boolean constant =
@@ -844,8 +873,8 @@ final class Syntax {
                     members.add(m);
                     int i = code(s(m));
                     int at = at(i);
-                    start[at] = ENUM_CONSTANT;
-                    if (firstConstant && !(i > 0 && ownLine(i - 1))) breakBefore[at] = true;
+                    start[index[at]] = ENUM_CONSTANT;
+                    if (firstConstant && !(i > 0 && ownLine(i - 1))) breakBefore[index[at]] = true;
                     firstConstant = false;
                     lastConstant = m;
                     continued((VariableTree) m, true);
@@ -856,7 +885,7 @@ final class Syntax {
                 members.add(m);
                 if (m instanceof BlockTree b && b.getStatements().isEmpty()) {
                     int close = index(e(b)) - 1;
-                    if (close >= 0 && tokens.get(close).op("}")) breakBefore[at(close)] = true;
+                    if (close >= 0 && tokens.get(close).op("}")) breakBefore[index[at(close)]] = true;
                 }
                 if (m instanceof MethodTree mt) annotations(mt.getModifiers(), true);
                 else if (m instanceof VariableTree vt) {
@@ -867,7 +896,7 @@ final class Syntax {
                 }
             }
             straySemicolons(t);
-            if (lastConstant != null && brace[body] != SIMPLE_ENUM) constantsEnd(e(lastConstant));
+            if (lastConstant != null && brace[index[body]] != SIMPLE_ENUM) constantsEnd(e(lastConstant));
             return super.visitClass(t, v);
         }
 
@@ -891,10 +920,10 @@ final class Syntax {
             int stray = -1;
             for (; i < to; i++) {
                 if (!tokens.get(i).op(";")) continue;
-                breakBefore[at(i)] = true;
-                start[at(i)] = STATEMENT;
+                breakBefore[index[at(i)]] = true;
+                start[index[at(i)]] = STATEMENT;
                 if (stray < 0 && !(previous instanceof VariableTree) && tokens.get(i - 1).op("}"))
-                    blankBefore[at(i)] = true;
+                    blankBefore[index[at(i)]] = true;
                 stray = i;
             }
             if (stray < 0 || next == null || next instanceof VariableTree || tokens.get(stray - 1).comment()) return;
@@ -902,7 +931,7 @@ final class Syntax {
             while (after < to && !lineBetween(tokens.get(after - 1).end(), at(after))) after++;
             for (int k = after; k <= to; k++)
                 if (blankBetween(tokens.get(k - 1).end(), at(k))) return;
-            blankBefore[at(after)] = true;
+            blankBefore[index[at(after)]] = true;
         }
 
         /**
@@ -915,7 +944,7 @@ final class Syntax {
                     && i < tokens.size()
                     && tokens.get(i - 1).comment()
                     && !blankBetween(tokens.get(i - 1).end(), at(i)))
-                flags[at(i - 1)] |= MEMBER_COMMENT;
+                flags[index[at(i - 1)]] |= MEMBER_COMMENT;
             ModifiersTree mods = switch (m) {
                 case MethodTree x -> x.getModifiers();
                 case VariableTree x -> x.getModifiers();
@@ -926,7 +955,7 @@ final class Syntax {
                     && (!mods.getAnnotations().isEmpty() || m instanceof MethodTree && !mods.getFlags().isEmpty()))
                 return;
             if (i > 0 && i < tokens.size() && ownLine(i - 1) && !tokens.get(i - 1).text().startsWith("/**")) {
-                breakBefore[at(i)] = false;
+                breakBefore[index[at(i)]] = false;
             }
         }
 
@@ -946,9 +975,10 @@ final class Syntax {
             while (i < tokens.size() && tokens.get(i).comment()) i++;
             if (i < tokens.size() && tokens.get(i).op(",")) {
                 int semicolon = i + 1;
-                if (semicolon < tokens.size() && tokens.get(semicolon).op(";")) breakBefore[at(semicolon)] = true;
+                if (semicolon < tokens.size() && tokens.get(semicolon).op(";"))
+                    breakBefore[index[at(semicolon)]] = true;
             } else if (i < tokens.size() && tokens.get(i).op(";") && !tokens.get(i - 1).comment()) {
-                joinBefore[at(i)] = true;
+                joinBefore[index[at(i)]] = true;
             }
         }
 
@@ -957,7 +987,7 @@ final class Syntax {
          */
         private void joinSemicolon(VariableTree t) {
             int i = index(e(t)) - 1;
-            if (i > 0 && tokens.get(i).op(";") && !tokens.get(i - 1).comment()) joinBefore[at(i)] = true;
+            if (i > 0 && tokens.get(i).op(";") && !tokens.get(i - 1).comment()) joinBefore[index[at(i)]] = true;
         }
 
         private boolean simpleEnum(ClassTree t, int body) {
@@ -1009,12 +1039,12 @@ final class Syntax {
                     boolean block = k < tokens.size()
                             && tokens.get(k).kind() == Tokens.Kind.BLOCK_COMMENT
                             && !lineBetween(e(a), at(k));
-                    if (!block && code(e(a)) < tokens.size()) flags[at(code(e(a)))] |= PARAMETER;
+                    if (!block && code(e(a)) < tokens.size()) flags[index[at(code(e(a)))]] |= PARAMETER;
                     int next = index(e(a));
                     if (next < tokens.size()
                             && tokens.get(next).kind() == Tokens.Kind.WORD
                             && MODIFIERS.contains(tokens.get(next).text())) {
-                        joinBefore[at(next)] = true;
+                        joinBefore[index[at(next)]] = true;
                     }
                 }
             }
@@ -1035,7 +1065,7 @@ final class Syntax {
             if (!t.getTypeParameters().isEmpty()) from = Math.max(from, e(t.getTypeParameters().getLast()));
             int p = find(from, "(");
             if (p >= 0 && t.getBody() != null && at(p) > s(t.getBody())) p = -1;
-            if (p >= 0) align[at(p)] = true;
+            if (p >= 0) align[index[at(p)]] = true;
             if (p > 0 && tokens.get(p - 1).kind() == Tokens.Kind.WORD) {
                 header(t, t.getModifiers(), p - 1);
             }
@@ -1065,7 +1095,7 @@ final class Syntax {
         public Void visitDoWhileLoop(DoWhileLoopTree t, Void v) {
             body(t.getStatement(), t);
             int keyword = word(e(t.getStatement()), "while");
-            if (keyword >= 0) owner[at(keyword)] = at(code(s(t)));
+            if (keyword >= 0) owner[index[at(keyword)]] = at(code(s(t)));
             return super.visitDoWhileLoop(t, v);
         }
 
@@ -1077,8 +1107,8 @@ final class Syntax {
                 int keyword = word(e(t.getThenStatement()), "else");
                 continuation(keyword, t);
                 if (keyword >= 0 && !(t.getThenStatement() instanceof BlockTree)) {
-                    breakBefore[at(keyword)] = true;
-                    joinBefore[at(keyword)] = false;
+                    breakBefore[index[at(keyword)]] = true;
+                    joinBefore[index[at(keyword)]] = false;
                 }
             }
             return super.visitIf(t, v);
@@ -1088,13 +1118,13 @@ final class Syntax {
         public Void visitCatch(CatchTree t, Void v) {
             int p = find(s(t), "(");
             if (p >= 0 && t.getParameter().getType() instanceof UnionTypeTree u) {
-                wrapIfLong[at(p)] = true;
-                flags[at(p)] |= UNION;
+                wrapIfLong[index[at(p)]] = true;
+                flags[index[at(p)]] |= UNION;
                 int first = at(code(s(u)));
                 for (Tree type : u.getTypeAlternatives().subList(1, u.getTypeAlternatives().size())) {
                     int k = code(s(type));
-                    alignTo[at(k)] = first;
-                    alignTo[at(codeBefore(k))] = first;
+                    alignTo[index[at(k)]] = first;
+                    alignTo[index[at(codeBefore(k))]] = first;
                 }
             }
             return super.visitCatch(t, v);
@@ -1104,23 +1134,23 @@ final class Syntax {
         public Void visitMethodInvocation(MethodInvocationTree t, Void v) {
             int p = t.getArguments().isEmpty() ? -1 : find(e(t.getMethodSelect()), "(");
             if (p < 0) p = index(e(t.getMethodSelect()));
-            if (p < tokens.size() && tokens.get(p).op("(")) flags[at(p)] |= CALL;
+            if (p < tokens.size() && tokens.get(p).op("(")) flags[index[at(p)]] |= CALL;
             return super.visitMethodInvocation(t, v);
         }
 
         @Override
         public Void visitAnnotation(AnnotationTree t, Void v) {
             int p = index(e(t.getAnnotationType()));
-            if (p < tokens.size() && tokens.get(p).op("(")) flags[at(p)] |= FIXED_ARGUMENTS;
+            if (p < tokens.size() && tokens.get(p).op("(")) flags[index[at(p)]] |= FIXED_ARGUMENTS;
             return super.visitAnnotation(t, v);
         }
 
         @Override
         public Void visitExpressionStatement(ExpressionStatementTree t, Void v) {
             int i = index(e(t)) - 1;
-            byte st = start[at(code(s(t)))];
+            byte st = start[index[at(code(s(t)))]];
             if (i > 0 && tokens.get(i).op(";") && (st == STATEMENT || st == CASE_STATEMENT || st == CASE_LEVEL)) {
-                flags[at(i)] |= STATEMENT_END;
+                flags[index[at(i)]] |= STATEMENT_END;
             }
             return super.visitExpressionStatement(t, v);
         }
@@ -1131,7 +1161,7 @@ final class Syntax {
                 int open = find(s(t), "(");
                 header(open);
                 if (open >= 0 && !(t.getResources().getFirst() instanceof VariableTree)) {
-                    flags[at(open)] |= EXPRESSION_HEADER;
+                    flags[index[at(open)]] |= EXPRESSION_HEADER;
                 }
             }
             for (CatchTree c : t.getCatches()) continuation(code(s(c)), t);
@@ -1163,21 +1193,22 @@ final class Syntax {
                 int i = code(s(c));
                 if (i >= tokens.size()) continue;
                 int at = at(i);
-                start[at] = CASE;
-                breakBefore[at] = true;
+                start[index[at]] = CASE;
+                breakBefore[index[at]] = true;
                 List<? extends Tree> labels = c.getLabels();
                 if (labels.size() > 1) {
                     int first = code(s(labels.getFirst()));
                     for (Tree label : labels.subList(1, labels.size())) {
                         int k = code(s(label));
-                        if (first < tokens.size() && k < tokens.size()) alignTo[at(k)] = at(first);
+                        if (first < tokens.size() && k < tokens.size()) alignTo[index[at(k)]] = at(first);
                     }
                 }
                 if (c.getCaseKind() == CaseTree.CaseKind.RULE && c.getBody() != null) {
-                    flags[at(index(e(c)) - 1)] |= CASE_END;
+                    flags[index[at(index(e(c)) - 1)]] |= CASE_END;
                     int b = code(s(c.getBody()));
                     int prev = codeBefore(b);
-                    if (b < tokens.size() && prev == b - 1 && tokens.get(prev).op("->")) joinIfFits[at(b)] = true;
+                    if (b < tokens.size() && prev == b - 1 && tokens.get(prev).op("->"))
+                        joinIfFits[index[at(b)]] = true;
                 }
                 if (c.getCaseKind() == CaseTree.CaseKind.STATEMENT) {
                     int colon = find(s(c), ":");
@@ -1188,7 +1219,7 @@ final class Syntax {
                                 || last instanceof ReturnTree
                                 || c.getStatements().stream().anyMatch(BlockTree.class::isInstance);
                         int end = index(e(last)) - 1;
-                        if (ends && end >= 0) flags[at(end)] |= CASE_END;
+                        if (ends && end >= 0) flags[index[at(end)]] |= CASE_END;
                     }
                     boolean first = true;
                     boolean level = false;
@@ -1197,10 +1228,10 @@ final class Syntax {
                         if (k >= tokens.size()) continue;
                         int sat = at(k);
                         boolean block = st instanceof BlockTree;
-                        if (block && first && colon >= 0 && k == colon + 1) joinBefore[sat] = true;
+                        if (block && first && colon >= 0 && k == colon + 1) joinBefore[index[sat]] = true;
                         else if (block) level = true;
-                        start[sat] = level ? CASE_LEVEL : CASE_STATEMENT;
-                        breakBefore[sat] = !(first && block);
+                        start[index[sat]] = level ? CASE_LEVEL : CASE_STATEMENT;
+                        breakBefore[index[sat]] = !(first && block);
                         if (block) level = true;
                         first = false;
                     }
@@ -1212,9 +1243,9 @@ final class Syntax {
         public Void visitDeconstructionPattern(DeconstructionPatternTree t, Void v) {
             int p = find(e(t.getDeconstructor()), "(");
             if (p >= 0) {
-                patternWrap[at(p)] = true;
-                flags[at(p)] |= FIXED_ARGUMENTS;
-                wrapIfLong[at(p)] = true;
+                patternWrap[index[at(p)]] = true;
+                flags[index[at(p)]] |= FIXED_ARGUMENTS;
+                wrapIfLong[index[at(p)]] = true;
             }
             return super.visitDeconstructionPattern(t, v);
         }

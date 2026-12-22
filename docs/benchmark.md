@@ -14,15 +14,15 @@ and system time of all threads, memory the most the process had resident.
 |                             | Wall   | CPU    | Memory  |
 | --------------------------- | ------ | ------ | ------- |
 | **1986 files**              |        |        |         |
-| jpm-format, native          | 1.85 s | 12.0 s | 593 MB  |
-| OJF, native                 | 4.89 s | 36.2 s | 1096 MB |
-| jpm-format, JVM             | 3.26 s | 57.3 s | 1726 MB |
-| OJF, JVM                    | 3.79 s | 67.9 s | 2447 MB |
+| jpm-format, native          | 1.90 s | 10.1 s | 768 MB  |
+| OJF, native                 | 4.98 s | 36.4 s | 1048 MB |
+| jpm-format, JVM             | 3.26 s | 53.3 s | 2063 MB |
+| OJF, JVM                    | 3.95 s | 66.5 s | 2337 MB |
 | **One file of 1,400 lines** |        |        |         |
-| jpm-format, native          | 0.13 s | 0.13 s | 125 MB  |
-| OJF, native                 | 0.04 s | 0.04 s | 103 MB  |
-| jpm-format, JVM             | 0.33 s | 1.07 s | 147 MB  |
-| OJF, JVM                    | 0.44 s | 1.40 s | 176 MB  |
+| jpm-format, native          | 0.02 s | 0.02 s | 26 MB   |
+| OJF, native                 | 0.05 s | 0.05 s | 72 MB   |
+| jpm-format, JVM             | 0.34 s | 1.11 s | 141 MB  |
+| OJF, JVM                    | 0.46 s | 1.43 s | 172 MB  |
 
 jpm-format also keeps a cache, which OJF does not: files that did not change are skipped the next time.
 
