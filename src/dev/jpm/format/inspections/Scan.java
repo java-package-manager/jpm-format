@@ -50,6 +50,13 @@ public final class Scan {
         this.positions = types != null ? types.trees().getSourcePositions() : null;
     }
 
+    /**
+     * The file's types, or null.
+     */
+    public TypeInfo types() {
+        return types;
+    }
+
     public CompilationUnitTree root() {
         return root;
     }

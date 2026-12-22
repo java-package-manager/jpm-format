@@ -16,7 +16,12 @@ import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.UnaryTree;
 import com.sun.source.util.TreePath;
+import dev.jpm.format.nullness.Bodies;
+import dev.jpm.format.nullness.Contracts;
+import dev.jpm.format.nullness.NullAnnotations;
 
+import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeKind;
@@ -308,7 +313,11 @@ final class Library {
                             + " (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such"
                             + " as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as"
                             + " `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s"
-                            + " `map`, `filter`, `orElse` and the like.");
+                            + " `map`, `filter`, `orElse` and the like. Also a method whose result must be used by"
+                            + " `@CheckReturnValue` (of any library, on it, its class or its package, unless"
+                            + " `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that cannot be"
+                            + " overridden and whose body only computes its result; not those that fail by their contract,"
+                            + " which are called to check an argument.");
         }
 
         @Override
@@ -330,9 +339,21 @@ final class Library {
                     boolean pure = IMMUTABLE.contains(o)
                             || o.equals("java.util.Optional") && OPTIONAL.contains(name)
                             || o.startsWith("java.util.stream.") && s.isA(ee.getReturnType(), "java.util.stream.BaseStream");
-                    if (!pure) return;
+                    if (!pure && (!mustUse(ee) || Bodies.expectedToThrow(s.root(), m))) return;
                     int end = s.end(m.getMethodSelect());
                     s.report(end - name.length(), end, "Result of '" + owner.getSimpleName() + "." + name + "()' is ignored", null);
+                }
+
+                private boolean mustUse(ExecutableElement e) {
+                    for (Element x = e; x != null; x = x.getEnclosingElement()) {
+                        for (AnnotationMirror a : x.getAnnotationMirrors()) {
+                            String n = NullAnnotations.name(a);
+                            if (n.equals("CanIgnoreReturnValue")) return false;
+                            if (n.equals("CheckReturnValue") || n.equals("CheckResult")) return true;
+                        }
+                    }
+                    Contracts.Known k = Contracts.of(s.types()).of(e);
+                    return k.pure() && !k.fails();
                 }
             }.run();
         }

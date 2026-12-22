@@ -369,6 +369,21 @@ class InspectionsTest {
                 class A { void f(@NonNull String a, @Nullable String b, String c) {}
                   @NonNull String g() { f(»null, null, null); new A().f(""                , null, null); return »null; }
                   String h() { return null; } }""");
+        CASES.put("Contract", """
+                typed:package org.jetbrains.annotations;
+                @interface Contract { String value(); }
+                class A { »@Contract("null -> fail") void f(int n) {} @Contract("_ -> !null") String g(String s) { return »null; } }""");
+        CASES.put("NullableProblems", """
+                typed:@interface NonNull {} @interface Nullable {}
+                class A { »@Nullable int f() { return 1; } @NonNull String g() { return ""; } }""");
+        CASES.put("UnsatisfiedRange", """
+                typed:package org.jetbrains.annotations;
+                @interface Range { long from(); long to(); }
+                class A { void f(@Range(from = 0, to = 9) int n) { f(9); f(»10); } }""");
+        CASES.put("PatternValidation", """
+                typed:package org.intellij.lang.annotations;
+                @interface Pattern { String value(); }
+                class A { void f(@Pattern("[a-z]+") String s) { f("a"); f(»"1"); } }""");
         CASES.put("ConstantValue", """
                 class A { void f(String s, String t, String u) {
                     s.trim(); if (»s != null) {} t.trim(); t = null; if (t == null) {}

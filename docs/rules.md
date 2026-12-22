@@ -301,6 +301,33 @@ imported by name, and stands on a simple type: on an array (`@Nullable String[]`
 annotation such as JSpecify's says something else than a declaration annotation such as `javax.annotation`'s. The
 preferred library must be on the classpath for the result to compile.
 
+### Nullability
+
+_Needs types._ Off by default. A value that may be `null` where `null` fails or is not allowed: dereferenced or unboxed,
+or passed, returned or assigned where an annotation forbids it. Turn it on with
+`"linter": { "rules": { "correctness": { "Nullability": "warn" } } }`. What is `null` on every path is reported by
+[DataFlowIssue](inspections.md#dataflowissue) instead, which is on.
+
+A value may be `null` if an annotation says so, if a check of it (`if (x == null) log();`) lets it through, or if a contract
+says so. Values are followed through assignments, branches, `switch`, `try`, lambdas and calls.
+
+- **Annotations** of every library [NullnessAnnotations](#nullnessannotations) knows, on declarations and on types: the
+  elements of an array (`@Nullable String[]`) and type arguments (`list.get(0)` of a `List<@Nullable String>`). JSR 305's
+  nicknames and `when` count, and `@UnknownNullability` and the like turn checks off.
+- **Defaults**: JSpecify's `@NullMarked` and `@NullUnmarked`, JetBrains' `@NotNullByDefault`, JSR 305's
+  `@ParametersAreNonnullByDefault` and every `@TypeQualifierDefault`, Eclipse's `@NonNullByDefault`, Spring's `@NonNullApi`
+  and `@NonNullFields`, on a method, class, package or module; the nearest one counts. The parameter of `equals` has none.
+- **Contracts**: JetBrains' and Spring's `@Contract`, also of an overridden method, those of JDK methods such as
+  `Objects.requireNonNull`, and for methods without one that cannot be overridden (static, private or final methods and those of
+  final classes) and whose source is in the project, what their body shows: `null -> fail`, `null -> true`, `_ -> !null`,
+  `!null -> param1`. After `if (isBlank(s)) return;`, `s` is not `null`. The assertions of test and validation libraries, such
+  as `assertNotNull` and `checkArgument`, are known by their names.
+
+Not reported, as not enough is known: variables that a loop or `try` assigns, inside and after it, and fields after a call that
+may change them. Two conditions that are written the same are taken to have the same outcome. Type arguments that do not fit
+each other (`List<@Nullable String>` for a `List<String>`), and non-null fields that no constructor initializes, are not
+checked. Reported only.
+
 ### LocalCanBeFinal
 
 A local variable or parameter that is never assigned after it is initialized, so it can be `final`. Off by default,

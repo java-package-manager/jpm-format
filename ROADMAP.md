@@ -6,6 +6,7 @@ What jpm-format does not do yet. jpm's own plan is in its
 - [ ] improve check performance with type information
       running format --check in [CharacterPlugin.java](../characters/plugin/src/net/thenextlvl/character/plugin/CharacterPlugin.java) takes around 8 seconds cold
       the LSP can't keep up like that in any scenario
+- [ ] compare against https://openjavaformat.dev/ (i prefer its opinionated style over the unopinionated intellij style)
 
 ## Formatting
 
@@ -68,13 +69,16 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
 Each rule only reports what is certain, with a fix where one is mechanical.
 
-- [ ] report `@Contract`, `@CheckReturnValue`, `@Range`,`@Pattern`… breaches
 - [ ] **RedundantSuppression for `"rawtypes"`**, once it is clear how far IntelliJ's own use of the key goes beyond
       javac's.
-- [ ] **More of IntelliJ's data flow**: `DataFlowIssue` and `ConstantValue` cover the null checks whose outcome is
-      certain within a block; values that flow through branches, loops, fields and calls are not followed.
+- [ ] **More of IntelliJ's data flow**: null and boolean values are followed through branches and calls. Not followed:
+      variables assigned in loops and `try` blocks, fields after a call that may change them, numbers and strings.
+- [ ] **More of IntelliJ's annotation inspections**: `NotNullFieldNotInitialized`, `NotNullParameterReceivesNull`,
+      `MagicConstant`, `PatternNotApplicable` and `PatternOverriddenByNonAnnotatedMethod`; and a `List<@Nullable T>`
+      passed as a `List<T>`.
 - [ ] **Project-wide rules in the language server**, and a cache for them: `WeakerAccess` and `UnusedDeclaration`
       attribute the whole project on every run.
+- [ ] parity with IntelliJ's inspections
 
 ## Running
 
