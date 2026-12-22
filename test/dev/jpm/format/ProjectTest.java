@@ -48,9 +48,9 @@ class ProjectTest {
     void attributionUsesTheModulesJavacArgs() throws IOException {
         Path file = write("src/a/Trees.java", """
                 package a;
-
+                
                 import com.sun.tools.javac.tree.JCTree;
-
+                
                 class Trees {
                     int tag(JCTree t) {
                         return t.getTag().ordinal();
@@ -74,9 +74,9 @@ class ProjectTest {
         write("src/com/acme/Shape.java", "package com.acme;\n\npublic class Shape {\n}\n");
         Path test = write("test/com/acme/test/ShapeTest.java", """
                 package com.acme.test;
-
+                
                 import com.acme.Shape;
-
+                
                 class ShapeTest {
                     Shape s = new Shape();
                 }
@@ -118,7 +118,7 @@ class ProjectTest {
         write("src/module-info.java", "module com.acme {\n    requires lib;\n}\n");
         Path file = write("src/com/acme/Shape.java", """
                 package com.acme;
-
+                
                 class Shape {
                     lib.Lib lib;
                     shared.One one;

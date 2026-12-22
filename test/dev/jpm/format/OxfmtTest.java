@@ -161,12 +161,12 @@ class OxfmtTest {
                 =======
                 * one
                 * two
-
+                
                 ```java
                 class A {   int x;
                       }
                 ```
-
+                
                 | a | b |
                 |---|:-:|
                 | long cell | x |
@@ -177,18 +177,18 @@ class OxfmtTest {
                 title:   "Hello"
                 tags: [a,   b]
                 ---
-
+                
                 Heading
                 =======
-
+                
                 - one
                 - two
-
+                
                 ```java
                 class A {   int x;
                       }
                 ```
-
+                
                 | a         |  b  |
                 | --------- | :-: |
                 | long cell |  x  |

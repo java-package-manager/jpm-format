@@ -34,7 +34,7 @@ public final class Main {
 
     static final String HELP = """
             jpm format - format and lint Java code
-
+            
             Usage:
               jpm format [paths...]          Format every file and apply every safe fix (such as removing unused imports)
               jpm format check [paths...]    Change nothing; report formatting differences and lint findings,
@@ -44,7 +44,7 @@ public final class Main {
               jpm format test [--update]     Run the rule tests in rules/test/ (input .java files with
                                              .expected.java and .findings snapshots)
               jpm format rules               List the rules and how they are configured
-
+            
             Options:
               --reporter <name>   pretty (default), json, sarif or github (the default in GitHub Actions)
               --debug             Run every formatter twice and report those whose output changes
@@ -53,7 +53,7 @@ public final class Main {
               --no-cache          Ignore and do not write .cache/format/
               --threads <n>       Files processed in parallel (default: one per CPU)
               --version, --help
-
+            
             Configuration: jpm-format.jsonc at the project root (and in folders below it, for the files there).
             Suppress a finding with // jpm-ignore lint/<category>/<rule>: <reason>, @SuppressWarnings("<rule>")
             or //noinspection <rule>; protect code from the formatter with // jpm-ignore format or

@@ -36,10 +36,10 @@ class InspectionsDocsTest {
                 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
                 `linter.recommended` (the default) and are configured like the other rules, under
                 `linter.rules.<category>.<id>` (see [rules.md](rules.md)).
-
+                
                 Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
                 installed, and those marked **needs types** run only then.
-
+                
                 Not reimplemented: some inspections that need data-flow analysis (`UnusedAssignment`,
                 `MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
                 `UnusedReturnValue`, `EmptyMethod`), or the project's language level; and IntelliJ-specific ones (injected

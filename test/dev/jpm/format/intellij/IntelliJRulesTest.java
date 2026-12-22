@@ -169,16 +169,16 @@ class IntelliJRulesTest {
                     public static
                     final class Two {
                     }
-
+                
                     static final int A = 1,
                             B = 2;
-
+                
                     void
                     run() {
                         final var
                                 x = 1;
                     }
-
+                
                     R {
                         if (a < 0) throw new IllegalArgumentException();
                     }
@@ -188,14 +188,14 @@ class IntelliJRulesTest {
                         implements Runnable {
                     public static final class Two {
                     }
-
+                
                     static final int A = 1,
                             B = 2;
-
+                
                     void run() {
                         final var x = 1;
                     }
-
+                
                     R {
                         if (a < 0) throw new IllegalArgumentException();
                     }
@@ -210,7 +210,7 @@ class IntelliJRulesTest {
                     /** Init. */
                     static {
                     }
-
+                
                     void m() {
                         Object o = new Object() {
                             /**
@@ -301,31 +301,31 @@ class IntelliJRulesTest {
     void blankLinesBetweenImportsFollowTheImportLayout() {
         intellij().assertFormats("""
                 import a.A;
-
+                
                 import a.B;
                 import java.util.List;
-
-
+                
+                
                 import javax.X;
                 import org.Y;
                 import static a.A.f;
                 import java.util.Map;
-
+                
                 class A {
                 }
                 """, """
                 import a.A;
                 import a.B;
-
+                
                 import java.util.List;
                 import javax.X;
-
+                
                 import org.Y;
-
+                
                 import static a.A.f;
-
+                
                 import java.util.Map;
-
+                
                 class A {
                 }
                 """);
@@ -335,25 +335,25 @@ class IntelliJRulesTest {
     void importsWithACommentAfterThemGetTheirBlankLinesToo() {
         intellij().assertFormats("""
                 import a.A; // why
-
+                
                 import a.B;
                 import java.util.List; // why
                 import org.Y;
                 // Section
                 import org.Z;
-
+                
                 class A {
                 }
                 """, """
                 import a.A; // why
                 import a.B;
-
+                
                 import java.util.List; // why
-
+                
                 import org.Y;
                 // Section
                 import org.Z;
-
+                
                 class A {
                 }
                 """);
@@ -421,7 +421,7 @@ class IntelliJRulesTest {
                 """, """
                 class A {
                     // Section
-
+                
                     /**
                      * Doc.
                      */
@@ -442,14 +442,14 @@ class IntelliJRulesTest {
         String code = """
                 sealed interface A permits B, C.X {
                 }
-
+                
                 public non-sealed interface B extends A {
                 }
-
+                
                 class C {
                     public non-sealed static class X implements A {
                     }
-
+                
                     int f(int non, int sealed) {
                         return non - sealed;
                     }
@@ -485,27 +485,27 @@ class IntelliJRulesTest {
                 class A {
                     void f() {
                         int x = 1;
-
-
-
+                
+                
+                
                         int y = 2;
-
+                
                     }
-
-
+                
+                
                     int c;
                 }
                 """, """
                 class A {
                     void f() {
                         int x = 1;
-
-
+                
+                
                         int y = 2;
-
+                
                     }
-
-
+                
+                
                     int c;
                 }
                 """);
@@ -534,14 +534,14 @@ class IntelliJRulesTest {
                 class G {
                     private final static int A = 1;
                     private int b;
-
+                
                     // Constructor
                     /**
                      * Docs.
                      */
                     G() {
                     }
-
+                
                     void m(Object in, int c) throws java.io.IOException,
                             IllegalStateException {
                         @SuppressWarnings("unchecked")
@@ -564,15 +564,15 @@ class IntelliJRulesTest {
                 class G {
                     private final static int A = 1;
                     private int b;
-
+                
                     // Constructor
-
+                
                     /**
                      * Docs.
                      */
                     G() {
                     }
-
+                
                     void m(Object in, int c) throws java.io.IOException,
                             IllegalStateException {
                         @SuppressWarnings("unchecked") final String s = (String) in;
@@ -669,11 +669,11 @@ class IntelliJRulesTest {
                             }
                         });
                     }
-
+                
                     public <V> C(final Map<String, V> valueMap, final String prefix,
                                  final char escape) {
                     }
-
+                
                     public <V> C(
                             final Map<String, V> valueMap, final String prefix,
                             final char escape) {
@@ -699,7 +699,7 @@ class IntelliJRulesTest {
                 void m() throws
                 Exception {
                 int x = f(1,
-
+                
                 2);
                 a(); b();
                 int[] q = {1, 2,};
@@ -736,16 +736,16 @@ class IntelliJRulesTest {
                     @Override
                     public void run() {
                     }
-
+                
                     @Nullable
                     private String s;
                     @Deprecated
                     private String t;
-
+                
                     void m() throws
                             Exception {
                         int x = f(1,
-
+                
                                 2);
                         a();
                         b();
@@ -775,7 +775,7 @@ class IntelliJRulesTest {
                              B b = new B()) {
                         }
                     }
-
+                
                     void n()
                             throws Exception {
                     }
@@ -827,7 +827,7 @@ class IntelliJRulesTest {
                             {"d", "e"},
                     };
                     int y;  // two spaces
-
+                
                     void m() {
                 //        commented(out);
                         if (a) {
@@ -875,31 +875,31 @@ class IntelliJRulesTest {
                 class A {
                     int a;
                     int b;
-
+                
                     void f() {
                     }
-
+                
                     /**
                      * Docs.
                      */
                     @Deprecated
                     void g() {
                     }
-
+                
                     // a comment
                     class Inner {
                     }
-
+                
                     static {
                     }
-
+                
                     enum E {
                         X, Y;
-
+                
                         void m() {
                         }
                     }
-
+                
                     record R(int x, int y) {
                         R {
                         }
@@ -929,7 +929,7 @@ class IntelliJRulesTest {
                 class A {
                     A() {
                     }
-
+                
                     void f(boolean b) {
                         if (b) {
                         } else {
@@ -950,7 +950,7 @@ class IntelliJRulesTest {
                         };
                         int[] none = {};
                     }
-
+                
                     interface I {
                     }
                 }
@@ -1081,7 +1081,7 @@ class IntelliJRulesTest {
                 class A {
                     /** The count. */
                     int count;
-
+                
                     /**
                      * First paragraph.
                      *
@@ -1098,7 +1098,7 @@ class IntelliJRulesTest {
                      * The count.
                      */
                     int count;
-
+                
                     /**
                      * First paragraph.
                      * <p>

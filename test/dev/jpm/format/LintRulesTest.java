@@ -118,29 +118,29 @@ class LintRulesTest {
         RuleTester t = RuleTester.of(new ClassCanBeRecord());
         String in = """
                 import java.util.Objects;
-
+                
                 public final class Point {
                     private final int x;
                     private final int y;
-
+                
                     public Point(int x, int y) {
                         this.x = x;
                         this.y = y;
                     }
-
+                
                     public int x() {
                         return x;
                     }
-
+                
                     public int getY() {
                         return y;
                     }
-
+                
                     @Override
                     public boolean equals(Object o) {
                         return o instanceof Point p && p.x == x && p.y == y;
                     }
-
+                
                     @Override
                     public int hashCode() {
                         return Objects.hash(x, y);
@@ -151,19 +151,19 @@ class LintRulesTest {
         assertEquals(List.of("3:20 style/ClassCanBeRecord Class 'Point' can be a record"), found.stream().map(Finding::brief).toList());
         assertEquals("""
                 import java.util.Objects;
-
+                
                 public record Point(int x, int y) {
-
-
+                
+                
                     public int getY() {
                         return y;
                     }
-
+                
                     @Override
                     public boolean equals(Object o) {
                         return o instanceof Point p && p.x == x && p.y == y;
                     }
-
+                
                     @Override
                     public int hashCode() {
                         return Objects.hash(x, y);
@@ -187,7 +187,7 @@ class LintRulesTest {
         assertEquals(List.of("5:25 correctness/AutoCloseableResource 'FileInputStream' is never closed: use try-with-resources"),
                 t.findings("""
                         import java.io.*;
-
+                        
                         class A {
                             int f() throws IOException {
                                 FileInputStream in = new FileInputStream("a");
@@ -210,7 +210,7 @@ class LintRulesTest {
     void serializationMembersWithoutSerial() {
         String in = """
                 import java.io.*;
-
+                
                 class A implements Serializable {
                     private static final long serialVersionUID = 1L;
                     @Serial
@@ -229,7 +229,7 @@ class LintRulesTest {
                 found.stream().map(Finding::brief).toList());
         assertEquals("""
                 import java.io.*;
-
+                
                 class A implements Serializable {
                     @Serial
                     private static final long serialVersionUID = 1L;
@@ -242,14 +242,14 @@ class LintRulesTest {
                 class A {
                     @SuppressWarnings("BareJavadocUrl")
                     void f() {}
-
+                
                     /** See https://example.com. */
                     @SuppressWarnings({"BareJavadocUrl", "unused"})
                     void g() {}
-
+                
                     @SuppressWarnings("MissingOverrideAnnotation")
                     void h() {}
-
+                
                     //noinspection NonJavadocComment
                     int x;
                 }
@@ -268,16 +268,16 @@ class LintRulesTest {
                         class A {
                             @SuppressWarnings("cast")
                             String a() { return (String) "x"; }
-
+                        
                             @SuppressWarnings("cast")
                             String b() { return "x"; }
-
+                        
                             @SuppressWarnings("deprecation")
                             int c() { return new java.util.Date().getYear(); }
-
+                        
                             @SuppressWarnings("deprecation")
                             int d() { return 1; }
-
+                        
                             @SuppressWarnings("rawtypes")
                             int e() { return 1; }
                         }
@@ -351,7 +351,7 @@ class LintRulesTest {
                 import java.util.List;
                 import org.jetbrains.annotations.NotNull;
                 import org.jetbrains.annotations.Nullable;
-
+                
                 class A {
                     @Nullable String f(@NotNull List<@Nullable String> a) { return null; }
                     @org.jspecify.annotations.Nullable String g() { return null; }
@@ -369,7 +369,7 @@ class LintRulesTest {
                 import java.util.List;
                 import org.jspecify.annotations.NonNull;
                 import org.jspecify.annotations.Nullable;
-
+                
                 class A {
                     @Nullable String f(@NonNull List<@Nullable String> a) { return null; }
                     @org.jspecify.annotations.Nullable String g() { return null; }
