@@ -131,7 +131,7 @@ public final class Engine {
     }
 
     private Result once(String rel, String text, Mode mode) {
-        Pending p = prepare(rel, text, mode);
+        Pending p = prepare(new Source(rel, text), mode);
         return p.done() != null ? p.done() : finish(p, typesFor(p.cur()));
     }
 
@@ -171,7 +171,11 @@ public final class Engine {
     public List<Result> runAll(List<Map.Entry<String, String>> files, Mode mode) {
         SpotlessSteps.prepare(config.root, config, files);
         List<Pending> pending = new ArrayList<>();
-        for (Map.Entry<String, String> f : files) pending.add(prepare(f.getKey(), f.getValue(), mode));
+        List<Source> sources = files.stream()
+                .map(f -> new Source(f.getKey(), f.getValue()))
+                .toList();
+        Source.parseAll(sources.stream().filter(s -> config.steps(s.path).isEmpty()).toList());
+        for (Source s : sources) pending.add(prepare(s, mode));
         Map<String, Map<Path, String>> byKey = new HashMap<>();
         if (project.typed()) {
             for (Pending p : pending) {
@@ -183,7 +187,8 @@ public final class Engine {
         }
         Map<String, Map<Path, TypeInfo>> attributed = new HashMap<>();
         List<Result> out = new ArrayList<>();
-        for (Pending p : pending) {
+        for (int i = 0; i < pending.size(); i++) {
+            Pending p = pending.set(i, null);
             if (p.done() != null) {
                 out.add(p.done());
                 continue;
@@ -225,10 +230,10 @@ public final class Engine {
         }
     }
 
-    private Pending prepare(String rel, String text, Mode mode) {
+    private Pending prepare(Source src, Mode mode) {
+        String rel = src.path, text = src.text;
         List<SpotlessSteps.Step> steps = config.steps(rel);
         if (!steps.isEmpty()) return Pending.done(steps(rel, text, steps, mode));
-        Source src = new Source(rel, text);
         Config.Settings settings = config.settings(rel);
         List<Finding> findings = new ArrayList<>();
         if (!src.errors().isEmpty()) {
@@ -359,7 +364,7 @@ public final class Engine {
         for (Active a : rules) {
             if (a.rule() instanceof Formatter && (mode == Mode.FORMAT || clean)) continue;
             List<Finding> sink = new ArrayList<>();
-            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, null, javac);
+            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, javac);
             try {
                 if (a.rule() instanceof Formatter f && defaultCheck(f)) {
                     Source at = cur;
@@ -391,12 +396,10 @@ public final class Engine {
 
     private Pipeline pipeline(Source src, Config.Settings settings, List<Active> rules, List<Finding> findings) {
         Source cur = src;
-        Source layoutInput = null;
         Formatter last = null;
         for (Active a : rules) {
             if (!(a.rule() instanceof Formatter f)) continue;
-            if (f instanceof JavaFormat) layoutInput = cur;
-            String out = apply(f, cur, layoutInput, settings, findings);
+            String out = apply(f, cur, settings, findings);
             if (out.equals(cur.text)) continue;
             Source next = new Source(src.path, out);
             if (!next.errors().isEmpty()) {
@@ -783,19 +786,9 @@ public final class Engine {
     /**
      * Runs one formatter on {@code cur}, keeping protected regions; in debug mode, checks idempotence.
      */
-    private String apply(Formatter f, Source cur, Config.Settings settings, List<Finding> findings) {
-        return apply(f, cur, null, settings, findings);
-    }
-
-    /**
-     * {@code layoutInput}: what the layout engine received, once it has run in this pipeline (else null). Formatters
-     * run in parallel, so {@code findings} is shared and locked.
-     */
     @SuppressWarnings({"SynchronizationOnLocalVariableOrMethodParameter", "ThrowablePrintStackTrace"})
-    private String apply(
-            Formatter f, Source cur, Source layoutInput, Config.Settings settings, List<Finding> findings) {
-        FileContext ctx =
-                new FileContext(cur, f, Severity.ERROR, settings, typesFor(cur), new ArrayList<>(), layoutInput);
+    private String apply(Formatter f, Source cur, Config.Settings settings, List<Finding> findings) {
+        FileContext ctx = new FileContext(cur, f, Severity.ERROR, settings, typesFor(cur), new ArrayList<>());
         String out;
         try {
             out = f.format(ctx);
@@ -811,8 +804,7 @@ public final class Engine {
         if (debug && !out.equals(cur.text)) {
             Source once = new Source(cur.path, out);
             if (once.errors().isEmpty()) {
-                FileContext c2 = new FileContext(
-                        once, f, Severity.ERROR, settings, typesFor(once), new ArrayList<>(), layoutInput);
+                FileContext c2 = new FileContext(once, f, Severity.ERROR, settings, typesFor(once), new ArrayList<>());
                 String twice;
                 try {
                     twice = Regions.restore(once, f.format(c2));

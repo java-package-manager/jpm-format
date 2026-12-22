@@ -1,0 +1,35 @@
+class C {
+void m() {
+foo(bar(a,
+b));
+foo(
+a, bar(b,
+c));
+foo(x -> {
+body();
+});
+foo(a,
+x -> {
+body();
+});
+a.b()
+.c(d,
+e);
+int x = a +
+b;
+String s = cond
+? a
+: b;
+foo(a, new Runnable() {
+public void run() {
+}
+});
+}
+public <V> C(final Map<String, V> valueMap, final String prefix,
+final char escape) {
+}
+public <V> C(
+final Map<String, V> valueMap, final String prefix,
+final char escape) {
+}
+}

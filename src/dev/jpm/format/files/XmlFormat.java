@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * XML files as IntelliJ IDEA's default code style formats them, without wrapping long lines: one indent per level of
+ * XML files, without wrapping long lines: one indent per level of
  * elements; an element whose content is only elements, comments and processing instructions gets each of them on a
  * line of its own and its end tag on a line of its own; a start tag's attributes are separated by one space, with no
  * spaces around {@code =} or before {@code >} and {@code />}, and an attribute written on a line of its own lines up

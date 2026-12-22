@@ -25,21 +25,6 @@ name and SHA-256 from the tool's GitHub release (`gh release view <tag> -R <repo
 against the downloaded files (`sha256sum`), and run the live tests and the self-check, which formats this repository's
 Markdown.
 
-**IntelliJ parity** is measured, not guessed: `checks/Parity.java` formats the sources jars listed in
-`checks/parity/corpus.txt` (real projects from Maven Central) with IntelliJ IDEA's command-line formatter and its
-default code style, and with jpm-format's formatter alone (no linter, imports and modifiers untouched), and counts the lines
-that differ. The count is a ratchet: `checks/parity/baseline.txt` may only go down.
-
-```sh
-jpm build --bundle                                        # the jar Parity runs
-java checks/Parity.java --idea <IntelliJ home> --show 10  # the count, and the 10 files that differ most
-java checks/Parity.java --idea <IntelliJ home> --update   # store a lower count
-```
-
-The IntelliJ home is the folder with `bin/format.sh` (or `IDEA_HOME`); IntelliJ's output is cached per build in
-`.cache/parity/`. Work on parity by picking what differs most, changing the IntelliJ rules or the layout engine,
-and lowering the baseline in the same commit.
-
 **The native binary** (`NativeImage`, `SpotlessWorker`): jpm builds it with a GraalVM of jpm-format's `"java"` (25),
 so the javac inside it reads the class files of projects on Java 25 and older; for a newer project the binary runs
 the command on a JVM of that Java. CI builds it with Mandrel 25. When several GraalVMs 25 are installed, the
@@ -62,10 +47,9 @@ jpm at it: `JPM_GIT_BASE_GITHUB=file:///path/to/repos/` and, in a scratch projec
 `"github:java-package-manager/jpm-format": "#<branch>"`; `jpm install` builds it, `jpm -v format check` names the
 binary it runs, and `JPM_NATIVE_EXTENSIONS=0` runs the JVM instead, to compare.
 
-The IntelliJ style's layout engine is `src/dev/jpm/format/intellij/Layout.java`, with `Tokens` and `Syntax` beside
-it ([ADR 0006](docs/adr/0006-intellij-style-without-palantir.md)). Its cases in `test/assets/intellij/layout` are
-unformatted code (`.input`) and what IntelliJ's `format.sh -allowDefaults` makes of it (`.output`); `LayoutTest`
-runs them.
+The style is in `src/dev/jpm/format/style/` ([ADR 0012](docs/adr/0012-a-style-of-its-own.md)). Its cases in `test/assets/jpm/layout` are
+unformatted code (`.input`) and what becomes of it (`.output`); `LayoutTest` runs them. After a change to the style,
+`UPDATE_DOCS=1 jpm test` writes the outputs anew: read their diff, and format a few real projects with both versions.
 
 ## Rules for the code
 

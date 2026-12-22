@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RulesTest {
     @Test
-    void javaFormatLaysOutCodeLikeIntelliJ() {
+    void javaFormatLaysOutCode() {
         RuleTester.withBuiltins().assertFormats("class A{int x;void f(){if(x>0){x--;}}}", """
                 class A {
                     int x;
@@ -82,7 +82,8 @@ class RulesTest {
             String out = RuleTester.withBuiltins()
                     .config("{\"java\": {\"style\": \"palantir\"}}")
                     .format(in);
-            assertEquals("class A {\n    void f() {}\n\n    int x;\n}\n", out, "no IntelliJ rule runs after it");
+            assertEquals(
+                    "class A {\n    void f() {}\n\n    int x;\n}\n", out, "no rule of the jpm style runs after it");
             assertEquals("palantir@2.103.0", asked.getFirst());
         } finally {
             ExternalFormatter.stub = before;
@@ -92,13 +93,16 @@ class RulesTest {
     @Test
     void javaFormatWithAnyWidthAndIndent() {
         String in = "class A { void f() { if (true) { call(aaaaaaaaaa, bbbbbbbbbb, cccccccccc, dddddddddd); } } }";
-        RuleTester intellij = RuleTester.of(new JavaFormat())
-                .config("{\"java\": {\"style\": \"intellij\", \"lineWidth\": 50, \"indentWidth\": 3}}");
-        intellij.assertFormats(in, """
+        RuleTester own = RuleTester.of(new JavaFormat()).config("{\"java\": {\"lineWidth\": 50, \"indentWidth\": 3}}");
+        own.assertFormats(in, """
                 class A {
                    void f() {
                       if (true) {
-                         call(aaaaaaaaaa, bbbbbbbbbb, cccccccccc, dddddddddd);
+                         call(
+                               aaaaaaaaaa,
+                               bbbbbbbbbb,
+                               cccccccccc,
+                               dddddddddd);
                       }
                    }
                 }
@@ -106,7 +110,7 @@ class RulesTest {
     }
 
     @Test
-    void importOrderFollowsIntelliJLayout() {
+    void importOrderByGroups() {
         RuleTester.of(new ImportOrder()).assertFormats(
                 """
                         package p;

@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Sorts imports into groups, IntelliJ's layout by default: all other imports, then {@code javax.*} and
+ * Sorts imports into groups, by default: all other imports, then {@code javax.*} and
  * {@code java.*}, then static imports; a group's imports in the order of its patterns, those of each pattern
  * sorted alphabetically, and a blank line between groups. With {@code imports.wildcardThreshold} set, that many imports from one package become a
  * wildcard import. Imports with comments between them are left alone, so no comment is lost.

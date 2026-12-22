@@ -35,7 +35,6 @@ public final class FileContext implements Context {
     private final Config.Settings settings;
     private final Supplier<TypeInfo> types;
     private final List<Finding> sink;
-    private final Source layoutInput;
     private final Javac javac;
 
     FileContext(
@@ -55,18 +54,6 @@ public final class FileContext implements Context {
             Config.Settings settings,
             Supplier<TypeInfo> types,
             List<Finding> sink,
-            Source layoutInput) {
-        this(src, rule, level, settings, types, sink, layoutInput, null);
-    }
-
-    FileContext(
-            Source src,
-            Lint rule,
-            Severity level,
-            Config.Settings settings,
-            Supplier<TypeInfo> types,
-            List<Finding> sink,
-            Source layoutInput,
             Javac javac) {
         this.javac = javac;
         this.src = src;
@@ -75,14 +62,13 @@ public final class FileContext implements Context {
         this.settings = settings;
         this.types = types;
         this.sink = sink;
-        this.layoutInput = layoutInput;
     }
 
     /**
      * This context for another version of the file.
      */
     public FileContext with(String text) {
-        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, layoutInput, javac);
+        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, javac);
     }
 
     /**
@@ -90,15 +76,6 @@ public final class FileContext implements Context {
      */
     public Config.Settings settings() {
         return settings;
-    }
-
-    /**
-     * The file as the layout engine (JavaFormat) received it, for the rules that adjust its output; the current
-     * source if the layout engine has not run. The layout engine only changes whitespace, so the two have the same
-     * non-whitespace text, which is how its output lines up with what it replaced.
-     */
-    public Source layoutInput() {
-        return layoutInput != null ? layoutInput : src;
     }
 
     /**

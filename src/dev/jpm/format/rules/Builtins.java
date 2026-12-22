@@ -3,14 +3,14 @@ package dev.jpm.format.rules;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.inspections.Inspection;
 import dev.jpm.format.inspections.Inspections;
-import dev.jpm.format.intellij.IntelliJ;
+import dev.jpm.format.style.JpmStyle;
 
 import java.util.Locale;
 import java.util.Set;
 
 /**
  * The built-in rules, compiled into jpm-format. Formatters run in this order: license header, unused imports,
- * redundant modifiers, import order, the layout itself, then the IntelliJ adjustments to it.
+ * redundant modifiers, import order, the layout itself, then the rest of the style.
  */
 public final class Builtins {
     /**
@@ -45,7 +45,7 @@ public final class Builtins {
         rules.add(new UnnecessaryModifier());
         rules.add(new ImportOrder());
         rules.add(new JavaFormat());
-        IntelliJ.register(rules);
+        JpmStyle.register(rules);
 
         rules.add(new MissingOverrideAnnotation());
         rules.add(new NonJavadocComment());

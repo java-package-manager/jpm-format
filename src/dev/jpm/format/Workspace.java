@@ -43,13 +43,15 @@ public final class Workspace {
 
     /**
      * A hash of the jar jpm-format runs from, or of the size and modification time of every file in the folder it runs
-     * from; the version alone if neither can be read.
+     * from; the version alone if neither can be read. Of the native binary, which is 50 MB and was built on this machine, only
+     * its size and modification time: hashing it took most of the time a file is formatted in.
      */
     static String codeFingerprint() {
         try {
             var source = Main.class.getProtectionDomain().getCodeSource();
             if (source == null) return "";
             Path p = Path.of(source.getLocation().toURI());
+            if (NativeImage.active()) return Files.size(p) + " " + Files.getLastModifiedTime(p).toMillis();
             if (Files.isRegularFile(p)) return Hashing.sha256(Files.readAllBytes(p));
             if (!Files.isDirectory(p)) return "";
             StringBuilder b = new StringBuilder();

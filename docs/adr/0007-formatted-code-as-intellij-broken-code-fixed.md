@@ -1,6 +1,6 @@
 # 0007. Formatted code stays as IntelliJ has it; broken formatting may be fixed further
 
-Status: accepted
+Status: superseded by [0012](0012-a-style-of-its-own.md)
 
 ## Decision
 

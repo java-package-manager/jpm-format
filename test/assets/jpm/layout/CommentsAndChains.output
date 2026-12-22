@@ -1,0 +1,29 @@
+class F {
+    private static final String[][] X = {
+        {"a", "b"}, // c
+        {"d", "e"},
+    };
+    int y; // two spaces
+
+    void m() {
+        //        commented(out);
+        if (a) {
+            x();
+        } else // comment
+            if (b) {
+                y();
+            }
+        switch (c) {
+            case 1: // fall
+                z();
+                // fall through
+            case 2:
+                break;
+        }
+        Object o = new Builder().with(a, b).build();
+        // a very long comment that goes past the right margin of one hundred and twenty columns, which IntelliJ leaves
+        // alone
+        long v = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + ccccc;
+    }
+}

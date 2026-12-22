@@ -4,9 +4,9 @@ import dev.jpm.format.api.Formatter;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.api.Severity;
-import dev.jpm.format.intellij.IntelliJRule;
 import dev.jpm.format.rules.OnDemandImport;
 import dev.jpm.format.rules.TrailingComma;
+import dev.jpm.format.style.StyleRule;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -63,7 +63,7 @@ public final class Config {
             "rules/test/**");
 
     /**
-     * IntelliJ's default layout: all other imports, then javax.* and java.*, then static imports.
+     * The default groups: all other imports, then javax.* and java.*, then static imports.
      */
     static final List<List<String>> DEFAULT_GROUPS =
             List.of(List.of("*"), List.of("javax.*", "java.*"), List.of("static *"));
@@ -81,14 +81,9 @@ public final class Config {
             "RedundantSuppression");
 
     /**
-     * The default {@code java.style} (ADR 0012).
+     * The default {@code java.style}, jpm-format's own (ADR 0012).
      */
     static final String OWN_STYLE = "jpm";
-
-    /**
-     * The styles of jpm-format's own layout engine.
-     */
-    static final Set<String> BUILT_IN_STYLES = Set.of(OWN_STYLE, "intellij");
 
     /**
      * A rule's level and options.
@@ -103,7 +98,6 @@ public final class Config {
             int lineWidth,
             int indentWidth,
             int continuationIndentWidth,
-            boolean intellijStyle,
             boolean ownStyle,
             int maxBlankLines,
             boolean useTabs,
@@ -129,25 +123,18 @@ public final class Config {
                 case "LicenseHeader" -> formatterEnabled && licenseHeader != null;
                 case "ImportOrder" -> sortImports;
                 case "UnusedImport" -> removeUnusedImports;
-                default -> rule instanceof IntelliJRule r
-                        ? formatterEnabled && in(r)
+                default -> rule instanceof StyleRule
+                        ? formatterEnabled && ownStyle
                         : formatting || (linterEnabled && (recommended || !builtin));
             };
             if (s != null) {
                 if (s.level() == Severity.OFF) return Severity.OFF;
                 if (rule.id().equals("LicenseHeader") && licenseHeader == null) return Severity.OFF;
-                if (rule instanceof IntelliJRule r && !(formatterEnabled && in(r))) return Severity.OFF;
+                if (rule instanceof StyleRule && !(formatterEnabled && ownStyle)) return Severity.OFF;
                 if (formatting || linterEnabled) return s.level();
                 return Severity.OFF;
             }
             return on ? rule.severity() : Severity.OFF;
-        }
-
-        /**
-         * True if {@code rule}, which adjusts the layout, is a part of the style.
-         */
-        private boolean in(IntelliJRule rule) {
-            return intellijStyle && rule.intellijStyle() || ownStyle && rule.ownStyle();
         }
 
         /**
@@ -217,9 +204,9 @@ public final class Config {
     }
 
     /**
-     * Whether any part of the project's config picks a {@code java.style} other than {@code "intellij"}: those
+     * Whether any part of the project's config picks a {@code java.style} other than {@code "jpm"}: those
      * formatters (Palantir Java Format, google-java-format, a jar) may read javac's internals, which then have to be
-     * exported, on a JDK they support (ADR 0003). The IntelliJ style uses javac's public API only.
+     * exported, on a JDK they support (ADR 0003). The {@code jpm} style uses javac's public API only.
      */
     public static boolean otherStyle(Path root) {
         if (otherStyle((Object) rootConfig(root))) return true;
@@ -234,7 +221,7 @@ public final class Config {
                 if ("java".equals(e.getKey())
                         && e.getValue() instanceof Map<?, ?> f
                         && f.get("style") instanceof String st
-                        && !BUILT_IN_STYLES.contains(st)) {
+                        && !OWN_STYLE.equals(st)) {
                     return true;
                 }
                 if (otherStyle(e.getValue())) return true;
@@ -462,8 +449,7 @@ public final class Config {
         if (ec != null && !(ec instanceof String)) throw new FormatException("java.eclipseConfig must be a path");
         ExternalFormatter.Spec external =
                 ExternalFormatter.parse(style, root, ec == null ? null : root.resolve((String) ec));
-        int maxBlank =
-                range(f.getOrDefault("maxBlankLines", OWN_STYLE.equals(st) ? 1L : 2L), "java.maxBlankLines", 1, 10);
+        int maxBlank = range(f.getOrDefault("maxBlankLines", 1L), "java.maxBlankLines", 1, 10);
         String header = null;
         Object h = f.get("licenseHeader");
         if (h instanceof String s) header = s;
@@ -527,7 +513,6 @@ public final class Config {
                 width,
                 indent,
                 continuation,
-                "intellij".equals(st),
                 OWN_STYLE.equals(st),
                 maxBlank,
                 bool(f.getOrDefault("useTabs", false), "java.useTabs"),

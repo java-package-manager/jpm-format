@@ -1,10 +1,10 @@
-# 0012. A style of its own is the default
+# 0012. A style of its own
 
 Status: accepted
 
 ## Context
 
-The IntelliJ style keeps the line breaks the code has. So two people's code looks different after formatting, a chain of
+jpm-format followed IntelliJ's default code style (ADR 0006), which keeps the line breaks the code has. So two people's code looks different after formatting, a chain of
 eight calls stays on one line of 200 columns, and a lambda keeps whatever shape it was typed in. Reviews then discuss what a
 formatter is there to settle. IntelliJ's settings for this ("wrap if long", "chop down") wrap every part on its own terms and
 make lambdas and long chains harder to read. Palantir Java Format and its fork open-java-format show that choosing all line
@@ -15,9 +15,13 @@ breaks works, but they cannot be built on: they need javac's internals and a sec
 - `java.style` is `"jpm"` by default. It uses the layout engine of ADR 0006 for spacing and indents, and chooses the line
   breaks itself (`Breaks`), from the syntax tree and the width: how the code was broken before does not matter. The rules are
   in [docs/rules.md](../rules.md#the-jpm-style).
-- `"intellij"` stays, unchanged, and parity with IntelliJ is still measured for it.
+- The `"intellij"` style is gone, with the check that counted the lines that differ from IntelliJ's formatter. IntelliJ's was only
+  chosen as it read better than Palantir's and Google's. Two styles in one engine meant that every change had to work for both, and
+  that the engine kept rules only IntelliJ needs.
+- Nothing is done because IntelliJ does it. What the engine still had of that is gone where code reads better without: parameters
+  lined up under their parenthesis, lambda bodies two indents further in, comments after annotations moved to the next line.
 - There are no settings for single constructs, only the numbers: line width, indents, tabs and blank lines kept.
-- The width is 120, blocks are 4 in and wrapped lines 8, as in the IntelliJ, Palantir and open-java-format styles, so that
+- The width is 120, blocks are 4 in and wrapped lines 8, as in the Palantir and open-java-format styles, so that
   switching changes as little as possible.
 - What a person wrote as a table or a list stays one: enum constants and the rows of an array keep their lines. A statement
   with a comment in the middle is left as written, as the comment belongs to a place in it.
@@ -30,6 +34,6 @@ breaks works, but they cannot be built on: they need javac's internals and a sec
 
 ## Consequences
 
-- The next format after the update changes much of a project that used the default. `"java": { "style": "intellij" }` keeps the
-  old output.
-- IntelliJ's own formatter and jpm-format disagree on the default style; jpm-format's language server formats in the IDE.
+- The next format after the update changes much of a project that used the default. There is no way back but an older
+  version.
+- IDEs' own formatters disagree with jpm-format; its language server formats in the IDE.

@@ -80,11 +80,11 @@ public final class ExternalFormatter {
     private ExternalFormatter() {}
 
     /**
-     * The formatter a {@code java.style} value names, or null for the built-in {@code jpm} and {@code intellij}. {@code config} is
+     * The formatter a {@code java.style} value names, or null for the built-in {@code jpm}. {@code config} is
      * {@code java.eclipseConfig}, resolved against the project.
      */
     public static Spec parse(String style, Path root, Path config) {
-        if (Config.BUILT_IN_STYLES.contains(style)) {
+        if (Config.OWN_STYLE.equals(style)) {
             if (config != null) throw new FormatException("java.eclipseConfig needs java.style \"eclipse\"");
             return null;
         }
@@ -98,11 +98,10 @@ public final class ExternalFormatter {
         String version = at < 0 ? name.equals("palantir") ? PALANTIR : "latest" : style.substring(at + 1);
         String key = KEYS.get(name);
         if (key == null || version.isBlank()) {
-            throw new FormatException(
-                    "java.style must be \"jpm\" (the default), \"intellij\", \"palantir[@<version>]\","
-                            + " \"open-java-format[@<version>]\", \"google-java-format[@<version>]\", "
-                            + "\"eclipse[@<version>]\", the URL of a jar, or a Git repository such as"
-                            + " \"github:author/formatter[@<version>|#<branch>]\", not \"" + style + "\"");
+            throw new FormatException("java.style must be \"jpm\" (the default), \"palantir[@<version>]\","
+                    + " \"open-java-format[@<version>]\", \"google-java-format[@<version>]\", "
+                    + "\"eclipse[@<version>]\", the URL of a jar, or a Git repository such as"
+                    + " \"github:author/formatter[@<version>|#<branch>]\", not \"" + style + "\"");
         }
         if (config != null && !name.equals("eclipse")) {
             throw new FormatException("java.eclipseConfig needs java.style \"eclipse\"");

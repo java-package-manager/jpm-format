@@ -5,14 +5,13 @@ import dev.jpm.format.ExternalFormatter;
 import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Formatter;
-import dev.jpm.format.intellij.Layout;
+import dev.jpm.format.style.Layout;
 
 import java.util.List;
 
 /**
- * The layout of the code: indentation, line breaks and spacing. The engine of the built-in styles
- * is jpm-format's own ({@link Layout}, ADR 0006): {@code jpm}, the default, chooses the line breaks (ADR 0012), and
- * {@code intellij} keeps the input's where IntelliJ does. The other styles ({@code palantir}, {@code google-java-format}, {@code eclipse} and
+ * The layout of the code: indentation, line breaks and spacing. The {@code jpm} style
+ * is jpm-format's own ({@link Layout}, ADR 0012). The other styles ({@code palantir}, {@code google-java-format}, {@code eclipse} and
  * formatters from a jar or a Git repository) run the formatter itself ({@link ExternalFormatter}).
  */
 public final class JavaFormat implements Formatter {
@@ -42,7 +41,7 @@ public final class JavaFormat implements Formatter {
     }
 
     /**
-     * Formats only the lines touching {@code [start, end)}; other styles than IntelliJ's format the whole file.
+     * Formats only the lines touching {@code [start, end)}; other styles format the whole file.
      */
     public String formatRange(FileContext ctx, int start, int end) {
         if (ctx.settings().externalFormatter() != null) return format(ctx);

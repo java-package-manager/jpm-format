@@ -1,6 +1,6 @@
 # 0006. The IntelliJ style gets its own layout engine; Palantir leaves the codebase
 
-Status: accepted and done: the IntelliJ style runs on the new engine, and the fork is gone; `"palantir"` runs
+Status: the engine stays; the IntelliJ style and its parity check are gone since [0012](0012-a-style-of-its-own.md). Done: the IntelliJ style runs on the new engine, and the fork is gone; `"palantir"` runs
 Palantir Java Format 2.103.0 from its own jar. Where [0002](0002-formatting-pipeline.md) says "the layout engine
 (the Palantir fork)", it is now `Layout`.
 
