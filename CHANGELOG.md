@@ -1,5 +1,14 @@
 # jpm-format
 
+## 0.18.0
+
+### Minor Changes
+
+- New lint rule TodoComment, a warning by default: reports TODO and FIXME comments; NonJavadocComment now ignores them, and a `jpm-ignore` or `//noinspection` comment also covers the comments between it and the code it suppresses
+- New lint rule MissingSinceTag (off by default): reports Javadoc without an @since tag
+- Nullability and method contracts: the rule Nullability (off by default) reports values that may be null where they must not be; the inspections Contract, NullableProblems, UnsatisfiedRange and PatternValidation report breaches of @Contract, nullability annotations, @Range and @Pattern; DataFlowIssue, ConstantValue and ResultOfMethodCallIgnored follow branches and calls, with contracts read from annotations or inferred from method bodies
+- Add the lint rule Deprecation: uses and overrides of deprecated classes, methods, constructors and fields (a warning by default).
+
 ## 0.17.4
 
 ### Patch Changes
