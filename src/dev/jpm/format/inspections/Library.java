@@ -45,7 +45,8 @@ final class Library {
                 new LoggerInitializedWithForeignClass(),
                 new LoggingPlaceholderCountMatchesArgumentCount(),
                 new StringConcatenationArgumentToLogCall(),
-                new ResultOfMethodCallIgnored());
+                new ResultOfMethodCallIgnored(),
+                new MismatchedCollections());
     }
 
     /**

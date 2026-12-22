@@ -41,9 +41,11 @@ class InspectionsDocsTest {
                         Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
                         installed, and those marked **needs types** run only then.
 
-                        Not reimplemented: some inspections that need data-flow analysis (`UnusedAssignment`,
-                        `MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
-                        `UnusedReturnValue`, `EmptyMethod`), or the project's language level; and IntelliJ-specific ones (injected
+                        Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
+                        `UnusedDeclaration` and others, see [rules.md](rules.md)).
+
+                        Not reimplemented: some inspections that need the whole project (`SameParameterValue`,
+                        `UnusedReturnValue`, `EmptyMethod`) or the project's language level; and IntelliJ-specific ones (injected
                         languages, IntelliJ's own APIs).
                         """.formatted(
                         all.size()));

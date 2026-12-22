@@ -29,6 +29,13 @@ class InspectionsTest {
         CASES.put("ReplaceAllNonRegex", """
                 typed:class A { String f(String s) { return »s.replaceAll("a, b", "c") + s.replaceAll("a.", "c") + s.replaceAll("a", "$0"); }
                   A replaceAll(String a, String b) { return replaceAll("a", "b").replaceAll("a", "b"); } }""");
+        CASES.put("MismatchedCollectionQueryUpdate", """
+                typed:import java.util.*;
+                class A { private final List<String> »log = new ArrayList<>(); private final Map<String, String> »names = new HashMap<>();
+                  private final Set<String> seen = new HashSet<>();
+                  void f(String s) { log.add(s); if (seen.add(s)) System.out.println(names.get(s));
+                    List<String> »copy = new ArrayList<>(seen); copy.remove(s); List<String> out = new ArrayList<>(); g(out); }
+                  void g(List<String> l) { l.clear(); } }""");
         CASES.put("Java8ListSort", """
                 typed:import java.util.*;
                 class A { void f(List<String> l) { »Collections.sort(l); »Collections.sort(l, Comparator.reverseOrder()); l.sort(null); } }""");

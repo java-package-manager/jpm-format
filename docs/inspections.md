@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 180 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 181 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -9,9 +9,11 @@ IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>`
 Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
 installed, and those marked **needs types** run only then.
 
-Not reimplemented: some inspections that need data-flow analysis (`UnusedAssignment`,
-`MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
-`UnusedReturnValue`, `EmptyMethod`), or the project's language level; and IntelliJ-specific ones (injected
+Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
+`UnusedDeclaration` and others, see [rules.md](rules.md)).
+
+Not reimplemented: some inspections that need the whole project (`SameParameterValue`,
+`UnusedReturnValue`, `EmptyMethod`) or the project's language level; and IntelliJ-specific ones (injected
 languages, IntelliJ's own APIs).
 
 ## correctness
@@ -172,7 +174,7 @@ An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholde
 
 ### DataFlowIssue
 
-Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then followed through branches, loops, fields and calls, so that what is `null` on every path is found too, as are calls that always fail by the callee's contract: an `@Contract`, or what the body of a method that cannot be overridden shows: `null -> fail`, or numbers for which it throws (`resolve(0)`, if it starts with `if (i <= 0) throw …`), alone or compared with each other. The same for the JDK: `"x".repeat(-1)`, `List.of(null)`, changing `List.of(…)` or the result of `toList()`, `get()` of an `Optional` and `getFirst()` of a collection that is empty here, and reading from what was closed. Also suppressed by `ConstantConditions`, its old name.
+Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then followed through branches, loops, fields and calls, so that what is `null` on every path is found too, as are calls that always fail by the callee's contract: an `@Contract`, or what the body of a method that cannot be overridden shows: `null -> fail`, or numbers for which it throws (`resolve(0)`, if it starts with `if (i <= 0) throw …`), alone or compared with each other. The same for the JDK: `"x".repeat(-1)`, `List.of(null)`, changing `List.of(…)` or the result of `toList()`, `get()` of an `Optional` and `getFirst()` of a collection that is empty here, and reading from what was closed. Also an index that is certainly out of bounds, of an array, a list or a string: `a[a.length]`, `list.get(list.size())`, `List.of(a, b).get(2)`, or `a[i]` in the last round of `for (int i = 0; i <= a.length; i++)`, if nothing in the loop ends it before. Also suppressed by `ConstantConditions`, its old name.
 
 ### OptionalGetWithoutIsPresent
 
@@ -373,6 +375,10 @@ A logger created with another class, `LoggerFactory.getLogger(Other.class)`, usu
 ### ResultOfMethodCallIgnored
 
 A call whose only effect is its result, thrown away: a method of an immutable class of the JDK (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s `map`, `filter`, `orElse` and the like; `equals`, `hashCode`, `toString` and `compareTo` of any class, which by their contract only read. Also a method whose result must be used by `@CheckReturnValue` (of any library, on it, its class or its package, unless `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that cannot be overridden and whose body only computes its result; not those that fail by their contract, which are called to check an argument. **Needs types.**
+
+### MismatchedCollectionQueryUpdate
+
+A local variable or `private` field with a collection or map of the JDK that is filled but never read, or read although nothing is ever put into it. An update whose result is used (`if (seen.add(x))`) reads too. Not reported: collections that go anywhere else, as they are passed on, returned, assigned, compared or used as `list::add`; those that something else made; blocking queues; fields that other code may use by reflection, as they or their class have an annotation, or the class is a record, `Serializable` or looks like data for a serializer; and collections that are only filled in files that use weak references. Another field that only keeps objects from being garbage collected is reported: suppress it there. **Needs types.**
 
 ### SuspiciousToArrayCall
 

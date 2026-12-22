@@ -265,7 +265,11 @@ final class Nullness {
                             + "`List.of(null)`,"
                             + " changing `List.of(…)` or the result of `toList()`, `get()` of an `Optional` and "
                             + "`getFirst()` of a"
-                            + " collection that is empty here, and reading from what was closed. Also suppressed by"
+                            + " collection that is empty here, and reading from what was closed. Also an index that is "
+                            + "certainly out of bounds, of an array, a "
+                            + "list or a string: `a[a.length]`, `list.get(list.size())`, `List.of(a, b).get(2)`, or "
+                            + "`a[i]` in the last round of `for (int i = 0; i <= a.length; i++)`, if nothing in the "
+                            + "loop ends it before. Also suppressed by"
                             + " `ConstantConditions`, its old name.");
         }
 
@@ -390,10 +394,12 @@ final class Nullness {
         private static void followed(Scan s, Set<List<Integer>> reported) {
             for (Analysis a : Bodies.of(s.types(), Analysis.Mode.CERTAIN)) {
                 for (Analysis.Event e : a.events()) {
-                    if (e.kind() != Analysis.Kind.CALL && (silent(e.kind()) || !e.alwaysNull())) continue;
-                    Tree at = e.kind() == Analysis.Kind.DEREFERENCE || e.kind() == Analysis.Kind.CALL
-                            ? e.tree()
-                            : e.operand();
+                    boolean outcome = switch (e.kind()) {
+                        case CALL, INDEX, LAST_ROUND -> true;
+                        default -> false;
+                    };
+                    if (outcome ? !e.always(true) : silent(e.kind()) || !e.alwaysNull()) continue;
+                    Tree at = outcome || e.kind() == Analysis.Kind.DEREFERENCE ? e.tree() : e.operand();
                     String message = switch (e.kind()) {
                         case DEREFERENCE -> npe(s, e.tree());
                         case UNBOXING -> "Unboxing of '" + s.text(at) + "' will produce 'NullPointerException'";
@@ -409,6 +415,11 @@ final class Nullness {
                                 : "Always null, but assigned to '" + e.target().getSimpleName()
                                         + "', which is " + nonNull(e.target());
                         case CALL -> fails(s, e, reported);
+                        case INDEX -> "Array index is out of bounds: " + reason(e);
+                        case LAST_ROUND -> (e.target() == null
+                                ? "Array index is out of bounds"
+                                : "The call to '" + e.target().getSimpleName() + "' fails")
+                                + " in the last round of the loop: " + e.values().getFirst().why();
                         case TEST, OPTIONAL, NUMBER -> null;
                     };
                     if (message == null || Bodies.expectedToThrow(s.root(), at)) continue;
@@ -418,11 +429,18 @@ final class Nullness {
         }
 
         /**
+         * Why an index is out of bounds, or why it is on the first of the paths if it is for different reasons.
+         */
+        private static String reason(Analysis.Event e) {
+            String why = e.values().getFirst().why();
+            return e.values().stream().allMatch(v -> why.equals(v.why())) ? why : "on one path, " + why;
+        }
+
+        /**
          * What to say about a call that always fails by its contract because of its arguments; null if it does not, or if
          * the argument was reported or is written as {@code true} or {@code false}, as in {@code assertTrue(false)}.
          */
         private static String fails(Scan s, Analysis.Event e, Set<List<Integer>> reported) {
-            if (!e.always(true)) return null;
             String why = e.values().getFirst().why();
             List<? extends ExpressionTree> args = e.tree() instanceof MethodInvocationTree m
                     ? m.getArguments()

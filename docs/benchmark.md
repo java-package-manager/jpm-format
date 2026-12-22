@@ -42,7 +42,7 @@ Formatting jpm-format's output again changes no file, and only the order of modi
 
 |                  | jpm-format                                                              | OJF                      |
 | ---------------- | ----------------------------------------------------------------------- | ------------------------ |
-| Linter           | more than 200 rules, 180 of them IntelliJ's inspections; custom rules   | none                     |
+| Linter           | more than 200 rules, 181 of them IntelliJ's inspections; custom rules   | none                     |
 | Other styles     | other formatters, OJF among them                                        | none                     |
 | Settings         | width, indents, tabs, blank lines; `.editorconfig`                      | none                     |
 | Other file types | JSON, XML, `.properties`, Markdown, YAML, TOML, shell, Gherkin and more | none                     |

@@ -139,7 +139,10 @@ public enum Trait {
                     name.equals("of") ? Set.of(PRESENT) : name.equals("empty") ? Set.of(ABSENT) : Set.of();
             case "java.util.ArrayList", "java.util.LinkedList", "java.util.ArrayDeque", "java.util.HashSet",
                     "java.util.LinkedHashSet", "java.util.TreeSet", "java.util.PriorityQueue", "java.util.TreeMap" ->
-                    name.equals("<init>") && none ? Set.of(EMPTY) : Set.of();
+                    name.equals("<init>")
+                            && e.getParameters().stream().allMatch(p -> p.asType().getKind().isPrimitive())
+                            ? Set.of(EMPTY)
+                            : Set.of();
             default -> Set.of();
         };
     }
