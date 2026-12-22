@@ -1,0 +1,1843 @@
+package dev.jpm.format.nullness;
+
+import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ArrayAccessTree;
+import com.sun.source.tree.ArrayTypeTree;
+import com.sun.source.tree.AssertTree;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.BindingPatternTree;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.BreakTree;
+import com.sun.source.tree.CaseLabelTree;
+import com.sun.source.tree.CaseTree;
+import com.sun.source.tree.CatchTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompoundAssignmentTree;
+import com.sun.source.tree.ConditionalExpressionTree;
+import com.sun.source.tree.ConstantCaseLabelTree;
+import com.sun.source.tree.ContinueTree;
+import com.sun.source.tree.DeconstructionPatternTree;
+import com.sun.source.tree.DefaultCaseLabelTree;
+import com.sun.source.tree.DoWhileLoopTree;
+import com.sun.source.tree.EnhancedForLoopTree;
+import com.sun.source.tree.ExpressionStatementTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.ForLoopTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.IfTree;
+import com.sun.source.tree.InstanceOfTree;
+import com.sun.source.tree.LabeledStatementTree;
+import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewArrayTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParameterizedTypeTree;
+import com.sun.source.tree.ParenthesizedTree;
+import com.sun.source.tree.PatternCaseLabelTree;
+import com.sun.source.tree.PatternTree;
+import com.sun.source.tree.PrimitiveTypeTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.StatementTree;
+import com.sun.source.tree.SwitchExpressionTree;
+import com.sun.source.tree.SwitchTree;
+import com.sun.source.tree.SynchronizedTree;
+import com.sun.source.tree.ThrowTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.TryTree;
+import com.sun.source.tree.TypeCastTree;
+import com.sun.source.tree.UnaryTree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.tree.WhileLoopTree;
+import com.sun.source.tree.YieldTree;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.TreeScanner;
+import dev.jpm.format.api.TypeInfo;
+import dev.jpm.format.nullness.NullAnnotations.Declared;
+
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Follows the values of a method's variables and fields through its body, path by path: which may be {@code null},
+ * which booleans are known, and which are a parameter or {@code this}. A path ends where a value that is {@code null}
+ * is dereferenced or a call fails by its contract ({@link Contracts}). What it cannot follow is
+ * {@link Null#UNKNOWN}: variables a loop or a {@code try} assigns, after and inside it, and fields after a call. The rules read
+ * {@link #events()} and {@link #returns()}.
+ */
+public final class Analysis {
+    /**
+     * What the answers are for.
+     */
+    public enum Mode {
+        /**
+         * To infer a contract: only what holds on every path, trusting annotations on what is called.
+         */
+        INFER,
+        /**
+         * To report what is certain: as {@link #INFER}, and nullness annotations are not trusted, since checks of
+         * them are deliberate.
+         */
+        CERTAIN,
+        /**
+         * To report what may be wrong: annotations are trusted, a condition that is written twice has the same outcome
+         * both times, and assertions of test and validation libraries hold.
+         */
+        LENIENT
+    }
+
+    /**
+     * A value: whether it is null, for booleans which it is, and {@code param1}, {@code this} or {@code new} if it is known to
+     * be that. Variables with the same value share its {@code id}, so that what is found out about one holds for all.
+     */
+    public record Val(int id, Null n, Boolean bool, String origin, String why) {
+        private Val with(Null other) {
+            return new Val(id, other, bool, origin, why);
+        }
+    }
+
+    /**
+     * A place in the code where it matters whether a value is null.
+     */
+    public enum Kind {
+        /**
+         * {@code operand} is dereferenced by {@code tree}.
+         */
+        DEREFERENCE,
+        /**
+         * {@code operand} is unboxed.
+         */
+        UNBOXING,
+        /**
+         * {@code operand} is passed to the parameter {@code target}.
+         */
+        ARGUMENT,
+        /**
+         * {@code operand} is returned by the method {@code target}.
+         */
+        RETURN,
+        /**
+         * {@code operand} is assigned to the variable or field {@code target}.
+         */
+        ASSIGNMENT,
+        /**
+         * {@code tree} compares {@code operand} with null; the values are the outcomes.
+         */
+        TEST,
+        /**
+         * {@code tree} calls {@code target}, and the values are true where a clause with a condition says it fails.
+         */
+        CALL
+    }
+
+    /**
+     * Something the analysis passed, with the values on every path that reaches it.
+     */
+    public record Event(Kind kind, Tree tree, ExpressionTree operand, Element target, List<Val> values) {
+        /**
+         * True if the value is null on every path.
+         */
+        public boolean alwaysNull() {
+            return values.stream().allMatch(v -> v.n() == Null.NULL);
+        }
+
+        /**
+         * The first value that may be null, or null.
+         */
+        public Val nullable() {
+            return values.stream().filter(v -> v.n() == Null.NULL || v.n() == Null.MAYBE).findFirst().orElse(null);
+        }
+
+        /**
+         * True if the outcome is {@code value} on every path.
+         */
+        public boolean always(boolean value) {
+            return values.stream().allMatch(v -> v.bool() != null && v.bool() == value);
+        }
+    }
+
+    /**
+     * A way out of the method that is not an exception: the {@code return}, or null at the end of the body, the value, and what
+     * is known there about the arguments, from their values at the start. {@code certain} is false if a method was called
+     * that may have thrown because of the arguments the clause is about, so that this may never be reached.
+     */
+    public record Return(ReturnTree tree, Val value, List<Val> arguments, boolean certain) {
+    }
+
+    /**
+     * Thrown when the code is too large, or has names that do not resolve.
+     */
+    private static final class GiveUp extends RuntimeException {
+        GiveUp() {
+            super(null, null, false, false);
+        }
+    }
+
+    private static final int MAX_STATES = 24;
+    private static final int MAX_STEPS = 60_000;
+    private static final Pattern ASSERTS_NON_NULL =
+            Pattern.compile("assertNotNull|assertNonNull|checkNotNull|requireNonNull|requireNotNull|notNull|verifyNotNull");
+    private static final Pattern ASSERTS_NULL = Pattern.compile("assertNull");
+    private static final Pattern ASSERTS_TRUE = Pattern.compile("assertTrue|checkArgument|checkState|isTrue|verify|validState");
+    private static final Pattern ASSERTS_FALSE = Pattern.compile("assertFalse");
+
+    /**
+     * What is known at one point of one path. {@code vars} has the values by the variables' keys ({@link #key}),
+     * {@code facts} the outcomes of conditions by their text.
+     */
+    private record State(Map<String, Val> vars, Map<String, Boolean> facts, boolean tainted) {
+        State put(String key, Val v) {
+            Map<String, Val> m = new HashMap<>(vars);
+            m.put(key, v);
+            return new State(m, facts, tainted);
+        }
+
+        State fact(String text, boolean value) {
+            Map<String, Boolean> m = new HashMap<>(facts);
+            m.put(text, value);
+            return new State(vars, m, tainted);
+        }
+
+        State taint() {
+            return tainted ? this : new State(vars, facts, true);
+        }
+
+        /**
+         * {@code v} as it is known here.
+         */
+        Val now(Val v) {
+            for (Val x : vars.values()) if (x.id() == v.id()) return x;
+            return v;
+        }
+
+        /**
+         * Everything that has {@code v}'s value has {@code to} instead.
+         */
+        State replace(Val v, Val to) {
+            Map<String, Val> m = new HashMap<>(vars);
+            m.replaceAll((k, x) -> x.id() == v.id() ? to : x);
+            return new State(m, facts, tainted);
+        }
+    }
+
+    private record Out(State s, Val v) {
+    }
+
+    private record Args(State s, List<Val> values) {
+    }
+
+    /**
+     * The states in which a condition is true, and those in which it is false.
+     */
+    private record Split(List<State> yes, List<State> no) {
+        Split swap() {
+            return new Split(no, yes);
+        }
+    }
+
+    /**
+     * A statement that jumps go to.
+     */
+    private record Frame(Tree tree, List<State> breaks, List<State> continues, List<Out> yields) {
+        Frame(Tree tree) {
+            this(tree, new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        }
+    }
+
+    private final TypeInfo ti;
+    private final Contracts contracts;
+    private final TreePath path;
+    private final TreePath unit;
+    private final Mode mode;
+    private final ExecutableElement method;
+    private final Set<String> constrained = new HashSet<>();
+    private final Set<String> finals = new HashSet<>();
+    private final Map<Tree, Map<Kind, Event>> events = new LinkedHashMap<>();
+    private final List<Return> returns = new ArrayList<>();
+    private Deque<Frame> frames = new ArrayDeque<>();
+    private Deque<Set<String>> finallys = new ArrayDeque<>();
+    private final Map<Tree, String> labels = new HashMap<>();
+    private boolean mustFail;
+    private int lambdas;
+    private int silent;
+    private int ids;
+    private int steps;
+
+    /**
+     * @param path a method, an initializer block, or a field with an initializer
+     */
+    public Analysis(TypeInfo ti, TreePath path, Mode mode) {
+        this.ti = ti;
+        this.contracts = Contracts.of(ti);
+        this.path = path;
+        this.unit = new TreePath(path.getCompilationUnit());
+        this.mode = mode;
+        this.method = path.getLeaf() instanceof MethodTree && ti.trees().getElement(path) instanceof ExecutableElement e ? e : null;
+    }
+
+    /**
+     * Follows the code; false if it is too large or does not resolve, and then there is nothing to read.
+     */
+    public boolean run() {
+        return run(null);
+    }
+
+    /**
+     * As {@link #run()}, for calls with the arguments {@code when} is about, or any if it is null.
+     */
+    public boolean run(Clause when) {
+        mustFail = when != null && when.effect() == Clause.Effect.FAIL;
+        try {
+            State s = new State(Map.of(), Map.of(), false);
+            switch (path.getLeaf()) {
+                case MethodTree m when m.getBody() != null && method != null -> {
+                    for (int k = 0; k < m.getParameters().size(); k++) {
+                        VariableTree p = m.getParameters().get(k);
+                        Val v = parameter(method.getParameters().get(k), k + 1, when == null ? Clause.Arg.ANY : when.args().get(k));
+                        if (when != null && when.args().get(k) != Clause.Arg.ANY)
+                            constrained.add(p.getName().toString());
+                        s = s.put(p.getName().toString(), v).put("#" + k, v);
+                    }
+                    for (State end : exec(m.getBody(), List.of(s))) leave(null, new Out(end, unknown()));
+                }
+                case BlockTree b -> exec(b, List.of(s));
+                case VariableTree v when v.getInitializer() != null -> {
+                    Element field = element(v);
+                    for (Out o : eval(v.getInitializer(), s)) assigned(v, v.getInitializer(), field, o);
+                }
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        } catch (GiveUp e) {
+            events.clear();
+            returns.clear();
+            return false;
+        }
+    }
+
+    /**
+     * What happened, in the order of the code's evaluation.
+     */
+    public List<Event> events() {
+        return events.values().stream().flatMap(m -> m.values().stream()).toList();
+    }
+
+    public List<Return> returns() {
+        return returns;
+    }
+
+    private Val parameter(VariableElement p, int number, Clause.Arg arg) {
+        Null n = switch (arg) {
+            case NULL -> Null.NULL;
+            case NOT_NULL -> Null.NON_NULL;
+            default -> Null.UNKNOWN;
+        };
+        String why = null;
+        if (arg == Clause.Arg.ANY && mode == Mode.LENIENT) {
+            Declared d = NullAnnotations.of(p);
+            n = d.value();
+            why = why(p, d);
+        }
+        if (p.asType().getKind().isPrimitive()) n = Null.NON_NULL;
+        return new Val(++ids, n, arg == Clause.Arg.TRUE ? Boolean.TRUE : arg == Clause.Arg.FALSE ? Boolean.FALSE : null,
+                "param" + number, why);
+    }
+
+    private Val val(Null n) {
+        return new Val(++ids, n, null, null, null);
+    }
+
+    private Val val(boolean b) {
+        return new Val(++ids, Null.NON_NULL, b, null, null);
+    }
+
+    private Val val(Null n, String origin) {
+        return new Val(++ids, n, null, origin, null);
+    }
+
+    private Val unknown() {
+        return val(Null.UNKNOWN);
+    }
+
+    private Val val(Element e, Declared d) {
+        return new Val(++ids, d.value(), null, null, why(e, d));
+    }
+
+    private static String why(Element e, Declared d) {
+        return d.value() != Null.MAYBE ? null : "'" + e.getSimpleName() + "' is " + d.why();
+    }
+
+    private Element element(Tree t) {
+        return ti.trees().getElement(new TreePath(unit, t));
+    }
+
+    private TypeMirror type(Tree t) {
+        return ti.trees().getTypeMirror(new TreePath(unit, t));
+    }
+
+    private boolean isPrimitive(Tree t) {
+        TypeMirror m = type(t);
+        return m != null && m.getKind().isPrimitive();
+    }
+
+    private boolean isReference(Tree t) {
+        TypeMirror m = type(t);
+        return m != null && m.getKind() == TypeKind.DECLARED;
+    }
+
+    private boolean isBoxed(Tree t) {
+        TypeMirror m = type(t);
+        if (m == null || m.getKind() != TypeKind.DECLARED) return false;
+        return switch (m.toString().replaceAll("@\\S+ ", "")) {
+            case "java.lang.Boolean", "java.lang.Byte", "java.lang.Short", "java.lang.Character", "java.lang.Integer",
+                 "java.lang.Long", "java.lang.Float", "java.lang.Double" -> true;
+            default -> false;
+        };
+    }
+
+    private static ExpressionTree strip(ExpressionTree e) {
+        while (e instanceof ParenthesizedTree p) e = p.getExpression();
+        return e;
+    }
+
+    private static boolean isNull(ExpressionTree e) {
+        return strip(e).getKind() == Tree.Kind.NULL_LITERAL;
+    }
+
+    private void event(Kind kind, Tree tree, ExpressionTree operand, Element target, Val v) {
+        if (silent > 0) return;
+        events.computeIfAbsent(tree, t -> new LinkedHashMap<>())
+                .computeIfAbsent(kind, k -> new Event(kind, tree, operand, target, new ArrayList<>()))
+                .values().add(v);
+    }
+
+    /**
+     * The name under which a state has the value of {@code e}, or null if it is nothing whose value lasts: a local variable's
+     * name, a field after what it is read from ({@code this.a}), and if {@link Mode#LENIENT} also an element of an array and a
+     * call with simple arguments.
+     */
+    private String key(ExpressionTree expression) {
+        ExpressionTree e = strip(expression);
+        return switch (e) {
+            case IdentifierTree i -> {
+                Element x = element(i);
+                if (x == null) throw new GiveUp();
+                String name = i.getName().toString();
+                if (name.equals("this") || name.equals("super")) yield "this";
+                yield switch (x.getKind()) {
+                    case LOCAL_VARIABLE, PARAMETER, EXCEPTION_PARAMETER, RESOURCE_VARIABLE, BINDING_VARIABLE -> name;
+                    case FIELD, ENUM_CONSTANT -> field("this", x);
+                    default -> null;
+                };
+            }
+            case MemberSelectTree m -> {
+                Element x = element(m);
+                if (x == null || !x.getKind().isField() || m.getIdentifier().contentEquals("length") && x.getEnclosingElement() == null) {
+                    yield null;
+                }
+                String base = x.getModifiers().contains(Modifier.STATIC) ? "" : key(m.getExpression());
+                yield base == null ? null : field(base, x);
+            }
+            case ArrayAccessTree a when mode == Mode.LENIENT && simple(a.getIndex()) -> {
+                String base = key(a.getExpression());
+                yield base == null ? null : base + "[" + a.getIndex() + "]";
+            }
+            case MethodInvocationTree m when mode == Mode.LENIENT && m.getArguments().stream().allMatch(this::simple) -> {
+                String base = m.getMethodSelect() instanceof MemberSelectTree s
+                        ? isValue(s.getExpression()) ? key(s.getExpression()) : s.getExpression().toString() : "this";
+                yield base == null ? null : base + "." + name(m) + m.getArguments().stream().map(Object::toString).toList() + "()";
+            }
+            default -> null;
+        };
+    }
+
+    private String field(String base, Element x) {
+        if (x.getModifiers().contains(Modifier.VOLATILE)) return null;
+        boolean isStatic = x.getModifiers().contains(Modifier.STATIC);
+        String key = (isStatic ? x.getEnclosingElement().toString() : base) + "." + x.getSimpleName();
+        boolean lasts = isStatic || base.equals("this") || !base.contains(".") || finals.contains(base);
+        if (x.getModifiers().contains(Modifier.FINAL) && lasts && !(method != null && method.getKind() == ElementKind.CONSTRUCTOR)) {
+            finals.add(key);
+        }
+        return key;
+    }
+
+    private boolean simple(ExpressionTree e) {
+        return strip(e) instanceof LiteralTree || strip(e) instanceof IdentifierTree;
+    }
+
+    private static boolean local(String key) {
+        return key.indexOf('.') < 0 && key.indexOf('[') < 0;
+    }
+
+    /**
+     * True if {@code e} is a value, not the name of a type or package, or {@code super}.
+     */
+    private boolean isValue(ExpressionTree e) {
+        ExpressionTree x = strip(e);
+        if (x instanceof PrimitiveTypeTree || x instanceof ParameterizedTypeTree || x instanceof ArrayTypeTree || x instanceof AnnotatedTypeTree) {
+            return false;
+        }
+        if (!(x instanceof IdentifierTree) && !(x instanceof MemberSelectTree)) return true;
+        if (x instanceof IdentifierTree i && i.getName().contentEquals("super")) return false;
+        if (x instanceof MemberSelectTree m && m.getIdentifier().contentEquals("super")) return false;
+        Element el = element(x);
+        if (el == null) throw new GiveUp();
+        ElementKind k = el.getKind();
+        return !k.isClass() && !k.isInterface() && k != ElementKind.PACKAGE && k != ElementKind.TYPE_PARAMETER && k != ElementKind.MODULE;
+    }
+
+    private static boolean mentions(String text, String name) {
+        int at = text.indexOf(name);
+        while (at >= 0) {
+            int end = at + name.length();
+            boolean before = at == 0 || !Character.isJavaIdentifierPart(text.charAt(at - 1));
+            if (before && (end == text.length() || !Character.isJavaIdentifierPart(text.charAt(end)))) return true;
+            at = text.indexOf(name, at + 1);
+        }
+        return false;
+    }
+
+    /**
+     * {@code s} after {@code names} changed: nothing that mentions them is known any more.
+     */
+    private State forget(State s, Collection<String> names) {
+        if (names.isEmpty()) return s;
+        Map<String, Val> vars = new HashMap<>(s.vars());
+        for (Map.Entry<String, Val> v : vars.entrySet()) {
+            if (!v.getKey().startsWith("#") && names.stream().anyMatch(n -> mentions(v.getKey(), n)))
+                v.setValue(unknown());
+        }
+        Map<String, Boolean> facts = new HashMap<>(s.facts());
+        facts.keySet().removeIf(f -> names.stream().anyMatch(n -> mentions(f, n)));
+        return new State(vars, facts, s.tainted());
+    }
+
+    /**
+     * {@code s} after code ran that may have changed any field.
+     */
+    private State forgetFields(State s) {
+        boolean any = false;
+        for (String k : s.vars().keySet()) any |= !local(k) && !finals.contains(k);
+        if (!any) return s;
+        Map<String, Val> vars = new HashMap<>(s.vars());
+        for (Map.Entry<String, Val> v : vars.entrySet())
+            if (!local(v.getKey()) && !finals.contains(v.getKey())) v.setValue(unknown());
+        return new State(vars, s.facts(), s.tainted());
+    }
+
+    /**
+     * {@code s} where any part of {@code trees} may have run, any number of times.
+     */
+    private State havoc(State s, Tree... trees) {
+        Set<String> names = new HashSet<>();
+        for (Tree t : trees) names.addAll(assignedIn(t));
+        State out = forgetFields(forget(s, names));
+        Map<String, Boolean> facts = new HashMap<>(out.facts());
+        facts.keySet().removeIf(f -> f.indexOf('(') >= 0);
+        return new State(out.vars(), facts, out.tainted());
+    }
+
+    /**
+     * The simple names of the variables and fields {@code t} assigns.
+     */
+    private static Set<String> assignedIn(Tree t) {
+        Set<String> out = new HashSet<>();
+        new TreeScanner<Void, Void>() {
+            private void add(ExpressionTree e) {
+                switch (strip(e)) {
+                    case IdentifierTree i -> out.add(i.getName().toString());
+                    case MemberSelectTree m -> out.add(m.getIdentifier().toString());
+                    default -> {
+                    }
+                }
+            }
+
+            @Override
+            public Void visitAssignment(AssignmentTree a, Void v) {
+                add(a.getVariable());
+                return super.visitAssignment(a, v);
+            }
+
+            @Override
+            public Void visitCompoundAssignment(CompoundAssignmentTree a, Void v) {
+                add(a.getVariable());
+                return super.visitCompoundAssignment(a, v);
+            }
+
+            @Override
+            public Void visitUnary(UnaryTree u, Void v) {
+                if (increments(u)) add(u.getExpression());
+                return super.visitUnary(u, v);
+            }
+
+            @Override
+            public Void visitVariable(VariableTree x, Void v) {
+                out.add(x.getName().toString());
+                return super.visitVariable(x, v);
+            }
+
+            @Override
+            public Void visitClass(ClassTree c, Void v) {
+                return null;
+            }
+        }.scan(t, null);
+        return out;
+    }
+
+    private static boolean increments(UnaryTree u) {
+        return switch (u.getKind()) {
+            case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> true;
+            default -> false;
+        };
+    }
+
+    private static State refine(State s, Val v, Null n) {
+        Val now = s.now(v);
+        return now.n() == n ? s : s.replace(now, now.with(n));
+    }
+
+    /**
+     * At most {@link #MAX_STATES} states: beyond that, those that agree on every value become one, and if that is not
+     * enough, all do, knowing only what all of them know.
+     */
+    private List<State> limit(List<State> states) {
+        if (states.size() <= MAX_STATES) return states;
+        Map<Map<String, String>, List<State>> groups = new LinkedHashMap<>();
+        for (State s : states) {
+            Map<String, String> signature = new HashMap<>();
+            s.vars().forEach((k, v) -> {
+                if (v.n() != Null.UNKNOWN || v.bool() != null) signature.put(k, v.n() + "/" + v.bool());
+            });
+            groups.computeIfAbsent(signature, k -> new ArrayList<>()).add(s);
+        }
+        List<State> out = new ArrayList<>();
+        for (List<State> g : groups.values()) out.add(join(g));
+        return out.size() <= MAX_STATES ? out : new ArrayList<>(List.of(join(out)));
+    }
+
+    private State join(List<State> states) {
+        if (states.size() == 1) return states.getFirst();
+        Set<String> keys = new HashSet<>();
+        for (State s : states) keys.addAll(s.vars().keySet());
+        Map<List<Integer>, Integer> same = new HashMap<>();
+        Map<String, Val> vars = new HashMap<>();
+        for (String k : keys) {
+            List<Val> vs = new ArrayList<>();
+            for (State s : states) vs.add(s.vars().get(k));
+            if (vs.contains(null)) {
+                if (!local(k) || k.startsWith("#")) {
+                    vars.put(k, unknown());
+                }
+                continue;
+            }
+            Val first = vs.getFirst();
+            int id = same.computeIfAbsent(vs.stream().map(Val::id).toList(), x -> ++ids);
+            vars.put(k, new Val(id,
+                    vs.stream().allMatch(v -> v.n() == first.n()) ? first.n() : Null.UNKNOWN,
+                    vs.stream().allMatch(v -> Objects.equals(v.bool(), first.bool())) ? first.bool() : null,
+                    vs.stream().allMatch(v -> Objects.equals(v.origin(), first.origin())) ? first.origin() : null,
+                    first.why()));
+        }
+        Map<String, Boolean> facts = new HashMap<>(states.getFirst().facts());
+        for (State s : states) facts.entrySet().removeIf(f -> !f.getValue().equals(s.facts().get(f.getKey())));
+        return new State(vars, facts, states.stream().anyMatch(State::tainted));
+    }
+
+    private List<Out> limitOuts(List<Out> outs) {
+        if (outs.size() <= MAX_STATES) return outs;
+        List<State> states = new ArrayList<>();
+        for (Out o : outs) states.add(o.s().put("#value", o.v()));
+        List<Out> out = new ArrayList<>();
+        for (State s : limit(states)) {
+            Map<String, Val> vars = new HashMap<>(s.vars());
+            Val v = vars.remove("#value");
+            out.add(new Out(new State(vars, s.facts(), s.tainted()), v == null ? unknown() : v));
+        }
+        return out;
+    }
+
+    private void step() {
+        if (++steps > MAX_STEPS) throw new GiveUp();
+    }
+
+    /**
+     * {@code s} where {@code operand}, with the value {@code v}, was dereferenced; null if that always throws.
+     */
+    private State use(Kind kind, Tree tree, ExpressionTree operand, State s, Val v) {
+        Val now = s.now(v);
+        event(kind, tree, operand, null, now);
+        return now.n() == Null.NULL ? null : refine(s, now, Null.NON_NULL);
+    }
+
+    /**
+     * {@code o} where the value of {@code e} is used as a primitive.
+     */
+    private List<Out> unboxed(ExpressionTree e, List<Out> outs) {
+        if (!isBoxed(e)) return outs;
+        List<Out> out = new ArrayList<>();
+        for (Out o : outs) {
+            State s = use(Kind.UNBOXING, e, e, o.s(), o.v());
+            if (s != null) out.add(new Out(s, s.now(o.v())));
+        }
+        return out;
+    }
+
+    private List<Out> evalUnboxed(ExpressionTree e, State s) {
+        return unboxed(e, eval(e, s));
+    }
+
+    private List<Out> eval(ExpressionTree e, State s) {
+        step();
+        return limitOuts(evaluate(e, s));
+    }
+
+    private static List<Out> one(State s, Val v) {
+        return List.of(new Out(s, v));
+    }
+
+    private List<Out> evaluate(ExpressionTree e, State s) {
+        return switch (e) {
+            case ParenthesizedTree p -> eval(p.getExpression(), s);
+            case LiteralTree l -> one(s, l.getKind() == Tree.Kind.NULL_LITERAL ? val(Null.NULL)
+                    : l.getValue() instanceof Boolean b ? val(b) : val(Null.NON_NULL));
+            case IdentifierTree i -> {
+                if (i.getName().contentEquals("this")) yield one(s, val(Null.NON_NULL, "this"));
+                yield isValue(i) ? read(i, s) : one(s, val(Null.NON_NULL));
+            }
+            case MemberSelectTree m -> select(m, s);
+            case ArrayAccessTree a -> element(a, s);
+            case MethodInvocationTree m -> call(m, s);
+            case NewClassTree n -> create(n, s);
+            case NewArrayTree n -> {
+                List<State> states = List.of(s);
+                for (ExpressionTree d : n.getDimensions()) states = after(states, x -> evalUnboxed(d, x));
+                if (n.getInitializers() != null)
+                    for (ExpressionTree x : n.getInitializers()) states = after(states, y -> eval(x, y));
+                yield states.stream().map(x -> new Out(x, val(Null.NON_NULL, "new"))).toList();
+            }
+            case LambdaExpressionTree l -> {
+                lambda(l, s);
+                yield one(s, val(Null.NON_NULL));
+            }
+            case MemberReferenceTree r -> {
+                List<Out> out = new ArrayList<>();
+                if (!isValue(r.getQualifierExpression())) yield one(s, val(Null.NON_NULL));
+                for (Out o : eval(r.getQualifierExpression(), s)) {
+                    State x = use(Kind.DEREFERENCE, r, r.getQualifierExpression(), o.s(), o.v());
+                    if (x != null) out.add(new Out(x, val(Null.NON_NULL)));
+                }
+                yield out;
+            }
+            case ConditionalExpressionTree c -> {
+                Split split = cond(c.getCondition(), s);
+                List<Out> out = new ArrayList<>();
+                boolean primitive = isPrimitive(c);
+                for (State x : split.yes())
+                    out.addAll(primitive ? evalUnboxed(c.getTrueExpression(), x) : eval(c.getTrueExpression(), x));
+                for (State x : split.no())
+                    out.addAll(primitive ? evalUnboxed(c.getFalseExpression(), x) : eval(c.getFalseExpression(), x));
+                yield out;
+            }
+            case InstanceOfTree i -> outcomes(i, s);
+            case UnaryTree u -> {
+                if (u.getKind() == Tree.Kind.LOGICAL_COMPLEMENT) yield outcomes(u, s);
+                List<Out> out = new ArrayList<>();
+                for (Out o : evalUnboxed(u.getExpression(), s)) {
+                    out.add(new Out(increments(u) ? assign(u.getExpression(), o.s(), val(Null.NON_NULL)) : o.s(), val(Null.NON_NULL)));
+                }
+                yield out;
+            }
+            case BinaryTree b -> binary(b, s);
+            case AssignmentTree a -> {
+                List<Out> out = new ArrayList<>();
+                for (State x : target(a.getVariable(), s)) {
+                    for (Out o : eval(a.getExpression(), x))
+                        out.addAll(assigned(a, a.getExpression(), element(a.getVariable()), o));
+                }
+                yield out.stream().map(o -> new Out(assign(a.getVariable(), o.s(), o.v()), o.v())).toList();
+            }
+            case CompoundAssignmentTree a -> {
+                List<Out> out = new ArrayList<>();
+                boolean number = isPrimitive(a) || isBoxed(a);
+                for (Out o : number ? evalUnboxed(a.getVariable(), s) : eval(a.getVariable(), s)) {
+                    for (Out x : number ? evalUnboxed(a.getExpression(), o.s()) : eval(a.getExpression(), o.s())) {
+                        Val v = val(Null.NON_NULL);
+                        out.add(new Out(assign(a.getVariable(), x.s(), v), v));
+                    }
+                }
+                yield out;
+            }
+            case TypeCastTree c -> isPrimitive(c) ? evalUnboxed(c.getExpression(), s) : eval(c.getExpression(), s);
+            case SwitchExpressionTree w -> {
+                Frame f = new Frame(w);
+                frames.push(f);
+                cases(w.getExpression(), w.getCases(), true, f, List.of(s));
+                frames.pop();
+                yield f.yields();
+            }
+            default -> one(s, unknown());
+        };
+    }
+
+    private interface Step {
+        List<Out> from(State s);
+    }
+
+    private List<State> after(List<State> states, Step step) {
+        List<State> out = new ArrayList<>();
+        for (State s : states) for (Out o : step.from(s)) out.add(o.s());
+        return limit(out);
+    }
+
+    /**
+     * Evaluates what the assignment target {@code t} is part of, not its value.
+     */
+    private List<State> target(ExpressionTree t, State s) {
+        return switch (strip(t)) {
+            case MemberSelectTree m when isValue(m.getExpression()) && !isStatic(element(m)) -> {
+                List<State> out = new ArrayList<>();
+                for (Out o : eval(m.getExpression(), s)) {
+                    State x = use(Kind.DEREFERENCE, m, m.getExpression(), o.s(), o.v());
+                    if (x != null) out.add(x);
+                }
+                yield out;
+            }
+            case ArrayAccessTree a -> {
+                List<State> out = new ArrayList<>();
+                for (Out o : eval(a.getExpression(), s)) {
+                    for (Out i : evalUnboxed(a.getIndex(), o.s())) {
+                        State x = use(Kind.DEREFERENCE, a, a.getExpression(), i.s(), o.v());
+                        if (x != null) out.add(x);
+                    }
+                }
+                yield out;
+            }
+            default -> List.of(s);
+        };
+    }
+
+    private static boolean isStatic(Element e) {
+        return e != null && e.getModifiers().contains(Modifier.STATIC);
+    }
+
+    /**
+     * {@code s} after {@code target} got the value {@code v}.
+     */
+    private State assign(ExpressionTree target, State s, Val v) {
+        ExpressionTree t = strip(target);
+        String key = key(t);
+        State out = switch (t) {
+            case IdentifierTree i -> forget(s, List.of(i.getName().toString()));
+            case MemberSelectTree m -> forget(s, List.of(m.getIdentifier().toString()));
+            case ArrayAccessTree a -> {
+                State x = s;
+                for (String k : s.vars().keySet()) if (k.indexOf('[') >= 0) x = x.put(k, unknown());
+                yield x;
+            }
+            default -> s;
+        };
+        return key == null || key.equals("this") ? out : out.put(key, v);
+    }
+
+    /**
+     * Notes that {@code o}'s value goes to the variable {@code target}, and gives the value it has from then on.
+     */
+    private List<Out> assigned(Tree at, ExpressionTree value, Element target, Out o) {
+        if (target == null || !target.getKind().isVariable()) return List.of(o);
+        if (target.asType().getKind().isPrimitive()) return unboxed(value, List.of(o));
+        Val now = o.s().now(o.v());
+        event(Kind.ASSIGNMENT, at, value, target, now);
+        return List.of(taken(NullAnnotations.of(target), new Out(o.s(), now)));
+    }
+
+    /**
+     * {@code o} after its value went where {@code to} does not allow null, so that a mistake is reported once.
+     */
+    private Out taken(Declared to, Out o) {
+        if (mode != Mode.LENIENT || to.value() != Null.NON_NULL || o.v().n() == Null.NON_NULL) return o;
+        return new Out(refine(o.s(), o.v(), Null.NON_NULL), o.v().with(Null.NON_NULL));
+    }
+
+    private List<Out> read(ExpressionTree e, State s) {
+        String key = key(e);
+        Element x = element(e);
+        Val v = key == null ? null : s.vars().get(key);
+        if (v != null) return one(s, v);
+        v = x == null || !x.getKind().isField() ? unknown() : declared(x);
+        if (x != null && x.asType().getKind().isPrimitive()) v = val(Null.NON_NULL);
+        return one(key == null ? s : s.put(key, v), v);
+    }
+
+    /**
+     * The value a field, or a method's result, has by its annotations.
+     */
+    private Val declared(Element e) {
+        if (mode == Mode.CERTAIN) return unknown();
+        if (e.getKind() == ElementKind.ENUM_CONSTANT) return val(Null.NON_NULL);
+        return val(e, NullAnnotations.of(e));
+    }
+
+    private List<Out> select(MemberSelectTree m, State s) {
+        Element x = element(m);
+        if (m.getIdentifier().contentEquals("this")) return one(s, val(Null.NON_NULL));
+        if (m.getIdentifier().contentEquals("class") || !isValue(m)) return one(s, val(Null.NON_NULL));
+        if (isStatic(x) || !isValue(m.getExpression())) return read(m, s);
+        List<Out> out = new ArrayList<>();
+        for (Out o : eval(m.getExpression(), s)) {
+            State after = use(Kind.DEREFERENCE, m, m.getExpression(), o.s(), o.v());
+            if (after != null) out.addAll(read(m, after));
+        }
+        return out;
+    }
+
+    private List<Out> element(ArrayAccessTree a, State s) {
+        List<Out> out = new ArrayList<>();
+        String key = key(a);
+        Element array = element(strip(a.getExpression()));
+        for (State x : target(a, s)) {
+            Val v = key == null ? null : x.vars().get(key);
+            if (v == null) {
+                v = isPrimitive(a) ? val(Null.NON_NULL) : array == null || mode == Mode.CERTAIN ? unknown()
+                        : elementOf(array);
+                if (key != null) x = x.put(key, v);
+            }
+            out.add(new Out(x, v));
+        }
+        return out;
+    }
+
+    private Val elementOf(Element array) {
+        Declared d = NullAnnotations.ofElements(array);
+        return new Val(++ids, d.value(), null, null, d.value() == Null.MAYBE ? "the elements of '" + array.getSimpleName() + "' are "
+                + d.why() : null);
+    }
+
+    private List<Out> outcomes(ExpressionTree e, State s) {
+        Split split = cond(e, s);
+        List<Out> out = new ArrayList<>();
+        for (State x : split.yes()) out.add(new Out(x, val(true)));
+        for (State x : split.no()) out.add(new Out(x, val(false)));
+        return out;
+    }
+
+    private List<Out> binary(BinaryTree b, State s) {
+        switch (b.getKind()) {
+            case CONDITIONAL_AND, CONDITIONAL_OR -> {
+                return outcomes(b, s);
+            }
+            case EQUAL_TO, NOT_EQUAL_TO -> {
+                if (isNull(b.getLeftOperand()) || isNull(b.getRightOperand())) return outcomes(b, s);
+            }
+            default -> {
+            }
+        }
+        return operands(b, s).stream().map(x -> new Out(x, val(Null.NON_NULL))).toList();
+    }
+
+    /**
+     * The states after both sides of {@code b} were evaluated, unboxed where the operator does that.
+     */
+    private List<State> operands(BinaryTree b, State s) {
+        boolean equality = b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO;
+        boolean unbox = equality ? isPrimitive(b.getLeftOperand()) || isPrimitive(b.getRightOperand()) : !isReference(b);
+        List<State> out = new ArrayList<>();
+        for (Out l : unbox ? evalUnboxed(b.getLeftOperand(), s) : eval(b.getLeftOperand(), s)) {
+            for (Out r : unbox ? evalUnboxed(b.getRightOperand(), l.s()) : eval(b.getRightOperand(), l.s()))
+                out.add(r.s());
+        }
+        return limit(out);
+    }
+
+    private Split cond(ExpressionTree e, List<State> states) {
+        List<State> yes = new ArrayList<>(), no = new ArrayList<>();
+        for (State s : states) {
+            Split x = cond(e, s);
+            yes.addAll(x.yes());
+            no.addAll(x.no());
+        }
+        return new Split(limit(yes), limit(no));
+    }
+
+    private Split cond(ExpressionTree expression, State s) {
+        step();
+        ExpressionTree e = strip(expression);
+        List<State> yes = new ArrayList<>(), no = new ArrayList<>();
+        switch (e) {
+            case UnaryTree u when u.getKind() == Tree.Kind.LOGICAL_COMPLEMENT -> {
+                return cond(u.getExpression(), s).swap();
+            }
+            case BinaryTree b when b.getKind() == Tree.Kind.CONDITIONAL_AND -> {
+                Split l = cond(b.getLeftOperand(), s), r = cond(b.getRightOperand(), l.yes());
+                no.addAll(l.no());
+                no.addAll(r.no());
+                return new Split(r.yes(), limit(no));
+            }
+            case BinaryTree b when b.getKind() == Tree.Kind.CONDITIONAL_OR -> {
+                Split l = cond(b.getLeftOperand(), s), r = cond(b.getRightOperand(), l.no());
+                yes.addAll(l.yes());
+                yes.addAll(r.yes());
+                return new Split(limit(yes), r.no());
+            }
+            case BinaryTree b when(b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
+                    && (isNull(b.getLeftOperand()) || isNull(b.getRightOperand())) -> {
+                ExpressionTree x = isNull(b.getRightOperand()) ? b.getLeftOperand() : b.getRightOperand();
+                boolean eq = b.getKind() == Tree.Kind.EQUAL_TO;
+                for (Out o : eval(x, s)) {
+                    Val v = o.s().now(o.v());
+                    event(Kind.TEST, b, x, null, new Val(0, Null.NON_NULL,
+                            v.n() == Null.NULL ? Boolean.valueOf(eq) : v.n() == Null.NON_NULL ? Boolean.valueOf(!eq) : null, null, null));
+                    if (v.n() != Null.NON_NULL) yes.add(refine(o.s(), v, Null.NULL));
+                    if (v.n() != Null.NULL) no.add(refine(o.s(), v, Null.NON_NULL));
+                }
+                return eq ? new Split(yes, no) : new Split(no, yes);
+            }
+            case BinaryTree b when b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO -> {
+                boolean unbox = isPrimitive(b.getLeftOperand()) || isPrimitive(b.getRightOperand());
+                List<State> same = new ArrayList<>(), different = new ArrayList<>();
+                for (Out l : unbox ? evalUnboxed(b.getLeftOperand(), s) : eval(b.getLeftOperand(), s)) {
+                    for (Out r : unbox ? evalUnboxed(b.getRightOperand(), l.s()) : eval(b.getRightOperand(), l.s())) {
+                        if (unbox) opaque(b, r.s(), yes, no);
+                        else identical(b, r.s(), r.s().now(l.v()), r.s().now(r.v()), same, different);
+                    }
+                }
+                boolean eq = b.getKind() == Tree.Kind.EQUAL_TO;
+                yes.addAll(eq ? same : different);
+                no.addAll(eq ? different : same);
+            }
+            case BinaryTree b -> {
+                for (State x : operands(b, s)) opaque(b, x, yes, no);
+            }
+            case InstanceOfTree i -> {
+                for (Out o : eval(i.getExpression(), s)) {
+                    Val v = o.s().now(o.v());
+                    if (v.n() == Null.NULL) {
+                        no.add(o.s());
+                        continue;
+                    }
+                    List<State> is = new ArrayList<>();
+                    opaque(i, o.s(), is, no);
+                    for (State x : is)
+                        yes.add(bind(i.getPattern(), refine(x, v, Null.NON_NULL), v.with(Null.NON_NULL)));
+                }
+            }
+            case ConditionalExpressionTree c -> {
+                Split q = cond(c.getCondition(), s), a = cond(c.getTrueExpression(), q.yes()), b = cond(c.getFalseExpression(), q.no());
+                yes.addAll(a.yes());
+                yes.addAll(b.yes());
+                no.addAll(a.no());
+                no.addAll(b.no());
+            }
+            default -> {
+                for (Out o : evalUnboxed(e, s)) {
+                    Val v = o.s().now(o.v());
+                    if (v.bool() != null) {
+                        (v.bool() ? yes : no).add(o.s());
+                        continue;
+                    }
+                    List<State> t = new ArrayList<>(), f = new ArrayList<>();
+                    opaque(e, o.s(), t, f);
+                    for (State x : t) yes.add(x.replace(v, new Val(v.id(), Null.NON_NULL, true, v.origin(), v.why())));
+                    for (State x : f) no.add(x.replace(v, new Val(v.id(), Null.NON_NULL, false, v.origin(), v.why())));
+                }
+            }
+        }
+        return new Split(limit(yes), limit(no));
+    }
+
+    /**
+     * Splits {@code s} by a condition that says nothing about null: the same condition later has the same outcome.
+     */
+    private void opaque(ExpressionTree e, State s, List<State> yes, List<State> no) {
+        if (mode != Mode.LENIENT && !localsOnly(e)) {
+            yes.add(s);
+            no.add(s);
+            return;
+        }
+        String text = e.toString();
+        Boolean known = s.facts().get(text);
+        if (known == null || known) yes.add(s.fact(text, true));
+        if (known == null || !known) no.add(s.fact(text, false));
+    }
+
+    /**
+     * Splits {@code s} by whether two references are the same: if one is {@code null} or not, the other is then too. If
+     * {@link Mode#LENIENT}, comparing with a variable that is null on some path is no hint that the other may be null.
+     */
+    private void identical(BinaryTree b, State s, Val l, Val r, List<State> same, List<State> different) {
+        boolean leftNull = l.n() == Null.NULL, rightNull = r.n() == Null.NULL;
+        if (leftNull && rightNull || l.id() == r.id()) {
+            same.add(s);
+            return;
+        }
+        if (leftNull && r.n() == Null.NON_NULL || rightNull && l.n() == Null.NON_NULL) {
+            different.add(s);
+            return;
+        }
+        List<State> yes = new ArrayList<>(), no = new ArrayList<>();
+        opaque(b, s, yes, no);
+        boolean eq = b.getKind() == Tree.Kind.EQUAL_TO;
+        for (State x : eq ? yes : no) {
+            boolean known = l.n() == Null.NULL || l.n() == Null.NON_NULL;
+            boolean other = r.n() == Null.NULL || r.n() == Null.NON_NULL;
+            boolean guess = mode == Mode.LENIENT && (leftNull && r.n() == Null.UNKNOWN || rightNull && l.n() == Null.UNKNOWN);
+            same.add(guess ? x : known ? refine(x, r, l.n()) : other ? refine(x, l, r.n()) : x);
+        }
+        for (State x : eq ? no : yes) {
+            different.add(leftNull ? refine(x, r, Null.NON_NULL) : rightNull ? refine(x, l, Null.NON_NULL) : x);
+        }
+    }
+
+    private boolean localsOnly(ExpressionTree e) {
+        boolean[] ok = {true};
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void scan(Tree t, Void v) {
+                if (t == null || !ok[0]) return null;
+                switch (t) {
+                    case IdentifierTree i -> {
+                        String k = key(i);
+                        ok[0] = k != null && local(k);
+                    }
+                    case LiteralTree l -> {
+                    }
+                    case ParenthesizedTree p -> super.scan(p, v);
+                    case BinaryTree b -> super.scan(b, v);
+                    default -> ok[0] = false;
+                }
+                return null;
+            }
+        }.scan(e, null);
+        return ok[0];
+    }
+
+    /**
+     * {@code s} with the variables of {@code pattern}; {@code v} is what it matched, or null for a part of it.
+     */
+    private State bind(PatternTree pattern, State s, Val v) {
+        return switch (pattern) {
+            case BindingPatternTree b -> {
+                String name = b.getVariable().getName().toString();
+                yield forget(s, List.of(name)).put(name, v == null ? unknown() : v);
+            }
+            case DeconstructionPatternTree d -> {
+                State out = s;
+                for (PatternTree n : d.getNestedPatterns()) out = bind(n, out, null);
+                yield out;
+            }
+            case null, default -> s;
+        };
+    }
+
+    private void lambda(LambdaExpressionTree l, State s) {
+        Deque<Frame> outerFrames = frames;
+        Deque<Set<String>> outerFinallys = finallys;
+        frames = new ArrayDeque<>();
+        finallys = new ArrayDeque<>();
+        lambdas++;
+        Set<String> names = new HashSet<>();
+        for (VariableTree p : l.getParameters()) names.add(p.getName().toString());
+        State in = havoc(forget(s, names));
+        for (VariableTree p : l.getParameters()) {
+            Element e = element(p);
+            in = in.put(p.getName().toString(), e == null || mode == Mode.CERTAIN ? unknown() : val(e, NullAnnotations.of(e)));
+        }
+        if (l.getBody() instanceof ExpressionTree e) eval(e, in);
+        else exec((StatementTree) l.getBody(), List.of(in));
+        lambdas--;
+        frames = outerFrames;
+        finallys = outerFinallys;
+    }
+
+    private static String name(MethodInvocationTree m) {
+        return switch (m.getMethodSelect()) {
+            case MemberSelectTree s -> s.getIdentifier().toString();
+            case IdentifierTree i -> i.getName().toString();
+            default -> "";
+        };
+    }
+
+    private List<Out> call(MethodInvocationTree m, State s) {
+        ExecutableElement e = element(m) instanceof ExecutableElement x ? x : null;
+        ExpressionTree receiver = m.getMethodSelect() instanceof MemberSelectTree select && isValue(select.getExpression())
+                ? select.getExpression() : null;
+        List<Out> out = new ArrayList<>();
+        for (Out r : receiver == null ? one(s, val(Null.NON_NULL, "this")) : eval(receiver, s)) {
+            for (Args a : arguments(e, m.getArguments(), r.s())) {
+                State x = a.s();
+                if (receiver != null && !isStatic(e))
+                    x = use(Kind.DEREFERENCE, m.getMethodSelect(), receiver, x, r.v());
+                if (x != null) out.addAll(invoke(m, m.getArguments(), e, x, x.now(r.v()), a.values(), receiver));
+            }
+        }
+        return out;
+    }
+
+    private List<Out> create(NewClassTree n, State s) {
+        ExecutableElement e = element(n) instanceof ExecutableElement x ? x : null;
+        List<Out> out = new ArrayList<>();
+        for (Out r : n.getEnclosingExpression() == null ? one(s, unknown()) : eval(n.getEnclosingExpression(), s)) {
+            for (Args a : arguments(n.getClassBody() == null ? e : null, n.getArguments(), r.s())) {
+                for (Out o : invoke(n, n.getArguments(), n.getClassBody() == null ? e : null, a.s(), unknown(), a.values(), null)) {
+                    out.add(new Out(o.s(), val(Null.NON_NULL, "new")));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The values of {@code args}, and the states in which they are passed to {@code e}, which may be null.
+     */
+    private List<Args> arguments(ExecutableElement e, List<? extends ExpressionTree> args, State s) {
+        List<Args> all = List.of(new Args(s, List.of()));
+        for (int k = 0; k < args.size(); k++) {
+            ExpressionTree arg = args.get(k);
+            VariableElement p = e == null || k >= e.getParameters().size() || e.isVarArgs() && k == e.getParameters().size() - 1
+                    ? null : e.getParameters().get(k);
+            boolean primitive = p != null && p.asType().getKind().isPrimitive();
+            List<Args> next = new ArrayList<>();
+            for (Args a : all) {
+                for (Out o : primitive ? evalUnboxed(arg, a.s()) : eval(arg, a.s())) {
+                    List<Val> values = new ArrayList<>(a.values());
+                    values.add(o.v());
+                    next.add(new Args(o.s(), values));
+                }
+            }
+            all = next.size() <= MAX_STATES ? next : merged(next);
+        }
+        List<Args> out = new ArrayList<>();
+        for (Args a : all) {
+            State x = a.s();
+            List<Val> values = new ArrayList<>();
+            for (int k = 0; k < a.values().size(); k++) {
+                Val v = x.now(a.values().get(k));
+                if (e != null && k < e.getParameters().size() && !(e.isVarArgs() && k == e.getParameters().size() - 1)) {
+                    VariableElement p = e.getParameters().get(k);
+                    if (!p.asType().getKind().isPrimitive()) {
+                        event(Kind.ARGUMENT, args.get(k), args.get(k), p, v);
+                        Out t = taken(NullAnnotations.of(p), new Out(x, v));
+                        x = t.s();
+                        v = t.v();
+                    }
+                }
+                values.add(v);
+            }
+            out.add(new Args(x, values));
+        }
+        return out;
+    }
+
+    private List<Args> merged(List<Args> all) {
+        List<State> states = new ArrayList<>();
+        for (Args a : all) {
+            State s = a.s();
+            for (int k = 0; k < a.values().size(); k++) s = s.put("#arg" + k, a.values().get(k));
+            states.add(s);
+        }
+        int n = all.getFirst().values().size();
+        List<Args> out = new ArrayList<>();
+        for (State s : limit(states)) {
+            Map<String, Val> vars = new HashMap<>(s.vars());
+            List<Val> values = new ArrayList<>();
+            for (int k = 0; k < n; k++) {
+                Val v = vars.remove("#arg" + k);
+                values.add(v == null ? unknown() : v);
+            }
+            out.add(new Args(new State(vars, s.facts(), s.tainted()), values));
+        }
+        return out;
+    }
+
+    /**
+     * What a call does after its arguments were evaluated: it fails, or returns what its contract or annotations say.
+     */
+    private List<Out> invoke(ExpressionTree call, List<? extends ExpressionTree> argTrees, ExecutableElement e, State s, Val receiver,
+                             List<Val> args, ExpressionTree receiverTree) {
+        Contracts.Known known = e == null ? Contracts.Known.NOTHING : contracts.of(e);
+        String key = call instanceof MethodInvocationTree ? key(call) : null;
+        Val before = key == null ? null : s.vars().get(key);
+        if (!known.pure() && (mustFail || !constrained.isEmpty() && argTrees.stream().anyMatch(this::mayBeChecked)))
+            s = s.taint();
+        if (mode == Mode.LENIENT && e != null && known.clauses().isEmpty()) {
+            s = asserted(e, s, args, receiverTree);
+            if (s == null) return List.of();
+        }
+        List<Out> out = new ArrayList<>();
+        boolean[] fails = {false};
+        contract(known.clauses(), e, s, receiver, args, out, receiverTree, fails);
+        if (e != null && known.fails()) {
+            event(Kind.CALL, call, null, e, fails[0] ? val(true) : unknown());
+        }
+        List<Out> after = new ArrayList<>();
+        for (Out o : out) {
+            State x = known.pure() ? o.s() : forgetFields(o.s());
+            Val v = o.v();
+            if (key != null) {
+                if (before != null && v.n() != Null.NON_NULL && v.bool() == null) v = before;
+                x = x.put(key, v);
+            }
+            after.add(new Out(x, v));
+        }
+        return after;
+    }
+
+    /**
+     * True if a method that gets {@code arg} may throw because of a parameter that the contract being checked is about.
+     */
+    private boolean mayBeChecked(ExpressionTree arg) {
+        boolean[] found = {false};
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void visitIdentifier(IdentifierTree i, Void v) {
+                Element x = element(i);
+                if (x == null) return null;
+                found[0] |= constrained.contains(i.getName().toString())
+                        || x.getKind() == ElementKind.LOCAL_VARIABLE || x.getKind() == ElementKind.BINDING_VARIABLE;
+                return null;
+            }
+        }.scan(arg, null);
+        return found[0];
+    }
+
+    /**
+     * Adds what a call does by {@code clauses} to {@code out}, one path for each clause that may apply. If
+     * {@link Mode#LENIENT}, an argument of which nothing is known is no reason to take a result for nullable.
+     */
+    private void contract(List<Clause> clauses, ExecutableElement e, State s, Val receiver, List<Val> args, List<Out> out,
+                          ExpressionTree receiverTree, boolean[] fails) {
+        State x = s;
+        boolean guessed = false;
+        for (Clause c : clauses) {
+            if (c.args().size() != args.size() || e.isVarArgs() && c.args().getLast() != Clause.Arg.ANY) continue;
+            List<Integer> open = new ArrayList<>();
+            boolean no = false;
+            for (int i = 0; i < args.size() && !no; i++) {
+                Boolean match = matches(c.args().get(i), x.now(args.get(i)));
+                if (match == null) open.add(i);
+                else no = !match;
+            }
+            if (no) continue;
+            if (open.isEmpty()) {
+                if (c.effect() == Clause.Effect.FAIL) {
+                    fails[0] |= !c.unconditional();
+                    return;
+                }
+                out.add(new Out(x, result(c, e, x, receiver, args, receiverTree, null)));
+                return;
+            }
+            Val undecided = x.now(args.get(open.getFirst()));
+            if (c.effect() != Clause.Effect.FAIL) {
+                State in = open.size() == 1 && c.args().get(open.getFirst()) != Clause.Arg.NULL
+                        ? given(x, undecided, c.args().get(open.getFirst())) : x;
+                out.add(new Out(in, result(c, e, in, receiver, args, receiverTree, undecided)));
+            }
+            boolean unsure = mode == Mode.LENIENT && undecided.n() == Null.UNKNOWN;
+            guessed |= unsure && c.effect() != Clause.Effect.FAIL;
+            Clause.Arg otherwise = c.args().get(open.getFirst()).opposite();
+            if (open.size() == 1 && !(unsure && otherwise == Clause.Arg.NULL)) x = given(x, undecided, otherwise);
+        }
+        Val v = returned(e, receiverTree);
+        out.add(new Out(x, guessed && v.n() == Null.MAYBE ? unknown() : v));
+    }
+
+    private static State given(State s, Val v, Clause.Arg a) {
+        return switch (a) {
+            case ANY -> s;
+            case NULL -> refine(s, v, Null.NULL);
+            case NOT_NULL -> refine(s, v, Null.NON_NULL);
+            case TRUE, FALSE -> s.replace(v, new Val(v.id(), v.n(), a == Clause.Arg.TRUE, v.origin(), v.why()));
+        };
+    }
+
+    /**
+     * Whether an argument is what a clause says, or null if that is not known.
+     */
+    public static Boolean matches(Clause.Arg a, Val v) {
+        return switch (a) {
+            case ANY -> true;
+            case NULL -> v.n() == Null.NULL ? Boolean.TRUE : v.n() == Null.NON_NULL ? Boolean.FALSE : null;
+            case NOT_NULL -> v.n() == Null.NON_NULL ? Boolean.TRUE : v.n() == Null.NULL ? Boolean.FALSE : null;
+            case TRUE -> v.bool();
+            case FALSE -> v.bool() == null ? null : Boolean.valueOf(!v.bool());
+        };
+    }
+
+    /**
+     * What {@code c} says a call returns. {@code undecided} is the argument that is not known to be what the clause is about,
+     * or null: a result that is null only if the argument is may be null only if the argument may.
+     */
+    private Val result(Clause c, ExecutableElement e, State s, Val receiver, List<Val> args, ExpressionTree receiverTree,
+                       Val undecided) {
+        return switch (c.effect()) {
+            case NULL -> undecided == null ? val(Null.NULL)
+                    : new Val(++ids, undecided.n() == Null.MAYBE ? Null.MAYBE : Null.UNKNOWN, null, null, undecided.why());
+            case NOT_NULL -> val(Null.NON_NULL);
+            case NEW -> val(Null.NON_NULL, "new");
+            case TRUE -> val(true);
+            case FALSE -> val(false);
+            case THIS -> receiver;
+            case PARAM -> s.now(args.get(c.param()));
+            case ANY, FAIL -> returned(e, receiverTree);
+        };
+    }
+
+    /**
+     * What a call of {@code e} returns by its annotations, those on the type arguments of its receiver included.
+     */
+    private Val returned(ExecutableElement e, ExpressionTree receiver) {
+        if (e == null || e.getReturnType() == null) return unknown();
+        if (e.getReturnType().getKind().isPrimitive()) return val(Null.NON_NULL);
+        if (mode == Mode.CERTAIN) return unknown();
+        Declared d = NullAnnotations.of(e);
+        if (d.value() == Null.MAYBE && receiver != null && type(receiver) instanceof DeclaredType on
+                && contracts.neverNullElsewhere(on, e)) return unknown();
+        if (d.value() == Null.UNKNOWN && !d.explicit() && e.getReturnType().getKind() == TypeKind.TYPEVAR && receiver != null) {
+            Declared arg = NullAnnotations.ofType(resultType(receiver, e));
+            if (arg.value() == Null.MAYBE) {
+                return new Val(++ids, Null.MAYBE, null, null, "the type argument of '" + receiver + "' is " + arg.why());
+            }
+        }
+        return val(e, d);
+    }
+
+    /**
+     * The type {@code e} returns for {@code receiver}, with the annotations of its type arguments, or null.
+     */
+    private TypeMirror resultType(ExpressionTree receiver, ExecutableElement e) {
+        TypeMirror on = annotatedType(receiver);
+        if (!(on instanceof DeclaredType d) || d.getTypeArguments().isEmpty()) return null;
+        try {
+            return ti.types().asMemberOf(d, e) instanceof ExecutableType t ? t.getReturnType() : null;
+        } catch (IllegalArgumentException x) {
+            return null;
+        }
+    }
+
+    /**
+     * The type {@code expression} was declared with, as javac's types of expressions have no annotations; or null.
+     */
+    private TypeMirror annotatedType(ExpressionTree expression) {
+        ExpressionTree e = strip(expression);
+        if (e instanceof MethodInvocationTree m && element(m) instanceof ExecutableElement x) {
+            TypeMirror on = m.getMethodSelect() instanceof MemberSelectTree s && isValue(s.getExpression())
+                    ? resultType(s.getExpression(), x) : null;
+            return on != null ? on : x.getReturnType();
+        }
+        return (e instanceof IdentifierTree || e instanceof MemberSelectTree) && element(e) instanceof VariableElement v ? v.asType() : null;
+    }
+
+    /**
+     * {@code s} after an assertion of a test or validation library, known by its name: what it asserts holds. Null if it is one that always fails.
+     */
+    private State asserted(ExecutableElement e, State s, List<Val> args, ExpressionTree receiver) {
+        String name = e.getSimpleName().toString();
+        if (isStatic(e)) {
+            if (name.equals("fail") && e.getEnclosingElement().toString().matches(".*(junit|testng|assertj|truth|kotlin).*"))
+                return null;
+            State out = s;
+            for (int k = 0; k < args.size(); k++) {
+                Val v = out.now(args.get(k));
+                if (ASSERTS_NON_NULL.matcher(name).matches()) {
+                    if (v.n() == Null.NULL && !(args.size() > 1)) return null;
+                    if (v.n() != Null.NULL) out = refine(out, v, Null.NON_NULL);
+                } else if (ASSERTS_NULL.matcher(name).matches()) {
+                    if (v.n() == Null.NON_NULL && args.size() == 1) return null;
+                } else if (e.getParameters().size() > k && e.getParameters().get(k).asType().getKind() == TypeKind.BOOLEAN) {
+                    boolean yes = ASSERTS_TRUE.matcher(name).matches(), no = ASSERTS_FALSE.matcher(name).matches();
+                    if (yes || no) {
+                        if (v.bool() != null && v.bool() != yes) return null;
+                        out = given(out, v, yes ? Clause.Arg.TRUE : Clause.Arg.FALSE);
+                    }
+                }
+            }
+            return out;
+        }
+        if (!name.equals("isNotNull") && !name.equals("isNotEmpty") && !name.equals("isInstanceOf")) return s;
+        ExpressionTree r = receiver;
+        while (r instanceof MethodInvocationTree m) {
+            if (name(m).equals("assertThat") && m.getArguments().size() == 1) {
+                String key = key(m.getArguments().getFirst());
+                Val v = key == null ? null : s.vars().get(key);
+                return v == null ? s : v.n() == Null.NULL ? null : refine(s, v, Null.NON_NULL);
+            }
+            r = m.getMethodSelect() instanceof MemberSelectTree x ? x.getExpression() : null;
+        }
+        return s;
+    }
+
+    private void leave(ReturnTree tree, Out o) {
+        List<Val> args = new ArrayList<>();
+        for (int k = 0; o.s().vars().get("#" + k) instanceof Val v; k++) args.add(v);
+        returns.add(new Return(tree, o.s().now(o.v()), args, !o.s().tainted()));
+    }
+
+    private List<State> exec(List<? extends StatementTree> statements, List<State> states) {
+        for (StatementTree t : statements) states = exec(t, states);
+        return states;
+    }
+
+    private State jump(State s) {
+        for (Set<String> names : finallys) s = forgetFields(forget(s, names));
+        return s;
+    }
+
+    /**
+     * The states after {@code t} if it completes normally from {@code states}.
+     */
+    private List<State> exec(StatementTree t, List<State> states) {
+        if (t == null || states.isEmpty()) return states;
+        step();
+        return limit(run(t, limit(states)));
+    }
+
+    private List<State> run(StatementTree t, List<State> states) {
+        switch (t) {
+            case BlockTree b -> {
+                return exec(b.getStatements(), states);
+            }
+            case ExpressionStatementTree e -> {
+                return after(states, s -> eval(e.getExpression(), s));
+            }
+            case VariableTree v -> {
+                return declare(v, states);
+            }
+            case IfTree i -> {
+                Split split = cond(i.getCondition(), states);
+                List<State> out = new ArrayList<>(exec(i.getThenStatement(), split.yes()));
+                out.addAll(exec(i.getElseStatement(), split.no()));
+                return out;
+            }
+            case ReturnTree r -> {
+                for (State s : states) {
+                    if (r.getExpression() == null) {
+                        if (lambdas == 0) leave(r, new Out(s, unknown()));
+                        continue;
+                    }
+                    boolean primitive = lambdas == 0 && method != null && method.getReturnType().getKind().isPrimitive();
+                    for (Out o : primitive ? evalUnboxed(r.getExpression(), s) : eval(r.getExpression(), s)) {
+                        if (lambdas > 0) continue;
+                        if (!primitive && method != null)
+                            event(Kind.RETURN, r, r.getExpression(), method, o.s().now(o.v()));
+                        leave(r, o);
+                    }
+                }
+                return List.of();
+            }
+            case ThrowTree x -> {
+                for (State s : states)
+                    for (Out o : eval(x.getExpression(), s)) use(Kind.DEREFERENCE, x, x.getExpression(), o.s(), o.v());
+                return List.of();
+            }
+            case AssertTree a -> {
+                List<State> out = new ArrayList<>();
+                silent++;
+                for (State s : states) {
+                    List<State> holds = cond(a.getCondition(), s).yes();
+                    if (mode == Mode.LENIENT) out.addAll(holds);
+                    else out.add(s);
+                }
+                silent--;
+                return out;
+            }
+            case LabeledStatementTree l -> {
+                labels.put(l.getStatement(), l.getLabel().toString());
+                if (isLoop(l.getStatement()) || l.getStatement() instanceof SwitchTree)
+                    return exec(l.getStatement(), states);
+                Frame f = new Frame(l.getStatement());
+                frames.push(f);
+                List<State> out = new ArrayList<>(exec(l.getStatement(), states));
+                frames.pop();
+                out.addAll(f.breaks());
+                return out;
+            }
+            case BreakTree b -> {
+                Frame f = frame(b.getLabel() == null ? null : b.getLabel().toString(), true);
+                for (State s : states) f.breaks().add(jump(s));
+                return List.of();
+            }
+            case ContinueTree c -> {
+                Frame f = frame(c.getLabel() == null ? null : c.getLabel().toString(), false);
+                for (State s : states) f.continues().add(jump(s));
+                return List.of();
+            }
+            case YieldTree y -> {
+                Frame f = frames.stream().filter(x -> x.tree() instanceof SwitchExpressionTree).findFirst().orElseThrow(GiveUp::new);
+                for (State s : states) for (Out o : eval(y.getValue(), s)) f.yields().add(new Out(jump(o.s()), o.v()));
+                return List.of();
+            }
+            case WhileLoopTree w -> {
+                Frame f = new Frame(w);
+                frames.push(f);
+                List<State> in = states.stream().map(s -> havoc(s, w.getCondition(), w.getStatement())).toList();
+                Split split = cond(w.getCondition(), in);
+                exec(w.getStatement(), split.yes());
+                frames.pop();
+                List<State> out = new ArrayList<>(split.no());
+                out.addAll(f.breaks());
+                return out;
+            }
+            case DoWhileLoopTree d -> {
+                Frame f = new Frame(d);
+                frames.push(f);
+                List<State> end = new ArrayList<>(exec(d.getStatement(), states.stream().map(s -> havoc(s, d.getCondition(), d.getStatement())).toList()));
+                end.addAll(f.continues());
+                List<State> out = new ArrayList<>(cond(d.getCondition(), limit(end)).no());
+                frames.pop();
+                out.addAll(f.breaks());
+                return out;
+            }
+            case ForLoopTree l -> {
+                List<State> in = exec(l.getInitializer(), states);
+                List<Tree> parts = new ArrayList<>(l.getUpdate());
+                parts.add(l.getStatement());
+                if (l.getCondition() != null) parts.add(l.getCondition());
+                in = in.stream().map(s -> havoc(s, parts.toArray(Tree[]::new))).toList();
+                Frame f = new Frame(l);
+                frames.push(f);
+                Split split = l.getCondition() == null ? new Split(in, List.of()) : cond(l.getCondition(), in);
+                List<State> end = new ArrayList<>(exec(l.getStatement(), split.yes()));
+                end.addAll(f.continues());
+                exec(l.getUpdate(), limit(end));
+                frames.pop();
+                List<State> out = new ArrayList<>(split.no());
+                out.addAll(f.breaks());
+                return out;
+            }
+            case EnhancedForLoopTree l -> {
+                return forEach(l, states);
+            }
+            case SwitchTree w -> {
+                Frame f = new Frame(w);
+                frames.push(f);
+                List<State> out = new ArrayList<>(cases(w.getExpression(), w.getCases(), false, f, states));
+                frames.pop();
+                out.addAll(f.breaks());
+                return out;
+            }
+            case SynchronizedTree y -> {
+                List<State> in = new ArrayList<>();
+                for (State s : states) {
+                    for (Out o : eval(y.getExpression(), s)) {
+                        State x = use(Kind.DEREFERENCE, y, y.getExpression(), o.s(), o.v());
+                        if (x != null) in.add(havoc(x));
+                    }
+                }
+                return exec(y.getBlock(), in);
+            }
+            case TryTree y -> {
+                return attempt(y, states);
+            }
+            default -> {
+                return states;
+            }
+        }
+    }
+
+    private static boolean isLoop(Tree t) {
+        return t instanceof WhileLoopTree || t instanceof DoWhileLoopTree || t instanceof ForLoopTree || t instanceof EnhancedForLoopTree;
+    }
+
+    private Frame frame(String label, boolean isBreak) {
+        for (Frame f : frames) {
+            if (label != null ? label.equals(labels.get(f.tree())) : isLoop(f.tree()) || isBreak && f.tree() instanceof SwitchTree)
+                return f;
+        }
+        throw new GiveUp();
+    }
+
+    private List<State> declare(VariableTree v, List<State> states) {
+        String name = v.getName().toString();
+        Element e = element(v);
+        List<State> out = new ArrayList<>();
+        for (State s : states) {
+            if (v.getInitializer() == null) {
+                out.add(forget(s, List.of(name)).put(name, unknown()));
+                continue;
+            }
+            for (Out o : eval(v.getInitializer(), s)) {
+                for (Out x : assigned(v, v.getInitializer(), e, o)) {
+                    Val value = x.v();
+                    Declared d = e == null ? null : NullAnnotations.of(e);
+                    if (mode == Mode.LENIENT && d != null && d.value() == Null.MAYBE && x.s().now(value).n() == Null.UNKNOWN)
+                        value = val(e, d);
+                    out.add(forget(x.s(), List.of(name)).put(name, value));
+                }
+            }
+        }
+        return out;
+    }
+
+    private List<State> forEach(EnhancedForLoopTree l, List<State> states) {
+        List<State> in = new ArrayList<>();
+        for (State s : states) {
+            for (Out o : eval(l.getExpression(), s)) {
+                State x = use(Kind.DEREFERENCE, l.getExpression(), l.getExpression(), o.s(), o.v());
+                if (x != null) in.add(havoc(x, l.getVariable(), l.getStatement()));
+            }
+        }
+        in = limit(in);
+        String name = l.getVariable().getName().toString();
+        Frame f = new Frame(l);
+        frames.push(f);
+        exec(l.getStatement(), in.stream().map(s -> s.put(name, iterated(l))).toList());
+        frames.pop();
+        List<State> out = new ArrayList<>(in);
+        out.addAll(f.breaks());
+        return out;
+    }
+
+    /**
+     * The value a for-each loop gives its variable.
+     */
+    private Val iterated(EnhancedForLoopTree l) {
+        Element variable = element(l.getVariable());
+        if (variable == null || mode == Mode.CERTAIN) return unknown();
+        if (variable.asType().getKind().isPrimitive()) return val(Null.NON_NULL);
+        Declared own = NullAnnotations.of(variable);
+        if (own.explicit()) return val(variable, own);
+        ExpressionTree from = strip(l.getExpression());
+        if ((from instanceof IdentifierTree || from instanceof MemberSelectTree) && type(from) != null && type(from).getKind() == TypeKind.ARRAY) {
+            return elementOf(element(from));
+        }
+        TypeElement iterable = ti.elements().getTypeElement("java.lang.Iterable");
+        if (iterable == null || annotatedType(from) == null || annotatedType(from).getKind() != TypeKind.DECLARED)
+            return unknown();
+        for (ExecutableElement e : ElementFilter.methodsIn(iterable.getEnclosedElements())) {
+            if (!e.getSimpleName().contentEquals("iterator")) continue;
+            if (resultType(from, e) instanceof DeclaredType d && !d.getTypeArguments().isEmpty()) {
+                Declared arg = NullAnnotations.ofType(d.getTypeArguments().getFirst());
+                if (arg.value() == Null.MAYBE)
+                    return new Val(++ids, Null.MAYBE, null, null, "the type argument of '" + from + "' is " + arg.why());
+            }
+        }
+        return unknown();
+    }
+
+    private List<State> cases(ExpressionTree selector, List<? extends CaseTree> cases, boolean expression, Frame f, List<State> states) {
+        boolean takesNull = false, complete = expression, isDefault = false;
+        for (CaseTree c : cases) {
+            for (CaseLabelTree l : c.getLabels()) {
+                takesNull |= l instanceof ConstantCaseLabelTree k && isNull(k.getConstantExpression());
+                isDefault |= l instanceof DefaultCaseLabelTree;
+                complete |= l instanceof PatternCaseLabelTree || l instanceof DefaultCaseLabelTree;
+            }
+        }
+        List<Out> in = new ArrayList<>();
+        for (State s : states) {
+            for (Out o : eval(selector, s)) {
+                State x = takesNull || isPrimitive(selector) ? o.s()
+                        : use(Kind.DEREFERENCE, strip(selector), strip(selector), o.s(), o.v());
+                if (x != null) in.add(new Out(x, x.now(o.v())));
+            }
+        }
+        in = limitOuts(in);
+        List<State> through = new ArrayList<>(), out = new ArrayList<>();
+        for (CaseTree c : cases) {
+            List<State> entry = new ArrayList<>();
+            for (Out o : in) entry.addAll(matched(c, o));
+            if (c.getCaseKind() == CaseTree.CaseKind.STATEMENT) {
+                entry.addAll(through);
+                through = exec(c.getStatements(), limit(entry));
+            } else if (c.getBody() instanceof ExpressionTree e) {
+                for (State s : limit(entry)) for (Out o : eval(e, s)) f.yields().add(o);
+            } else {
+                out.addAll(exec((StatementTree) c.getBody(), limit(entry)));
+            }
+        }
+        out.addAll(through);
+        if (!complete && !isDefault) for (Out o : in) out.add(o.s());
+        return out;
+    }
+
+    private List<State> matched(CaseTree c, Out o) {
+        boolean onlyNull = !c.getLabels().isEmpty(), withNull = false;
+        State s = o.s();
+        for (CaseLabelTree l : c.getLabels()) {
+            boolean isNull = l instanceof ConstantCaseLabelTree k && isNull(k.getConstantExpression());
+            onlyNull &= isNull;
+            withNull |= isNull;
+        }
+        Val v = s.now(o.v());
+        if (onlyNull) {
+            if (v.n() == Null.NON_NULL) return List.of();
+            s = refine(s, v, Null.NULL);
+        } else if (!withNull) {
+            if (v.n() == Null.NULL) return List.of();
+            s = refine(s, v, Null.NON_NULL);
+        }
+        for (CaseLabelTree l : c.getLabels())
+            if (l instanceof PatternCaseLabelTree p) s = bind(p.getPattern(), s, s.now(v));
+        return c.getGuard() == null ? List.of(s) : cond(c.getGuard(), s).yes();
+    }
+
+    private List<State> attempt(TryTree t, List<State> states) {
+        if (t.getFinallyBlock() != null) {
+            boolean[] leaves = {false};
+            new TreeScanner<Void, Void>() {
+                @Override
+                public Void visitReturn(ReturnTree r, Void v) {
+                    leaves[0] = true;
+                    return null;
+                }
+
+                @Override
+                public Void visitLambdaExpression(LambdaExpressionTree l, Void v) {
+                    return null;
+                }
+
+                @Override
+                public Void visitClass(ClassTree c, Void v) {
+                    return null;
+                }
+            }.scan(t.getFinallyBlock(), null);
+            if (leaves[0]) throw new GiveUp();
+            finallys.push(assignedIn(t.getFinallyBlock()));
+        }
+        List<Tree> parts = new ArrayList<>(t.getResources());
+        parts.add(t.getBlock());
+        List<State> thrown = states.stream().map(s -> havoc(s, parts.toArray(Tree[]::new))).toList();
+        List<State> in = states;
+        for (Tree r : t.getResources()) {
+            in = r instanceof VariableTree v ? limit(declare(v, in)) : after(in, s -> eval((ExpressionTree) r, s));
+        }
+        List<State> out = new ArrayList<>(exec(t.getBlock(), in));
+        if (!t.getResources().isEmpty()) out.replaceAll(this::forgetFields);
+        for (CatchTree c : t.getCatches()) {
+            String name = c.getParameter().getName().toString();
+            out.addAll(exec(c.getBlock(), thrown.stream().map(s -> forget(s, List.of(name)).put(name, val(Null.NON_NULL))).toList()));
+            parts.add(c.getBlock());
+        }
+        if (t.getFinallyBlock() == null) return out;
+        finallys.pop();
+        exec(t.getFinallyBlock(), states.stream().map(s -> havoc(s, parts.toArray(Tree[]::new))).toList());
+        return exec(t.getFinallyBlock(), limit(out));
+    }
+}

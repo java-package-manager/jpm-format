@@ -30,3 +30,16 @@ Status: accepted
 - `MissingSinceTag`: a member is reported although its class has `@since`: the tag says when the member was added,
   which may be later. As in the other Javadoc rules, access does not matter. The Javadoc before `package` counts
   only in `package-info.java`; elsewhere it is usually a license header.
+- Method contracts (`Contract`, `DataFlowIssue`, `ConstantValue`, `ResultOfMethodCallIgnored`, `Nullability`): a
+  method's own `@Contract`, or that of a method it overrides, wins; then a table for the JDK; then what its body shows.
+  Only methods that cannot be overridden are inferred: an override may do anything.
+- `ConstantValue` and `DataFlowIssue` report what holds on every path. They do not take a nullness annotation for a
+  fact: checking a `@NotNull` parameter for null is a guard, not a mistake. Passing or returning a certain `null` where
+  an annotation forbids it is reported.
+- `Nullability` reports what may be null on some path, so it is off by default: it cannot see that two conditions
+  exclude each other. Where nothing is known of a value, it says nothing: an unannotated argument does not make the
+  result of `getOrDefault(key, value)` nullable, nor does a comparison with a variable that may be null. If a type
+  inherits a method as both `@Nullable` and `@NotNull`, which of them javac picks is chance, so neither counts.
+- `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.
+- A call that always fails by its contract is not reported in a `try` with a `catch` or in an assertion that expects an
+  exception: there the failure is the point.

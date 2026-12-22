@@ -40,11 +40,10 @@ class InspectionsDocsTest {
                 Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
                 installed, and those marked **needs types** run only then.
 
-                Not reimplemented: inspections that need data-flow analysis (`ConstantValue`, `DataFlowIssue`,
-                `UnusedAssignment`, `MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
-                `UnusedReturnValue`, `EmptyMethod`), or the project's language level (the "can be replaced with" migrations
-                such as `Convert2Lambda`, `PatternVariableCanBeUsed` or `EnhancedSwitchMigration`); and IntelliJ-specific
-                ones (nullability annotations, `@Contract`, injected languages, IntelliJ's own APIs).
+                Not reimplemented: some inspections that need data-flow analysis (`UnusedAssignment`,
+                `MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
+                `UnusedReturnValue`, `EmptyMethod`), or the project's language level; and IntelliJ-specific ones (injected
+                languages, IntelliJ's own APIs).
                 """.formatted(all.size()));
         for (Map.Entry<String, String> cat : CATEGORIES.entrySet()) {
             List<Inspection> in = all.stream().filter(i -> i.category().equals(cat.getKey())).toList();

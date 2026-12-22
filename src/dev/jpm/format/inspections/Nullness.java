@@ -29,16 +29,16 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.tree.WhileLoopTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
+import dev.jpm.format.nullness.Analysis;
+import dev.jpm.format.nullness.Bodies;
+import dev.jpm.format.nullness.Null;
+import dev.jpm.format.nullness.NullAnnotations;
 
-import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
-import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.type.TypeKind;
-import javax.lang.model.type.TypeMirror;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -55,16 +55,6 @@ final class Nullness {
     static List<Inspection> all() {
         return List.of(new DataFlowIssue(), new ConstantValue());
     }
-
-    /**
-     * The simple names of annotations that say a type is never {@code null}, from any of the common libraries.
-     */
-    static final Set<String> NON_NULL = Set.of("NonNull", "NotNull", "Nonnull");
-
-    /**
-     * The simple names of annotations that say a type may be {@code null}.
-     */
-    static final Set<String> NULLABLE = Set.of("Nullable", "CheckForNull", "MonotonicNonNull", "PolyNull");
 
     /**
      * The variable that {@code e} tests against {@code null} with {@code op} ({@code ==} or {@code !=}), or null.
@@ -243,50 +233,11 @@ final class Nullness {
     }
 
     /**
-     * True if {@code mirrors} has an annotation whose simple name is in {@code names}.
+     * Why {@code e}, or what it returns, may not be {@code null} by its annotations, or null if it may.
      */
-    static boolean annotated(List<? extends AnnotationMirror> mirrors, Set<String> names) {
-        for (AnnotationMirror a : mirrors) {
-            if (names.contains(a.getAnnotationType().asElement().getSimpleName().toString())) return true;
-        }
-        return false;
-    }
-
-    /**
-     * True if JSpecify's {@code @NullMarked} applies to {@code e}: on it or the nearest of its classes, package or
-     * module that has {@code @NullMarked} or {@code @NullUnmarked}, the first.
-     */
-    static boolean nullMarked(Element e) {
-        for (Element x = e; x != null; x = x.getEnclosingElement()) {
-            for (AnnotationMirror a : x.getAnnotationMirrors()) {
-                String n = ((TypeElement) a.getAnnotationType().asElement()).getQualifiedName().toString();
-                if (n.equals("org.jspecify.annotations.NullMarked")) return true;
-                if (n.equals("org.jspecify.annotations.NullUnmarked")) return false;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Why a value of the declaration {@code e} with the type {@code type} may not be {@code null}, or null if it may:
-     * a non-null annotation on it or its type, or {@code @NullMarked} code where the type is a class type without a
-     * nullable annotation.
-     */
-    static String nonNull(Element e, TypeMirror type) {
-        if (type == null || type.getKind().isPrimitive() || type.getKind() == TypeKind.VOID) return null;
-        List<AnnotationMirror> all = new ArrayList<>(e.getAnnotationMirrors());
-        all.addAll(type.getAnnotationMirrors());
-        if (annotated(all, NULLABLE)) return null;
-        for (AnnotationMirror a : all) {
-            TypeElement t = (TypeElement) a.getAnnotationType().asElement();
-            String n = t.getSimpleName().toString();
-            if (NON_NULL.contains(n) && !t.getQualifiedName().toString().contains(".validation."))
-                return "annotated as @" + n;
-        }
-        if (type.getKind() == TypeKind.DECLARED || type.getKind() == TypeKind.ARRAY) {
-            return nullMarked(e) ? "not @Nullable in @NullMarked code" : null;
-        }
-        return null;
+    static String nonNull(Element e) {
+        NullAnnotations.Declared d = NullAnnotations.of(e);
+        return d.value() == Null.NON_NULL ? d.why() : null;
     }
 
     static final class DataFlowIssue extends Inspection {
@@ -297,8 +248,11 @@ final class Nullness {
                             + " null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns"
                             + " it. With types, also `null` passed to a parameter, or returned from a method, that is"
                             + " annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not"
-                            + " `@Nullable` in JSpecify `@NullMarked` code. Also suppressed by `ConstantConditions`,"
-                            + " its old name.");
+                            + " `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then"
+                            + " followed through branches, loops, fields and calls, so that what is `null` on every path is"
+                            + " found too, as are calls that always fail by the callee's contract: an `@Contract`, or what"
+                            + " the body of a method that cannot be overridden shows (`null -> fail`). Also suppressed by"
+                            + " `ConstantConditions`, its old name.");
         }
 
         @Override
@@ -308,7 +262,12 @@ final class Nullness {
 
         @Override
         protected void run(Scan s) {
+            Set<List<Integer>> reported = new HashSet<>();
             new Visitor(s) {
+                private void report(Tree t, String message) {
+                    if (reported.add(List.of(s.start(t), s.end(t)))) s.report(t, message);
+                }
+
                 @Override
                 public Void visitIf(IfTree i, Void v) {
                     branch(i.getThenStatement(), nullWhen(i.getCondition(), true));
@@ -355,9 +314,9 @@ final class Nullness {
                         while (p != null && !(p.getLeaf() instanceof MethodTree) && !(p.getLeaf() instanceof LambdaExpressionTree))
                             p = p.getParentPath();
                         if (p != null && p.getLeaf() instanceof MethodTree && s.element(p) instanceof ExecutableElement e) {
-                            String why = nonNull(e, e.getReturnType());
+                            String why = nonNull(e);
                             if (why != null)
-                                s.report(r.getExpression(), "'null' is returned by a method whose return type is " + why);
+                                report(r.getExpression(), "'null' is returned by a method whose return type is " + why);
                         }
                     }
                     return super.visitReturn(r, v);
@@ -369,9 +328,9 @@ final class Nullness {
                         if (e.isVarArgs() && k == params.size() - 1) break;
                         if (!Scan.isNull(args.get(k))) continue;
                         VariableElement p = params.get(k);
-                        String why = nonNull(p, p.asType());
+                        String why = nonNull(p);
                         if (why != null) {
-                            s.report(args.get(k), "Passing 'null' argument to parameter '" + p.getSimpleName() + "' "
+                            report(args.get(k), "Passing 'null' argument to parameter '" + p.getSimpleName() + "' "
                                     + why);
                         }
                     }
@@ -385,7 +344,7 @@ final class Nullness {
                         for (StatementTree t : Scan.statements(st)) {
                             Tree d = Migrations.assigns(t, x) || t instanceof ClassTree ? null : deref(s, t, x);
                             if (d != null) {
-                                s.report(d, npe(s, d));
+                                report(d, npe(s, d));
                                 break;
                             }
                             if (Migrations.assigns(t, x)) break;
@@ -396,9 +355,52 @@ final class Nullness {
                 private void found(Tree d, String x) {
                     if (d == null) return;
                     IdentifierTree id = identifier(getCurrentPath().getLeaf(), x);
-                    if (id != null && local(s, getCurrentPath(), id)) s.report(d, npe(s, d));
+                    if (id != null && local(s, getCurrentPath(), id)) report(d, npe(s, d));
                 }
             }.run();
+            if (s.typed()) followed(s, reported);
+        }
+
+        /**
+         * Reports what {@link Analysis} finds to be {@code null} on every path.
+         */
+        private static void followed(Scan s, Set<List<Integer>> reported) {
+            for (Analysis a : Bodies.of(s.types(), Analysis.Mode.CERTAIN)) {
+                for (Analysis.Event e : a.events()) {
+                    if (e.kind() != Analysis.Kind.CALL && (e.kind() == Analysis.Kind.TEST || !e.alwaysNull())) continue;
+                    Tree at = e.kind() == Analysis.Kind.DEREFERENCE || e.kind() == Analysis.Kind.CALL ? e.tree() : e.operand();
+                    String message = switch (e.kind()) {
+                        case DEREFERENCE -> npe(s, e.tree());
+                        case UNBOXING -> "Unboxing of '" + s.text(at) + "' will produce 'NullPointerException'";
+                        case ARGUMENT ->
+                                nonNull(e.target()) == null ? null : "Passing a value that is always null to parameter '"
+                                        + e.target().getSimpleName() + "' " + nonNull(e.target());
+                        case RETURN -> nonNull(e.target()) == null ? null
+                                : "Always null, but returned by a method whose return type is " + nonNull(e.target());
+                        case ASSIGNMENT -> nonNull(e.target()) == null ? null
+                                : "Always null, but assigned to '" + e.target().getSimpleName() + "', which is " + nonNull(e.target());
+                        case CALL -> fails(s, e, reported);
+                        case TEST -> null;
+                    };
+                    if (message == null || Bodies.expectedToThrow(s.root(), at)) continue;
+                    if (reported.add(List.of(s.start(at), s.end(at)))) s.report(at, message);
+                }
+            }
+        }
+
+        /**
+         * What to say about a call that always fails by its contract because of its arguments; null if it does not, or if
+         * the argument was reported or is written as {@code true} or {@code false}, as in {@code assertTrue(false)}.
+         */
+        private static String fails(Scan s, Analysis.Event e, Set<List<Integer>> reported) {
+            if (!e.always(true)) return null;
+            List<? extends ExpressionTree> args = e.tree() instanceof MethodInvocationTree m ? m.getArguments()
+                    : ((NewClassTree) e.tree()).getArguments();
+            for (ExpressionTree a : args)
+                if (Scan.bool(a) != null || reported.contains(List.of(s.start(a), s.end(a)))) return null;
+            Element owner = e.target().getEnclosingElement();
+            String name = e.target().getKind() == ElementKind.CONSTRUCTOR ? "new " + owner.getSimpleName() : e.target().getSimpleName().toString();
+            return "The call to '" + name + "' always fails, according to its method contract";
         }
     }
 
@@ -424,7 +426,10 @@ final class Nullness {
                             + " dereferenced by an earlier statement of the same block, which would have thrown had it"
                             + " been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never"
                             + " assigned after an initializer that cannot be `null` (`new`, a string or array literal,"
-                            + " a string concatenation). Reported only. Also suppressed by `ConstantConditions`.");
+                            + " a string concatenation). With types, values are followed through branches, loops, fields"
+                            + " and calls, by the contracts of the methods called; nullness annotations alone are not taken as"
+                            + " proof, since a check may be there for callers that ignore them. Reported only. Also suppressed"
+                            + " by `ConstantConditions`.");
         }
 
         @Override
@@ -434,6 +439,7 @@ final class Nullness {
 
         @Override
         protected void run(Scan s) {
+            Set<List<Integer>> reported = new HashSet<>();
             new Visitor(s) {
                 @Override
                 public Void visitBlock(BlockTree b, Void v) {
@@ -492,9 +498,20 @@ final class Nullness {
                 }
 
                 private void always(ExpressionTree c, boolean value) {
-                    s.report(c, "Condition '" + s.text(c) + "' is always '" + value + "'");
+                    if (reported.add(List.of(s.start(c), s.end(c)))) report(s, c, value);
                 }
             }.run();
+            if (!s.typed()) return;
+            for (Analysis a : Bodies.of(s.types(), Analysis.Mode.CERTAIN)) {
+                for (Analysis.Event e : a.events()) {
+                    if (e.kind() != Analysis.Kind.TEST || !e.always(true) && !e.always(false)) continue;
+                    if (reported.add(List.of(s.start(e.tree()), s.end(e.tree())))) report(s, e.tree(), e.always(true));
+                }
+            }
+        }
+
+        private static void report(Scan s, Tree c, boolean value) {
+            s.report(c, "Condition '" + s.text(c) + "' is always '" + value + "'");
         }
 
         /**

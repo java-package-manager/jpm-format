@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 159 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 163 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -9,11 +9,10 @@ IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>`
 Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
 installed, and those marked **needs types** run only then.
 
-Not reimplemented: inspections that need data-flow analysis (`ConstantValue`, `DataFlowIssue`,
-`UnusedAssignment`, `MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
-`UnusedReturnValue`, `EmptyMethod`), or the project's language level (the "can be replaced with" migrations
-such as `Convert2Lambda`, `PatternVariableCanBeUsed` or `EnhancedSwitchMigration`); and IntelliJ-specific
-ones (nullability annotations, `@Contract`, injected languages, IntelliJ's own APIs).
+Not reimplemented: some inspections that need data-flow analysis (`UnusedAssignment`,
+`MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
+`UnusedReturnValue`, `EmptyMethod`), or the project's language level; and IntelliJ-specific ones (injected
+languages, IntelliJ's own APIs).
 
 ## correctness
 
@@ -153,7 +152,23 @@ An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholde
 
 ### DataFlowIssue
 
-Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` in JSpecify `@NullMarked` code. Also suppressed by `ConstantConditions`, its old name.
+Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then followed through branches, loops, fields and calls, so that what is `null` on every path is found too, as are calls that always fail by the callee's contract: an `@Contract`, or what the body of a method that cannot be overridden shows (`null -> fail`). Also suppressed by `ConstantConditions`, its old name.
+
+### Contract
+
+An `@Contract` (JetBrains' or Spring's) that cannot be right, or that the method breaks. The first: a syntax error, another number of constraints than the method has parameters, a constraint or result the types do not have (`null` for an `int`, `true` for a `String`), `this` for a static method, or `pure` for one that returns nothing. The second: a `return` that is reached with arguments a clause is about and does not do what it says, such as `return null` under `_ -> !null`, also in a method that overrides the one with the contract. Paths that call a method which may throw because of these arguments are not reported. **Needs types.**
+
+### NullableProblems
+
+Nullness annotations, of any library, that contradict each other or their type: a nullable and a non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and overrides one that never returns `null`, and a parameter that may not be `null` where the overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. **Needs types.**
+
+### UnsatisfiedRange
+
+A constant outside the range that JetBrains' `@Range` (or AndroidX's `@IntRange`) allows: passed to a parameter, returned from a method, or assigned to a field or variable. **Needs types.**
+
+### PatternValidation
+
+A constant string that does not match the regular expression that JetBrains' `@Pattern` asks for, on the parameter, method, field or variable it goes to or on an annotation of it (`@Identifier`, or one of the project's own), or that is no regular expression where `@RegExp` asks for one. **Needs types.**
 
 ## suspicious
 
@@ -309,11 +324,11 @@ A logger created with another class, `LoggerFactory.getLogger(Other.class)`, usu
 
 ### ResultOfMethodCallIgnored
 
-A call whose only effect is its result, thrown away: a method of an immutable class of the JDK (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s `map`, `filter`, `orElse` and the like. **Needs types.**
+A call whose only effect is its result, thrown away: a method of an immutable class of the JDK (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s `map`, `filter`, `orElse` and the like. Also a method whose result must be used by `@CheckReturnValue` (of any library, on it, its class or its package, unless `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that cannot be overridden and whose body only computes its result; not those that fail by their contract, which are called to check an argument. **Needs types.**
 
 ### ConstantValue
 
-A null check of a local variable or parameter whose outcome is known: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). Reported only. Also suppressed by `ConstantConditions`.
+A null check of a local variable or parameter whose outcome is known: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). With types, values are followed through branches, loops, fields and calls, by the contracts of the methods called; nullness annotations alone are not taken as proof, since a check may be there for callers that ignore them. Reported only. Also suppressed by `ConstantConditions`.
 
 ## complexity
 

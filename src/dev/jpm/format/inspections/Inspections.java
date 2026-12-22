@@ -20,6 +20,7 @@ public final class Inspections {
         out.addAll(Library.all());
         out.addAll(Javadoc.all());
         out.addAll(Nullness.all());
+        out.addAll(Annotations.all());
         return List.copyOf(out);
     }
 }
