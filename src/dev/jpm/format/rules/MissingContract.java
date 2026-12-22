@@ -5,6 +5,7 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import dev.jpm.format.FileContext;
+import dev.jpm.format.ModuleApi;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Lint;
@@ -18,6 +19,7 @@ import dev.jpm.format.nullness.NullAnnotations;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.ModuleElement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -25,8 +27,9 @@ import java.util.stream.Collectors;
 
 /**
  * Methods whose body shows a contract that callers without the source cannot see: the fix writes it as JetBrains'
- * {@code @Contract}. Only where that is on the class or module path, unless with {@code --all}, for methods that are not
- * private and cannot be overridden. Needs types.
+ * {@code @Contract}. Only where that is on the class or module path, for methods that cannot be overridden and that a module
+ * exports. With {@code --all}, and where there is no {@code module-info.java} but the config turns the rule on, all that are not
+ * private count. Needs types.
  */
 public final class MissingContract implements Lint {
     public static final String ID = "MissingContract";
@@ -60,9 +63,10 @@ public final class MissingContract implements Lint {
     @Override
     public void check(Context ctx) {
         TypeInfo ti = ctx.types().orElse(null);
-        if (ti == null) return;
-        boolean writable = ti.elements().getTypeElement(CONTRACT) != null;
-        if (!writable && !((FileContext) ctx).everywhere()) return;
+        if (ti == null || ti.elements().getTypeElement(CONTRACT) == null) return;
+        ModuleElement module = ModuleApi.of(ti);
+        boolean all = ModuleApi.everything((FileContext) ctx, module, id());
+        if (!all && module == null) return;
         Contracts contracts = Contracts.of(ti);
         var at = ti.trees().getSourcePositions();
         new TreePathScanner<Void, Void>() {
@@ -79,6 +83,7 @@ public final class MissingContract implements Lint {
                 if (start < 0
                         || end <= start
                         || e.getModifiers().contains(Modifier.PRIVATE)
+                        || !all && !ModuleApi.isExported(ti, module, e)
                         || Contracts.contract(e) != null)
                     return;
                 if (Contracts.overridden(ti, e).stream().anyMatch(o -> Contracts.contract(o) != null)) return;
@@ -94,7 +99,7 @@ public final class MissingContract implements Lint {
                         start,
                         end,
                         "The contract '" + text + "' can be written as @Contract, so that callers know it",
-                        writable ? fix(start, annotation) : null);
+                        fix(start, annotation));
             }
 
             private Fix fix(int start, String annotation) {

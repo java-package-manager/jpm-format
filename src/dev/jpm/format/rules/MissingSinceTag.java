@@ -63,7 +63,7 @@ public final class MissingSinceTag implements Lint {
         FileContext fc = (FileContext) ctx;
         TypeInfo ti = ctx.types().orElse(null);
         ModuleElement exporting = ti == null ? null : ModuleApi.of(ti);
-        boolean all = fc.everywhere() || exporting == null && fc.settings().rules().containsKey(id());
+        boolean all = ModuleApi.everything(fc, exporting, id());
         if (!all && !exports(ctx, exporting)) return;
         String src = ctx.source();
         List<Comments.Comment> comments = fc.parsed().comments();

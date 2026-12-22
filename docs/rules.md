@@ -325,13 +325,16 @@ are reported by [NotNullFieldNotInitialized](inspections.md#notnullfieldnotiniti
 
 ### MissingContract
 
-_Needs types._ A warning by default, where JetBrains' annotations are on the class or module path. A method whose body
-shows a contract that its callers cannot see if they do not have the
-source, as those of a library: the fix writes it as JetBrains' `@Contract`, such as
-`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it. Only methods and constructors that are not private and
-cannot be overridden, and that have no `@Contract` themselves, are looked at. With `--all`, it also reports them where
-`org.jetbrains.annotations.Contract` is not on the class or module path, without a fix. What nullness annotations say already is left out. The numbers for which a method throws cannot be
-written as a contract.
+_Needs types._ A warning by default, for what a module exports. A method whose body shows a contract that its callers cannot see
+if they do not have the source: the fix writes it as JetBrains' `@Contract`, such as
+`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it.
+
+- Where: only if `org.jetbrains.annotations.Contract` is on the class or module path. By default, the `public` and `protected`
+  methods in the packages that the `module-info.java` exports to everyone, but not tests. In code without a `module-info.java`
+  the rule reports nothing, unless the config turns it on: then all that are not private count there, as they do everywhere
+  with `--all`.
+- Counted: methods and constructors that cannot be overridden and have no `@Contract` themselves.
+- What nullness annotations say already is left out. The numbers for which a method throws cannot be written as a contract.
 
 ### LocalCanBeFinal
 

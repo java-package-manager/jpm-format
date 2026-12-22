@@ -462,15 +462,47 @@ class EngineTest {
     }
 
     @Test
-    void contractsAreAskedForWhereTheyCanBeWritten() throws IOException {
+    void contractsAreAskedForWhereAModuleExportsAndTheyCanBeWritten() throws IOException {
         Project.Module module = new Project.Module(dir, List.of(dir.resolve("src")), List.of());
-        write("src/A.java", "final class A {\n    static boolean b(Object o) {\n        return o == null;\n    }\n}\n");
-        assertEquals(List.of(), styles(module, false, "src/A.java"));
-        assertEquals(List.of("2 MissingContract"), styles(module, true, "src/A.java"));
+        String code = """
+                package %s;
+
+                public final class A {
+                    public static boolean open(Object o) {
+                        return o == null;
+                    }
+
+                    static boolean own(Object o) {
+                        return o == null;
+                    }
+
+                    private static boolean hidden(Object o) {
+                        return o == null;
+                    }
+
+                    static final class Inner {
+                        public static boolean inner(Object o) {
+                            return o == null;
+                        }
+                    }
+                }
+                """;
+        write("src/module-info.java", "module m {\n    exports api;\n}\n");
+        write("src/api/A.java", code.formatted("api"));
+        write("src/impl/A.java", code.formatted("impl"));
+        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
+        assertEquals(List.of(), styles(module, true, "src/api/A.java"), "it cannot be written");
         write(
                 "src/org/jetbrains/annotations/Contract.java",
                 "package org.jetbrains.annotations;\n\npublic @interface Contract {\n    String value();\n}\n");
-        assertEquals(List.of("2 MissingContract"), styles(module, false, "src/A.java"));
+        assertEquals(List.of("4 MissingContract"), styles(module, false, "src/api/A.java"));
+        assertEquals(List.of(), styles(module, false, "src/impl/A.java"));
+        List<String> every = List.of("4 MissingContract", "8 MissingContract", "17 MissingContract");
+        assertEquals(every, styles(module, true, "src/impl/A.java"));
+        Files.delete(dir.resolve("src/module-info.java"));
+        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"MissingContract\": \"warn\" } } } }");
+        assertEquals(every, styles(module, false, "src/api/A.java"), "without a module, the config decides");
     }
 
     /**
