@@ -26,7 +26,7 @@ Parity is measured against IntelliJ's own formatter on real projects (`checks/Pa
 The goal: every file type that is common in a Java project is formatted by `jpm format` out of the box, chosen
 by its extension, with no `"files"` entry needed; `"files"` still overrides the defaults. Out of the box today:
 `.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt, a native binary jpm-format
-downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
+downloads, [ADR 0009](docs/adr/0009-native-formatters.md)), shell scripts (shfmt, another such binary) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
 for JavaScript, TypeScript, CSS, HTML and GraphQL, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
 YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
@@ -34,7 +34,7 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
       Candidates:
   - [Biome](https://biomejs.dev/internals/language-support): one binary for JavaScript, TypeScript, JSX, JSON,
     JSONC, CSS and GraphQL; HTML, Vue, Svelte and Astro still experimental.
-  - shfmt, clang-format, buf, gofmt, black, as Spotless has them.
+  - clang-format, buf, gofmt, black, as Spotless has them.
 
   Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
   Java, which needs no binary per platform.
@@ -47,7 +47,6 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`        | `ktfmt` (today)                                   |
   | SQL                               | Flyway and Liquibase migrations        | `dbeaverSql` (today)                              |
   | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates    | oxfmt in `"files"` (today); by default, to decide |
-  | Shell                             | `mvnw`, `gradlew`, scripts             | shfmt                                             |
   | Dockerfile                        | containers                             | dprint                                            |
   | Protobuf, gRPC                    | `.proto`                               | buf or clang-format                               |
   | GraphQL                           | schemas                                | oxfmt in `"files"` (today)                        |

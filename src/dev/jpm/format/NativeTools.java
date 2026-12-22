@@ -33,7 +33,8 @@ import java.util.zip.ZipInputStream;
  */
 final class NativeTools {
     /**
-     * One platform's release file: its name, the SHA-256 of the file as downloaded, and the binary's path inside it.
+     * One platform's release file: its name, the SHA-256 of the file as downloaded, and the binary's path inside it, or
+     * the file's own name when the file is the binary.
      */
     record Asset(String archive, String sha256, String binary) {
     }
@@ -213,10 +214,15 @@ final class NativeTools {
     }
 
     /**
-     * Copies the entry {@code name} of a {@code .zip} or {@code .tar.gz} file to {@code to}.
+     * Copies the entry {@code name} of a {@code .zip} or {@code .tar.gz} file, or the file itself if that is its name,
+     * to {@code to}.
      */
     static void extract(Path archive, String name, Path to) throws IOException {
         String file = archive.getFileName().toString();
+        if (file.equals(name)) {
+            Files.copy(archive, to, StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }
         try (InputStream in = Files.newInputStream(archive)) {
             if (file.endsWith(".zip")) {
                 try (ZipInputStream zip = new ZipInputStream(in)) {

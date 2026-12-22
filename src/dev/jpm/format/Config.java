@@ -324,7 +324,7 @@ public final class Config {
 
     /**
      * The options of one of jpm-format's own formats ({@code properties}, {@code json}, {@code xml}, {@code yaml},
-     * {@code toml}) for a file, as its steps take them: those of the {@code default} section the format has, then
+     * {@code toml}, {@code shell}) for a file, as its steps take them: those of the {@code default} section the format has, then
      * the format's own section. What neither sets is the format's own default.
      */
     Map<String, Object> formatOptions(String rel, String format) {
@@ -473,7 +473,7 @@ public final class Config {
 
     static final Set<String> TOP =
             Set.of("$schema", "extends", "ignore", "imports", "linter", "overrides", "files", "default", "java", "json",
-                    "xml", "properties", "toml", "yaml");
+                    "xml", "properties", "toml", "yaml", "shell");
     static final Set<String> FORMATTER = Set.of(
             "enabled",
             "style",
@@ -506,7 +506,7 @@ public final class Config {
         keys(c, TOP, where);
         keys(obj(c.get("default"), "default"), DEFAULTS, where + ": default");
         keys(obj(c.get("java"), "java"), FORMATTER, where + ": java");
-        for (String format : List.of("json", "xml", "properties", "toml", "yaml")) {
+        for (String format : List.of("json", "xml", "properties", "toml", "yaml", "shell")) {
             keys(obj(c.get(format), format), SpotlessSteps.FORMAT_OPTIONS.get(format), where + ": " + format);
         }
         keys(obj(c.get("imports"), "imports"), IMPORTS, where + ": imports");

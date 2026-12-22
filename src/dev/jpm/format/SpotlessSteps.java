@@ -35,8 +35,8 @@ import java.util.regex.Pattern;
  *
  * <p>Five steps are jpm-format's own and need nothing downloaded: {@code properties}, {@code json}, {@code xml},
  * {@code yaml} and {@code toml}
- * ({@code dev.jpm.format.files}). {@code oxfmt} runs a native binary jpm-format downloads itself ({@link Oxfmt},
- * {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
+ * ({@code dev.jpm.format.files}). {@code oxfmt} and {@code shell} run native binaries jpm-format downloads itself
+ * ({@link Oxfmt}, {@link Shfmt}, {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
  * entry includes the file; an entry with {@code "steps": []} turns them off for the files it includes.
  *
  * <pre>
@@ -90,7 +90,8 @@ final class SpotlessSteps {
             Map.entry("json", Set.of("indent", "maxBlankLines", "lineWidth", "style")),
             Map.entry("xml", Set.of("indent", "maxBlankLines")),
             Map.entry("toml", Set.of("indent", "lineWidth", "useTabs")),
-            Map.entry("yaml", Set.of("indent", "lineWidth", "useTabs")));
+            Map.entry("yaml", Set.of("indent", "lineWidth", "useTabs")),
+            Map.entry("shell", Set.of("indent", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects")));
 
     /**
      * The options of jpm-format's own formats in their config sections ({@code "json": {"indentWidth": 2}}), with
@@ -101,7 +102,8 @@ final class SpotlessSteps {
             "json", Set.of("indentWidth", "maxBlankLines", "lineWidth", "style"),
             "xml", Set.of("indentWidth", "maxBlankLines"),
             "toml", Set.of("indentWidth", "lineWidth", "useTabs"),
-            "yaml", Set.of("indentWidth", "lineWidth", "useTabs"));
+            "yaml", Set.of("indentWidth", "lineWidth", "useTabs"),
+            "shell", Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"));
 
     /**
      * The built-in steps files get by their extension when no {@code "files"} entry includes them.
@@ -121,10 +123,12 @@ final class SpotlessSteps {
             Map.entry("yaml", "yaml"),
             Map.entry("md", "oxfmt"),
             Map.entry("markdown", "oxfmt"),
+            Map.entry("sh", "shell"),
+            Map.entry("bash", "shell"),
             Map.entry("feature", "gherkinUtils"));
 
     static final Set<String> NO_VERSION = Set.of("jsonSimple", "jacksonJson", "jacksonYaml", "dbeaverSql", "trimTrailingWhitespace",
-            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml", "oxfmt");
+            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml", "oxfmt", "shell");
 
     /**
      * Formats text with one step; the plugin's steps run Spotless, tests replace them.
@@ -425,6 +429,18 @@ final class SpotlessSteps {
         return out;
     }
 
+    /**
+     * The shfmt flags of the {@code shell} step: {@code indent} spaces (2 by default) or tabs, and shfmt's own options.
+     */
+    static List<String> shfmtFlags(Step s) {
+        List<String> out = new ArrayList<>();
+        out.add("--indent=" + (Boolean.TRUE.equals(flag(s, "useTabs")) ? 0 : number(s, "indent", 2)));
+        if (Boolean.TRUE.equals(flag(s, "binaryNextLine"))) out.add("--binary-next-line");
+        if (Boolean.TRUE.equals(flag(s, "caseIndent"))) out.add("--case-indent");
+        if (Boolean.TRUE.equals(flag(s, "spaceRedirects"))) out.add("--space-redirects");
+        return out;
+    }
+
     private static Fn create(Path root, Step s) {
         int blank = number(s, "maxBlankLines", 2);
         switch (s.name()) {
@@ -447,6 +463,9 @@ final class SpotlessSteps {
             case "yaml", "toml" -> {
                 return Oxfmt.fn(root, new Step("oxfmt", null, Map.of("options", oxfmtOptions(s))),
                         () -> NativeTools.binary(Oxfmt.TOOL));
+            }
+            case "shell" -> {
+                return Shfmt.fn(shfmtFlags(s), () -> NativeTools.binary(Shfmt.TOOL));
             }
             case "oxfmt" -> {
                 return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));

@@ -352,6 +352,12 @@ difference for them; nothing fails. To use oxfmt offline, copy its binary to
 `<tools folder>/oxfmt/0.82.0-<platform>/oxfmt` (`.exe` on Windows; the platform is `linux-x64`, `macos-arm64`,
 ...) on a machine that has it.
 
+Shell scripts (`*.sh`, `*.bash`) are formatted out of the box by [shfmt](https://github.com/mvdan/sh) (3.15.0), which
+jpm-format gets in the same way (for Linux and macOS on x64 and arm64, and Windows on x64), kept as
+`<tools folder>/shfmt/3.15.0-<platform>/shfmt`. The indent is 2 unless `"shell"` or `"default"` sets another; the
+dialect comes from the script's `#!` line, and is Bash without one. An `.editorconfig` is not read. Scripts without an extension, such as `gradlew` and
+`mvnw`, are left alone.
+
 Cucumber's `*.feature` files are formatted out of the box too, by Spotless's `gherkinUtils` step, which jpm
 downloads the first time. A `"files"` entry that includes a file replaces its default, and `"steps": []` turns it
 off.
@@ -389,10 +395,11 @@ a section named after a type sets that type's settings, and its own options:
 | `xml`        | `indentWidth` (4), `maxBlankLines`                                                                                                                                                                                                                                                                                                                                                                      |
 | `yaml`       | oxfmt's `tabWidth` (`indentWidth`), `printWidth` (`lineWidth`) and `useTabs`; oxfmt's defaults (2, 100) when not set                                                                                                                                                                                                                                                                                    |
 | `toml`       | as `yaml`                                                                                                                                                                                                                                                                                                                                                                                               |
+| `shell`      | `indentWidth` (2), `useTabs`, and shfmt's options: `binaryNextLine` (`&&` and `\|` start a continued line), `caseIndent` (the patterns of a `case` are indented), `spaceRedirects` (`> file`), all off                                                                                                                                                                                                  |
 | `properties` | `wrap`: values longer than `lineWidth` go on over `\` continuation lines, `indentWidth` (4) in; `encoding`: `"ISO-8859-1"` writes characters outside ASCII as Unicode escapes, `"UTF-8"` writes those escapes as the characters; `maxBlankLines`, `lineWidth`                                                                                                                                           |
 
 A `"files"` entry (below) that includes a file replaces these defaults, and one with `"steps": []` turns them off;
-the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (the last two run oxfmt), which take the options
+the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (these two run oxfmt) and `shell` (shfmt), which take the options
 above (`indent` for `indentWidth`):
 
 ```jsonc
@@ -466,7 +473,7 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary
   (`jpm build --bundle --native` writes both) on the JDK above
   ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
-- Native formatters (oxfmt, for Markdown) are binaries jpm-format downloads from the tool's release, pinned by
+- Native formatters (oxfmt, for Markdown, YAML and TOML, and shfmt, for shell scripts) are binaries jpm-format downloads from the tool's release, pinned by
   version and SHA-256 and cached outside the project; oxfmt formats copies of the files in a temporary folder,
   many in one run ([ADR 0009](docs/adr/0009-native-formatters.md)).
 

@@ -13,14 +13,14 @@ jpm test
 jpm build
 jpm start -- --check                          # jpm-format checks its own sources, as CI does, comments included
 jpm start -- <files>                          # format files with this checkout
-JPM_FORMAT_LIVE=1 jpm test --tag live         # the tests that download real tools (oxfmt), which `jpm test` skips
+JPM_FORMAT_LIVE=1 jpm test --tag live         # the tests that download real tools (oxfmt, shfmt), which `jpm test` skips
 ```
 
 Tests never use the network: native tools (`NativeTools`, [ADR 0009](docs/adr/0009-native-formatters.md)) are tested
 against release files the tests make, served from a `file:` URL or the JDK's HTTP server. The few tests that
 download a real tool are tagged `live` and run only with `JPM_FORMAT_LIVE=1`.
 
-**Native tools** are pinned in their step's class (`Oxfmt.TOOL`): to raise a version, take each platform's file
+**Native tools** are pinned in their step's class (`Oxfmt.TOOL`, `Shfmt.TOOL`): to raise a version, take each platform's file
 name and SHA-256 from the tool's GitHub release (`gh release view <tag> -R <repo> --json assets`), check them
 against the downloaded files (`sha256sum`), and run the live tests and the self-check, which formats this repository's
 Markdown.

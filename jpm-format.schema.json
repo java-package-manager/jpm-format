@@ -58,6 +58,9 @@
     "yaml": {
       "$ref": "#/definitions/yaml"
     },
+    "shell": {
+      "$ref": "#/definitions/shell"
+    },
     "imports": {
       "$ref": "#/definitions/imports"
     },
@@ -313,6 +316,35 @@
         "useTabs": {
           "description": "Indent with tabs",
           "type": "boolean"
+        }
+      }
+    },
+    "shell": {
+      "description": "Shell scripts (.sh, .bash), formatted by shfmt",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        },
+        "binaryNextLine": {
+          "description": "Operators like && and | start a continued line instead of ending the line before it",
+          "type": "boolean",
+          "default": false
+        },
+        "caseIndent": {
+          "description": "The patterns of a case are indented",
+          "type": "boolean",
+          "default": false
+        },
+        "spaceRedirects": {
+          "description": "A space after redirect operators: > file",
+          "type": "boolean",
+          "default": false
         }
       }
     },
@@ -2565,7 +2597,8 @@
             "json",
             "xml",
             "toml",
-            "yaml"
+            "yaml",
+            "shell"
           ]
         },
         {
@@ -2632,6 +2665,9 @@
         },
         {
           "$ref": "#/definitions/step.yaml"
+        },
+        {
+          "$ref": "#/definitions/step.shell"
         }
       ]
     },
@@ -3081,6 +3117,45 @@
         }
       }
     },
+    "step.shell": {
+      "description": "Shell scripts with shfmt's binary, which jpm-format downloads, with the shell section's settings as its options",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "shell"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16 (0 for tabs)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 2
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        },
+        "binaryNextLine": {
+          "description": "Operators like && and | start a continued line instead of ending the line before it",
+          "type": "boolean",
+          "default": false
+        },
+        "caseIndent": {
+          "description": "The patterns of a case are indented",
+          "type": "boolean",
+          "default": false
+        },
+        "spaceRedirects": {
+          "description": "A space after redirect operators: > file",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "step.yaml": {
       "description": "YAML with oxfmt, with the yaml section's settings as its options",
       "type": "object",
@@ -3141,6 +3216,9 @@
         },
         "yaml": {
           "$ref": "#/definitions/yaml"
+        },
+        "shell": {
+          "$ref": "#/definitions/shell"
         },
         "imports": {
           "$ref": "#/definitions/imports"
