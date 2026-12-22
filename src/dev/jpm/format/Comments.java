@@ -20,8 +20,7 @@ public final class Comments {
         }
     }
 
-    private Comments() {
-    }
+    private Comments() {}
 
     /**
      * The comments that take a whole line and start with one of {@code markers} ({@code #} in YAML, TOML and
@@ -95,7 +94,7 @@ public final class Comments {
                 i += 3;
                 while (i < n && !s.startsWith("\"\"\"", i)) i += s.charAt(i) == '\\' ? 2 : 1;
                 i = Math.min(n, i + 3);
-                out.add(new int[]{st, i});
+                out.add(new int[] {st, i});
             } else if (c == '"' || c == '\'') {
                 i++;
                 while (i < n && s.charAt(i) != c && s.charAt(i) != '\n') i += s.charAt(i) == '\\' ? 2 : 1;
@@ -111,7 +110,8 @@ public final class Comments {
      * True if only whitespace lies between {@code from} and {@code to}.
      */
     public static boolean blank(String s, int from, int to) {
-        for (int k = from; k < to; k++) if (!Character.isWhitespace(s.charAt(k))) return false;
+        for (int k = from; k < to; k++)
+            if (!Character.isWhitespace(s.charAt(k))) return false;
         return true;
     }
 }

@@ -75,7 +75,8 @@ public final class Parity {
         String build = Files.readString(ideaHome.resolve("build.txt")).strip();
 
         Path sources = CACHE.resolve("sources");
-        List<String> corpus = Files.readAllLines(ROOT.resolve("checks/parity/corpus.txt")).stream()
+        List<String> corpus = Files.readAllLines(ROOT.resolve("checks/parity/corpus.txt"))
+                .stream()
                 .map(String::strip)
                 .filter(l -> !l.isEmpty() && !l.startsWith("#"))
                 .toList();
@@ -85,7 +86,9 @@ public final class Parity {
         if (!Files.isDirectory(reference)) {
             Path tmp = CACHE.resolve("reference.tmp");
             copy(sources, tmp);
-            run(List.of(ideaHome.resolve("bin/format.sh").toString(), "-allowDefaults", "-r", tmp.toString()), ROOT,
+            run(
+                    List.of(ideaHome.resolve("bin/format.sh").toString(), "-allowDefaults", "-r", tmp.toString()),
+                    ROOT,
                     Map.of("IDEA_PROPERTIES", isolatedIdea().toString()));
             Files.move(tmp, reference);
         }
@@ -114,8 +117,7 @@ public final class Parity {
         Map<String, List<String>> samples = new TreeMap<>();
         int total = 0, files = 0;
         try (Stream<Path> s = Files.walk(reference)) {
-            for (Path ref :
-                    s.filter(p -> p.toString().endsWith(".java")).sorted().toList()) {
+            for (Path ref : s.filter(p -> p.toString().endsWith(".java")).sorted().toList()) {
                 String rel = reference.relativize(ref).toString();
                 List<String> a = Files.readAllLines(ref), b = Files.readAllLines(ours.resolve(rel));
                 List<String> sample = new ArrayList<>();
@@ -167,8 +169,7 @@ public final class Parity {
         HttpResponse<byte[]> r =
                 http.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofByteArray());
         if (r.statusCode() != 200) throw new IOException(url + " answered HTTP " + r.statusCode());
-        String sha =
-                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(r.body()));
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(r.body()));
         if (parts.length > 1 && !parts[1].equals(sha))
             throw new IOException(url + " has SHA-256 " + sha + ", not " + parts[1]);
         Path dir = into.resolve(gav[1] + "-" + gav[2]);
@@ -201,8 +202,11 @@ public final class Parity {
         Files.createDirectories(home);
         StringBuilder props = new StringBuilder();
         for (String k : List.of("config", "system", "plugins", "log")) {
-            props.append("idea.").append(k).append(".path=")
-                    .append(home.resolve(k).toAbsolutePath().toString().replace('\\', '/')).append('\n');
+            props.append("idea.")
+                    .append(k)
+                    .append(".path=")
+                    .append(home.resolve(k).toAbsolutePath().toString().replace('\\', '/'))
+                    .append('\n');
         }
         Path file = home.resolve("idea.properties");
         Files.writeString(file, props.toString());

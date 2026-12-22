@@ -19,10 +19,18 @@ import java.util.Set;
  * or its type, JSR 305's nicknames for them, and the defaults that a method, class, package or module sets.
  */
 public final class NullAnnotations {
-    private static final Set<String> NON_NULL = Set.of("NonNull", "NotNull", "Nonnull", "NonNullDecl", "RecentlyNonNull");
+    private static final Set<String> NON_NULL =
+            Set.of("NonNull", "NotNull", "Nonnull", "NonNullDecl", "RecentlyNonNull");
     private static final Set<String> NULLABLE = Set.of(
-            "Nullable", "CheckForNull", "PossiblyNull", "NullableDecl", "NullableType", "RecentlyNullable", "MonotonicNonNull");
-    private static final Set<String> UNKNOWN = Set.of("UnknownNullability", "UnknownNullness", "PolyNull", "NullnessUnspecified");
+            "Nullable",
+            "CheckForNull",
+            "PossiblyNull",
+            "NullableDecl",
+            "NullableType",
+            "RecentlyNullable",
+            "MonotonicNonNull");
+    private static final Set<String> UNKNOWN =
+            Set.of("UnknownNullability", "UnknownNullness", "PolyNull", "NullnessUnspecified");
 
     /**
      * What a declaration says: {@code why} is the annotation it comes from, {@code explicit} whether that is on the
@@ -32,8 +40,7 @@ public final class NullAnnotations {
         static final Declared NOTHING = new Declared(Null.UNKNOWN, null, false);
     }
 
-    private NullAnnotations() {
-    }
+    private NullAnnotations() {}
 
     /**
      * What the annotations say about the variable {@code e}, or about what the method {@code e} returns. No default makes a
@@ -59,7 +66,8 @@ public final class NullAnnotations {
     public static Declared ofDefault(Element e) {
         TypeMirror type = e instanceof ExecutableElement m ? m.getReturnType() : e.asType();
         if (type.getKind() != TypeKind.DECLARED && type.getKind() != TypeKind.ARRAY) return Declared.NOTHING;
-        if (type instanceof DeclaredType d && ((TypeElement) d.asElement()).getQualifiedName().contentEquals("java.lang.Void")) {
+        if (type instanceof DeclaredType d
+                && ((TypeElement) d.asElement()).getQualifiedName().contentEquals("java.lang.Void")) {
             return Declared.NOTHING;
         }
         return byDefault(e);
@@ -97,7 +105,8 @@ public final class NullAnnotations {
         if (own != null) return own;
         List<? extends AnnotationMirror> meta = a.getAnnotationType().asElement().getAnnotationMirrors();
         if (meta.stream().noneMatch(m -> name(m).equals("TypeQualifierNickname"))) return null;
-        for (AnnotationMirror m : meta) if (own(m) != null) return own(m);
+        for (AnnotationMirror m : meta)
+            if (own(m) != null) return own(m);
         return null;
     }
 
@@ -118,7 +127,8 @@ public final class NullAnnotations {
     private static Declared byDefault(Element e) {
         String where;
         if (e.getKind() == ElementKind.PARAMETER) {
-            if (!(e.getEnclosingElement() instanceof ExecutableElement m) || !m.getParameters().contains((VariableElement) e))
+            if (!(e.getEnclosingElement() instanceof ExecutableElement m)
+                    || !m.getParameters().contains((VariableElement) e))
                 return Declared.NOTHING;
             if (m.getSimpleName().contentEquals("equals") && m.getParameters().size() == 1) return Declared.NOTHING;
             where = "PARAMETER";
@@ -155,8 +165,7 @@ public final class NullAnnotations {
                     case "NullUnmarked" -> {
                         return null;
                     }
-                    default -> {
-                    }
+                    default -> {}
                 }
             }
         }
@@ -168,7 +177,9 @@ public final class NullAnnotations {
      */
     public static boolean saysNonNull(TypeElement a) {
         String q = a.getQualifiedName().toString();
-        return NON_NULL.contains(a.getSimpleName().toString()) && !q.contains(".validation.") && !q.startsWith("lombok.");
+        return NON_NULL.contains(a.getSimpleName().toString())
+                && !q.contains(".validation.")
+                && !q.startsWith("lombok.");
     }
 
     /**
@@ -222,7 +233,8 @@ public final class NullAnnotations {
                 boolean here = false;
                 for (AnnotationMirror m : meta) {
                     if (own(m) != null) says = own(m);
-                    here |= name(m).equals("TypeQualifierDefault") && value(m, "value") instanceof List<?> places
+                    here |= name(m).equals("TypeQualifierDefault")
+                            && value(m, "value") instanceof List<?> places
                             && places.stream().anyMatch(p -> p.toString().endsWith(where));
                 }
                 return here ? says : null;

@@ -39,6 +39,5 @@ public final class WeakerAccess implements Lint {
     }
 
     @Override
-    public void check(Context ctx) {
-    }
+    public void check(Context ctx) {}
 }

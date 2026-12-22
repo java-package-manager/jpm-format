@@ -18,7 +18,6 @@ public record Finding(
         int endColumn,
         String message,
         Fix fix) {
-
     /**
      * {@code lint/<category>/<rule>}, the name used in suppression comments and reports.
      */

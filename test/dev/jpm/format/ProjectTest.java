@@ -43,15 +43,31 @@ class ProjectTest {
     @Test
     void onlyJavacArgsThatChangeWhatResolvesAreUsed() {
         String java = Integer.toString(Runtime.version().feature());
-        assertEquals(List.of(
-                        "--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
-                        "--add-reads", "a=b",
-                        "--add-modules", "ALL-MODULE-PATH",
-                        "--enable-preview", "--source", java),
+        assertEquals(
+                List.of(
+                        "--add-exports",
+                        "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
+                        "--add-reads",
+                        "a=b",
+                        "--add-modules",
+                        "ALL-MODULE-PATH",
+                        "--enable-preview",
+                        "--source",
+                        java),
                 Project.resolvingArgs(List.of(
-                        "-Xlint:all", "-Werror", "--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
-                        "-parameters", "--add-reads=a=b", "-processor", "x.Y", "--enable-preview",
-                        "--add-modules", "ALL-MODULE-PATH", "-d", "out")));
+                        "-Xlint:all",
+                        "-Werror",
+                        "--add-exports",
+                        "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
+                        "-parameters",
+                        "--add-reads=a=b",
+                        "-processor",
+                        "x.Y",
+                        "--enable-preview",
+                        "--add-modules",
+                        "ALL-MODULE-PATH",
+                        "-d",
+                        "out")));
     }
 
     @Test
@@ -71,8 +87,14 @@ class ProjectTest {
         List<Path> srcs = List.of(dir.resolve("src"));
         Project without = new Project(dir, List.of(new Project.Module(dir, srcs, List.of())), null);
         assertEquals(Map.of(), without.attributeAll(Map.of(file, text), true));
-        Project with = new Project(dir, List.of(new Project.Module(dir, srcs, List.of(),
-                List.of("-Werror", "--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED"))), null);
+        Project with = new Project(
+                dir,
+                List.of(new Project.Module(
+                        dir,
+                        srcs,
+                        List.of(),
+                        List.of("-Werror", "--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED"))),
+                null);
         assertTrue(with.attributeAll(Map.of(file, text), true).containsKey(file.toAbsolutePath().normalize()));
         assertNotEquals(without.batchKey(file), with.batchKey(file));
         assertNotEquals(without.classpathKey(), with.classpathKey());
@@ -120,8 +142,13 @@ class ProjectTest {
         TypeInfo ti = p.attribute(file, text);
         ClassTree b = (ClassTree) ti.tree().getTypeDecls().getLast();
         assertEquals("int", ti.typeOf(((VariableTree) b.getMembers().getLast()).getInitializer()).toString());
-        Element name = ti.elements().getTypeElement("a.Used").getEnclosedElements().stream()
-                .filter(e -> e.getSimpleName().contentEquals("name")).findFirst().orElseThrow();
+        Element name = ti.elements()
+                .getTypeElement("a.Used")
+                .getEnclosedElements()
+                .stream()
+                .filter(e -> e.getSimpleName().contentEquals("name"))
+                .findFirst()
+                .orElseThrow();
         assertNull(ti.trees().getTypeMirror(returned(ti.trees().getPath(name))));
         assertEquals("java.lang.String", ti.trees().getTypeMirror(returned(ti.attributed(name))).toString());
         assertNull(ti.attributed(ti.elements().getTypeElement("java.lang.String")));
@@ -148,9 +175,14 @@ class ProjectTest {
                     Shape s = new Shape();
                 }
                 """);
-        Project p = new Project(dir, List.of(new Project.Module(
-                dir, List.of(dir.resolve("src"), dir.resolve("test")), List.of(),
-                List.of("--add-reads", "com.acme=ALL-UNNAMED", "--add-modules", "jdk.httpserver"))), null);
+        Project p = new Project(
+                dir,
+                List.of(new Project.Module(
+                        dir,
+                        List.of(dir.resolve("src"), dir.resolve("test")),
+                        List.of(),
+                        List.of("--add-reads", "com.acme=ALL-UNNAMED", "--add-modules", "jdk.httpserver"))),
+                null);
         assertTrue(p.attributeAll(Map.of(test, Files.readString(test)), true)
                 .containsKey(test.toAbsolutePath().normalize()));
     }
@@ -162,12 +194,14 @@ class ProjectTest {
         Path src = Files.createTempDirectory(dir, "src"), out = Files.createTempDirectory(dir, "out");
         List<String> args = new ArrayList<>(List.of("-d", out.toString()));
         for (Map.Entry<String, String> e : sources.entrySet())
-            args.add(write(dir.relativize(src.resolve(e.getKey().replace('.', '/') + ".java")).toString(), e.getValue())
-                    .toString());
+            args.add(
+                    write(dir.relativize(src.resolve(e.getKey().replace('.', '/') + ".java")).toString(), e.getValue())
+                            .toString());
         assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new)));
         Path jar = dir.resolve(rel);
-        try (OutputStream os = Files.newOutputStream(jar); JarOutputStream jo = new JarOutputStream(os);
-             Stream<Path> files = Files.walk(out)) {
+        try (OutputStream os = Files.newOutputStream(jar);
+                JarOutputStream jo = new JarOutputStream(os);
+                Stream<Path> files = Files.walk(out)) {
             for (Path f : files.filter(Files::isRegularFile).toList()) {
                 jo.putNextEntry(new JarEntry(out.relativize(f).toString().replace('\\', '/')));
                 jo.write(Files.readAllBytes(f));
@@ -195,8 +229,11 @@ class ProjectTest {
         List<Path> srcs = List.of(dir.resolve("src"));
         Project whole = new Project(dir, List.of(new Project.Module(dir, srcs, List.of(lib, one, two))), null);
         assertEquals(Map.of(), whole.attributeAll(texts, true), "every jar on the module path splits package shared");
-        Project split = new Project(dir, List.of(new Project.Module(dir, srcs, List.of(lib, one, two), List.of(),
-                new Project.Split("com.acme", List.of(lib)))), null);
+        Project split = new Project(
+                dir,
+                List.of(new Project.Module(
+                        dir, srcs, List.of(lib, one, two), List.of(), new Project.Split("com.acme", List.of(lib)))),
+                null);
         assertTrue(split.attributeAll(texts, true).containsKey(file.toAbsolutePath().normalize()));
     }
 
@@ -205,7 +242,8 @@ class ProjectTest {
         Path jar = library("old", 1000), classes = Files.createDirectories(dir.resolve("classes"));
         Path file = write("src/a/A.java", "package a;\n\nclass A {\n    int n = lib.Lib.renamed();\n}\n");
         String text = Files.readString(file);
-        Project p = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(jar, classes))), null);
+        Project p = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(jar, classes))), null);
         String before = p.classpathKey();
         Project.classpath(before);
         assertTrue(p.check(file, text).errors());
@@ -226,8 +264,12 @@ class ProjectTest {
      */
     private Path library(String name, long time) throws IOException {
         Files.deleteIfExists(dir.resolve("lib.jar"));
-        Path jar = jar("lib.jar", Map.of("lib.Lib", "package lib;\n\npublic class Lib {\n    public static int " + name
-                + "() {\n        return 1;\n    }\n}\n"));
+        Path jar = jar(
+                "lib.jar",
+                Map.of(
+                        "lib.Lib",
+                        "package lib;\n\npublic class Lib {\n    public static int " + name
+                                + "() {\n        return 1;\n    }\n}\n"));
         return Files.setLastModifiedTime(jar, FileTime.fromMillis(time));
     }
 }

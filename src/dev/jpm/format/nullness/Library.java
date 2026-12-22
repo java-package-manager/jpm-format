@@ -17,8 +17,7 @@ final class Library {
     /**
      * Two parameters of which the first may not be greater than the second, or not equal to it either.
      */
-    record Order(int first, int second, boolean mayBeEqual) {
-    }
+    record Order(int first, int second, boolean mayBeEqual) {}
 
     /**
      * What the length of an array, a string or a collection may be.
@@ -29,16 +28,26 @@ final class Library {
     private static final Range NOT_POSITIVE = new Range(Long.MIN_VALUE, 0);
 
     private static final Map<String, List<Contracts.Failure>> FAILURES = Map.ofEntries(
-            first("java.util.ArrayList.<init>/1", NEGATIVE), first("java.util.HashMap.<init>/1", NEGATIVE),
-            first("java.util.HashSet.<init>/1", NEGATIVE), first("java.util.LinkedHashMap.<init>/1", NEGATIVE),
-            first("java.util.LinkedHashSet.<init>/1", NEGATIVE), first("java.lang.StringBuilder.<init>/1", NEGATIVE),
+            first("java.util.ArrayList.<init>/1", NEGATIVE),
+            first("java.util.HashMap.<init>/1", NEGATIVE),
+            first("java.util.HashSet.<init>/1", NEGATIVE),
+            first("java.util.LinkedHashMap.<init>/1", NEGATIVE),
+            first("java.util.LinkedHashSet.<init>/1", NEGATIVE),
+            first("java.lang.StringBuilder.<init>/1", NEGATIVE),
             first("java.util.PriorityQueue.<init>/1", NOT_POSITIVE),
-            first("java.util.List.get/1", NEGATIVE), first("java.util.ArrayList.get/1", NEGATIVE), first("java.util.LinkedList.get/1", NEGATIVE),
-            first("java.lang.String.repeat/1", NEGATIVE), first("java.lang.String.charAt/1", NEGATIVE),
-            first("java.lang.String.substring/1", NEGATIVE), first("java.lang.String.substring/2", NEGATIVE),
-            first("java.lang.Thread.sleep/1", NEGATIVE), first("java.util.Collections.nCopies/2", NEGATIVE),
-            first("java.util.stream.Stream.limit/1", NEGATIVE), first("java.util.stream.Stream.skip/1", NEGATIVE),
-            first("java.util.Random.nextInt/1", NOT_POSITIVE), first("java.util.concurrent.ThreadLocalRandom.nextInt/1", NOT_POSITIVE),
+            first("java.util.List.get/1", NEGATIVE),
+            first("java.util.ArrayList.get/1", NEGATIVE),
+            first("java.util.LinkedList.get/1", NEGATIVE),
+            first("java.lang.String.repeat/1", NEGATIVE),
+            first("java.lang.String.charAt/1", NEGATIVE),
+            first("java.lang.String.substring/1", NEGATIVE),
+            first("java.lang.String.substring/2", NEGATIVE),
+            first("java.lang.Thread.sleep/1", NEGATIVE),
+            first("java.util.Collections.nCopies/2", NEGATIVE),
+            first("java.util.stream.Stream.limit/1", NEGATIVE),
+            first("java.util.stream.Stream.skip/1", NEGATIVE),
+            first("java.util.Random.nextInt/1", NOT_POSITIVE),
+            first("java.util.concurrent.ThreadLocalRandom.nextInt/1", NOT_POSITIVE),
             first("java.util.concurrent.Executors.newFixedThreadPool/1", NOT_POSITIVE),
             first("java.util.concurrent.Executors.newFixedThreadPool/2", NOT_POSITIVE),
             first("java.util.concurrent.Executors.newScheduledThreadPool/1", NEGATIVE),
@@ -47,37 +56,54 @@ final class Library {
             first("java.util.concurrent.LinkedBlockingQueue.<init>/1", NOT_POSITIVE),
             first("java.nio.ByteBuffer.allocate/1", NEGATIVE),
             Map.entry("java.util.Arrays.copyOf/2", List.of(new Contracts.Failure(1, NEGATIVE))),
-            Map.entry("java.lang.Thread.setPriority/1",
-                    List.of(new Contracts.Failure(0, NOT_POSITIVE), new Contracts.Failure(0, new Range(11, Long.MAX_VALUE)))));
+            Map.entry(
+                    "java.lang.Thread.setPriority/1",
+                    List.of(
+                            new Contracts.Failure(0, NOT_POSITIVE),
+                            new Contracts.Failure(0, new Range(11, Long.MAX_VALUE)))));
 
     private static final Map<String, Order> ORDERS = Map.of(
-            "java.lang.String.substring/2", new Order(0, 1, true),
-            "java.util.List.subList/2", new Order(0, 1, true),
-            "java.util.Arrays.copyOfRange/3", new Order(1, 2, true),
-            "java.lang.Math.clamp/3", new Order(1, 2, true),
-            "java.util.concurrent.ThreadLocalRandom.nextInt/2", new Order(0, 1, false));
+            "java.lang.String.substring/2",
+            new Order(0, 1, true),
+            "java.util.List.subList/2",
+            new Order(0, 1, true),
+            "java.util.Arrays.copyOfRange/3",
+            new Order(1, 2, true),
+            "java.lang.Math.clamp/3",
+            new Order(1, 2, true),
+            "java.util.concurrent.ThreadLocalRandom.nextInt/2",
+            new Order(0, 1, false));
 
     private static final Set<String> NULLABLE = Set.of(
-            "java.lang.System.getProperty/1", "java.lang.System.getenv/1", "java.lang.System.console/0",
-            "java.io.File.list/0", "java.io.File.list/1", "java.io.File.listFiles/0", "java.io.File.listFiles/1",
-            "java.io.File.getParent/0", "java.io.File.getParentFile/0", "java.io.BufferedReader.readLine/0",
-            "java.lang.Class.getResource/1", "java.lang.Class.getResourceAsStream/1",
-            "java.lang.ClassLoader.getResource/1", "java.lang.ClassLoader.getResourceAsStream/1");
+            "java.lang.System.getProperty/1",
+            "java.lang.System.getenv/1",
+            "java.lang.System.console/0",
+            "java.io.File.list/0",
+            "java.io.File.list/1",
+            "java.io.File.listFiles/0",
+            "java.io.File.listFiles/1",
+            "java.io.File.getParent/0",
+            "java.io.File.getParentFile/0",
+            "java.io.BufferedReader.readLine/0",
+            "java.lang.Class.getResource/1",
+            "java.lang.Class.getResourceAsStream/1",
+            "java.lang.ClassLoader.getResource/1",
+            "java.lang.ClassLoader.getResourceAsStream/1");
 
     /**
      * Methods that return null when a collection is empty.
      */
-    private static final Pattern NULL_IF_EMPTY =
-            Pattern.compile("java\\.util\\.(Queue|Deque|ArrayDeque|LinkedList|PriorityQueue)\\.(poll|peek)(First|Last)?/0");
+    private static final Pattern NULL_IF_EMPTY = Pattern.compile(
+            "java\\.util\\.(Queue|Deque|ArrayDeque|LinkedList|PriorityQueue)\\.(poll|peek)(First|Last)?/0");
     private static final Pattern MAP_GET = Pattern.compile("java\\.util\\.\\w*Map\\.get/1");
 
     /**
      * System properties that every JVM has.
      */
-    static final Pattern ALWAYS_SET = Pattern.compile("(java|os|user)\\.\\w+(\\.\\w+)*|(file|path|line)\\.separator|native\\.encoding");
+    static final Pattern ALWAYS_SET =
+            Pattern.compile("(java|os|user)\\.\\w+(\\.\\w+)*|(file|path|line)\\.separator|native\\.encoding");
 
-    private Library() {
-    }
+    private Library() {}
 
     private static Map.Entry<String, List<Contracts.Failure>> first(String method, Range when) {
         return Map.entry(method, List.of(new Contracts.Failure(0, when)));
@@ -108,7 +134,8 @@ final class Library {
         if (!name.equals("size") && !name.equals("length") && !name.equals("indexOf") && !name.equals("lastIndexOf"))
             return null;
         String owner = m.getEnclosingElement().toString();
-        if (!owner.startsWith("java.util.") && !owner.startsWith("java.lang.") || m.getReturnType().getKind() != TypeKind.INT)
+        if (!owner.startsWith("java.util.") && !owner.startsWith("java.lang.")
+                || m.getReturnType().getKind() != TypeKind.INT)
             return null;
         return name.endsWith("ndexOf") ? new Range(-1, Integer.MAX_VALUE) : m.getParameters().isEmpty() ? LENGTH : null;
     }

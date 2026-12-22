@@ -49,6 +49,9 @@ public final class Main {
             Options:
               --reporter <name>   pretty (default), json, sarif or github (the default in GitHub Actions)
               --debug             Run every formatter twice and report those whose output changes
+              --lines <a>:<b>     Only what touches these lines of the one file given (may be repeated)
+              --changed           Only what touches lines changed since the last commit in git
+              --since <ref>       Only what touches lines changed since the branch left <ref>, such as origin/main
               --all               With --check, run every lint rule, also those that are off; without it, apply
                                   the fixes of every rule that is on, not only those in linter.quickFix
               --no-cache          Ignore and do not write .cache/format/
@@ -61,8 +64,7 @@ public final class Main {
             // @formatter:off ... // @formatter:on.
             """;
 
-    private Main() {
-    }
+    private Main() {}
 
     @SuppressWarnings("ThrowablePrintStackTrace")
     public static void main(String[] argv) {
@@ -85,9 +87,7 @@ public final class Main {
     }
 
     static int start(List<String> args) {
-        if (args.contains("--help")
-                || args.contains("-h")
-                || (!args.isEmpty() && args.getFirst().equals("help"))) {
+        if (args.contains("--help") || args.contains("-h") || (!args.isEmpty() && args.getFirst().equals("help"))) {
             System.out.print(HELP);
             return 0;
         }
@@ -141,7 +141,7 @@ public final class Main {
      */
     private static String needsJvm(List<String> args) {
         if (!args.isEmpty() && args.getFirst().equals("test")) return "jpm format test";
-        if (otherStyle()) return "a java.style other than intellij";
+        if (otherStyle()) return "a java.style that is another formatter";
         try {
             if (!CustomRules.sources(Project.findRoot(Path.of(""))).isEmpty()) return "this project's custom rules";
         } catch (FormatException | IllegalArgumentException e) {
@@ -189,8 +189,7 @@ public final class Main {
                 cmd.add("-XX:+AutoCreateSharedArchive");
                 cmd.add("-XX:SharedArchiveFile=" + cds);
                 cmd.add("-Xlog:cds*=off");
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
         }
         cmd.add("-Xshare:auto");
         boolean bundle = Main.class.getClassLoader() != ClassLoader.getSystemClassLoader()
@@ -235,12 +234,16 @@ public final class Main {
             int threads,
             String stdinPath,
             List<Path> paths,
-            boolean all) {
-    }
+            boolean all,
+            List<Lines.Range> lines,
+            boolean changed,
+            String since) {}
 
     static Options parse(List<String> args) {
         boolean check = false, debug = false, cache = true, all = false;
-        String reporter = null, stdin = null;
+        boolean changed = false;
+        String reporter = null, stdin = null, since = null;
+        List<Lines.Range> lines = new ArrayList<>();
         int threads = Runtime.getRuntime().availableProcessors();
         List<Path> paths = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
@@ -250,12 +253,17 @@ public final class Main {
                 case "--debug" -> debug = true;
                 case "--all" -> all = true;
                 case "--no-cache" -> cache = false;
+                case "--changed" -> changed = true;
+                case "--since" -> since = value(args, ++i, a);
+                case "--lines" -> lines.add(Lines.parse(value(args, ++i, a)));
                 case "--reporter" -> reporter = value(args, ++i, a);
                 case "--threads" -> threads = Integer.parseInt(value(args, ++i, a));
                 case "--stdin", "--stdin-filepath" -> stdin = value(args, ++i, a);
                 default -> {
                     if (a.startsWith("--reporter=")) reporter = a.substring(11);
                     else if (a.startsWith("--threads=")) threads = Integer.parseInt(a.substring(10));
+                    else if (a.startsWith("--since=")) since = a.substring(8);
+                    else if (a.startsWith("--lines=")) lines.add(Lines.parse(a.substring(8)));
                     else if (a.startsWith("-"))
                         throw new FormatException("Unknown option " + a + ". Run `jpm format --help`.");
                     else paths.add(Path.of(a));
@@ -264,7 +272,24 @@ public final class Main {
         }
         if (reporter == null) reporter = "true".equals(System.getenv("GITHUB_ACTIONS")) ? "github" : "pretty";
         Reporter.named(reporter);
-        return new Options(check, reporter, debug, cache && !debug && !all, Math.max(1, threads), stdin, paths, all);
+        if (!lines.isEmpty() && (changed || since != null || stdin == null && paths.size() != 1)) {
+            throw new FormatException("--lines goes with one file, and not with --changed or --since");
+        }
+        if (stdin != null && (changed || since != null)) {
+            throw new FormatException("--changed and --since do not go with --stdin, which takes --lines");
+        }
+        return new Options(
+                check,
+                reporter,
+                debug,
+                cache && !debug && !all,
+                Math.max(1, threads),
+                stdin,
+                paths,
+                all,
+                lines,
+                changed || since != null,
+                since);
     }
 
     private static String value(List<String> args, int i, String opt) {
@@ -293,17 +318,32 @@ public final class Main {
             }
             String rel = Config.rel(root, cwd.resolve(o.stdinPath()));
             Engine.Result r = ws.engine.run(rel, text, Engine.Mode.FORMAT);
+            if (!o.lines().isEmpty()) r = only(r, o.lines(), Engine.Mode.FORMAT);
             System.out.print(r.output());
-            Reporter.named("pretty")
-                    .report(
-                            List.of(r),
-                            new Reporter.Summary(1, r.changed() ? 1 : 0, false, 0),
-                            ws.registry,
-                            System.err);
+            Reporter.named("pretty").report(
+                    List.of(r), new Reporter.Summary(1, r.changed() ? 1 : 0, false, 0), ws.registry, System.err);
             return r.syntaxError() ? 1 : 0;
         }
 
         List<Path> files = ws.files(o.paths());
+        Map<Path, List<Lines.Range>> lines = null;
+        if (!o.lines().isEmpty()) {
+            Path file = o.paths().getFirst().toAbsolutePath().normalize();
+            if (!Files.isRegularFile(file))
+                throw new FormatException("--lines goes with one file, not a folder: " + file);
+            lines = Map.of(file, o.lines());
+        } else if (o.changed()) {
+            lines = Lines.changed(root, o.since());
+            files = files.stream().filter(lines::containsKey).toList();
+        }
+        return run(o, ws, files, lines, t0);
+    }
+
+    /**
+     * Formats or checks {@code files}; of those in {@code lines}, only what touches these, unless it is null.
+     */
+    private static int run(Options o, Workspace ws, List<Path> files, Map<Path, List<Lines.Range>> lines, long t0) {
+        Path root = ws.root;
         ProjectIndex index = o.cache() ? ProjectIndex.open(root) : new ProjectIndex();
         Cache cache = o.cache() ? Cache.open(root, ws.cacheKey, ws.engine.uses(index)) : null;
         Engine.Mode mode = o.check() ? Engine.Mode.CHECK : Engine.Mode.FORMAT;
@@ -312,13 +352,18 @@ public final class Main {
         try {
             List<List<Path>> chunks = chunks(ws, files, o.threads());
             Map<Path, Engine.Result> byFile = new ConcurrentHashMap<>();
-            pool.submit(() -> chunks.parallelStream().forEach(c -> byFile.putAll(process(ws, cache, c, mode))))
+            pool.submit(() -> chunks.parallelStream().forEach(c -> byFile.putAll(process(ws, cache, c, mode, lines))))
                     .get();
             results = files.stream().map(byFile::get).toList();
             List<String> rels = results.stream().map(Engine.Result::path).toList();
-            Map<String, List<Finding>> project = pool.submit(() -> ws.engine.projectFindings(rels, mode, index, Map.of())).get();
+            Map<String, List<Finding>> project =
+                    pool.submit(() -> ws.engine.projectFindings(rels, mode, index, Map.of())).get();
             if (!project.isEmpty())
                 results = results.stream().map(r -> withFindings(r, project.get(r.path()))).toList();
+            if (lines != null)
+                results = results.stream()
+                        .map(r -> only(r, lines.get(root.resolve(r.path())), mode))
+                        .toList();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;
@@ -332,9 +377,7 @@ public final class Main {
         if (cache != null) cache.save();
         index.save();
 
-        int changed = (int) results.stream()
-                .filter(r -> o.check() ? hasFormatFinding(r, ws) : r.changed())
-                .count();
+        int changed = (int) results.stream().filter(r -> o.check() ? hasFormatFinding(r, ws) : r.changed()).count();
         long ms = (System.nanoTime() - t0) / 1_000_000;
         PrintStream out = System.out;
         Reporter.named(o.reporter())
@@ -370,10 +413,25 @@ public final class Main {
         return new Engine.Result(r.path(), r.original(), r.output(), all, r.syntaxError(), r.partial());
     }
 
+    /**
+     * What of {@code r} touches {@code lines}: with {@link Engine.Mode#FORMAT} only those changes, after which the findings,
+     * whose places are in the file as it would be with all of them, are left out.
+     */
+    private static Engine.Result only(Engine.Result r, List<Lines.Range> lines, Engine.Mode mode) {
+        if (lines == null || r.syntaxError()) return r;
+        if (mode == Engine.Mode.CHECK) {
+            return new Engine.Result(
+                    r.path(), r.original(), r.output(), Lines.only(r.findings(), lines), false, r.partial());
+        }
+        String output = Lines.apply(r.original(), r.output(), lines);
+        if (r.path().endsWith(".java") && !new Source(r.path(), output).errors().isEmpty()) output = r.original();
+        return new Engine.Result(
+                r.path(), r.original(), output, Lines.only(r.findings(), List.of()), false, r.partial());
+    }
+
     private static boolean broken(List<Engine.Result> results) {
         return results.stream()
-                .anyMatch(r -> r.syntaxError()
-                        || r.findings().stream().anyMatch(f -> f.category().equals("internal")));
+                .anyMatch(r -> r.syntaxError() || r.findings().stream().anyMatch(f -> f.category().equals("internal")));
     }
 
     private static boolean hasFormatFinding(Engine.Result r, Workspace ws) {
@@ -398,7 +456,8 @@ public final class Main {
         List<List<Path>> out = new ArrayList<>();
         for (Path f : files) {
             String key = ws.project.typed() ? ws.project.batchKey(f) : null;
-            SpotlessSteps.Step batch = key != null || f.toString().endsWith(".java") ? null
+            SpotlessSteps.Step batch = key != null || f.toString().endsWith(".java")
+                    ? null
                     : SpotlessSteps.batch(ws.config.steps(Config.rel(ws.root, f)));
             if (batch != null) batches.computeIfAbsent(batch, k -> new ArrayList<>()).add(f);
             else if (key == null) out.add(List.of(f));
@@ -440,8 +499,12 @@ public final class Main {
      */
     static final int MIN_CHUNK = 32;
 
-    static Map<Path, Engine.Result> process(
-            Workspace ws, Cache cache, List<Path> chunk, Engine.Mode mode) {
+    static Map<Path, Engine.Result> process(Workspace ws, Cache cache, List<Path> chunk, Engine.Mode mode) {
+        return process(ws, cache, chunk, mode, null);
+    }
+
+    private static Map<Path, Engine.Result> process(
+            Workspace ws, Cache cache, List<Path> chunk, Engine.Mode mode, Map<Path, List<Lines.Range>> lines) {
         Map<Path, Engine.Result> out = new LinkedHashMap<>();
         List<Path> todo = new ArrayList<>();
         List<Map.Entry<String, String>> inputs = new ArrayList<>();
@@ -449,8 +512,15 @@ public final class Main {
             String rel = Config.rel(ws.root, file);
             String text = Workspace.read(file);
             if (text == null) {
-                Finding f = FileContext.finding(new Source(rel, ""), Registry.PARSE_ERROR, "syntax", Severity.ERROR, 0, 0,
-                        "The file is not UTF-8, which is the only encoding jpm-format reads", null);
+                Finding f = FileContext.finding(
+                        new Source(rel, ""),
+                        Registry.PARSE_ERROR,
+                        "syntax",
+                        Severity.ERROR,
+                        0,
+                        0,
+                        "The file is not UTF-8, which is the only encoding jpm-format reads",
+                        null);
                 out.put(file, new Engine.Result(rel, "", "", List.of(f), true));
                 continue;
             }
@@ -466,6 +536,8 @@ public final class Main {
         for (int i = 0; i < todo.size(); i++) {
             Path file = todo.get(i);
             Engine.Result r = results.get(i);
+            boolean part = mode == Engine.Mode.FORMAT && lines != null;
+            if (part) r = only(r, lines.get(file), mode);
             if (mode == Engine.Mode.FORMAT && r.changed()) {
                 try {
                     Files.writeString(file, r.output(), StandardCharsets.UTF_8);
@@ -474,6 +546,7 @@ public final class Main {
                 }
             }
             if (cache != null
+                    && !part
                     && !r.syntaxError()
                     && !r.partial()
                     && r.findings().stream().noneMatch(f -> f.category().equals("internal"))) {
@@ -495,12 +568,12 @@ public final class Main {
             List<String> notes = new ArrayList<>();
             if (l.typeAware()) notes.add("needs types");
             if (!ws.registry.builtin(l)) notes.add("custom");
-            rows.add(new String[]{
-                    l.category(),
-                    l.id(),
-                    s.level(l, ws.registry.builtin(l)).toString(),
-                    l instanceof Formatter ? "formatter" : "lint",
-                    String.join(", ", notes)});
+            rows.add(new String[] {
+                l.category(),
+                l.id(),
+                s.level(l, ws.registry.builtin(l)).toString(),
+                l instanceof Formatter ? "formatter" : "lint",
+                String.join(", ", notes)});
         }
         boolean color = System.console() != null && System.getenv("NO_COLOR") == null;
         System.out.print(rulesTable(rows, color));
@@ -534,8 +607,8 @@ public final class Main {
                 case "warn" -> "33";
                 default -> "2";
             };
-            String line = "  " + pad(r[1], id) + "  " + ansi(color && !off, levelCode, pad(r[2], level)) + "  "
-                    + (r[4].isEmpty() ? r[3] : pad(r[3], kind) + "  (" + r[4] + ")");
+            String line = "  " + pad(r[1], id) + "  " + ansi(color && !off, levelCode, pad(r[2], level))
+                    + "  " + (r[4].isEmpty() ? r[3] : pad(r[3], kind) + "  (" + r[4] + ")");
             out.append(off ? ansi(color, "2", line) : line).append('\n');
         }
         return out.toString();

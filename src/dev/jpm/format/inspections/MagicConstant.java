@@ -84,12 +84,12 @@ final class MagicConstant extends Inspection {
     /**
      * Where a parameter's constants are: {@code owner} is their class, {@code names} is empty for all of them.
      */
-    private record Listed(String owner, List<String> names, boolean flags) {
-    }
+    private record Listed(String owner, List<String> names, boolean flags) {}
 
     private static final Map<String, Listed> PARAMETERS = parameters();
-    private static final Set<String> METHODS =
-            PARAMETERS.keySet().stream().map(k -> k.substring(k.lastIndexOf('.') + 1, k.indexOf('/'))).collect(Collectors.toUnmodifiableSet());
+    private static final Set<String> METHODS = PARAMETERS.keySet().stream()
+            .map(k -> k.substring(k.lastIndexOf('.') + 1, k.indexOf('/')))
+            .collect(Collectors.toUnmodifiableSet());
 
     /**
      * What is allowed: {@code named} are the constants, as far as they are known, {@code values} the values of all. {@code all}
@@ -99,17 +99,24 @@ final class MagicConstant extends Inspection {
         private boolean allows(Object value) {
             if (!flags || !(value instanceof Long n)) return values.contains(value);
             long known = 0;
-            for (Object v : values) if (v instanceof Long flag) known |= flag;
+            for (Object v : values)
+                if (v instanceof Long flag) known |= flag;
             return n == 0 || n == -1 || (n & ~known) == 0;
         }
     }
 
     MagicConstant() {
-        super("MagicConstant", "correctness", Types.REQUIRED,
+        super(
+                "MagicConstant",
+                "correctness",
+                Types.REQUIRED,
                 "A number or string written out where one of some constants is asked for: `calendar.get(2)` for"
-                        + " `calendar.get(Calendar.MONTH)`, or one that is none of them (`Pattern.compile(regex, 1024)`). Which they"
-                        + " are is known for parameters of the JDK, such as those of `Calendar`, `Pattern`, `java.sql` and Swing, and"
-                        + " elsewhere from JetBrains' `@MagicConstant`. `0` and `-1` are fine where constants are combined. The fix"
+                        + " `calendar.get(Calendar.MONTH)`, or one that is none of them (`Pattern.compile(regex, "
+                        + "1024)`). Which they"
+                        + " are is known for parameters of the JDK, such as those of `Calendar`, `Pattern`, `java.sql` "
+                        + "and Swing, and"
+                        + " elsewhere from JetBrains' `@MagicConstant`. `0` and `-1` are fine where constants are "
+                        + "combined. The fix"
                         + " writes the constant, if its class is imported.");
     }
 
@@ -120,7 +127,10 @@ final class MagicConstant extends Inspection {
             List<String> constants = List.of(line.substring(equals + 3).split(" "));
             boolean flags = constants.getFirst().startsWith("|");
             List<String> names = constants.subList(1, constants.size());
-            Listed listed = new Listed(constants.getFirst().substring(flags ? 1 : 0), names.equals(List.of("*")) ? List.of() : names, flags);
+            Listed listed = new Listed(
+                    constants.getFirst().substring(flags ? 1 : 0),
+                    names.equals(List.of("*")) ? List.of() : names,
+                    flags);
             for (String p : line.substring(colon + 2, equals).split(" "))
                 out.put(line.substring(0, colon) + "." + p, listed);
         }
@@ -154,7 +164,9 @@ final class MagicConstant extends Inspection {
             s.report(e, oneOf(allowed));
         } else if (isLiteral(e)) {
             if (allowed.flags() && value instanceof Long n && (n == 0 || n == -1)) return;
-            List<VariableElement> same = allowed.named().stream().filter(c -> value.equals(Constants.plain(c.getConstantValue()))).toList();
+            List<VariableElement> same = allowed.named().stream()
+                    .filter(c -> value.equals(Constants.plain(c.getConstantValue())))
+                    .toList();
             if (same.isEmpty()) {
                 if (!allowed.named().isEmpty()) s.report(e, oneOf(allowed));
                 return;
@@ -162,22 +174,27 @@ final class MagicConstant extends Inspection {
             String names = same.stream().map(MagicConstant::name).collect(Collectors.joining(" or "));
             Fix fix = same.size() == 1 && isImported(s, same.getFirst()) ? s.replace("Write " + names, e, names) : null;
             s.report(e, "'" + s.text(e) + "' should be " + names, fix);
-        } else if (allowed.all() && (e instanceof IdentifierTree || e instanceof MemberSelectTree)
-                && s.element(e) instanceof VariableElement c && c.getEnclosingElement().equals(allowed.named().getFirst().getEnclosingElement())
+        } else if (allowed.all()
+                && (e instanceof IdentifierTree || e instanceof MemberSelectTree)
+                && s.element(e) instanceof VariableElement c
+                && c.getEnclosingElement().equals(allowed.named().getFirst().getEnclosingElement())
                 && !allowed.named().contains(c)) {
             s.report(e, oneOf(allowed));
         }
     }
 
     private static boolean isLiteral(ExpressionTree e) {
-        return e instanceof LiteralTree || e instanceof UnaryTree u && Scan.strip(u.getExpression()) instanceof LiteralTree;
+        return e instanceof LiteralTree
+                || e instanceof UnaryTree u && Scan.strip(u.getExpression()) instanceof LiteralTree;
     }
 
     private static String oneOf(Allowed allowed) {
-        List<String> names = allowed.named().isEmpty() ? allowed.values().stream().map(Object::toString).sorted().toList()
+        List<String> names = allowed.named().isEmpty()
+                ? allowed.values().stream().map(Object::toString).sorted().toList()
                 : allowed.named().stream().map(MagicConstant::name).toList();
         return "Should be one of " + String.join(", ", names.size() > 6 ? names.subList(0, 5) : names)
-                + (names.size() > 6 ? " and " + (names.size() - 5) + " others" : "") + (allowed.flags() ? ", or some of them combined" : "");
+                + (names.size() > 6 ? " and " + (names.size() - 5) + " others" : "")
+                + (allowed.flags() ? ", or some of them combined" : "");
     }
 
     private static String name(VariableElement constant) {
@@ -200,8 +217,10 @@ final class MagicConstant extends Inspection {
     private static Allowed allowed(Scan s, Element target) {
         for (AnnotationMirror a : target.getAnnotationMirrors())
             if (NullAnnotations.qualified(a).equals(ANNOTATION)) return annotated(s, target, a);
-        if (target.getKind() != ElementKind.PARAMETER || !(target.getEnclosingElement() instanceof ExecutableElement m)
-                || !METHODS.contains(m.getSimpleName().toString())) return null;
+        if (target.getKind() != ElementKind.PARAMETER
+                || !(target.getEnclosingElement() instanceof ExecutableElement m)
+                || !METHODS.contains(m.getSimpleName().toString()))
+            return null;
         List<ExecutableElement> methods = new ArrayList<>(List.of(m));
         methods.addAll(Contracts.overridden(s.types(), m));
         String at = "." + m.getSimpleName() + "/" + m.getParameters().size() + "#" + m.getParameters().indexOf(target);
@@ -239,8 +258,11 @@ final class MagicConstant extends Inspection {
     }
 
     private static List<VariableElement> constants(TypeElement owner) {
-        return new ArrayList<>(ElementFilter.fieldsIn(owner.getEnclosedElements()).stream()
-                .filter(c -> c.getModifiers().contains(Modifier.PUBLIC) && Constants.plain(c.getConstantValue()) != null).toList());
+        return new ArrayList<>(ElementFilter.fieldsIn(owner.getEnclosedElements())
+                .stream()
+                .filter(c -> c.getModifiers().contains(Modifier.PUBLIC)
+                        && Constants.plain(c.getConstantValue()) != null)
+                .toList());
     }
 
     private static Set<Object> values(List<VariableElement> constants) {

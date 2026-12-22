@@ -79,6 +79,13 @@ public final class FileContext implements Context {
     }
 
     /**
+     * This context for another version of the file.
+     */
+    public FileContext with(String text) {
+        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, layoutInput, javac);
+    }
+
+    /**
      * The file's settings, for built-in rules.
      */
     public Config.Settings settings() {

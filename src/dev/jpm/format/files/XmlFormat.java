@@ -20,18 +20,22 @@ public final class XmlFormat {
     private static final Pattern ATTRIBUTE =
             Pattern.compile("(\\s*)([^\\s=/>]+)\\s*=\\s*(\"[^\"]*\"|'[^']*')|(\\s*)([^\\s=/>]+)");
 
-    private sealed interface Node permits Text, Markup, Element {
-    }
+    private sealed interface Node permits Text, Markup, Element {}
 
-    private record Text(String text) implements Node {
-    }
+    private record Text(String text) implements Node {}
 
-    private record Markup(String text, int column) implements Node {
-    }
+    private record Markup(String text, int column) implements Node {}
 
-    private record Element(String name, String startTag, int startColumn, boolean empty, List<Node> children,
-                           int contentStart, int contentEnd, String endTag) implements Node {
-    }
+    private record Element(
+            String name,
+            String startTag,
+            int startColumn,
+            boolean empty,
+            List<Node> children,
+            int contentStart,
+            int contentEnd,
+            String endTag)
+            implements Node {}
 
     private static final class Malformed extends Exception {
         Malformed() {
@@ -59,7 +63,8 @@ public final class XmlFormat {
         try {
             List<Node> nodes = f.parseContent(null);
             if (f.pos != text.length()) return text;
-            for (Node node : nodes) if (node instanceof Text t && !t.text().isBlank()) return text;
+            for (Node node : nodes)
+                if (node instanceof Text t && !t.text().isBlank()) return text;
             StringBuilder out = new StringBuilder(text.length());
             f.layout(nodes, 0, out, true);
             strip(out);
@@ -143,7 +148,9 @@ public final class XmlFormat {
         String tag = text.substring(start, i + 1);
         pos = i + 1;
         int nameEnd = 1;
-        while (nameEnd < tag.length() && !Character.isWhitespace(tag.charAt(nameEnd)) && tag.charAt(nameEnd) != '/'
+        while (nameEnd < tag.length()
+                && !Character.isWhitespace(tag.charAt(nameEnd))
+                && tag.charAt(nameEnd) != '/'
                 && tag.charAt(nameEnd) != '>') {
             nameEnd++;
         }
@@ -178,7 +185,8 @@ public final class XmlFormat {
                 strip(out);
                 if (trailing(node, pending)) out.append(gap ? " " : "");
                 else
-                    out.append("\n".repeat(Math.max(1, Math.min(pending, maxBlank + 1)))).append(" ".repeat(level * indent));
+                    out.append("\n".repeat(Math.max(1, Math.min(pending, maxBlank + 1))))
+                            .append(" ".repeat(level * indent));
             }
             pending = 0;
             gap = false;
@@ -194,13 +202,15 @@ public final class XmlFormat {
     private void element(Element e, int level, int column, StringBuilder out) {
         out.append(startTag(e, column));
         if (e.empty()) return;
-        boolean layout = !preserves(e.startTag()) && !e.children().isEmpty()
-                && e.children().stream().allMatch(c -> c instanceof Text t ? t.text().isBlank() && !t.text()
-                .startsWith("<![CDATA[") : true)
+        boolean layout = !preserves(e.startTag())
+                && !e.children().isEmpty()
+                && e.children().stream().allMatch(
+                        c -> c instanceof Text t ? t.text().isBlank() && !t.text().startsWith("<![CDATA[") : true)
                 && e.children().stream().anyMatch(c -> !(c instanceof Text));
         String content = text.substring(e.contentStart(), e.contentEnd());
         if (!layout && !preserves(e.startTag()) && content.isBlank() && content.indexOf('\n') >= 0) {
-            out.append("\n".repeat(Math.min(count(content, '\n'), maxBlank + 1))).append(" ".repeat(level * indent))
+            out.append("\n".repeat(Math.min(count(content, '\n'), maxBlank + 1)))
+                    .append(" ".repeat(level * indent))
                     .append(e.endTag().replaceAll("\\s+>$", ">"));
             return;
         }
@@ -303,7 +313,8 @@ public final class XmlFormat {
 
     private static int count(String s, char c) {
         int n = 0;
-        for (int k = 0; k < s.length(); k++) if (s.charAt(k) == c) n++;
+        for (int k = 0; k < s.length(); k++)
+            if (s.charAt(k) == c) n++;
         return n;
     }
 
@@ -313,7 +324,8 @@ public final class XmlFormat {
      */
     private int outColumn(StringBuilder out) {
         if (scanned > out.length()) scanned = out.length();
-        for (int k = scanned; k < out.length(); k++) if (out.charAt(k) == '\n') lineStart = k + 1;
+        for (int k = scanned; k < out.length(); k++)
+            if (out.charAt(k) == '\n') lineStart = k + 1;
         scanned = out.length();
         return out.length() - lineStart;
     }

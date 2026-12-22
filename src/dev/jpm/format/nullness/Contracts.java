@@ -84,7 +84,8 @@ public final class Contracts {
             VariableElement p = m.getParameters().get(param);
             Range all = Range.of(p.asType());
             String name = p.getSimpleName().toString();
-            return "it throws if " + (name.equals("arg" + param) ? "argument " + (param + 1) : "'" + name + "'") + " is " + when.describe(all) + (when.isOne() ? "" : ", and it is " + is.describe(all));
+            return "it throws if " + (name.equals("arg" + param) ? "argument " + (param + 1) : "'" + name + "'")
+                    + " is " + when.describe(all) + (when.isOne() ? "" : ", and it is " + is.describe(all));
         }
     }
 
@@ -101,8 +102,12 @@ public final class Contracts {
     private static final Map<String, String> JDK = Map.ofEntries(
             Map.entry("java.util.Objects.requireNonNull/1", "null -> fail; _ -> param1"),
             Map.entry("java.util.Objects.requireNonNull/2", "null, _ -> fail; _, _ -> param1"),
-            Map.entry("java.util.Objects.requireNonNullElse/2", "!null, _ -> param1; null, !null -> param2; null, null -> fail"),
-            Map.entry("java.util.Objects.requireNonNullElseGet/2", "!null, _ -> param1; null, null -> fail; _, _ -> !null"),
+            Map.entry(
+                    "java.util.Objects.requireNonNullElse/2",
+                    "!null, _ -> param1; null, !null -> param2; null, null -> fail"),
+            Map.entry(
+                    "java.util.Objects.requireNonNullElseGet/2",
+                    "!null, _ -> param1; null, null -> fail; _, _ -> !null"),
             Map.entry("java.util.Objects.isNull/1", "null -> true; !null -> false"),
             Map.entry("java.util.Objects.nonNull/1", "null -> false; !null -> true"),
             Map.entry("java.util.Objects.equals/2", "null, null -> true; null, !null -> false; !null, null -> false"),
@@ -119,17 +124,38 @@ public final class Contracts {
      * ({@link #CHECKING}).
      */
     private static final Set<String> PURE_CLASSES = Set.of(
-            "java.lang.String", "java.lang.Math", "java.lang.StrictMath", "java.lang.Character", "java.lang.Boolean",
-            "java.lang.Byte", "java.lang.Short", "java.lang.Integer", "java.lang.Long", "java.lang.Float", "java.lang.Double",
-            "java.util.Objects", "java.math.BigDecimal", "java.math.BigInteger", "java.time.Duration", "java.time.Period",
-            "java.lang.Record", "java.lang.Enum");
+            "java.lang.String",
+            "java.lang.Math",
+            "java.lang.StrictMath",
+            "java.lang.Character",
+            "java.lang.Boolean",
+            "java.lang.Byte",
+            "java.lang.Short",
+            "java.lang.Integer",
+            "java.lang.Long",
+            "java.lang.Float",
+            "java.lang.Double",
+            "java.util.Objects",
+            "java.math.BigDecimal",
+            "java.math.BigInteger",
+            "java.time.Duration",
+            "java.time.Period",
+            "java.lang.Record",
+            "java.lang.Enum");
 
     private static final Set<String> READS = Set.of(
             "size", "isEmpty", "contains", "containsKey", "containsValue", "containsAll", "indexOf", "lastIndexOf");
 
     private static final Set<String> READ_CLASSES = Set.of(
-            "java.util.Collection", "java.util.List", "java.util.Set", "java.util.Map", "java.util.ArrayList",
-            "java.util.HashMap", "java.util.HashSet", "java.util.LinkedHashMap", "java.util.LinkedHashSet");
+            "java.util.Collection",
+            "java.util.List",
+            "java.util.Set",
+            "java.util.Map",
+            "java.util.ArrayList",
+            "java.util.HashMap",
+            "java.util.HashSet",
+            "java.util.LinkedHashMap",
+            "java.util.LinkedHashSet");
 
     private static final Pattern CHECKING = Pattern.compile(
             "parse\\w*|valueOf|decode|check\\w*|require\\w*|\\w+Exact|random|getChars|getBytes|copyValueOf|between|of\\w*");
@@ -282,7 +308,10 @@ public final class Contracts {
         new TreeScanner<Void, Void>() {
             private void add(Tree t) {
                 if (ti.trees().getElement(TypeInfo.path(path.getCompilationUnit(), t)) instanceof ExecutableElement e
-                        && !known.containsKey(e) && !busy.contains(e) && isInferred(e)) out.add(e);
+                        && !known.containsKey(e)
+                        && !busy.contains(e)
+                        && isInferred(e))
+                    out.add(e);
             }
 
             @Override
@@ -316,8 +345,11 @@ public final class Contracts {
             clauses = shown.clauses();
             ends = shown.ends();
         }
-        List<Failure> failures = path == null ? Library.failures(m)
-                : clauses.stream().anyMatch(c -> c.unconditional() && c.effect() == Clause.Effect.FAIL) ? List.of() : failures(path, m);
+        List<Failure> failures = path == null
+                ? Library.failures(m)
+                : clauses.stream().anyMatch(c -> c.unconditional() && c.effect() == Clause.Effect.FAIL)
+                ? List.of()
+                : failures(path, m);
         return new Known(clauses, explicit, explicitlyPure(m) || pure(m, new HashSet<>()), failures, ends);
     }
 
@@ -332,7 +364,8 @@ public final class Contracts {
     public static List<Clause> declared(AnnotationMirror contract, ExecutableElement m) {
         if (contract == null || !(NullAnnotations.value(contract, "value") instanceof String text)) return List.of();
         try {
-            return Clause.parse(text).stream()
+            return Clause.parse(text)
+                    .stream()
                     .filter(c -> c.args().size() == m.getParameters().size() && c.param() < m.getParameters().size())
                     .toList();
         } catch (IllegalArgumentException e) {
@@ -353,8 +386,7 @@ public final class Contracts {
     /**
      * The clauses of the {@code @Contract} on {@code method}, which another method overrides.
      */
-    public record Inherited(ExecutableElement method, List<Clause> clauses) {
-    }
+    public record Inherited(ExecutableElement method, List<Clause> clauses) {}
 
     /**
      * The contract of the nearest method that {@code m} overrides and that has one, or null.
@@ -397,7 +429,8 @@ public final class Contracts {
         if (m.getKind() != ElementKind.METHOD
                 || m.getModifiers().contains(Modifier.STATIC)
                 || m.getModifiers().contains(Modifier.PRIVATE)
-                || !(m.getEnclosingElement() instanceof TypeElement owner)) return List.of();
+                || !(m.getEnclosingElement() instanceof TypeElement owner))
+            return List.of();
         List<ExecutableElement> out = new ArrayList<>();
         Set<TypeElement> done = new LinkedHashSet<>();
         Deque<TypeElement> todo = new ArrayDeque<>(supertypes(owner));
@@ -407,7 +440,8 @@ public final class Contracts {
             for (ExecutableElement o : ElementFilter.methodsIn(t.getEnclosedElements())) {
                 if (o.getSimpleName().equals(m.getSimpleName())
                         && o.getParameters().size() == m.getParameters().size()
-                        && ti.elements().overrides(m, o, owner)) out.add(o);
+                        && ti.elements().overrides(m, o, owner))
+                    out.add(o);
             }
             todo.addAll(supertypes(t));
         }
@@ -425,9 +459,11 @@ public final class Contracts {
             TypeElement t = todo.poll();
             if (!done.add(t)) continue;
             for (ExecutableElement o : ElementFilter.methodsIn(t.getEnclosedElements())) {
-                if (!o.equals(m) && o.getSimpleName().equals(m.getSimpleName())
+                if (!o.equals(m)
+                        && o.getSimpleName().equals(m.getSimpleName())
                         && ti.types().isSubsignature((ExecutableType) o.asType(), (ExecutableType) m.asType())
-                        && NullAnnotations.of(o).value() == Null.NON_NULL) return true;
+                        && NullAnnotations.of(o).value() == Null.NON_NULL)
+                    return true;
             }
             todo.addAll(supertypes(t));
         }
@@ -445,14 +481,18 @@ public final class Contracts {
     private static List<Clause> jdk(ExecutableElement m) {
         String c = JDK.get(Library.key(m));
         if (c != null) return Clause.parse(c);
-        if (m.getSimpleName().contentEquals("equals") && m.getParameters().size() == 1 && m.getReturnType().getKind() == TypeKind.BOOLEAN
+        if (m.getSimpleName().contentEquals("equals")
+                && m.getParameters().size() == 1
+                && m.getReturnType().getKind() == TypeKind.BOOLEAN
                 && m.getParameters().getFirst().asType().toString().endsWith("Object"))
             return Clause.parse("null -> false");
         List<Clause> collections = Library.withoutNulls(m);
         if (!collections.isEmpty()) return collections;
-        if (m.getEnclosingElement().toString().equals("java.lang.String") && !m.getReturnType().getKind().isPrimitive()
+        if (m.getEnclosingElement().toString().equals("java.lang.String")
+                && !m.getReturnType().getKind().isPrimitive()
                 && m.getKind() == ElementKind.METHOD) {
-            return List.of(new Clause(Collections.nCopies(m.getParameters().size(), Clause.Arg.ANY), Clause.Effect.NOT_NULL, -1));
+            return List.of(new Clause(
+                    Collections.nCopies(m.getParameters().size(), Clause.Arg.ANY), Clause.Effect.NOT_NULL, -1));
         }
         return List.of();
     }
@@ -501,10 +541,11 @@ public final class Contracts {
         List<Clause> out = new ArrayList<>();
         for (int k = 0; k < Math.min(n, MAX_PARAMS); k++) {
             VariableElement p = m.getParameters().get(k);
-            List<Clause.Arg> when = p.asType().getKind() == TypeKind.BOOLEAN ? List.of(Clause.Arg.TRUE, Clause.Arg.FALSE)
+            List<Clause.Arg> when = p.asType().getKind() == TypeKind.BOOLEAN
+                    ? List.of(Clause.Arg.TRUE, Clause.Arg.FALSE)
                     : p.asType().getKind().isPrimitive() ? List.of() : List.of(Clause.Arg.NULL, Clause.Arg.NOT_NULL);
-            boolean silent = m.getReturnType().getKind() == TypeKind.VOID || m.getReturnType().getKind().isPrimitive()
-                    && m.getReturnType().getKind() != TypeKind.BOOLEAN;
+            boolean silent = m.getReturnType().getKind() == TypeKind.VOID
+                    || m.getReturnType().getKind().isPrimitive() && m.getReturnType().getKind() != TypeKind.BOOLEAN;
             if (!mentioned(path, p)) continue;
             for (Clause.Arg a : when) {
                 if (silent && a == Clause.Arg.NOT_NULL) continue;
@@ -563,8 +604,7 @@ public final class Contracts {
         return path == null ? List.of() : failures(path, m);
     }
 
-    private record Numbers(ExecutableElement method, List<Range> args) {
-    }
+    private record Numbers(ExecutableElement method, List<Range> args) {}
 
     /**
      * True if whether {@code m} throws may depend on how two of its numbers compare.
@@ -581,7 +621,8 @@ public final class Contracts {
 
     private boolean comparesParameters(ExecutableElement m) {
         Set<String> names = new HashSet<>();
-        for (VariableElement p : m.getParameters()) if (isNumber(p)) names.add(p.getSimpleName().toString());
+        for (VariableElement p : m.getParameters())
+            if (isNumber(p)) names.add(p.getSimpleName().toString());
         boolean[] found = {false};
         new TreeScanner<Void, Void>() {
             private boolean is(ExpressionTree e) {
@@ -609,7 +650,8 @@ public final class Contracts {
         if (order != null) {
             Range x = args.get(order.first()), y = args.get(order.second());
             if (x == null || y == null || x.from() < y.to() || x.from() == y.to() && order.mayBeEqual()) return null;
-            return "'" + x.from() + "' is " + (x.from() == y.to() ? "not less than" : "greater than") + " '" + y.to() + "'";
+            return "'" + x.from() + "' is " + (x.from() == y.to() ? "not less than" : "greater than") + " '" + y.to()
+                    + "'";
         }
         Numbers key = new Numbers(m, args.stream().map(r -> r != null && r.isOne() ? r : null).toList());
         String k = tried.get(key);
@@ -620,7 +662,8 @@ public final class Contracts {
         for (int i = 0; i < args.size(); i++) {
             if (key.args().get(i) == null) continue;
             only.add(new Failure(i, args.get(i)));
-            why.add("'" + m.getParameters().get(i).getSimpleName() + "' " + args.get(i).describe(Range.of(m.getParameters().get(i).asType())));
+            why.add("'" + m.getParameters().get(i).getSimpleName()
+                    + "' " + args.get(i).describe(Range.of(m.getParameters().get(i).asType())));
         }
         try {
             Analysis a = new Analysis(ti, body(m), Analysis.Mode.INFER);
@@ -657,7 +700,9 @@ public final class Contracts {
             private boolean is(ExpressionTree e) {
                 ExpressionTree x = e;
                 while (x instanceof ParenthesizedTree t) x = t.getExpression();
-                return x instanceof IdentifierTree i && i.getName().equals(p.getSimpleName()) && p.equals(ti.trees().getElement(new TreePath(unit, i)));
+                return x instanceof IdentifierTree i
+                        && i.getName().equals(p.getSimpleName())
+                        && p.equals(ti.trees().getElement(new TreePath(unit, i)));
             }
 
             private void add(ExpressionTree e) {
@@ -666,7 +711,8 @@ public final class Contracts {
 
             private void passed(Tree call, List<? extends ExpressionTree> args) {
                 for (int k = 0; k < args.size(); k++) {
-                    if (!is(args.get(k)) || !(ti.trees().getElement(new TreePath(unit, call)) instanceof ExecutableElement e))
+                    if (!is(args.get(k))
+                            || !(ti.trees().getElement(new TreePath(unit, call)) instanceof ExecutableElement e))
                         continue;
                     for (Failure f : of(e).failures()) {
                         if (f.param() != k) continue;
@@ -683,8 +729,7 @@ public final class Contracts {
                         if (is(b.getLeftOperand())) add(b.getRightOperand());
                         else if (is(b.getRightOperand())) add(b.getLeftOperand());
                     }
-                    default -> {
-                    }
+                    default -> {}
                 }
                 return super.visitBinary(b, v);
             }
@@ -831,10 +876,9 @@ public final class Contracts {
             @Override
             public Void visitUnary(UnaryTree t, Void v) {
                 switch (t.getKind()) {
-                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT ->
-                            assigned(t.getExpression());
-                    default -> {
-                    }
+                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> assigned(
+                            t.getExpression());
+                    default -> {}
                 }
                 return super.visitUnary(t, v);
             }
@@ -843,8 +887,9 @@ public final class Contracts {
                 ExpressionTree t = target;
                 while (t instanceof ParenthesizedTree p) t = p.getExpression();
                 Element e = element(t);
-                boolean own = e != null && (t instanceof IdentifierTree
-                        || t instanceof MemberSelectTree s && s.getExpression().toString().equals("this"));
+                boolean own = e != null
+                        && (t instanceof IdentifierTree
+                                || t instanceof MemberSelectTree s && s.getExpression().toString().equals("this"));
                 if (!own || e.getKind().isField() && (!constructor || e.getModifiers().contains(Modifier.STATIC))) no();
             }
 
@@ -875,9 +920,10 @@ public final class Contracts {
     private static boolean initializersAreQuiet(TreePath path) {
         return path.getParentPath().getLeaf() instanceof ClassTree c
                 && c.getMembers().stream().allMatch(t -> t instanceof MethodTree
-                || t instanceof ClassTree
-                || t instanceof VariableTree v && (v.getInitializer() == null
-                || v.getInitializer() instanceof LiteralTree
-                || v.getModifiers().getFlags().contains(Modifier.STATIC)));
+                        || t instanceof ClassTree
+                        || t instanceof VariableTree v
+                                && (v.getInitializer() == null
+                                        || v.getInitializer() instanceof LiteralTree
+                                        || v.getModifiers().getFlags().contains(Modifier.STATIC)));
     }
 }

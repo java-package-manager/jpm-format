@@ -50,8 +50,7 @@ import java.util.function.Consumer;
  * {@code finally}.
  */
 final class ControlFlow {
-    private ControlFlow() {
-    }
+    private ControlFlow() {}
 
     static List<Inspection> all() {
         return List.of(
@@ -127,7 +126,10 @@ final class ControlFlow {
 
     static final class UnnecessaryReturn extends Inspection {
         UnnecessaryReturn() {
-            super("UnnecessaryReturn", "complexity", Types.NONE,
+            super(
+                    "UnnecessaryReturn",
+                    "complexity",
+                    Types.NONE,
                     "A `return;` as the last thing a `void` method, constructor or lambda does. The fix deletes it.");
         }
 
@@ -137,7 +139,8 @@ final class ControlFlow {
                 @Override
                 public Void visitMethod(MethodTree m, Void v) {
                     boolean isVoid = m.getReturnType() == null
-                            || m.getReturnType() instanceof PrimitiveTypeTree p && p.getPrimitiveTypeKind() == TypeKind.VOID;
+                            || m.getReturnType() instanceof PrimitiveTypeTree p
+                                    && p.getPrimitiveTypeKind() == TypeKind.VOID;
                     if (isVoid && m.getBody() != null) check(m.getBody());
                     return super.visitMethod(m, v);
                 }
@@ -151,7 +154,9 @@ final class ControlFlow {
                 private void check(BlockTree body) {
                     tails(body, t -> {
                         if (t instanceof ReturnTree r && r.getExpression() == null) {
-                            s.report(r, "'return' is unnecessary as the last statement",
+                            s.report(
+                                    r,
+                                    "'return' is unnecessary as the last statement",
                                     deleteStatement(s, "Delete the return", r));
                         }
                     });
@@ -162,7 +167,10 @@ final class ControlFlow {
 
     static final class UnnecessaryContinue extends Inspection {
         UnnecessaryContinue() {
-            super("UnnecessaryContinue", "complexity", Types.NONE,
+            super(
+                    "UnnecessaryContinue",
+                    "complexity",
+                    Types.NONE,
                     "A `continue` as the last thing a loop's body does. The fix deletes it.");
         }
 
@@ -174,7 +182,9 @@ final class ControlFlow {
                     if (Flow.loop(t)) {
                         tails(Flow.body(t), x -> {
                             if (x instanceof ContinueTree c && (c.getLabel() == null || labels(t, c))) {
-                                s.report(c, "'continue' is unnecessary as the last statement in a loop",
+                                s.report(
+                                        c,
+                                        "'continue' is unnecessary as the last statement in a loop",
                                         deleteStatement(s, "Delete the continue", c));
                             }
                         });
@@ -183,7 +193,8 @@ final class ControlFlow {
                 }
 
                 private boolean labels(Tree loop, ContinueTree c) {
-                    return parent() instanceof LabeledStatementTree l && l.getStatement() == loop
+                    return parent() instanceof LabeledStatementTree l
+                            && l.getStatement() == loop
                             && l.getLabel().contentEquals(c.getLabel());
                 }
             }.run();
@@ -192,7 +203,10 @@ final class ControlFlow {
 
     static final class UnnecessaryBreak extends Inspection {
         UnnecessaryBreak() {
-            super("UnnecessaryBreak", "complexity", Types.NONE,
+            super(
+                    "UnnecessaryBreak",
+                    "complexity",
+                    Types.NONE,
                     "A `break` as the last statement of a `case ->` block, which never falls through. The fix deletes"
                             + " it.");
         }
@@ -202,11 +216,14 @@ final class ControlFlow {
             new Visitor(s) {
                 @Override
                 public Void visitCase(CaseTree c, Void v) {
-                    if (c.getCaseKind() == CaseTree.CaseKind.RULE && c.getBody() instanceof BlockTree b
+                    if (c.getCaseKind() == CaseTree.CaseKind.RULE
+                            && c.getBody() instanceof BlockTree b
                             && !b.getStatements().isEmpty()
                             && b.getStatements().getLast() instanceof BreakTree br
                             && br.getLabel() == null) {
-                        s.report(br, "'break' is unnecessary in a 'case ->' block",
+                        s.report(
+                                br,
+                                "'break' is unnecessary in a 'case ->' block",
                                 deleteStatement(s, "Delete the break", br));
                     }
                     return super.visitCase(c, v);
@@ -217,7 +234,10 @@ final class ControlFlow {
 
     static final class UnusedLabel extends Inspection {
         UnusedLabel() {
-            super("UnusedLabel", "complexity", Types.NONE,
+            super(
+                    "UnusedLabel",
+                    "complexity",
+                    Types.NONE,
                     "A label that no `break` or `continue` names. The fix removes the label.");
         }
 
@@ -227,11 +247,15 @@ final class ControlFlow {
                 @Override
                 public Void visitLabeledStatement(LabeledStatementTree l, Void v) {
                     String name = l.getLabel().toString();
-                    boolean used = Flow.contains(l.getStatement(), t ->
-                            t instanceof BreakTree b && b.getLabel() != null && b.getLabel().contentEquals(name)
-                                    || t instanceof ContinueTree c && c.getLabel() != null && c.getLabel().contentEquals(name));
+                    boolean used = Flow.contains(l.getStatement(), t -> t instanceof BreakTree b
+                            && b.getLabel() != null
+                            && b.getLabel().contentEquals(name)
+                            || t instanceof ContinueTree c && c.getLabel() != null && c.getLabel().contentEquals(name));
                     if (!used) {
-                        s.report(s.start(l), s.start(l) + name.length(), "Label '" + name + "' is not used",
+                        s.report(
+                                s.start(l),
+                                s.start(l) + name.length(),
+                                "Label '" + name + "' is not used",
                                 Fix.delete("Remove the label", s.start(l), s.start(l.getStatement())));
                     }
                     return super.visitLabeledStatement(l, v);
@@ -242,7 +266,10 @@ final class ControlFlow {
 
     static final class UnnecessaryLabelOnBreakStatement extends Inspection {
         UnnecessaryLabelOnBreakStatement() {
-            super("UnnecessaryLabelOnBreakStatement", "complexity", Types.NONE,
+            super(
+                    "UnnecessaryLabelOnBreakStatement",
+                    "complexity",
+                    Types.NONE,
                     "`break label;` where the label names the loop or `switch` the `break` would leave anyway. The fix"
                             + " removes the label.");
         }
@@ -263,7 +290,10 @@ final class ControlFlow {
 
     static final class UnnecessaryLabelOnContinueStatement extends Inspection {
         UnnecessaryLabelOnContinueStatement() {
-            super("UnnecessaryLabelOnContinueStatement", "complexity", Types.NONE,
+            super(
+                    "UnnecessaryLabelOnContinueStatement",
+                    "complexity",
+                    Types.NONE,
                     "`continue label;` where the label names the innermost loop. The fix removes the label.");
         }
 
@@ -289,7 +319,8 @@ final class ControlFlow {
             Tree t = p.getLeaf();
             if (t instanceof ClassTree || t instanceof LambdaExpressionTree) return false;
             if (Flow.loop(t) || !isContinue && t instanceof SwitchTree) {
-                return p.getParentPath().getLeaf() instanceof LabeledStatementTree l && l.getLabel().contentEquals(label);
+                return p.getParentPath().getLeaf() instanceof LabeledStatementTree l
+                        && l.getLabel().contentEquals(label);
             }
         }
         return false;
@@ -297,7 +328,10 @@ final class ControlFlow {
 
     static final class EmptyStatementBody extends Inspection {
         EmptyStatementBody() {
-            super("EmptyStatementBody", "suspicious", Types.NONE,
+            super(
+                    "EmptyStatementBody",
+                    "suspicious",
+                    Types.NONE,
                     "An `if`, loop or `switch` whose body is empty: `;` or `{}` with no comment in it.");
         }
 
@@ -316,7 +350,10 @@ final class ControlFlow {
                 @Override
                 public Void scan(Tree t, Void v) {
                     if (Flow.loop(t)) {
-                        check(t, Flow.body(t), t instanceof DoWhileLoopTree ? "do" : t instanceof WhileLoopTree ? "while" : "for");
+                        check(
+                                t,
+                                Flow.body(t),
+                                t instanceof DoWhileLoopTree ? "do" : t instanceof WhileLoopTree ? "while" : "for");
                     }
                     return super.scan(t, v);
                 }
@@ -358,8 +395,7 @@ final class ControlFlow {
 
     static final class EmptyTryBlock extends Inspection {
         EmptyTryBlock() {
-            super("EmptyTryBlock", "complexity", Types.NONE,
-                    "A `try` block with nothing in it and no resources.");
+            super("EmptyTryBlock", "complexity", Types.NONE, "A `try` block with nothing in it and no resources.");
         }
 
         @Override
@@ -367,7 +403,9 @@ final class ControlFlow {
             new Visitor(s) {
                 @Override
                 public Void visitTry(TryTree t, Void v) {
-                    if (t.getResources().isEmpty() && t.getBlock().getStatements().isEmpty() && !s.hasComment(t.getBlock())) {
+                    if (t.getResources().isEmpty()
+                            && t.getBlock().getStatements().isEmpty()
+                            && !s.hasComment(t.getBlock())) {
                         s.report(t.getBlock(), "Empty 'try' block");
                     }
                     return super.visitTry(t, v);
@@ -378,8 +416,7 @@ final class ControlFlow {
 
     static final class EmptySynchronizedStatement extends Inspection {
         EmptySynchronizedStatement() {
-            super("EmptySynchronizedStatement", "suspicious", Types.NONE,
-                    "A `synchronized` block with nothing in it.");
+            super("EmptySynchronizedStatement", "suspicious", Types.NONE, "A `synchronized` block with nothing in it.");
         }
 
         @Override
@@ -452,7 +489,10 @@ final class ControlFlow {
 
     static final class ReturnFromFinallyBlock extends Inspection {
         ReturnFromFinallyBlock() {
-            super("ReturnFromFinallyBlock", "suspicious", Types.NONE,
+            super(
+                    "ReturnFromFinallyBlock",
+                    "suspicious",
+                    Types.NONE,
                     "A `return` inside a `finally` block, which discards any exception thrown in the `try`.");
         }
 
@@ -470,7 +510,10 @@ final class ControlFlow {
 
     static final class ThrowFromFinallyBlock extends Inspection {
         ThrowFromFinallyBlock() {
-            super("ThrowFromFinallyBlock", "suspicious", Types.NONE,
+            super(
+                    "ThrowFromFinallyBlock",
+                    "suspicious",
+                    Types.NONE,
                     "A `throw` inside a `finally` block, not caught there, which replaces any exception thrown in the"
                             + " `try`.");
         }
@@ -487,8 +530,10 @@ final class ControlFlow {
                 private boolean caughtInFinally() {
                     BlockTree f = finallyBlock();
                     for (TreePath p = getCurrentPath(); p != null && p.getLeaf() != f; p = p.getParentPath()) {
-                        if (p.getParentPath() != null && p.getParentPath().getLeaf() instanceof TryTree t
-                                && t.getBlock() == p.getLeaf() && !t.getCatches().isEmpty()) {
+                        if (p.getParentPath() != null
+                                && p.getParentPath().getLeaf() instanceof TryTree t
+                                && t.getBlock() == p.getLeaf()
+                                && !t.getCatches().isEmpty()) {
                             return true;
                         }
                     }
@@ -500,7 +545,10 @@ final class ControlFlow {
 
     static final class ContinueOrBreakFromFinallyBlock extends Inspection {
         ContinueOrBreakFromFinallyBlock() {
-            super("ContinueOrBreakFromFinallyBlock", "suspicious", Types.NONE,
+            super(
+                    "ContinueOrBreakFromFinallyBlock",
+                    "suspicious",
+                    Types.NONE,
                     "A `break` or `continue` that leaves a `finally` block, which discards any exception thrown in the"
                             + " `try`.");
         }
@@ -534,7 +582,10 @@ final class ControlFlow {
 
     static final class FinallyBlockCannotCompleteNormally extends Inspection {
         FinallyBlockCannotCompleteNormally() {
-            super("FinallyBlockCannotCompleteNormally", "suspicious", Types.NONE,
+            super(
+                    "FinallyBlockCannotCompleteNormally",
+                    "suspicious",
+                    Types.NONE,
                     "A `finally` block that always ends in a `return`, `throw`, `break` or `continue`, so the `try`"
                             + " never completes as written.");
         }
@@ -561,14 +612,18 @@ final class ControlFlow {
     static int[] keyword(Scan s, Tree loop) {
         String k = loop instanceof WhileLoopTree ? "while" : loop instanceof DoWhileLoopTree ? "do" : "for";
         int at = s.start(loop);
-        return new int[]{at, at + k.length()};
+        return new int[] {at, at + k.length()};
     }
 
     static final class InfiniteLoopStatement extends Inspection {
         InfiniteLoopStatement() {
-            super("InfiniteLoopStatement", "correctness", Types.NONE,
+            super(
+                    "InfiniteLoopStatement",
+                    "correctness",
+                    Types.NONE,
                     "A `while (true)`, `for (;;)` or `do ... while (true)` loop that nothing leaves: no `break` to it,"
-                            + " `return`, `throw`, `System.exit` or `fail(...)`, so it can only end with an exception.");
+                            + " `return`, `throw`, `System.exit` or `fail(...)`, so it can only end with an "
+                            + "exception.");
         }
 
         @Override
@@ -588,8 +643,12 @@ final class ControlFlow {
 
     static final class LoopStatementsThatDontLoop extends Inspection {
         LoopStatementsThatDontLoop() {
-            super("LoopStatementsThatDontLoop", "suspicious", Types.NONE,
-                    "A loop whose body always ends in a `break`, `return` or `throw` and never `continue`s, so it runs at"
+            super(
+                    "LoopStatementsThatDontLoop",
+                    "suspicious",
+                    Types.NONE,
+                    "A loop whose body always ends in a `break`, `return` or `throw` and never `continue`s, so it runs "
+                            + "at"
                             + " most once.");
         }
 
@@ -600,7 +659,8 @@ final class ControlFlow {
                 public Void scan(Tree t, Void v) {
                     if (Flow.loop(t) && Flow.body(t) instanceof BlockTree b && !b.getStatements().isEmpty()) {
                         StatementTree last = b.getStatements().getLast();
-                        boolean ends = last instanceof ReturnTree || last instanceof ThrowTree
+                        boolean ends = last instanceof ReturnTree
+                                || last instanceof ThrowTree
                                 || last instanceof BreakTree br && br.getLabel() == null;
                         boolean continues = Flow.contains(b, x -> x instanceof ContinueTree);
                         if (ends && !continues) {
@@ -616,7 +676,10 @@ final class ControlFlow {
 
     static final class ConditionalBreakInInfiniteLoop extends Inspection {
         ConditionalBreakInInfiniteLoop() {
-            super("ConditionalBreakInInfiniteLoop", "style", Types.NONE,
+            super(
+                    "ConditionalBreakInInfiniteLoop",
+                    "style",
+                    Types.NONE,
                     "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`.");
         }
 
@@ -625,10 +688,13 @@ final class ControlFlow {
             new Visitor(s) {
                 @Override
                 public Void scan(Tree t, Void v) {
-                    if ((t instanceof WhileLoopTree || t instanceof ForLoopTree f && f.getInitializer().isEmpty()
-                            && f.getUpdate().isEmpty()) && Flow.infinite(t)
-                            && Flow.body(t) instanceof BlockTree b && !b.getStatements().isEmpty()
-                            && b.getStatements().getFirst() instanceof IfTree i && i.getElseStatement() == null
+                    if ((t instanceof WhileLoopTree
+                            || t instanceof ForLoopTree f && f.getInitializer().isEmpty() && f.getUpdate().isEmpty())
+                            && Flow.infinite(t)
+                            && Flow.body(t) instanceof BlockTree b
+                            && !b.getStatements().isEmpty()
+                            && b.getStatements().getFirst() instanceof IfTree i
+                            && i.getElseStatement() == null
                             && Scan.statements(i.getThenStatement()).size() == 1
                             && Scan.statements(i.getThenStatement()).getFirst() instanceof BreakTree br
                             && br.getLabel() == null) {
@@ -643,7 +709,10 @@ final class ControlFlow {
 
     static final class ForLoopReplaceableByWhile extends Inspection {
         ForLoopReplaceableByWhile() {
-            super("ForLoopReplaceableByWhile", "style", Types.NONE,
+            super(
+                    "ForLoopReplaceableByWhile",
+                    "style",
+                    Types.NONE,
                     "A `for` loop with a condition but neither initializer nor update, `for (; c; )`, which is a"
                             + " `while` loop. The fix rewrites it.");
         }
@@ -655,8 +724,12 @@ final class ControlFlow {
                 public Void visitForLoop(ForLoopTree f, Void v) {
                     if (f.getInitializer().isEmpty() && f.getUpdate().isEmpty() && f.getCondition() != null) {
                         String cond = f.getCondition() == null ? "true" : s.text(f.getCondition());
-                        s.report(s.start(f), s.start(f) + 3, "'for' loop can be a 'while' loop",
-                                Fix.replace("Use while", s.start(f), s.start(f.getStatement()), "while (" + cond + ") "));
+                        s.report(
+                                s.start(f),
+                                s.start(f) + 3,
+                                "'for' loop can be a 'while' loop",
+                                Fix.replace(
+                                        "Use while", s.start(f), s.start(f.getStatement()), "while (" + cond + ") "));
                     }
                     return super.visitForLoop(f, v);
                 }
@@ -666,7 +739,10 @@ final class ControlFlow {
 
     static final class AssignmentUsedAsCondition extends Inspection {
         AssignmentUsedAsCondition() {
-            super("AssignmentUsedAsCondition", "suspicious", Types.NONE,
+            super(
+                    "AssignmentUsedAsCondition",
+                    "suspicious",
+                    Types.NONE,
                     "An assignment as the condition of an `if`, loop or `?:`, `if (a = b)`, usually a mistyped `==`.");
         }
 
@@ -714,7 +790,10 @@ final class ControlFlow {
 
     static final class AssignmentToCatchBlockParameter extends Inspection {
         AssignmentToCatchBlockParameter() {
-            super("AssignmentToCatchBlockParameter", "suspicious", Types.NONE,
+            super(
+                    "AssignmentToCatchBlockParameter",
+                    "suspicious",
+                    Types.NONE,
                     "An assignment to the parameter of a `catch`, which hides the exception that was caught.");
         }
 
@@ -756,7 +835,10 @@ final class ControlFlow {
 
     static final class CaughtExceptionImmediatelyRethrown extends Inspection {
         CaughtExceptionImmediatelyRethrown() {
-            super("CaughtExceptionImmediatelyRethrown", "complexity", Types.NONE,
+            super(
+                    "CaughtExceptionImmediatelyRethrown",
+                    "complexity",
+                    Types.NONE,
                     "The last `catch` of a `try` that only rethrows what it caught, `catch (E e) { throw e; }`, which"
                             + " changes nothing.");
         }
@@ -769,7 +851,8 @@ final class ControlFlow {
                     if (!t.getCatches().isEmpty()) {
                         CatchTree c = t.getCatches().getLast();
                         List<? extends StatementTree> body = c.getBlock().getStatements();
-                        if (body.size() == 1 && body.getFirst() instanceof ThrowTree th
+                        if (body.size() == 1
+                                && body.getFirst() instanceof ThrowTree th
                                 && Scan.strip(th.getExpression()) instanceof IdentifierTree i
                                 && i.getName().contentEquals(c.getParameter().getName())
                                 && !s.hasComment(c.getBlock())) {
@@ -784,7 +867,10 @@ final class ControlFlow {
 
     static final class TrivialIf extends Inspection {
         TrivialIf() {
-            super("TrivialIf", "complexity", Types.NONE,
+            super(
+                    "TrivialIf",
+                    "complexity",
+                    Types.NONE,
                     "`if (c) return true; else return false;` (or `return false` after the `if`), and the same with an"
                             + " assignment, which is `return c;`. The fix rewrites it.");
         }
@@ -807,7 +893,10 @@ final class ControlFlow {
                         if (a != null && c != null && a != c) {
                             String cond = s.text(Scan.strip(i.getCondition()));
                             String repl = "return " + (a ? cond : "!" + parenthesized(i.getCondition(), cond)) + ";";
-                            s.report(s.start(i), s.start(i) + 2, "'if' statement can be simplified",
+                            s.report(
+                                    s.start(i),
+                                    s.start(i) + 2,
+                                    "'if' statement can be simplified",
                                     Fix.replace("Simplify", s.start(i), s.end(end), repl));
                         }
                     }
@@ -816,8 +905,11 @@ final class ControlFlow {
 
                 private String parenthesized(ExpressionTree e, String text) {
                     ExpressionTree x = Scan.strip(e);
-                    return x instanceof IdentifierTree || x instanceof MethodInvocationTree
-                            || x instanceof MemberSelectTree ? text : "(" + text + ")";
+                    return x instanceof IdentifierTree
+                            || x instanceof MethodInvocationTree
+                            || x instanceof MemberSelectTree
+                            ? text
+                            : "(" + text + ")";
                 }
 
                 private boolean returnsBoolean(StatementTree t) {
@@ -838,7 +930,10 @@ final class ControlFlow {
 
     static final class IfStatementWithIdenticalBranches extends Inspection {
         IfStatementWithIdenticalBranches() {
-            super("IfStatementWithIdenticalBranches", "complexity", Types.NONE,
+            super(
+                    "IfStatementWithIdenticalBranches",
+                    "complexity",
+                    Types.NONE,
                     "An `if` whose `then` and `else` branches are the same code.");
         }
 
@@ -859,14 +954,19 @@ final class ControlFlow {
     static boolean sameStatements(StatementTree a, StatementTree b) {
         List<? extends StatementTree> x = Scan.statements(a), y = Scan.statements(b);
         if (x.size() != y.size() || x.isEmpty()) return false;
-        for (int k = 0; k < x.size(); k++) if (!Scan.same(x.get(k), y.get(k))) return false;
+        for (int k = 0; k < x.size(); k++)
+            if (!Scan.same(x.get(k), y.get(k))) return false;
         return true;
     }
 
     static final class DuplicateCondition extends Inspection {
         DuplicateCondition() {
-            super("DuplicateCondition", "suspicious", Types.NONE,
-                    "A condition that appears twice in an `if` ... `else if` chain, or twice in a chain of `&&` or `||`;"
+            super(
+                    "DuplicateCondition",
+                    "suspicious",
+                    Types.NONE,
+                    "A condition that appears twice in an `if` ... `else if` chain, or twice in a chain of `&&` or "
+                            + "`||`;"
                             + " the second time it decides nothing.");
         }
 
@@ -920,13 +1020,17 @@ final class ControlFlow {
 
     static int labels(SwitchTree t) {
         int n = 0;
-        for (CaseTree c : t.getCases()) if (!Flow.isDefault(c)) n += Math.max(1, c.getLabels().size());
+        for (CaseTree c : t.getCases())
+            if (!Flow.isDefault(c)) n += Math.max(1, c.getLabels().size());
         return n;
     }
 
     static final class SwitchStatementWithTooFewBranches extends Inspection {
         SwitchStatementWithTooFewBranches() {
-            super("SwitchStatementWithTooFewBranches", "style", Types.NONE,
+            super(
+                    "SwitchStatementWithTooFewBranches",
+                    "style",
+                    Types.NONE,
                     "A `switch` statement with fewer than two `case` labels, which reads better as an `if`.");
         }
 
@@ -949,7 +1053,10 @@ final class ControlFlow {
 
     static final class DefaultNotLastCaseInSwitch extends Inspection {
         DefaultNotLastCaseInSwitch() {
-            super("DefaultNotLastCaseInSwitch", "style", Types.NONE,
+            super(
+                    "DefaultNotLastCaseInSwitch",
+                    "style",
+                    Types.NONE,
                     "A `default` that is not the last branch of its `switch`.");
         }
 
@@ -972,7 +1079,11 @@ final class ControlFlow {
                     for (int k = 0; k < cases.size() - 1; k++) {
                         CaseTree c = cases.get(k);
                         if (Flow.isDefault(c) && c.getLabels().size() == 1) {
-                            s.report(s.start(c), s.start(c) + 7, "'default' is not the last branch of the 'switch'", null);
+                            s.report(
+                                    s.start(c),
+                                    s.start(c) + 7,
+                                    "'default' is not the last branch of the 'switch'",
+                                    null);
                         }
                     }
                 }
@@ -982,7 +1093,10 @@ final class ControlFlow {
 
     static final class TextLabelInSwitchStatement extends Inspection {
         TextLabelInSwitchStatement() {
-            super("TextLabelInSwitchStatement", "suspicious", Types.NONE,
+            super(
+                    "TextLabelInSwitchStatement",
+                    "suspicious",
+                    Types.NONE,
                     "A label among the statements of a `switch` case, `case 1: foo: ...`, usually a mistyped `case`.");
         }
 
@@ -994,8 +1108,11 @@ final class ControlFlow {
                     if (c.getStatements() != null) {
                         for (StatementTree t : c.getStatements()) {
                             if (t instanceof LabeledStatementTree l) {
-                                s.report(s.start(l), s.start(l) + l.getLabel().length(),
-                                        "Label '" + l.getLabel() + "' in a 'switch'", null);
+                                s.report(
+                                        s.start(l),
+                                        s.start(l) + l.getLabel().length(),
+                                        "Label '" + l.getLabel() + "' in a 'switch'",
+                                        null);
                             }
                         }
                     }
@@ -1007,7 +1124,10 @@ final class ControlFlow {
 
     static final class DuplicateBranchesInSwitch extends Inspection {
         DuplicateBranchesInSwitch() {
-            super("DuplicateBranchesInSwitch", "complexity", Types.NONE,
+            super(
+                    "DuplicateBranchesInSwitch",
+                    "complexity",
+                    Types.NONE,
                     "Two branches of a `switch` with the same code, which can be merged into one with both labels"
                             + " (not pattern labels, which cannot be merged).");
         }
@@ -1031,9 +1151,10 @@ final class ControlFlow {
                     List<List<? extends Tree>> bodies = new ArrayList<>();
                     for (CaseTree c : cases) {
                         List<? extends Tree> body = body(c);
-                        boolean trivial = body.isEmpty() || body.size() == 1 && body.getFirst() instanceof BreakTree
-                                || body.stream().allMatch(x -> x instanceof BreakTree || x instanceof ThrowTree t2
-                                && t2.getExpression() instanceof NewClassTree);
+                        boolean trivial = body.isEmpty()
+                                || body.size() == 1 && body.getFirst() instanceof BreakTree
+                                || body.stream().allMatch(x -> x instanceof BreakTree
+                                        || x instanceof ThrowTree t2 && t2.getExpression() instanceof NewClassTree);
                         boolean complete = c.getCaseKind() == CaseTree.CaseKind.RULE
                                 || !body.isEmpty() && body.getLast() instanceof StatementTree st && Flow.jumps(st);
                         boolean pattern = c.getLabels().stream().anyMatch(l -> l instanceof PatternCaseLabelTree);
@@ -1059,7 +1180,8 @@ final class ControlFlow {
 
                 private boolean sameList(List<? extends Tree> a, List<? extends Tree> b) {
                     if (a.size() != b.size() || a.isEmpty()) return false;
-                    for (int k = 0; k < a.size(); k++) if (!Scan.same(a.get(k), b.get(k))) return false;
+                    for (int k = 0; k < a.size(); k++)
+                        if (!Scan.same(a.get(k), b.get(k))) return false;
                     return true;
                 }
             }.run();
@@ -1068,7 +1190,10 @@ final class ControlFlow {
 
     static final class RedundantLabeledSwitchRuleCodeBlock extends Inspection {
         RedundantLabeledSwitchRuleCodeBlock() {
-            super("RedundantLabeledSwitchRuleCodeBlock", "complexity", Types.NONE,
+            super(
+                    "RedundantLabeledSwitchRuleCodeBlock",
+                    "complexity",
+                    Types.NONE,
                     "A `case ->` block with a single statement, `case 1 -> { f(); }` or `case 1 -> { yield x; }`, which"
                             + " can be the statement or expression alone. The fix unwraps it.");
         }
@@ -1078,8 +1203,10 @@ final class ControlFlow {
             new Visitor(s) {
                 @Override
                 public Void visitCase(CaseTree c, Void v) {
-                    if (c.getCaseKind() == CaseTree.CaseKind.RULE && c.getBody() instanceof BlockTree b
-                            && b.getStatements().size() == 1 && !s.hasComment(b)) {
+                    if (c.getCaseKind() == CaseTree.CaseKind.RULE
+                            && c.getBody() instanceof BlockTree b
+                            && b.getStatements().size() == 1
+                            && !s.hasComment(b)) {
                         StatementTree only = b.getStatements().getFirst();
                         String repl = null;
                         if (only instanceof YieldTree y) repl = s.text(y.getValue()) + ";";
@@ -1102,7 +1229,10 @@ final class ControlFlow {
 
     static final class SuspiciousIndentAfterControlStatement extends Inspection {
         SuspiciousIndentAfterControlStatement() {
-            super("SuspiciousIndentAfterControlStatement", "suspicious", Types.NONE,
+            super(
+                    "SuspiciousIndentAfterControlStatement",
+                    "suspicious",
+                    Types.NONE,
                     "A statement indented as if it were in the body of the `if` or loop before it, which has no braces:"
                             + " only the first statement is the body.");
         }
@@ -1119,8 +1249,10 @@ final class ControlFlow {
                         int ownerCol = col(s.start(t)), bodyCol = col(s.start(body)), next = s.start(st.get(k + 1));
                         boolean ownLine = lineStart(s.start(body)) && lineStart(next);
                         if (ownLine && bodyCol > ownerCol && col(next) == bodyCol) {
-                            s.report(st.get(k + 1), "Suspicious indentation after the "
-                                    + (t instanceof IfTree ? "'if'" : "loop") + ": the statement is not in its body");
+                            s.report(
+                                    st.get(k + 1),
+                                    "Suspicious indentation after the " + (t instanceof IfTree ? "'if'" : "loop")
+                                            + ": the statement is not in its body");
                         }
                     }
                     return super.visitBlock(b, v);
@@ -1146,7 +1278,10 @@ final class ControlFlow {
 
     static final class UnnecessaryLocalVariable extends Inspection {
         UnnecessaryLocalVariable() {
-            super("UnnecessaryLocalVariable", "complexity", Types.NONE,
+            super(
+                    "UnnecessaryLocalVariable",
+                    "complexity",
+                    Types.NONE,
                     "A local variable that is returned or thrown right after it is declared, `T x = e; return x;`. The"
                             + " fix returns the expression.");
         }
@@ -1161,14 +1296,22 @@ final class ControlFlow {
                         if (!(st.get(k) instanceof VariableTree var) || var.getInitializer() == null) continue;
                         if (!var.getModifiers().getAnnotations().isEmpty() || s.hasComment(var)) continue;
                         StatementTree next = st.get(k + 1);
-                        ExpressionTree used = next instanceof ReturnTree r ? r.getExpression()
+                        ExpressionTree used = next instanceof ReturnTree r
+                                ? r.getExpression()
                                 : next instanceof ThrowTree t ? t.getExpression() : null;
-                        if (used != null && Scan.strip(used) instanceof IdentifierTree i
+                        if (used != null
+                                && Scan.strip(used) instanceof IdentifierTree i
                                 && i.getName().contentEquals(var.getName())
                                 && !(var.getInitializer() instanceof NewArrayTree na && na.getType() == null)) {
                             String kw = next instanceof ReturnTree ? "return " : "throw ";
-                            s.report(s.start(var), s.end(var), "Local variable '" + var.getName() + "' is redundant",
-                                    Fix.replace("Inline the variable", s.start(var), s.end(next),
+                            s.report(
+                                    s.start(var),
+                                    s.end(var),
+                                    "Local variable '" + var.getName() + "' is redundant",
+                                    Fix.replace(
+                                            "Inline the variable",
+                                            s.start(var),
+                                            s.end(next),
                                             kw + s.text(var.getInitializer()) + ";"));
                         }
                     }
@@ -1180,7 +1323,10 @@ final class ControlFlow {
 
     static final class CodeBlock2Expr extends Inspection {
         CodeBlock2Expr() {
-            super("CodeBlock2Expr", "style", Types.NONE,
+            super(
+                    "CodeBlock2Expr",
+                    "style",
+                    Types.NONE,
                     "A lambda whose block body is a single `return x;` or expression statement, which can be the"
                             + " expression alone: `x -> { return f(x); }` is `x -> f(x)`. The fix rewrites it.");
         }
@@ -1194,7 +1340,9 @@ final class ControlFlow {
                         StatementTree only = b.getStatements().getFirst();
                         ExpressionTree e = only instanceof ReturnTree r ? r.getExpression() : Scan.expression(only);
                         if (e != null && !(e instanceof SwitchExpressionTree)) {
-                            s.report(b, "Statement lambda can be an expression lambda",
+                            s.report(
+                                    b,
+                                    "Statement lambda can be an expression lambda",
                                     s.replace("Use an expression lambda", b, s.text(e)));
                         }
                     }
@@ -1206,7 +1354,10 @@ final class ControlFlow {
 
     static final class TryWithIdenticalCatches extends Inspection {
         TryWithIdenticalCatches() {
-            super("TryWithIdenticalCatches", "complexity", Types.NONE,
+            super(
+                    "TryWithIdenticalCatches",
+                    "complexity",
+                    Types.NONE,
                     "Two `catch` blocks with the same code, which can be one multi-catch, `catch (A | B e)`.");
         }
 
@@ -1236,7 +1387,10 @@ final class ControlFlow {
 
     static final class RedundantExplicitClose extends Inspection {
         RedundantExplicitClose() {
-            super("RedundantExplicitClose", "complexity", Types.NONE,
+            super(
+                    "RedundantExplicitClose",
+                    "complexity",
+                    Types.NONE,
                     "A `close()` at the end of a `try`-with-resources block on one of its resources, which the `try`"
                             + " closes anyway. The fix deletes it.");
         }
@@ -1247,14 +1401,19 @@ final class ControlFlow {
                 @Override
                 public Void visitTry(TryTree t, Void v) {
                     List<? extends StatementTree> st = t.getBlock().getStatements();
-                    if (!t.getResources().isEmpty() && !st.isEmpty()
+                    if (!t.getResources().isEmpty()
+                            && !st.isEmpty()
                             && Scan.expression(st.getLast()) instanceof MethodInvocationTree m
-                            && Scan.calls(m, "close", 0) && Scan.receiver(m) instanceof IdentifierTree r) {
+                            && Scan.calls(m, "close", 0)
+                            && Scan.receiver(m) instanceof IdentifierTree r) {
                         for (Tree res : t.getResources()) {
-                            String name = res instanceof VariableTree vt ? vt.getName().toString()
+                            String name = res instanceof VariableTree vt
+                                    ? vt.getName().toString()
                                     : res instanceof IdentifierTree i ? i.getName().toString() : null;
                             if (r.getName().contentEquals(String.valueOf(name))) {
-                                s.report(m, "Redundant 'close()' of a resource",
+                                s.report(
+                                        m,
+                                        "Redundant 'close()' of a resource",
                                         deleteStatement(s, "Delete the call", st.getLast()));
                             }
                         }
@@ -1267,7 +1426,10 @@ final class ControlFlow {
 
     static final class InfiniteRecursion extends Inspection {
         InfiniteRecursion() {
-            super("InfiniteRecursion", "correctness", Types.OPTIONAL,
+            super(
+                    "InfiniteRecursion",
+                    "correctness",
+                    Types.OPTIONAL,
                     "A method whose first statement calls the method itself, so it can only end with a"
                             + " `StackOverflowError`. Without types, only calls that pass the parameters on unchanged"
                             + " are reported.");
@@ -1282,7 +1444,11 @@ final class ControlFlow {
                         StatementTree first = m.getBody().getStatements().getFirst();
                         ExpressionTree e = first instanceof ReturnTree r ? r.getExpression() : Scan.expression(first);
                         if (e instanceof MethodInvocationTree call && self(m, call)) {
-                            s.report(s.start(call), s.end(call), "Method '" + m.getName() + "' recurses infinitely", null);
+                            s.report(
+                                    s.start(call),
+                                    s.end(call),
+                                    "Method '" + m.getName() + "' recurses infinitely",
+                                    null);
                         }
                     }
                     return super.visitMethod(m, v);

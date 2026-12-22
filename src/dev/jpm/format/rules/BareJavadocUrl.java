@@ -53,8 +53,14 @@ public final class BareJavadocUrl implements Lint {
                 if (text.indexOf("://", m.start()) + 3 >= end) continue;
                 String url = text.substring(m.start(), end);
                 int start = c.start() + m.start();
-                ctx.report(start, c.start() + end, "URL in Javadoc that is not a link",
-                        Fix.replace("Wrap the URL in <a href>", start, c.start() + end,
+                ctx.report(
+                        start,
+                        c.start() + end,
+                        "URL in Javadoc that is not a link",
+                        Fix.replace(
+                                "Wrap the URL in <a href>",
+                                start,
+                                c.start() + end,
                                 "<a href=\"" + url + "\">" + url + "</a>"));
             }
         }
@@ -76,7 +82,8 @@ public final class BareJavadocUrl implements Lint {
 
     private static int count(String s, int from, int to, char ch) {
         int n = 0;
-        for (int i = from; i < to; i++) if (s.charAt(i) == ch) n++;
+        for (int i = from; i < to; i++)
+            if (s.charAt(i) == ch) n++;
         return n;
     }
 

@@ -35,8 +35,7 @@ import java.util.function.Predicate;
  * leaves a loop, and which statement a {@code break} or {@code continue} goes to.
  */
 final class Flow {
-    private Flow() {
-    }
+    private Flow() {}
 
     /**
      * True if {@code t} is a loop.
@@ -100,20 +99,21 @@ final class Flow {
      * True if {@code pred} holds for a node under {@code root}, not looking into classes and lambdas.
      */
     static boolean contains(Tree root, Predicate<Tree> pred) {
-        Boolean found = new TreeScanner<Boolean, Void>() {
-            @Override
-            public Boolean scan(Tree t, Void v) {
-                if (t == null) return false;
-                if (pred.test(t)) return true;
-                if (t != root && (t instanceof ClassTree || t instanceof LambdaExpressionTree)) return false;
-                return super.scan(t, v);
-            }
+        Boolean found =
+                new TreeScanner<Boolean, Void>() {
+                    @Override
+                    public Boolean scan(Tree t, Void v) {
+                        if (t == null) return false;
+                        if (pred.test(t)) return true;
+                        if (t != root && (t instanceof ClassTree || t instanceof LambdaExpressionTree)) return false;
+                        return super.scan(t, v);
+                    }
 
-            @Override
-            public Boolean reduce(Boolean a, Boolean b) {
-                return Boolean.TRUE.equals(a) || Boolean.TRUE.equals(b);
-            }
-        }.scan(root, null);
+                    @Override
+                    public Boolean reduce(Boolean a, Boolean b) {
+                        return Boolean.TRUE.equals(a) || Boolean.TRUE.equals(b);
+                    }
+                }.scan(root, null);
         return Boolean.TRUE.equals(found);
     }
 
@@ -122,42 +122,45 @@ final class Flow {
      */
     static boolean exits(TreePath loopPath) {
         Tree loop = loopPath.getLeaf();
-        Boolean found = new TreePathScanner<Boolean, Void>() {
-            @Override
-            public Boolean scan(Tree t, Void v) {
-                if (t instanceof ClassTree || t instanceof LambdaExpressionTree) return false;
-                return super.scan(t, v);
-            }
+        Boolean found =
+                new TreePathScanner<Boolean, Void>() {
+                    @Override
+                    public Boolean scan(Tree t, Void v) {
+                        if (t instanceof ClassTree || t instanceof LambdaExpressionTree) return false;
+                        return super.scan(t, v);
+                    }
 
-            @Override
-            public Boolean visitReturn(ReturnTree t, Void v) {
-                return true;
-            }
+                    @Override
+                    public Boolean visitReturn(ReturnTree t, Void v) {
+                        return true;
+                    }
 
-            @Override
-            public Boolean visitThrow(ThrowTree t, Void v) {
-                return true;
-            }
+                    @Override
+                    public Boolean visitThrow(ThrowTree t, Void v) {
+                        return true;
+                    }
 
-            @Override
-            public Boolean visitMethodInvocation(MethodInvocationTree m, Void v) {
-                if (Scan.callsStatic(m, "System", "exit") || Scan.name(m).equals("halt") || Scan.name(m).equals("fail")) {
-                    return true;
-                }
-                return super.visitMethodInvocation(m, v);
-            }
+                    @Override
+                    public Boolean visitMethodInvocation(MethodInvocationTree m, Void v) {
+                        if (Scan.callsStatic(m, "System", "exit")
+                                || Scan.name(m).equals("halt")
+                                || Scan.name(m).equals("fail")) {
+                            return true;
+                        }
+                        return super.visitMethodInvocation(m, v);
+                    }
 
-            @Override
-            public Boolean visitBreak(BreakTree b, Void v) {
-                Tree t = target(getCurrentPath());
-                return t == null || t == loop || !Flow.contains(Flow.body(loop), x -> x == t);
-            }
+                    @Override
+                    public Boolean visitBreak(BreakTree b, Void v) {
+                        Tree t = target(getCurrentPath());
+                        return t == null || t == loop || !Flow.contains(Flow.body(loop), x -> x == t);
+                    }
 
-            @Override
-            public Boolean reduce(Boolean a, Boolean b) {
-                return Boolean.TRUE.equals(a) || Boolean.TRUE.equals(b);
-            }
-        }.scan(new TreePath(loopPath, body(loop)), null);
+                    @Override
+                    public Boolean reduce(Boolean a, Boolean b) {
+                        return Boolean.TRUE.equals(a) || Boolean.TRUE.equals(b);
+                    }
+                }.scan(new TreePath(loopPath, body(loop)), null);
         return Boolean.TRUE.equals(found);
     }
 

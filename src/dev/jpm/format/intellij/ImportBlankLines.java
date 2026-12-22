@@ -26,6 +26,11 @@ public final class ImportBlankLines implements IntelliJRule {
     }
 
     @Override
+    public boolean ownStyle() {
+        return true;
+    }
+
+    @Override
     public String format(Context ctx) {
         List<? extends ImportTree> imports = ctx.tree().getImports();
         if (imports.size() < 2) return ctx.source();

@@ -24,8 +24,7 @@ import java.util.regex.Pattern;
  * IntelliJ's inspections about Javadoc and comments.
  */
 final class Javadoc {
-    private Javadoc() {
-    }
+    private Javadoc() {}
 
     static List<Inspection> all() {
         return List.of(new DanglingJavadoc(), new JavadocDeclaration(), new CommentedOutCode());
@@ -66,7 +65,8 @@ final class Javadoc {
         while (true) {
             while (k < src.length() && Character.isWhitespace(src.charAt(k))) k++;
             int at = k;
-            Comments.Comment c = s.comments().stream().filter(x -> x.start() == at && !isJavadoc(x)).findFirst().orElse(null);
+            Comments.Comment c =
+                    s.comments().stream().filter(x -> x.start() == at && !isJavadoc(x)).findFirst().orElse(null);
             if (c == null) return k;
             k = c.end();
         }
@@ -74,7 +74,10 @@ final class Javadoc {
 
     static final class DanglingJavadoc extends Inspection {
         DanglingJavadoc() {
-            super("DanglingJavadoc", "style", Types.NONE,
+            super(
+                    "DanglingJavadoc",
+                    "style",
+                    Types.NONE,
                     "A Javadoc comment (`/** ... */`) that documents nothing: not right before a class, member,"
                             + " initializer, package or module declaration (other comments may come between). Javadoc"
                             + " ignores it; a block comment `/* ... */` says what is meant.");
@@ -94,16 +97,22 @@ final class Javadoc {
         }
 
         private static boolean annotationBefore(String src, int at, Map<Integer, Tree> decls) {
-            return src.startsWith("@", at) && !src.startsWith("@interface", at)
-                    && decls.keySet().stream().anyMatch(k -> k > at && k - at < 2000 && src.substring(at, k).trim().startsWith("@"));
+            return src.startsWith("@", at)
+                    && !src.startsWith("@interface", at)
+                    && decls.keySet().stream()
+                            .anyMatch(k -> k > at && k - at < 2000 && src.substring(at, k).trim().startsWith("@"));
         }
     }
 
-    private static final Pattern TAG = Pattern.compile("^\\s*\\*?\\s*@(param|return|returns)\\b\\s*(<?[\\w$]*>?)", Pattern.MULTILINE);
+    private static final Pattern TAG =
+            Pattern.compile("^\\s*\\*?\\s*@(param|return|returns)\\b\\s*(<?[\\w$]*>?)", Pattern.MULTILINE);
 
     static final class JavadocDeclaration extends Inspection {
         JavadocDeclaration() {
-            super("JavadocDeclaration", "style", Types.NONE,
+            super(
+                    "JavadocDeclaration",
+                    "style",
+                    Types.NONE,
                     "A Javadoc tag that does not match its declaration: `@param` for a parameter or type parameter that"
                             + " does not exist, a duplicate `@param`, or `@return` on a `void` method or constructor.");
         }
@@ -117,7 +126,8 @@ final class Javadoc {
                 if (d == null) continue;
                 Set<String> names = new HashSet<>();
                 boolean method = d instanceof MethodTree;
-                boolean voidish = d instanceof MethodTree m && (m.getReturnType() == null || Declarations.isVoid(m.getReturnType()));
+                boolean voidish = d instanceof MethodTree m
+                        && (m.getReturnType() == null || Declarations.isVoid(m.getReturnType()));
                 if (d instanceof MethodTree m) {
                     for (VariableTree p : m.getParameters()) names.add(p.getName().toString());
                     for (TypeParameterTree t : m.getTypeParameters()) names.add("<" + t.getName() + ">");
@@ -141,8 +151,12 @@ final class Javadoc {
                         String n = m.group(2);
                         if (n.isEmpty()) continue;
                         if (!names.contains(n)) {
-                            s.report(at, at + 6 + 1 + n.length(), "'@param " + n + "' does not name a "
-                                    + (n.startsWith("<") ? "type parameter" : "parameter"), null);
+                            s.report(
+                                    at,
+                                    at + 6 + 1 + n.length(),
+                                    "'@param " + n + "' does not name a "
+                                            + (n.startsWith("<") ? "type parameter" : "parameter"),
+                                    null);
                         } else if (!seen.add(n)) {
                             s.report(at, at + 6 + 1 + n.length(), "Duplicate '@param " + n + "'", null);
                         }
@@ -155,11 +169,14 @@ final class Javadoc {
     }
 
     static final class CommentedOutCode extends Inspection {
-        private static final Pattern CODE_HINT = Pattern.compile("[;{}]\\s*$|^\\s*(import|package|return|if|for|while|private|public|protected)\\b",
-                Pattern.MULTILINE);
+        private static final Pattern CODE_HINT = Pattern.compile(
+                "[;{}]\\s*$|^\\s*(import|package|return|if|for|while|private|public|protected)\\b", Pattern.MULTILINE);
 
         CommentedOutCode() {
-            super("CommentedOutCode", "style", Types.NONE,
+            super(
+                    "CommentedOutCode",
+                    "style",
+                    Types.NONE,
                     "Two or more lines of comments that are Java code: statements, members or a class that compile."
                             + " Version control keeps old code; a comment should say why.");
         }
@@ -188,11 +205,20 @@ final class Javadoc {
                     body.append(t.replaceAll("(?m)^\\s*\\*", "")).append('\n');
                 }
                 String code = body.toString();
-                if (code.strip().lines().count() < 2 || !CODE_HINT.matcher(code).find() || code.contains("TODO") || code.contains("http"))
+                if (code.strip().lines().count() < 2
+                        || !CODE_HINT.matcher(code).find()
+                        || code.contains("TODO")
+                        || code.contains("http"))
                     continue;
-                if (parses("class X { void m() {\n" + code + "\n} }") || parses("class X {\n" + code + "\n}") || parses(code)) {
+                if (parses("class X { void m() {\n" + code + "\n} }")
+                        || parses("class X {\n" + code + "\n}")
+                        || parses(code)) {
                     Comments.Comment first = g.getFirst(), last = g.getLast();
-                    s.report(first.start(), last.end(), "Commented out code (" + code.strip().lines().count() + " lines)", null);
+                    s.report(
+                            first.start(),
+                            last.end(),
+                            "Commented out code (" + code.strip().lines().count() + " lines)",
+                            null);
                 }
             }
         }

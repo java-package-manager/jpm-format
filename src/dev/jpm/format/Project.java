@@ -106,15 +106,19 @@ public final class Project {
         this(root, modules, noTypesReason, null, new AtomicReference<>(), new AtomicBoolean());
     }
 
-    private Project(Path root, List<Module> modules, String noTypesReason, Map<Path, String> sources,
-                    AtomicReference<String> typeProblem, AtomicBoolean typeProblemTaken) {
+    private Project(
+            Path root,
+            List<Module> modules,
+            String noTypesReason,
+            Map<Path, String> sources,
+            AtomicReference<String> typeProblem,
+            AtomicBoolean typeProblemTaken) {
         this.root = root;
         this.sources = sources;
         this.typeProblem = typeProblem;
         this.typeProblemTaken = typeProblemTaken;
         List<Module> sorted = new ArrayList<>(modules);
-        sorted.sort(
-                Comparator.comparingInt((Module m) -> m.dir().getNameCount()).reversed());
+        sorted.sort(Comparator.comparingInt((Module m) -> m.dir().getNameCount()).reversed());
         this.modules = List.copyOf(sorted);
         this.noTypesReason = noTypesReason;
     }
@@ -155,9 +159,10 @@ public final class Project {
         String cp = System.getenv("JPM_CLASSPATH");
         if (cp != null && !cp.isBlank()) {
             List<Path> entries = new ArrayList<>();
-            for (String e : cp.split(File.pathSeparator)) if (!e.isBlank()) entries.add(Path.of(e));
+            for (String e : cp.split(File.pathSeparator))
+                if (!e.isBlank()) entries.add(Path.of(e));
             List<Path> srcs = new ArrayList<>();
-            for (String d : new String[]{"src", "test", "src/main/java", "src/test/java"}) {
+            for (String d : new String[] {"src", "test", "src/main/java", "src/test/java"}) {
                 if (Files.isDirectory(root.resolve(d))) srcs.add(root.resolve(d));
             }
             return new Project(root, List.of(new Module(root, srcs, entries)), null);
@@ -228,7 +233,8 @@ public final class Project {
      * graph options and {@code --enable-preview}. The rest (lint, {@code -Werror}, annotation processing, output
      * folders) would make attribution report what is not an error, run what it should not, or write files.
      */
-    private static final List<String> RESOLVING = List.of("--add-reads", "--add-exports", "--add-modules", "--limit-modules");
+    private static final List<String> RESOLVING =
+            List.of("--add-reads", "--add-exports", "--add-modules", "--limit-modules");
 
     /**
      * Of {@code args}, those of {@link #RESOLVING}, as separate option and value; {@code --enable-preview} with
@@ -267,7 +273,8 @@ public final class Project {
      */
     public Module moduleOf(Path file) {
         Path abs = file.toAbsolutePath().normalize();
-        for (Module m : modules) if (abs.startsWith(m.dir())) return m;
+        for (Module m : modules)
+            if (abs.startsWith(m.dir())) return m;
         return null;
     }
 
@@ -304,8 +311,12 @@ public final class Project {
             StringBuilder sb = new StringBuilder("@");
             try (var walk = Files.walk(p)) {
                 for (Path f : (Iterable<Path>) walk.filter(Files::isRegularFile).sorted()::iterator) {
-                    sb.append(p.relativize(f)).append(' ').append(Files.size(f)).append(' ')
-                            .append(Files.getLastModifiedTime(f).toMillis()).append('\n');
+                    sb.append(p.relativize(f))
+                            .append(' ')
+                            .append(Files.size(f))
+                            .append(' ')
+                            .append(Files.getLastModifiedTime(f).toMillis())
+                            .append('\n');
                 }
             }
             return sb.toString();
@@ -320,8 +331,7 @@ public final class Project {
      * manager keeps a patch once given and refuses the same module's patch again, so each patch gets a file manager of its
      * own.
      */
-    private record FileManagers(String classpath, InMemoryAware plain, Map<String, InMemoryAware> patched) {
-    }
+    private record FileManagers(String classpath, InMemoryAware plain, Map<String, InMemoryAware> patched) {}
 
     private static final ThreadLocal<FileManagers> FILE_MANAGERS = new ThreadLocal<>();
 
@@ -341,7 +351,10 @@ public final class Project {
         String now = classpath;
         FileManagers known = FILE_MANAGERS.get();
         if (known != null && known.classpath().equals(now)) return known;
-        FileManagers out = new FileManagers(now, new InMemoryAware(Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8)), new HashMap<>());
+        FileManagers out = new FileManagers(
+                now,
+                new InMemoryAware(Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8)),
+                new HashMap<>());
         FILE_MANAGERS.set(out);
         return out;
     }
@@ -350,8 +363,8 @@ public final class Project {
      * A javac task for {@code units} with {@link #options}; a {@code --patch-module} among them is given to its own
      * file manager, once, instead of to every task.
      */
-    private JavacTask task(DiagnosticCollector<JavaFileObject> diags, List<String> opts,
-                           Iterable<? extends JavaFileObject> units) {
+    private JavacTask task(
+            DiagnosticCollector<JavaFileObject> diags, List<String> opts, Iterable<? extends JavaFileObject> units) {
         InMemoryAware fm = fileManagers().plain();
         int i = opts.indexOf("--patch-module");
         if (i >= 0) {
@@ -383,8 +396,9 @@ public final class Project {
         }
 
         @Override
-        public Iterable<JavaFileObject> list(Location location, String packageName, Set<JavaFileObject.Kind> kinds,
-                                             boolean recurse) throws IOException {
+        public Iterable<JavaFileObject> list(
+                Location location, String packageName, Set<JavaFileObject.Kind> kinds, boolean recurse)
+                throws IOException {
             Iterable<JavaFileObject> all = super.list(location, packageName, kinds, recurse);
             if (sources == null || !kinds.contains(JavaFileObject.Kind.SOURCE)) return all;
             List<JavaFileObject> out = new ArrayList<>();
@@ -411,7 +425,8 @@ public final class Project {
             Path p = Path.of(fo.toUri());
             Iterable<? extends Path> dirs = fileManager.getLocationAsPaths(location);
             if (dirs == null) return false;
-            for (Path dir : dirs) if (p.startsWith(dir)) return true;
+            for (Path dir : dirs)
+                if (p.startsWith(dir)) return true;
             return false;
         }
 
@@ -483,10 +498,13 @@ public final class Project {
         if (opts == null) return Map.of();
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         Map<Path, TypeInfo> out = attribute(opts, texts, diags);
-        return complete && diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR) ? Map.of() : out;
+        return complete && diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR)
+                ? Map.of()
+                : out;
     }
 
-    private Map<Path, TypeInfo> attribute(List<String> opts, Map<Path, String> texts, DiagnosticCollector<JavaFileObject> diags) {
+    private Map<Path, TypeInfo> attribute(
+            List<String> opts, Map<Path, String> texts, DiagnosticCollector<JavaFileObject> diags) {
         List<JavaFileObject> units = new ArrayList<>();
         for (Map.Entry<Path, String> e : texts.entrySet())
             units.add(Source.fileObject(e.getKey().toAbsolutePath().normalize(), e.getValue()));
@@ -571,7 +589,8 @@ public final class Project {
     private static void attributeOnly(JavacTask task, List<CompilationUnitTree> units) throws IOException {
         Set<CompilationUnitTree> asked = Collections.newSetFromMap(new IdentityHashMap<>());
         asked.addAll(units);
-        if (units.stream().anyMatch(u -> u.getModule() != null && !u.getSourceFile().isNameCompatible("module-info", JavaFileObject.Kind.SOURCE))) {
+        if (units.stream().anyMatch(u -> u.getModule() != null
+                && !u.getSourceFile().isNameCompatible("module-info", JavaFileObject.Kind.SOURCE))) {
             task.analyze();
             return;
         }
@@ -596,8 +615,7 @@ public final class Project {
      * Files attributed together: what is known of each, and those javac reports an error in. {@code unread} if it reports
      * one that is in no source file, such as a class file it cannot read, so that names may not resolve in any.
      */
-    record Attributed(Map<Path, TypeInfo> types, Set<Path> errors, boolean unread) {
-    }
+    record Attributed(Map<Path, TypeInfo> types, Set<Path> errors, boolean unread) {}
 
     /**
      * As {@link #attributeAll(Map)}, and says where javac reported errors; null if javac fails.
@@ -656,8 +674,7 @@ public final class Project {
     /**
      * An error javac reports: where, and its message in the root locale.
      */
-    public record Error(long position, String message) {
-    }
+    public record Error(long position, String message) {}
 
     /**
      * The errors javac reports in one file's text, attributed and flow-analyzed (definite assignment, say) against its
@@ -685,8 +702,7 @@ public final class Project {
     /**
      * One version of a file attributed on its own, and whether javac reported an error (in any file).
      */
-    public record Checked(TypeInfo types, boolean errors) {
-    }
+    public record Checked(TypeInfo types, boolean errors) {}
 
     /**
      * Attributes one version of a file against its module's classpath, as {@link #attribute} does, and says whether
@@ -728,9 +744,11 @@ public final class Project {
             String code = d.getCode() == null ? "" : d.getCode();
             String msg = d.getMessage(Locale.ROOT);
             if (code.equals("compiler.err.cant.access") || msg.contains("bad class file")) {
-                typeProblem.compareAndSet(null, "javac " + Runtime.version().feature()
-                        + " could not read the classpath, so type-aware rules may miss findings: "
-                        + msg.replaceAll("\\s*Please remove.*", "").replaceAll("\\s+", " ").strip());
+                typeProblem.compareAndSet(
+                        null,
+                        "javac " + Runtime.version().feature()
+                                + " could not read the classpath, so type-aware rules may miss findings: "
+                                + msg.replaceAll("\\s*Please remove.*", "").replaceAll("\\s+", " ").strip());
                 return;
             }
         }
@@ -810,7 +828,9 @@ public final class Project {
             return;
         }
         List<Path> onModulePath = m.split().modulePath();
-        List<Path> onClassPath = m.classpath().stream().filter(p -> !onModulePath.contains(p)).toList();
+        List<Path> onClassPath = m.classpath().stream()
+                .filter(p -> !onModulePath.contains(p))
+                .toList();
         if (!onModulePath.isEmpty()) {
             opts.add("--module-path");
             opts.add(join(onModulePath));

@@ -71,8 +71,12 @@ public final class MissingContract implements Lint {
             }
 
             private void method(MethodTree m, ExecutableElement e) {
-                int start = (int) at.getStartPosition(ti.tree(), m), end = (int) at.getStartPosition(ti.tree(), m.getBody());
-                if (start < 0 || end <= start || e.getModifiers().contains(Modifier.PRIVATE) || Contracts.contract(e) != null)
+                int start = (int) at.getStartPosition(ti.tree(), m),
+                        end = (int) at.getStartPosition(ti.tree(), m.getBody());
+                if (start < 0
+                        || end <= start
+                        || e.getModifiers().contains(Modifier.PRIVATE)
+                        || Contracts.contract(e) != null)
                     return;
                 if (Contracts.overridden(ti, e).stream().anyMatch(o -> Contracts.contract(o) != null)) return;
                 Contracts.Known known = contracts.of(e);
@@ -81,8 +85,13 @@ public final class MissingContract implements Lint {
                 if (clauses.isEmpty()) return;
                 String text = clauses.stream().map(Clause::toString).collect(Collectors.joining("; "));
                 boolean pure = known.pure() && !known.fails() && e.getKind() == ElementKind.METHOD;
-                String annotation = "Contract(" + (pure ? "value = \"" + text + "\", pure = true" : "\"" + text + "\"") + ")";
-                ctx.report(start, end, "The contract '" + text + "' can be written as @Contract, so that callers know it", fix(start, annotation));
+                String annotation =
+                        "Contract(" + (pure ? "value = \"" + text + "\", pure = true" : "\"" + text + "\"") + ")";
+                ctx.report(
+                        start,
+                        end,
+                        "The contract '" + text + "' can be written as @Contract, so that callers know it",
+                        fix(start, annotation));
             }
 
             private Fix fix(int start, String annotation) {
@@ -108,7 +117,8 @@ public final class MissingContract implements Lint {
      */
     private static boolean says(Clause c, ExecutableElement e) {
         for (int k = 0; k < c.args().size(); k++) {
-            if (c.args().get(k) == Clause.Arg.NULL && NullAnnotations.of(e.getParameters().get(k)).value() == Null.NON_NULL)
+            if (c.args().get(k) == Clause.Arg.NULL
+                    && NullAnnotations.of(e.getParameters().get(k)).value() == Null.NON_NULL)
                 return false;
         }
         return c.effect() != Clause.Effect.NOT_NULL || NullAnnotations.of(e).value() != Null.NON_NULL;

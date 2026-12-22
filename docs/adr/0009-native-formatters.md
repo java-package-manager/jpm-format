@@ -60,8 +60,8 @@ native programs, published per platform, and their npm packages need Node, which
 - shfmt is the second tool, pinned at 3.15.0, the `shell` step. Its release files
   are the binaries themselves, so an asset whose binary has the file's own name is not unpacked. It reads standard
   input, so nothing is written beside the script. The indent is always passed, which also stops shfmt from reading an
-  `.editorconfig`: 2, as in jpm-format's other files, rather than shfmt's tabs. It is not a default
-  until an `.editorconfig` is read: a project that sets its scripts' style there would see them reformatted against it.
+  `.editorconfig`: 2, as in jpm-format's other files, rather than shfmt's tabs. It is the default for
+  `*.sh` and `*.bash` since jpm-format reads the project's `.editorconfig` itself (ADR 0013).
 - buf, pinned at 1.76.0, is the `buf` step for Protobuf. It is not a default: its binary is about 50 MB, and a Java
   project's `.proto` files are often copies of someone else's.
 

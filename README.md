@@ -1,7 +1,7 @@
 # jpm-format
 
 `jpm format` for [jpm](https://github.com/java-package-manager/jpm): one tool that formats and lints Java,
-with an opinionated IntelliJ-style default and your own rules.
+with an opinionated style that needs no configuration, and your own rules.
 
 ```sh
 jpm add -g format     # or github:java-package-manager/jpm-format; needs jpm 0.25.0 or newer
@@ -38,7 +38,9 @@ the binary hands that work to, with the classpath and `java` jpm passes it (see 
 Options: `--reporter pretty|json|sarif|github`, `--debug` (runs every formatter twice and reports any whose
 output changes), `--all` (with `--check`: runs every lint rule, also those that are off, at a warning; without it:
 applies the fixes of every rule that is on, as if all were in `linter.quickFix`; rules that are off stay off and
-formatters keep their settings), `--no-cache`, `--threads <n>`; `jpm format` also takes `--stdin <file>` and `--version`.
+formatters keep their settings), `--lines <a>:<b>` (only what touches these lines of the one file given, or of
+`--stdin`; may be repeated), `--changed` (only what touches the lines changed since the last commit in git) and `--since <ref>`
+(since the branch left `<ref>`, such as `origin/main`), `--no-cache`, `--threads <n>`; `jpm format` also takes `--stdin <file>` and `--version`.
 
 `jpm check` runs the check `format` (as `jpm format check` does) with jpm's other checks.
 
@@ -50,36 +52,48 @@ are reported, with their fix offered in the editor and in the JSON and SARIF rep
 
 ## Formatting style
 
-IntelliJ IDEA's default Java code style, from jpm-format's own layout engine (`src/dev/jpm/format/intellij/`,
-[ADR 0006](docs/adr/0006-intellij-style-without-palantir.md)). It keeps your line breaks as IntelliJ does and
-changes only whitespace: a line is joined or broken only where IntelliJ always does it (one statement per line,
-block contents on their own lines, annotations of declarations on their own lines (not a known type-use
-`@Nullable` before the type), `{` at the end of the line,
-`} else`, `} catch`, `} finally`, an `else` after a statement without braces and a `for` body without braces that
-spans several lines on their own lines), and a statement body or a record component that would end past `lineWidth`
-moves to the next line.
-Blocks are 4 in from the line they start on; a line that continues something is one continuation indent (8) in
-from the nearest enclosing statement, argument, chain or operand that starts a line; method parameters, `for`
-headers, try resources and record components line up as in IntelliJ. The IntelliJ rules then handle the rest:
+jpm-format's own style, made to be read: the same code always looks the same, however it was typed, and there is nothing to
+configure but its width and indents.
 
-- blank lines the code has are kept, up to 2 (also before a closing brace);
-- methods, nested classes and initializers get a blank line around them, also when they start with a comment;
-- empty methods, classes and blocks are written `{` and `}` on two lines; lambdas and anonymous classes keep `{}`;
-- Javadoc gets aligned `@param` descriptions, a blank line before the tags and `<p>` on empty lines;
-- comments stay as written: line comments are not wrapped, keep their spacing and stay at the first column; a block
-  comment whose lines do not start with `*`, such as commented-out code, keeps its lines as they are.
+```java
+List<String> names = users.stream()
+        .filter(User::active)
+        .map(User::name)
+        .toList();
 
-`"java": {"style": "palantir"}` is Palantir Java Format's output as it is (2.103.0, from its own jar): it
-chooses the line breaks itself, wrapping at 120. Imports follow
-IntelliJ's layout: all other imports, then `javax.*` and `java.*`, then static imports, with a blank line between
-groups and each pattern's imports sorted alphabetically. Javadoc is not reflowed.
+executor.submit(task, () -> {
+    work();
+});
+
+boolean allowed = user.isAdmin()
+        || user.isOwner(document) && !document.isLocked()
+        || document.isPublic();
+
+log.info(
+        "Imported {} of {} users from {} in {}",
+        imported, total, source, elapsed);
+```
+
+What fits in 120 columns stays on one line. A longer chain gets one call per line, a lambda stays on the line of its call, and
+arguments move to the next line together or get a line each. Long strings and comments are split, modifiers are sorted, and
+there is one blank line at most. [docs/rules.md](docs/rules.md#the-jpm-style) has the whole style, and
+[ADR 0012](docs/adr/0012-a-style-of-its-own.md) why it is the default.
+
+`"java": {"style": "intellij"}` is IntelliJ IDEA's default Java code style, the default before 0.19: it keeps your line breaks and
+sets only what IntelliJ always sets ([ADR 0006](docs/adr/0006-intellij-style-without-palantir.md)). `"open-java-format"`,
+`"palantir"`, `"google-java-format"` and `"eclipse"` run these formatters as they are. How jpm-format compares with
+open-java-format in output and speed is in [docs/benchmark.md](docs/benchmark.md).
+
+Imports follow IntelliJ's layout in every style: all other imports, then `javax.*` and `java.*`, then static imports, with a
+blank line between groups and each pattern's imports sorted alphabetically.
 
 ## Configuration
 
 Opinionated defaults; nearly everything can be overridden. The shape follows Biome, with Prettier's option
 names. It lives in `jpm-format.jsonc` at the project root; a `jpm-format.jsonc` in a folder below it (such as a
 module of a workspace) applies to the files under that folder, over the root's. `project.jsonc` configures no
-formatter.
+formatter. Most projects need no config file: indents and line widths come from the project's `.editorconfig` files where
+`jpm-format.jsonc` does not set them ([ADR 0013](docs/adr/0013-editorconfig.md)).
 
 Files git ignores are not formatted or checked: jpm-format reads the `.gitignore` files from the repository's root
 down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a multi-module build are skipped while a
@@ -92,13 +106,13 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
   "ignore": ["src/generated/**"],              // besides what .gitignore ignores; .cache, dist, build, target, .git … always are
   "java": {
     "enabled": true,
-    "style": "intellij",                       // or "palantir", "palantir@<version>", "google-java-format[@<version>]",
+    "style": "jpm",                            // or "intellij", "open-java-format[@<version>]", "palantir[@<version>]", "google-java-format[@<version>]",
                                                // "eclipse[@<version>]" (with "eclipseConfig": "<profile>.xml")
                                                // a jar's URL ("…/f.jar#sha256=…") or "github:author/formatter[@<version>|#<branch>]"
-    "lineWidth": 120,                          // 20 to 1000; long statement bodies move to the next line past it
+    "lineWidth": 120,                          // 20 to 1000
     "indentWidth": 4,                          // 1 to 16
-    "continuationIndentWidth": 8,              // wrapped lines; twice indentWidth by default, as in IntelliJ
-    "maxBlankLines": 2,                        // blank lines kept in a row, 1 to 10
+    "continuationIndentWidth": 8,              // wrapped lines; twice indentWidth by default
+    "maxBlankLines": 1,                        // blank lines kept in a row, 1 to 10; 2 with "intellij"
     "useTabs": false,
     "licenseHeader": "/* Copyright $YEAR Acme */"   // or { "file": "LICENSE_HEADER" }
   },
@@ -129,7 +143,8 @@ and naming an unknown rule or the wrong category is an error. `quickFix` names r
 way; `jpm format` applies the fixes of their findings, then formats the file again and lints it, so that a fix's
 code is laid out like the rest. A rule must be on to have findings to fix, a suppressed finding is not fixed, and a
 formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. The fixes of
-`TrailingComma` (a trailing comma in a JSON file), `UnnecessaryFullyQualifiedName` and `UnnecessarySemicolon` are
+`TrailingComma` (a trailing comma in a JSON file), `UnnecessaryFullyQualifiedName`, `FullyQualifiedNameCanBeImported`,
+`MissingOverrideAnnotation`, `RedundantSuppression` and `UnnecessarySemicolon` are
 applied without being named, since they cannot change what the file means; turn the rule off to keep what they
 remove. `--check` applies no fixes; it reports the findings. `wildcardThreshold` is off by default because
 merging imports into a wildcard can make names ambiguous; the rule `OnDemandImport` (off by default) reports
@@ -145,7 +160,8 @@ line.
 
 | Rule                                 | Category    | Kind                    |                                                                                                          |
 | ------------------------------------ | ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `JavaFormat`                         | format      | formatter               | Layout (IntelliJ's default Java code style)                                                              |
+| `JavaFormat`                         | format      | formatter               | Layout: indentation, line breaks and spacing                                                             |
+| `ModifierOrder`                      | format      | formatter               | `public static final`, in the order the language specification lists them                                |
 | `EmptyBodies`                        | format      | formatter               | IntelliJ: empty bodies on two lines                                                                      |
 | `MemberBlankLines`                   | format      | formatter               | IntelliJ: a blank line around methods, classes and initializers                                          |
 | `KeepBlankLines`                     | format      | formatter               | IntelliJ: blank lines kept, up to `maxBlankLines`                                                        |
@@ -183,7 +199,7 @@ line.
 | `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                               |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
 | `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                       |
-| 175 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
+| 180 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
 
 Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspection names, so existing
 `@SuppressWarnings` and `//noinspection` suppressions carry over.
@@ -319,6 +335,32 @@ neither it nor a declaration it depends on changes. Restore that folder between 
       - run: jpm format check
 ```
 
+### Only what you changed
+
+`jpm format --changed` formats only what touches the lines you changed since the last commit, so a project can start using
+jpm-format without one commit that reformats everything. As a Git pre-commit hook (`.git/hooks/pre-commit`):
+
+```sh
+#!/bin/sh
+exec jpm format --check --changed
+```
+
+and in CI, for a pull request: `jpm format check --since origin/main`. A coding agent that edits files can run
+`jpm format <file>` after each edit; in Claude Code's `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "jq -r .tool_input.file_path | xargs -d '\\n' jpm format" }]
+      }
+    ]
+  }
+}
+```
+
 ## Other file types
 
 `.properties`, JSON and XML files are formatted out of the box, by jpm-format's own formatters (nothing is
@@ -327,7 +369,7 @@ meant:
 
 | Files                                                   | Formatting                                                                                                            | Unlike IntelliJ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `*.properties`                                          | `key=value` without spaces around `=` or `:`, no leading whitespace; values and continuation lines as written         | blank lines are kept (up to 2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `*.properties`                                          | `key=value` without spaces around `=` or `:`, no leading whitespace; values and continuation lines as written         | blank lines are kept (up to `maxBlankLines`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `*.json`, `*.jsonc`                                     | indent 2; `"a": 1`, `[1, 2]`; a line one indent in from the line its object or array opens on; comments stay          | line breaks are kept, except that an object or array that makes a line end past `lineWidth` (120) gets every value on a line of its own; IntelliJ does that to every one; a space inside braces on one line (`{"a": 1}` becomes `{ "a": 1 }`), none inside brackets (`[ "a" ]` becomes `["a"]`); an opening bracket ends its line exactly when its closing bracket starts one; a line break between a key and its object or array moves to before the key; an object that opens and closes on the lines of its first and last values but breaks between two entries gets every entry on a line of its own |
 | `*.xml`, `*.xsd`, `*.xsl`, `*.xslt`, `*.wsdl`, `*.fxml` | indent 4; one child element per line; attributes one space apart, those on lines of their own lined up with the first | text, CDATA and `xml:space="preserve"` content are never changed, and long lines are not wrapped                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
@@ -353,9 +395,8 @@ difference for them; nothing fails. To use oxfmt offline, copy its binary to
 `<tools folder>/oxfmt/0.82.0-<platform>/oxfmt` (`.exe` on Windows; the platform is `linux-x64`, `macos-arm64`,
 ...) on a machine that has it.
 
-Shell scripts are formatted by [shfmt](https://github.com/mvdan/sh) (3.15.0) where a `"files"` entry asks for it
-(`{ "include": ["**/*.sh"], "steps": ["shell"] }`), not by default, as an `.editorconfig` with their style is not read yet. jpm-format gets shfmt in the same way (for Linux and macOS on x64 and arm64, and Windows on x64), kept as
-`<tools folder>/shfmt/3.15.0-<platform>/shfmt`. The indent is 2 unless `"shell"` or `"default"` sets another; the
+Shell scripts (`*.sh`, `*.bash`) are formatted by [shfmt](https://github.com/mvdan/sh) (3.15.0) out of the box. jpm-format gets shfmt in the same way (for Linux and macOS on x64 and arm64, and Windows on x64), kept as
+`<tools folder>/shfmt/3.15.0-<platform>/shfmt`. The indent is 2 unless `"shell"`, `"default"` or an `.editorconfig` sets another; the
 dialect comes from the script's `#!` line, and is Bash without one.
 
 Protobuf files (`*.proto`) are formatted by [buf](https://buf.build/docs/format/) (1.76.0) where a `"files"` entry asks
@@ -455,12 +496,13 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
 
 - One parser for everything: javac's. It parses every Java version exactly as the compiler does, and the same
   tree serves the formatter, the linter and type attribution.
-- The IntelliJ style's layout engine (`Layout`, with `Tokens` and `Syntax`) rewrites only the whitespace between
-  javac's tokens. How close it is to IntelliJ is measured on real projects (`checks/Parity.java`).
-- The other styles (`"palantir"`, `"google-java-format"`, `"eclipse"`, a jar or a Git repository) run the formatter
+- The layout engine (`Layout`, with `Tokens` and `Syntax`) rewrites only the whitespace between javac's tokens; for the jpm style
+  `Breaks` chooses the line breaks. How close the IntelliJ style is to IntelliJ is measured on real projects
+  (`checks/Parity.java`).
+- The other styles (`"open-java-format"`, `"palantir"`, `"google-java-format"`, `"eclipse"`, a jar or a Git repository) run the formatter
   itself, which jpm downloads, in a class loader of its own.
 - Built-in rules are compiled into jpm-format. Files are processed in parallel.
-- The IntelliJ style runs on any JDK with javac, in the JVM jpm starts. Palantir Java Format and google-java-format
+- The built-in styles run on any JDK with javac, in the JVM jpm starts. Palantir Java Format and google-java-format
   need javac's internal packages, so with another `java.style` jpm-format exports them itself on JDK 21–23, and
   on newer JDKs starts a second JVM with `--add-exports` (with class data sharing, so later starts are fast).
 - Newer JDKs changed javac's internal tree in a way Palantir Java Format cannot read yet. With another
@@ -476,7 +518,7 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary
   (`jpm build --bundle --native` writes both) on the JDK above
   ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
-- Native formatters (oxfmt, for Markdown, YAML and TOML, and, where asked for, shfmt for shell scripts and buf for Protobuf) are binaries jpm-format downloads from the tool's release, pinned by
+- Native formatters (oxfmt for Markdown, YAML and TOML, shfmt for shell scripts and, where asked for, buf for Protobuf) are binaries jpm-format downloads from the tool's release, pinned by
   version and SHA-256 and cached outside the project; oxfmt formats copies of the files in a temporary folder,
   many in one run ([ADR 0009](docs/adr/0009-native-formatters.md)).
 

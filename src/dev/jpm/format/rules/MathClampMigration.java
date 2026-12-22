@@ -71,15 +71,15 @@ public final class MathClampMigration implements Lint {
      * A {@code clamp} found: the operands in the order {@code Math.clamp} takes them, and in the order the calls
      * evaluated them.
      */
-    private record Clamp(ExpressionTree value, ExpressionTree lo, ExpressionTree hi, List<ExpressionTree> order) {
-    }
+    private record Clamp(ExpressionTree value, ExpressionTree lo, ExpressionTree hi, List<ExpressionTree> order) {}
 
     @Override
     public void check(Context ctx) {
         TypeInfo ti = ctx.types().orElse(null);
         if (ti == null) return;
         TypeElement math = ti.elements().getTypeElement("java.lang.Math");
-        if (math == null || math.getEnclosedElements().stream().noneMatch(e -> e.getSimpleName().contentEquals("clamp")))
+        if (math == null
+                || math.getEnclosedElements().stream().noneMatch(e -> e.getSimpleName().contentEquals("clamp")))
             return;
         SourcePositions pos = ti.trees().getSourcePositions();
         new TreeScanner<Void, Void>() {
@@ -89,11 +89,15 @@ public final class MathClampMigration implements Lint {
                 if (c == null) return super.visitMethodInvocation(call, v);
                 int start = (int) pos.getStartPosition(ti.tree(), call);
                 int end = (int) pos.getEndPosition(ti.tree(), call);
-                String after = "Math.clamp(" + text(ctx, pos, ti, c.value()) + ", " + text(ctx, pos, ti, c.lo()) + ", "
-                        + text(ctx, pos, ti, c.hi()) + ")";
+                String after = "Math.clamp(" + text(ctx, pos, ti, c.value()) + ", " + text(ctx, pos, ti, c.lo())
+                        + ", " + text(ctx, pos, ti, c.hi()) + ")";
                 Fix fix = reordersEffects(c) ? null : Fix.replace("Use Math.clamp()", start, end, after);
-                ctx.report(start, end, "'" + oneLine(ctx.source().substring(start, end)) + "' can be replaced with '"
-                        + oneLine(after) + "'", fix);
+                ctx.report(
+                        start,
+                        end,
+                        "'" + oneLine(ctx.source().substring(start, end)) + "' can be replaced with '" + oneLine(after)
+                                + "'",
+                        fix);
                 scan(c.order(), v);
                 return null;
             }
@@ -130,14 +134,19 @@ public final class MathClampMigration implements Lint {
      * as {@code Math.}, else null.
      */
     private static String mathCall(TypeInfo ti, MethodInvocationTree call) {
-        if (call.getArguments().size() != 2 || !(call.getMethodSelect() instanceof MemberSelectTree s)
-                || !(s.getExpression() instanceof IdentifierTree id) || !id.getName().contentEquals("Math"))
+        if (call.getArguments().size() != 2
+                || !(call.getMethodSelect() instanceof MemberSelectTree s)
+                || !(s.getExpression() instanceof IdentifierTree id)
+                || !id.getName().contentEquals("Math"))
             return null;
         String name = s.getIdentifier().toString();
         if (!name.equals("max") && !name.equals("min")) return null;
         Element e = ti.elementOf(call);
-        return e instanceof ExecutableElement m && m.getEnclosingElement() instanceof TypeElement t
-                && t.getQualifiedName().contentEquals("java.lang.Math") ? name : null;
+        return e instanceof ExecutableElement m
+                && m.getEnclosingElement() instanceof TypeElement t
+                && t.getQualifiedName().contentEquals("java.lang.Math")
+                ? name
+                : null;
     }
 
     private static boolean opposite(String outer, String inner) {
@@ -164,11 +173,15 @@ public final class MathClampMigration implements Lint {
     private static Object constant(TypeInfo ti, ExpressionTree e) {
         e = unparen(e);
         if (e instanceof LiteralTree l) return l.getValue() instanceof Number n ? n : null;
-        if (e instanceof UnaryTree u && u.getKind() == Tree.Kind.UNARY_MINUS && constant(ti, u.getExpression()) instanceof Number n)
+        if (e instanceof UnaryTree u
+                && u.getKind() == Tree.Kind.UNARY_MINUS
+                && constant(ti, u.getExpression()) instanceof Number n)
             return -n.doubleValue();
         if (e instanceof IdentifierTree || e instanceof MemberSelectTree) {
             Element el = ti.trees().getElement(TreePath.getPath(ti.tree(), e));
-            if (el instanceof VariableElement v && v.getKind() == ElementKind.FIELD && v.getConstantValue() instanceof Number n)
+            if (el instanceof VariableElement v
+                    && v.getKind() == ElementKind.FIELD
+                    && v.getConstantValue() instanceof Number n)
                 return n;
         }
         return null;
@@ -179,8 +192,11 @@ public final class MathClampMigration implements Lint {
      * the calls evaluated them.
      */
     private static boolean reordersEffects(Clamp c) {
-        List<ExpressionTree> before = c.order().stream().filter(MathClampMigration::effects).toList();
-        List<ExpressionTree> after = List.of(c.value(), c.lo(), c.hi()).stream().filter(MathClampMigration::effects).toList();
+        List<ExpressionTree> before = c.order().stream()
+                .filter(MathClampMigration::effects)
+                .toList();
+        List<ExpressionTree> after =
+                List.of(c.value(), c.lo(), c.hi()).stream().filter(MathClampMigration::effects).toList();
         return !before.equals(after);
     }
 
@@ -224,8 +240,7 @@ public final class MathClampMigration implements Lint {
             public Void visitUnary(UnaryTree t, Void v) {
                 switch (t.getKind()) {
                     case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> found[0] = true;
-                    default -> {
-                    }
+                    default -> {}
                 }
                 return super.visitUnary(t, v);
             }

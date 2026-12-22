@@ -55,7 +55,8 @@ public final class UnusedAssignment implements Lint {
             public Void visitBlock(BlockTree b, Void v) {
                 List<? extends StatementTree> st = b.getStatements();
                 for (int d = 0; d < st.size(); d++) {
-                    if (st.get(d) instanceof VariableTree var && !UnusedLocalVariable.skipName(var.getName().toString())) {
+                    if (st.get(d) instanceof VariableTree var
+                            && !UnusedLocalVariable.skipName(var.getName().toString())) {
                         follow(st, d, var);
                     }
                 }
@@ -76,7 +77,8 @@ public final class UnusedAssignment implements Lint {
                         }
                         continue;
                     }
-                    boolean reads = !(write instanceof AssignmentTree a) || Trees2.usesIdentifier(a.getExpression(), name);
+                    boolean reads =
+                            !(write instanceof AssignmentTree a) || Trees2.usesIdentifier(a.getExpression(), name);
                     if (reads) read = true;
                     if (pending != null && !reads) report(pending, name, true);
                     pending = s;
@@ -87,12 +89,15 @@ public final class UnusedAssignment implements Lint {
             private void report(StatementTree s, String name, boolean overwritten) {
                 if (s instanceof VariableTree var) {
                     ExpressionTree init = var.getInitializer();
-                    boolean inferred = var.getType() == null || ctx.end(var.getType()) <= ctx.start(var.getType())
+                    boolean inferred = var.getType() == null
+                            || ctx.end(var.getType()) <= ctx.start(var.getType())
                             || Trees2.text(ctx, var.getType()).equals("var");
                     Fix fix = Scan.pure(init) && !inferred
                             ? Fix.delete("Remove the initializer", nameEnd(ctx, var), ctx.end(init))
                             : null;
-                    ctx.report(init, "Initializer of '" + name + "' is never used: it is assigned again before it is read",
+                    ctx.report(
+                            init,
+                            "Initializer of '" + name + "' is never used: it is assigned again before it is read",
                             fix);
                     return;
                 }
@@ -103,8 +108,11 @@ public final class UnusedAssignment implements Lint {
                     default -> null;
                 };
                 Fix fix = value == null || Scan.pure(value) ? delete(ctx, s) : null;
-                ctx.report(e, "The value assigned to '" + name + "' is never used"
-                        + (overwritten ? ": it is assigned again before it is read" : ""), fix);
+                ctx.report(
+                        e,
+                        "The value assigned to '" + name
+                                + "' is never used" + (overwritten ? ": it is assigned again before it is read" : ""),
+                        fix);
             }
         }.scan(ctx.tree(), null);
     }
@@ -135,11 +143,15 @@ public final class UnusedAssignment implements Lint {
         ExpressionTree target = switch (e) {
             case AssignmentTree a -> a.getVariable();
             case CompoundAssignmentTree c -> c.getVariable();
-            case UnaryTree u when u.getKind() == Tree.Kind.POSTFIX_INCREMENT || u.getKind() == Tree.Kind.PREFIX_INCREMENT
-                    || u.getKind() == Tree.Kind.POSTFIX_DECREMENT || u.getKind() == Tree.Kind.PREFIX_DECREMENT ->
-                    u.getExpression();
+            case UnaryTree u
+                    when u.getKind() == Tree.Kind.POSTFIX_INCREMENT
+                            || u.getKind() == Tree.Kind.PREFIX_INCREMENT
+                            || u.getKind() == Tree.Kind.POSTFIX_DECREMENT
+                            || u.getKind() == Tree.Kind.PREFIX_DECREMENT -> u.getExpression();
             default -> null;
         };
-        return target != null && Scan.strip(target) instanceof IdentifierTree id && id.getName().contentEquals(name) ? e : null;
+        return target != null && Scan.strip(target) instanceof IdentifierTree id && id.getName().contentEquals(name)
+                ? e
+                : null;
     }
 }

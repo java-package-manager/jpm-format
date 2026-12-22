@@ -29,11 +29,9 @@ public final class Written {
     /**
      * A type argument that may be null where one that may not be is asked for, and why it may not.
      */
-    public record Mismatch(TypeMirror argument, String why) {
-    }
+    public record Mismatch(TypeMirror argument, String why) {}
 
-    private Written() {
-    }
+    private Written() {}
 
     /**
      * The type {@code expression}, a variable or a call, was declared with, or null.
@@ -45,7 +43,10 @@ public final class Written {
             TypeMirror on = m.getMethodSelect() instanceof MemberSelectTree s ? result(ti, s.getExpression(), x) : null;
             return on != null ? on : x.getReturnType();
         }
-        return (e instanceof IdentifierTree || e instanceof MemberSelectTree) && element(ti, e) instanceof VariableElement v ? v.asType() : null;
+        return (e instanceof IdentifierTree || e instanceof MemberSelectTree)
+                && element(ti, e) instanceof VariableElement v
+                ? v.asType()
+                : null;
     }
 
     /**
@@ -106,7 +107,8 @@ public final class Written {
      */
     private static boolean isPlain(TypeMirror t) {
         return t instanceof ArrayType
-                || t instanceof DeclaredType d && !((TypeElement) d.asElement()).getQualifiedName().contentEquals("java.lang.Void");
+                || t instanceof DeclaredType d
+                        && !((TypeElement) d.asElement()).getQualifiedName().contentEquals("java.lang.Void");
     }
 
     /**

@@ -11,10 +11,14 @@ import dev.jpm.format.rules.TrailingComma;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -68,13 +72,28 @@ public final class Config {
      * The rules whose fixes {@code jpm format} applies without {@code linter.quickFix}: their fixes cannot change what
      * the file means. Turning the rule off keeps them as they are.
      */
-    static final Set<String> QUICK_FIX_ALWAYS = Set.of(TrailingComma.ID, "UnnecessaryFullyQualifiedName", "UnnecessarySemicolon");
+    static final Set<String> QUICK_FIX_ALWAYS = Set.of(
+            TrailingComma.ID,
+            "UnnecessaryFullyQualifiedName",
+            "UnnecessarySemicolon",
+            "MissingOverrideAnnotation",
+            "FullyQualifiedNameCanBeImported",
+            "RedundantSuppression");
+
+    /**
+     * The default {@code java.style} (ADR 0012).
+     */
+    static final String OWN_STYLE = "jpm";
+
+    /**
+     * The styles of jpm-format's own layout engine.
+     */
+    static final Set<String> BUILT_IN_STYLES = Set.of(OWN_STYLE, "intellij");
 
     /**
      * A rule's level and options.
      */
-    public record RuleSetting(Severity level, Map<String, Object> options) {
-    }
+    public record RuleSetting(Severity level, Map<String, Object> options) {}
 
     /**
      * The settings for one file.
@@ -85,6 +104,7 @@ public final class Config {
             int indentWidth,
             int continuationIndentWidth,
             boolean intellijStyle,
+            boolean ownStyle,
             int maxBlankLines,
             boolean useTabs,
             String licenseHeader,
@@ -98,7 +118,6 @@ public final class Config {
             Set<String> quickFix,
             String key,
             ExternalFormatter.Spec externalFormatter) {
-
         /**
          * The level a rule runs at for this file; OFF if it does not run.
          */
@@ -110,18 +129,25 @@ public final class Config {
                 case "LicenseHeader" -> formatterEnabled && licenseHeader != null;
                 case "ImportOrder" -> sortImports;
                 case "UnusedImport" -> removeUnusedImports;
-                default -> rule instanceof IntelliJRule
-                        ? formatterEnabled && intellijStyle
+                default -> rule instanceof IntelliJRule r
+                        ? formatterEnabled && in(r)
                         : formatting || (linterEnabled && (recommended || !builtin));
             };
             if (s != null) {
                 if (s.level() == Severity.OFF) return Severity.OFF;
                 if (rule.id().equals("LicenseHeader") && licenseHeader == null) return Severity.OFF;
-                if (rule instanceof IntelliJRule && !(formatterEnabled && intellijStyle)) return Severity.OFF;
+                if (rule instanceof IntelliJRule r && !(formatterEnabled && in(r))) return Severity.OFF;
                 if (formatting || linterEnabled) return s.level();
                 return Severity.OFF;
             }
             return on ? rule.severity() : Severity.OFF;
+        }
+
+        /**
+         * True if {@code rule}, which adjusts the layout, is a part of the style.
+         */
+        private boolean in(IntelliJRule rule) {
+            return intellijStyle && rule.intellijStyle() || ownStyle && rule.ownStyle();
         }
 
         /**
@@ -138,13 +164,13 @@ public final class Config {
         }
     }
 
-    private record Scoped(Path dir, Map<String, Object> config) {
-    }
+    private record Scoped(Path dir, Map<String, Object> config) {}
 
     public final Path root;
     private final GitIgnore gitIgnore;
     private final Map<String, Object> rootConfig;
     private final List<Scoped> modules;
+    private final List<EditorConfig> editors;
     private final List<PathMatcher> ignores = new ArrayList<>();
     private final Rules rules;
     private final Map<String, Settings> settingsByKey = new ConcurrentHashMap<>();
@@ -154,35 +180,40 @@ public final class Config {
      */
     public final String hash;
 
-    private Config(Path root, Map<String, Object> rootConfig, List<Scoped> modules, Rules rules, String extraHash) {
+    private Config(Path root, Map<String, Object> rootConfig, Found found, Rules rules, String extraHash) {
         this.root = root;
         this.gitIgnore = new GitIgnore(root);
         this.rootConfig = rootConfig;
-        this.modules = modules;
+        this.modules = found.modules();
+        this.editors = found.editors();
         this.rules = rules;
         List<String> ign = new ArrayList<>(DEFAULT_IGNORES);
         for (Object o : list(rootConfig.get("ignore"), "ignore")) ign.add(str(o, "ignore"));
         for (String g : ign) ignores.addAll(matchers(g));
         StringBuilder h = new StringBuilder(Json.write(rootConfig));
         for (Scoped s : modules) h.append(s.dir()).append(Json.write(s.config()));
+        for (EditorConfig e : editors) {
+            h.append(e.dir()).append(e.root());
+            for (EditorConfig.Section x : e.sections()) h.append(x.files()).append(x.properties());
+        }
         h.append(extraHash);
         this.hash = Hashing.sha256(h.toString());
         validate(rootConfig, "config");
         this.files = SpotlessSteps.parse(rootConfig.get("files"));
         for (Scoped s : modules) {
             if (s.config().containsKey("files")) {
-                throw new FormatException(s.dir().resolve(FILE) + ": \"files\" goes in the root config, which applies it to the whole project");
+                throw new FormatException(s.dir().resolve(FILE)
+                        + ": \"files\" goes in the root config, which applies it to the whole project");
             }
         }
-        for (Scoped s : modules)
-            validate(s.config(), s.dir().resolve(FILE).toString());
+        for (Scoped s : modules) validate(s.config(), s.dir().resolve(FILE).toString());
     }
 
     /**
      * Loads the config of the project at {@code root}, checking rule names against {@code rules}.
      */
     public static Config load(Path root, Rules rules, String extraHash) {
-        return new Config(root, rootConfig(root), modules(root), rules, extraHash);
+        return new Config(root, rootConfig(root), find(root), rules, extraHash);
     }
 
     /**
@@ -192,49 +223,80 @@ public final class Config {
      */
     public static boolean otherStyle(Path root) {
         if (otherStyle((Object) rootConfig(root))) return true;
-        for (Scoped s : modules(root)) if (otherStyle((Object) s.config())) return true;
+        for (Scoped s : find(root).modules())
+            if (otherStyle((Object) s.config())) return true;
         return false;
     }
 
     private static boolean otherStyle(Object o) {
         if (o instanceof Map<?, ?> m) {
             for (Map.Entry<?, ?> e : m.entrySet()) {
-                if ("java".equals(e.getKey()) && e.getValue() instanceof Map<?, ?> f
-                        && f.get("style") instanceof String st && !st.equals("intellij")) {
+                if ("java".equals(e.getKey())
+                        && e.getValue() instanceof Map<?, ?> f
+                        && f.get("style") instanceof String st
+                        && !BUILT_IN_STYLES.contains(st)) {
                     return true;
                 }
                 if (otherStyle(e.getValue())) return true;
             }
         } else if (o instanceof List<?> l) {
-            for (Object x : l) if (otherStyle(x)) return true;
+            for (Object x : l)
+                if (otherStyle(x)) return true;
         }
         return false;
     }
 
-    private static List<Scoped> modules(Path root) {
+    /**
+     * The configs in the folders of a project: each {@code jpm-format.jsonc} but the root's, the innermost first, and each
+     * {@code .editorconfig}, the innermost last.
+     */
+    private record Found(List<Scoped> modules, List<EditorConfig> editors) {}
+
+    private static Found find(Path root) {
         List<Scoped> mods = new ArrayList<>();
-        try (var walk = Files.walk(root, 6)) {
-            for (Path p : (Iterable<Path>) walk::iterator) {
-                if (!p.getFileName().toString().equals(FILE) || p.getParent().equals(root)) continue;
-                String rel = rel(root, p);
-                if (rel.startsWith(".")
-                        || rel.contains("/.")
-                        || rel.startsWith("dist/")
-                        || rel.startsWith("node_modules/")) continue;
-                mods.add(new Scoped(p.getParent(), resolveExtends(read(p), p.getParent(), new LinkedHashSet<>())));
-            }
+        List<EditorConfig> editors = new ArrayList<>();
+        try {
+            Files.walkFileTree(root, Set.of(), 6, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes a) {
+                    String name = dir.equals(root) ? "" : dir.getFileName().toString();
+                    boolean skip = name.startsWith(".")
+                            || dir.getNameCount() == root.getNameCount() + 1
+                                    && (name.equals("dist") || name.equals("node_modules"));
+                    return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path p, BasicFileAttributes a) {
+                    String name = p.getFileName().toString();
+                    if (name.equals(EditorConfig.FILE) && Files.isRegularFile(p)) {
+                        editors.add(EditorConfig.parse(p.getParent(), readString(p)));
+                    } else if (name.equals(FILE) && !p.getParent().equals(root)) {
+                        mods.add(new Scoped(
+                                p.getParent(), resolveExtends(read(p), p.getParent(), new LinkedHashSet<>())));
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path p, IOException e) {
+                    return FileVisitResult.CONTINUE;
+                }
+            });
         } catch (IOException e) {
             throw new FormatException("Could not read " + root + ": " + e.getMessage());
         }
         mods.sort((a, b) -> b.dir().getNameCount() - a.dir().getNameCount());
-        return mods;
+        editors.sort(Comparator.comparingInt(e -> e.dir().getNameCount()));
+        return new Found(mods, editors);
     }
 
     /**
      * A config from JSON, for tests and the test kit.
      */
     public static Config of(Path root, Map<String, Object> config, Rules rules) {
-        return new Config(root, resolveExtends(config, root, new LinkedHashSet<>()), List.of(), rules, "");
+        return new Config(
+                root, resolveExtends(config, root, new LinkedHashSet<>()), new Found(List.of(), List.of()), rules, "");
     }
 
     private static Map<String, Object> rootConfig(Path root) {
@@ -304,7 +366,8 @@ public final class Config {
      */
     public boolean ignored(String rel) {
         Path p = Path.of(rel);
-        for (PathMatcher m : ignores) if (m.matches(p)) return true;
+        for (PathMatcher m : ignores)
+            if (m.matches(p)) return true;
         return gitIgnore.ignored(rel, false);
     }
 
@@ -313,7 +376,9 @@ public final class Config {
      */
     public Settings settings(String rel) {
         Map<String, Object> eff = effective(rel);
-        Map<String, Object> f = new LinkedHashMap<>(obj(eff.get("default"), "default"));
+        Map<String, Object> f = editorConfig(rel);
+        f.keySet().retainAll(DEFAULTS);
+        f.putAll(obj(eff.get("default"), "default"));
         f.putAll(obj(eff.get("java"), "java"));
         eff = new LinkedHashMap<>(eff);
         eff.put("formatter", f);
@@ -331,13 +396,22 @@ public final class Config {
         Map<String, Object> eff = effective(rel);
         Set<String> known = SpotlessSteps.FORMAT_OPTIONS.get(format);
         Map<String, Object> out = new LinkedHashMap<>();
-        for (Map<String, Object> m : List.of(obj(eff.get("default"), "default"), obj(eff.get(format), format))) {
+        Map<String, Object> editor = editorConfig(rel);
+        if (format.equals("yaml")) editor.remove("useTabs");
+        for (Map<String, Object> m : List.of(
+                editor, obj(eff.get("default"), "default"), obj(eff.get(format), format))) {
             for (Map.Entry<String, Object> e : m.entrySet()) {
                 if (known.contains(e.getKey()))
                     out.put(e.getKey().equals("indentWidth") ? "indent" : e.getKey(), e.getValue());
             }
         }
         return out;
+    }
+
+    private Map<String, Object> editorConfig(String rel) {
+        return editors.isEmpty()
+                ? new LinkedHashMap<>()
+                : EditorConfig.settings(editors, root.resolve(rel).normalize());
     }
 
     /**
@@ -360,7 +434,8 @@ public final class Config {
             Map<String, Object> m = (Map<String, Object>) ov;
             boolean match = false;
             for (Object g : list(m.get("include"), "overrides.include")) {
-                for (PathMatcher pm : matchers(str(g, "overrides.include"))) if (pm.matches(Path.of(rel))) match = true;
+                for (PathMatcher pm : matchers(str(g, "overrides.include")))
+                    if (pm.matches(Path.of(rel))) match = true;
             }
             if (match) {
                 Map<String, Object> without = new LinkedHashMap<>(m);
@@ -378,25 +453,23 @@ public final class Config {
         int width = range(f.getOrDefault("lineWidth", 120L), "java.lineWidth", 20, 1000);
         int indent = range(f.getOrDefault("indentWidth", 4L), "java.indentWidth", 1, 16);
         int continuation = range(
-                f.getOrDefault("continuationIndentWidth", (long) (2 * indent)),
-                "java.continuationIndentWidth",
-                1,
-                32);
-        Object st = f.getOrDefault("style", "intellij");
+                f.getOrDefault("continuationIndentWidth", (long) (2 * indent)), "java.continuationIndentWidth", 1, 32);
+        Object st = f.getOrDefault("style", OWN_STYLE);
         if (!(st instanceof String style)) {
             throw new FormatException("java.style must be a string, not " + Json.write(st));
         }
         Object ec = f.get("eclipseConfig");
         if (ec != null && !(ec instanceof String)) throw new FormatException("java.eclipseConfig must be a path");
-        ExternalFormatter.Spec external = ExternalFormatter.parse(style, root, ec == null ? null : root.resolve((String) ec));
-        int maxBlank = range(f.getOrDefault("maxBlankLines", 2L), "java.maxBlankLines", 1, 10);
+        ExternalFormatter.Spec external =
+                ExternalFormatter.parse(style, root, ec == null ? null : root.resolve((String) ec));
+        int maxBlank =
+                range(f.getOrDefault("maxBlankLines", OWN_STYLE.equals(st) ? 1L : 2L), "java.maxBlankLines", 1, 10);
         String header = null;
         Object h = f.get("licenseHeader");
         if (h instanceof String s) header = s;
         else if (h instanceof Map<?, ?> hm && hm.get("file") instanceof String file)
             header = readString(root.resolve(file));
-        else if (h != null)
-            throw new FormatException("java.licenseHeader must be a string or {\"file\": \"...\"}");
+        else if (h != null) throw new FormatException("java.licenseHeader must be a string or {\"file\": \"...\"}");
         if (header != null) {
             header = header.replace("\r\n", "\n").strip();
             if (!header.startsWith("/*") && !header.startsWith("//")) {
@@ -418,8 +491,7 @@ public final class Config {
         Map<String, RuleSetting> rs = new LinkedHashMap<>();
         Map<String, Object> byCat = obj(li.get("rules"), "linter.rules");
         for (Map.Entry<String, Object> cat : byCat.entrySet()) {
-            for (Map.Entry<String, Object> r :
-                    obj(cat.getValue(), "linter.rules." + cat.getKey()).entrySet()) {
+            for (Map.Entry<String, Object> r : obj(cat.getValue(), "linter.rules." + cat.getKey()).entrySet()) {
                 String where = "linter.rules." + cat.getKey() + "." + r.getKey();
                 Severity level;
                 Map<String, Object> opts = Map.of();
@@ -456,6 +528,7 @@ public final class Config {
                 indent,
                 continuation,
                 "intellij".equals(st),
+                OWN_STYLE.equals(st),
                 maxBlank,
                 bool(f.getOrDefault("useTabs", false), "java.useTabs"),
                 header,
@@ -471,9 +544,22 @@ public final class Config {
                 external);
     }
 
-    static final Set<String> TOP =
-            Set.of("$schema", "extends", "ignore", "imports", "linter", "overrides", "files", "default", "java", "json",
-                    "xml", "properties", "toml", "yaml", "shell");
+    static final Set<String> TOP = Set.of(
+            "$schema",
+            "extends",
+            "ignore",
+            "imports",
+            "linter",
+            "overrides",
+            "files",
+            "default",
+            "java",
+            "json",
+            "xml",
+            "properties",
+            "toml",
+            "yaml",
+            "shell");
     static final Set<String> FORMATTER = Set.of(
             "enabled",
             "style",
@@ -500,7 +586,8 @@ public final class Config {
     @SuppressWarnings("unchecked")
     private void validate(Map<String, Object> c, String where) {
         if (c.containsKey("formatter")) {
-            throw new FormatException(where + ": \"formatter\" is gone: Java's settings go in \"java\", and those for every"
+            throw new FormatException(where
+                    + ": \"formatter\" is gone: Java's settings go in \"java\", and those for every"
                     + " file type in \"default\"");
         }
         keys(c, TOP, where);
@@ -512,8 +599,7 @@ public final class Config {
         keys(obj(c.get("imports"), "imports"), IMPORTS, where + ": imports");
         Map<String, Object> li = obj(c.get("linter"), "linter");
         keys(li, LINTER, where + ": linter");
-        for (Map.Entry<String, Object> cat :
-                obj(li.get("rules"), "linter.rules").entrySet()) {
+        for (Map.Entry<String, Object> cat : obj(li.get("rules"), "linter.rules").entrySet()) {
             for (String id : obj(cat.getValue(), "linter.rules." + cat.getKey()).keySet())
                 known(id, cat.getKey(), where);
         }

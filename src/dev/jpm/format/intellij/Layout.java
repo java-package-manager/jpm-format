@@ -32,21 +32,28 @@ import java.util.Set;
  * {@code maxBlankLines}; the IntelliJ rules after the engine handle the rest.
  */
 public final class Layout {
-    private static final Set<String> SPACED_KEYWORDS = Set.of("if", "for", "while", "switch", "catch", "synchronized",
-            "try");
+    private static final Set<String> SPACED_KEYWORDS =
+            Set.of("if", "for", "while", "switch", "catch", "synchronized", "try");
 
     private static final int ROOT = 0, BLOCK = 1, SWITCH = 2, ARRAY = 3, PAREN = 4, BRACKET = 5;
 
     private static final int PENDING = -2;
+    private static final int PASSES = 2;
 
-    private Layout() {
-    }
+    private Layout() {}
 
     /**
      * The file formatted, with {@code \n} or {@code \r\n} as the file has them.
      */
     public static String format(FileContext ctx) {
-        return format(ctx, 0, ctx.source().length());
+        return format(ctx, PASSES);
+    }
+
+    /**
+     * Formats the file, and its result again up to {@code passes} times when that sets breaks that others depend on.
+     */
+    private static String format(FileContext ctx, int passes) {
+        return format(ctx, 0, ctx.source().length(), passes);
     }
 
     /**
@@ -54,6 +61,10 @@ public final class Layout {
      * those lines is worked out as for the whole file, with the lines around them as they are.
      */
     public static String format(FileContext ctx, int start, int end) {
+        return format(ctx, start, end, 0);
+    }
+
+    private static String format(FileContext ctx, int start, int end, int passes) {
         if (!ctx.parsed().errors().isEmpty()) throw new FormatException(ctx.path() + ": does not parse");
         var s = ctx.settings();
         String text = ctx.source();
@@ -61,8 +72,20 @@ public final class Layout {
         if (start == 0) from = 0;
         int to = text.indexOf('\n', Math.max(start, end - 1));
         to = to < 0 ? text.length() + 1 : to + 1;
-        return new Run(text, Syntax.of(ctx, text), s.indentWidth(), s.continuationIndentWidth(), s.maxBlankLines(),
-                s.lineWidth(), from, to).format();
+        var run = new Run(
+                ctx,
+                text,
+                Syntax.of(ctx, text),
+                s.indentWidth(),
+                s.continuationIndentWidth(),
+                s.maxBlankLines(),
+                s.lineWidth(),
+                from,
+                to);
+        String out = run.format();
+        if (!s.ownStyle() || start > 0 || end < text.length()) return out;
+        String texts = LongText.format(out, s.lineWidth(), s.continuationIndentWidth());
+        return passes > 0 && (run.moved() || !texts.equals(out)) ? format(ctx.with(texts), passes - 1) : texts;
     }
 
     private static final class Frame {
@@ -83,6 +106,7 @@ public final class Layout {
     }
 
     private static final class Run {
+        private final FileContext ctx;
         private final String text;
         private final Syntax syn;
         private final List<Tokens.Token> toks;
@@ -98,13 +122,24 @@ public final class Layout {
         private final StringBuilder out = new StringBuilder();
         private int column;
         private int current;
+        private Breaks own;
         private int prevCode = -1;
         private int line;
         private final int[] tokenLine;
         private final int from;
         private final int to;
 
-        Run(String text, Syntax syn, int indent, int continuation, int maxBlank, int width, int from, int to) {
+        Run(
+                FileContext ctx,
+                String text,
+                Syntax syn,
+                int indent,
+                int continuation,
+                int maxBlank,
+                int width,
+                int from,
+                int to) {
+            this.ctx = ctx;
             this.from = from;
             this.to = to;
             this.width = width;
@@ -128,6 +163,10 @@ public final class Layout {
 
         String format() {
             breaks();
+            if (ctx.settings().ownStyle()) {
+                own = new Breaks(ctx, syn, lines, this::gap, width, indent, continuation);
+                own.run();
+            }
             for (int i = 0; i < toks.size(); i++) emit(i);
             if (!toks.isEmpty() && toks.getLast().start() >= to) {
                 out.append(text.substring(toks.getLast().end()).replace("\r", ""));
@@ -144,6 +183,13 @@ public final class Layout {
             return newline.equals("\n") ? result : result.replace("\n", newline);
         }
 
+        /**
+         * Whether the breaks of code in a statement with comments were set for another indent than it has now.
+         */
+        boolean moved() {
+            return own != null && own.asWritten.stream().anyMatch(i -> own.lineIndent(i) != lineIndent[i]);
+        }
+
         private void breaks() {
             for (int i = 0; i < toks.size(); i++) {
                 if (i == 0) {
@@ -155,8 +201,11 @@ public final class Layout {
                 if (syn.breakBefore[i] && n == 0) n = 1;
                 if (syn.blankBefore[i]) n = Math.max(n, 2);
                 Tokens.Token t = toks.get(i);
-                if (t.op("}") && syn.match[i] >= 0 && syn.brace[syn.match[i]] != Syntax.ARRAY
-                        && syn.brace[syn.match[i]] != Syntax.SIMPLE_ENUM && hasCode(syn.match[i], i)) {
+                if (t.op("}")
+                        && syn.match[i] >= 0
+                        && syn.brace[syn.match[i]] != Syntax.ARRAY
+                        && syn.brace[syn.match[i]] != Syntax.SIMPLE_ENUM
+                        && hasCode(syn.match[i], i)) {
                     n = Math.max(n, 1);
                 }
                 if (prev.kind() == Tokens.Kind.LINE_COMMENT) n = Math.max(n, 1);
@@ -180,7 +229,9 @@ public final class Layout {
          * Whether {@code {}} starts at {@code k}, which {@link EmptyBodies} writes on two lines after the layout.
          */
         private boolean emptyBody(int k) {
-            return toks.get(k).op("{") && syn.match[k] == k + 1 && syn.brace[k] != Syntax.ARRAY
+            return toks.get(k).op("{")
+                    && syn.match[k] == k + 1
+                    && syn.brace[k] != Syntax.ARRAY
                     && syn.brace[k] != Syntax.SIMPLE_ENUM;
         }
 
@@ -232,7 +283,8 @@ public final class Layout {
          * Whether a line starts inside the parentheses opened at {@code open}.
          */
         private boolean breaks(int open) {
-            for (int k = open + 1; k <= syn.match[open]; k++) if (lines[k] > 0) return true;
+            for (int k = open + 1; k <= syn.match[open]; k++)
+                if (lines[k] > 0) return true;
             return false;
         }
 
@@ -273,7 +325,7 @@ public final class Layout {
         private int gap(int k) {
             Tokens.Token b = toks.get(k), a = toks.get(k - 1);
             int original = b.start() - a.end();
-            if (b.comment()) return original;
+            if (b.comment()) return comment(a, b, original);
             if (a.comment()) return original > 0 ? 1 : 0;
             return rule(k - 1, k);
         }
@@ -288,13 +340,15 @@ public final class Layout {
         }
 
         private boolean hasCode(int from, int to) {
-            for (int k = from + 1; k < to; k++) if (!toks.get(k).comment()) return true;
+            for (int k = from + 1; k < to; k++)
+                if (!toks.get(k).comment()) return true;
             return false;
         }
 
         private int newlines(int from, int to) {
             int n = 0;
-            for (int k = from; k < to; k++) if (text.charAt(k) == '\n') n++;
+            for (int k = from; k < to; k++)
+                if (text.charAt(k) == '\n') n++;
             return n;
         }
 
@@ -317,21 +371,31 @@ public final class Layout {
                 if (i == 0 || lines[i] > 0) current = originalColumn(t.start());
                 column = out.length() - out.lastIndexOf("\n") - 1;
             } else if (i > 0 && lines[i] == 0 && !fits(i)) {
-                boolean body = syn.start[i] == Syntax.BODY && syn.owner[i] >= 0
+                boolean body = syn.start[i] == Syntax.BODY
+                        && syn.owner[i] >= 0
                         && !(t.word("if") && toks.get(before(i)).word("else"));
                 if (body || syn.joinIfFits[i] && !t.op("{")) lines[i] = 1;
             }
-            if (!outside && i > 0 && syn.patternWrap[i - 1] && !t.op(")") && (breaks(i - 1) || lines[i] == 0 && !patternFits(i))) {
+            if (!outside
+                    && i > 0
+                    && syn.patternWrap[i - 1]
+                    && !t.op(")")
+                    && (breaks(i - 1) || lines[i] == 0 && !patternFits(i))) {
                 lines[i] = 1;
                 if (syn.match[i - 1] > i) lines[syn.match[i - 1]] = 1;
             }
             if (!outside && i > 0 && lines[i] == 0 && wrapsHere(i, f)) lines[i] = 1;
-            if (!outside && i > 0 && lines[i] == 0 && syn.annotationComment[i] == Syntax.IF_LONG
+            if (!outside
+                    && i > 0
+                    && lines[i] == 0
+                    && syn.annotationComment[i] == Syntax.IF_LONG
                     && column + space(i) + t.text().length() > width) {
                 lines[i] = 1;
             }
             if (!outside && (lines[i] > 0 || i == 0)) {
-                int ind = i == 0 && t.comment() ? 0 : indentFor(i);
+                int ind = i == 0 && t.comment()
+                        ? 0
+                        : own != null && own.from[i] >= 0 ? lineIndent[own.from[i]] + own.by[i] : indentFor(i);
                 if (i > 0) {
                     stripTrailing();
                     out.append("\n".repeat(lines[i]));
@@ -379,8 +443,10 @@ public final class Layout {
                         p.fixed = (syn.flags[i] & Syntax.FIXED_ARGUMENTS) != 0;
                         p.shiftItems = t.is("(") && wrappedChain(i);
                         boolean sameLine = f.kind == PAREN && tokenLine[i] == tokenLine[f.opener];
-                        p.shifted = p.shiftItems || sameLine && (f.shifted && p.base == f.base
-                                || frameShift(f, i) && p.base == f.base + continuation);
+                        p.shifted = p.shiftItems
+                                || sameLine
+                                        && (f.shifted && p.base == f.base
+                                                || frameShift(f, i) && p.base == f.base + continuation);
                         if (p.shiftItems) p.base += continuation;
                         p.wrapsItems = t.is("(") && itemsWrap(i);
                         p.closeOnOwnLine = t.is("(") && syn.match[i] > 0 && lines[syn.match[i]] > 0;
@@ -394,8 +460,7 @@ public final class Layout {
                     case "}" -> close(BLOCK, SWITCH, ARRAY);
                     case ")" -> close(PAREN, PAREN, PAREN);
                     case "]" -> close(BRACKET, BRACKET, BRACKET);
-                    default -> {
-                    }
+                    default -> {}
                 }
             }
             prevCode = i;
@@ -463,7 +528,12 @@ public final class Layout {
         }
 
         private boolean continuationShift(Frame f) {
-            return f != null && f.kind == PAREN && f.wrapsItems && f.onOpenerLine && f.align < 0 && !f.shiftItems
+            return f != null
+                    && f.kind == PAREN
+                    && f.wrapsItems
+                    && f.onOpenerLine
+                    && f.align < 0
+                    && !f.shiftItems
                     && !f.fixed;
         }
 
@@ -472,7 +542,12 @@ public final class Layout {
          * when a later argument starts a line, or when both {@code f}'s {@code )} and its own closing start one.
          */
         private boolean frameShift(Frame f, int i) {
-            return f != null && f.kind == PAREN && f.onOpenerLine && f.align < 0 && !f.shiftItems && !f.fixed
+            return f != null
+                    && f.kind == PAREN
+                    && f.onOpenerLine
+                    && f.align < 0
+                    && !f.shiftItems
+                    && !f.fixed
                     && (f.wrapsItems || f.closeOnOwnLine && syn.match[i] > 0 && lines[syn.match[i]] > 0);
         }
 
@@ -484,8 +559,12 @@ public final class Layout {
             int next = syn.match[i] + 1;
             while (next < toks.size() && toks.get(next).comment()) next++;
             if (next >= toks.size() || !toks.get(next).op(".") || lines[next] == 0) return false;
-            while (next < toks.size() && !toks.get(next).op("(") && (toks.get(next).op(".")
-                    || toks.get(next).kind() == Tokens.Kind.WORD || toks.get(next).comment())) next++;
+            while (next < toks.size()
+                    && !toks.get(next).op("(")
+                    && (toks.get(next).op(".")
+                            || toks.get(next).kind() == Tokens.Kind.WORD
+                            || toks.get(next).comment()))
+                next++;
             return next < toks.size() && (toks.get(next).op("(") || toks.get(next).op("<"));
         }
 
@@ -524,8 +603,13 @@ public final class Layout {
             Frame n = new Frame();
             n.kind = b == Syntax.ARRAY ? ARRAY : b == Syntax.SWITCH || b == Syntax.SWITCH_EXPRESSION ? SWITCH : BLOCK;
             n.enumBody = b == Syntax.ENUM || b == Syntax.SIMPLE_ENUM;
-            boolean expression = b == Syntax.LAMBDA || b == Syntax.ANONYMOUS || b == Syntax.SWITCH_EXPRESSION
-                    || b == Syntax.ARRAY || f.kind == PAREN || f.kind == BRACKET || f.kind == ARRAY;
+            boolean expression = b == Syntax.LAMBDA
+                    || b == Syntax.ANONYMOUS
+                    || b == Syntax.SWITCH_EXPRESSION
+                    || b == Syntax.ARRAY
+                    || f.kind == PAREN
+                    || f.kind == BRACKET
+                    || f.kind == ARRAY;
             n.base = expression ? current : f.itemIndent;
             if (expression && frameShift(f, i) && tokenLine[i] == tokenLine[f.opener]) n.base = f.base + continuation;
             if (expression && f.kind == PAREN && f.shifted && tokenLine[i] == tokenLine[f.opener]) n.base = f.base;
@@ -544,7 +628,8 @@ public final class Layout {
          * Whether the line of token {@code i} is a continuation line of the item of {@code f} it is in.
          */
         private boolean startsInside(int i, Frame f) {
-            for (int k = i; k > f.opener; k--) if (lines[k] > 0) return !itemOnLine(k, f);
+            for (int k = i; k > f.opener; k--)
+                if (lines[k] > 0) return !itemOnLine(k, f);
             return false;
         }
 
@@ -591,7 +676,7 @@ public final class Layout {
             Tokens.Token t = toks.get(i);
             if (t.comment()) {
                 boolean firstColumn = !t.text().startsWith("/**") && originalColumn(t.start()) == 0;
-                if (firstColumn) return 0;
+                if (firstColumn && own == null) return 0;
                 int j = i + 1;
                 while (j < toks.size() && toks.get(j).comment()) j++;
                 if (j >= toks.size()) return child(f);
@@ -630,8 +715,9 @@ public final class Layout {
                 case ROOT, BLOCK, SWITCH -> switch (syn.start[i]) {
                     case Syntax.CASE, Syntax.CASE_LEVEL -> f.base + indent;
                     case Syntax.CASE_STATEMENT -> f.base + 2 * indent;
-                    case Syntax.STATEMENT, Syntax.ENUM_CONSTANT ->
-                            f.kind == SWITCH ? f.base + 2 * indent : f.base + indent;
+                    case Syntax.STATEMENT, Syntax.ENUM_CONSTANT -> f.kind == SWITCH
+                            ? f.base + 2 * indent
+                            : f.base + indent;
                     case Syntax.BODY -> (o >= 0 ? lineIndent[o] : f.itemIndent) + indent;
                     case Syntax.ANNOTATED -> f.itemIndent;
                     default -> {
@@ -641,6 +727,7 @@ public final class Layout {
                     }
                 };
                 default -> {
+                    if (f.kind == ARRAY && own != null) yield f.base + indent;
                     if (f.expectItem) {
                         yield f.align >= 0 ? f.align : f.base + continuation;
                     }
@@ -703,7 +790,8 @@ public final class Layout {
         }
 
         private static boolean asWritten(Tokens.Token t) {
-            return t.kind() == Tokens.Kind.BLOCK_COMMENT && !t.text().startsWith("/**")
+            return t.kind() == Tokens.Kind.BLOCK_COMMENT
+                    && !t.text().startsWith("/**")
                     && t.text().lines().skip(1).anyMatch(l -> !l.isBlank() && !l.stripLeading().startsWith("*"));
         }
 
@@ -777,11 +865,20 @@ public final class Layout {
             }
         }
 
+        /**
+         * The spaces before the comment {@code b}: as written, but one before a {@code //} comment at the end of a line in the
+         * {@code jpm} style.
+         */
+        private int comment(Tokens.Token a, Tokens.Token b, int original) {
+            boolean ends = b.kind() == Tokens.Kind.LINE_COMMENT && newlines(a.end(), b.start()) == 0;
+            return ends && ctx.settings().ownStyle() ? 1 : original;
+        }
+
         private int space(int i) {
             Tokens.Token b = toks.get(i);
             Tokens.Token prev = toks.get(i - 1);
             int original = toks.get(i).start() - prev.end();
-            if (b.comment()) return original;
+            if (b.comment()) return comment(prev, b, original);
             if (prev.comment()) {
                 if (newlines(prev.end(), b.start()) > 0) return 1;
                 if (prev.kind() != Tokens.Kind.LINE_COMMENT
@@ -801,7 +898,9 @@ public final class Layout {
             String x = a.text(), y = b.text();
             if (nonSealed(ia) || nonSealed(ib)) return 0;
             boolean aop = a.kind() == Tokens.Kind.OP, bop = b.kind() == Tokens.Kind.OP;
-            if (bop && y.equals("}") && syn.match[ib] >= 0
+            if (bop
+                    && y.equals("}")
+                    && syn.match[ib] >= 0
                     && (syn.brace[syn.match[ib]] == Syntax.ARRAY || syn.brace[syn.match[ib]] == Syntax.SIMPLE_ENUM)) {
                 return 0;
             }
@@ -823,6 +922,7 @@ public final class Layout {
             if (rb == Syntax.CASE_COLON || rb == Syntax.LABEL_COLON) return 0;
             if (bop && y.equals("{")) {
                 if (syn.brace[ib] == Syntax.ARRAY) {
+                    if (ctx.settings().ownStyle() && x.equals("]")) return 1;
                     if (aop && (x.equals("]") || x.equals("(") || x.equals("{"))) return 0;
                 }
                 return 1;
@@ -876,8 +976,12 @@ public final class Layout {
         }
 
         private boolean nonSealed(int i) {
-            return toks.get(i).op("-") && syn.role[i] != Syntax.BIN && i > 0 && i + 1 < toks.size()
-                    && toks.get(i - 1).is("non") && toks.get(i + 1).is("sealed");
+            return toks.get(i).op("-")
+                    && syn.role[i] != Syntax.BIN
+                    && i > 0
+                    && i + 1 < toks.size()
+                    && toks.get(i - 1).is("non")
+                    && toks.get(i + 1).is("sealed");
         }
 
         private boolean endsAnnotation(int i) {
@@ -918,18 +1022,65 @@ public final class Layout {
         private static boolean spaced(String op, byte role) {
             if (role == Syntax.BIN) return true;
             return switch (op) {
-                case "=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", ">>>=", "==", "!=", "<=",
-                     ">=", "&&", "||", "->", "|", "&", "^", ":" -> true;
+                case "=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", ">>>=", "==", "!=", "<=", ">=",
+                        "&&", "||", "->", "|", "&", "^", ":" -> true;
                 default -> false;
             };
         }
 
-        private static final Set<String> KEYWORDS = Set.of("abstract", "assert", "boolean", "break", "byte", "case",
-                "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum", "extends",
-                "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int",
-                "interface", "long", "native", "new", "package", "private", "protected", "public", "return", "short",
-                "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient",
-                "try", "void", "volatile", "while", "yield", "sealed", "permits");
-
+        private static final Set<String> KEYWORDS = Set.of(
+                "abstract",
+                "assert",
+                "boolean",
+                "break",
+                "byte",
+                "case",
+                "catch",
+                "char",
+                "class",
+                "const",
+                "continue",
+                "default",
+                "do",
+                "double",
+                "else",
+                "enum",
+                "extends",
+                "final",
+                "finally",
+                "float",
+                "for",
+                "goto",
+                "if",
+                "implements",
+                "import",
+                "instanceof",
+                "int",
+                "interface",
+                "long",
+                "native",
+                "new",
+                "package",
+                "private",
+                "protected",
+                "public",
+                "return",
+                "short",
+                "static",
+                "strictfp",
+                "super",
+                "switch",
+                "synchronized",
+                "this",
+                "throw",
+                "throws",
+                "transient",
+                "try",
+                "void",
+                "volatile",
+                "while",
+                "yield",
+                "sealed",
+                "permits");
     }
 }

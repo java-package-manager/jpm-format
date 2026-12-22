@@ -25,16 +25,14 @@ public final class Registry {
      */
     record Internal(String id, String category, Severity severity) implements Lint {
         @Override
-        public void check(Context ctx) {
-        }
+        public void check(Context ctx) {}
     }
 
     static final String PARSE_ERROR = "ParseError";
     static final String NOT_IDEMPOTENT = "NotIdempotent";
     static final String RULE_CRASH = "RuleCrash";
 
-    private Registry() {
-    }
+    private Registry() {}
 
     /**
      * The built-in rules only.
@@ -63,7 +61,8 @@ public final class Registry {
         Registry r = new Registry();
         for (Lint l : rules) r.rules.add(l);
         r.internals();
-        for (Lint l : r.rules.all()) if (internal(l)) r.builtin.add(l.id());
+        for (Lint l : r.rules.all())
+            if (internal(l)) r.builtin.add(l.id());
         return r;
     }
 

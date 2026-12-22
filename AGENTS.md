@@ -30,10 +30,12 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   need from each file; `ProjectIndex.java`: keeps it between runs (ADR 0011).
 - `src/dev/jpm/format/SpotlessSteps.java`: the steps of files other than Java and their defaults by extension.
   `NativeTools.java`: native formatters downloaded from their releases, pinned by SHA-256 and cached in
-  `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. `Shfmt.java`: the `shell` step; `Buf.java`: the `buf` step. Tests never download:
+  `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. `Shfmt.java`: the `shell` step; `Buf.java`: the `buf` step.
+  `EditorConfig.java`: the project's `.editorconfig` files (ADR 0013). `Lines.java`: `--lines`, `--changed` and `--since`. Tests never download:
   those that do are tagged `live` and need `JPM_FORMAT_LIVE=1`.
-- `src/dev/jpm/format/intellij/`: `Layout`, the IntelliJ style's layout engine (ADR 0006), and the rules after it
-  that adjust its output toward IntelliJ's code style. `src/dev/jpm/format/rules/`:
+- `src/dev/jpm/format/intellij/`: `Layout`, the layout engine (ADR 0006); `Breaks` and `LongText`, the line breaks of the
+  default `jpm` style (ADR 0012, tested by `JpmStyleTest` and `test/assets/jpm`); and the rules after them, most of which adjust
+  the output of the `intellij` style toward IntelliJ's. `src/dev/jpm/format/rules/`:
   lint rules. `src/dev/jpm/format/inspections/`: IntelliJ's default inspections, one nested class each, named by
   IntelliJ's short name; each has a case in `InspectionsTest` and its summary generates `docs/inspections.md`
   (`UPDATE_DOCS=1 jpm test`). `src/dev/jpm/format/api/`: the rule API for custom rules.

@@ -72,8 +72,7 @@ public record Clause(List<Arg> args, Effect effect, int param) {
                 case NOT_NULL, NEW, THIS -> {
                     if (c.unconditional()) return c;
                 }
-                default -> {
-                }
+                default -> {}
             }
         }
         return null;
@@ -147,28 +146,31 @@ public record Clause(List<Arg> args, Effect effect, int param) {
             if (arrow < 0) throw new IllegalArgumentException("A contract clause must be in the form 'args -> effect'");
             String left = c.substring(0, arrow).strip();
             List<Arg> args = new ArrayList<>();
-            if (!left.isEmpty()) for (String a : left.split(",", -1)) args.add(arg(a.strip()));
+            if (!left.isEmpty())
+                for (String a : left.split(",", -1)) args.add(arg(a.strip()));
             out.add(effect(args, c.substring(arrow + 2).strip()));
         }
         return out;
     }
 
     private static Arg arg(String text) {
-        for (Arg a : Arg.values()) if (a.text.equals(text)) return a;
+        for (Arg a : Arg.values())
+            if (a.text.equals(text)) return a;
         throw new IllegalArgumentException("A constraint is one of null, !null, true, false and _, not '" + text + "'");
     }
 
     private static Clause effect(List<Arg> args, String text) {
         if (text.matches("param[1-9]\\d{0,2}"))
             return new Clause(args, Effect.PARAM, Integer.parseInt(text.substring(5)) - 1);
-        for (Effect e : Effect.values()) if (e != Effect.PARAM && e.text.equals(text)) return new Clause(args, e, -1);
+        for (Effect e : Effect.values())
+            if (e != Effect.PARAM && e.text.equals(text)) return new Clause(args, e, -1);
         throw new IllegalArgumentException(
                 "A return value is one of null, !null, true, false, this, new, paramN, fail and _, not '" + text + "'");
     }
 
     @Override
     public String toString() {
-        return args.stream().map(a -> a.text).collect(Collectors.joining(", ")) + (args.isEmpty() ? "" : " ") + "-> "
-                + effect.text + (effect == Effect.PARAM ? param + 1 : "");
+        return args.stream().map(a -> a.text).collect(Collectors.joining(", ")) + (args.isEmpty() ? "" : " ")
+                + "-> " + effect.text + (effect == Effect.PARAM ? param + 1 : "");
     }
 }

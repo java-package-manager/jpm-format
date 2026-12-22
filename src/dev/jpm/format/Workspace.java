@@ -55,8 +55,12 @@ public final class Workspace {
             StringBuilder b = new StringBuilder();
             try (var walk = Files.walk(p)) {
                 for (Path f : (Iterable<Path>) walk.filter(Files::isRegularFile).sorted()::iterator) {
-                    b.append(p.relativize(f)).append(' ').append(Files.size(f)).append(' ')
-                            .append(Files.getLastModifiedTime(f).toMillis()).append('\n');
+                    b.append(p.relativize(f))
+                            .append(' ')
+                            .append(Files.size(f))
+                            .append(' ')
+                            .append(Files.getLastModifiedTime(f).toMillis())
+                            .append('\n');
                 }
             }
             return Hashing.sha256(b.toString());
@@ -79,7 +83,7 @@ public final class Workspace {
 
     /**
      * The files to process: the Java files under {@code paths} (default: the root) that are not ignored, and those
-     * that {@code "files"} gives Spotless steps.
+     * that have formatting steps. Other files are left alone, also when they are named.
      */
     public List<Path> files(List<Path> paths) {
         TreeSet<Path> out = new TreeSet<>();
@@ -89,7 +93,8 @@ public final class Workspace {
             if (!Files.exists(abs)) throw new FormatException(start + " does not exist");
             if (!abs.startsWith(root)) throw new FormatException(start + " is outside the project at " + root);
             if (Files.isRegularFile(abs)) {
-                if (!config.ignored(Config.rel(root, abs))) out.add(abs);
+                String file = Config.rel(root, abs);
+                if (!config.ignored(file) && (file.endsWith(".java") || !config.steps(file).isEmpty())) out.add(abs);
                 continue;
             }
             try {

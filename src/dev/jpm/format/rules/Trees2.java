@@ -23,8 +23,7 @@ import java.util.Set;
  * Small helpers on javac trees shared by the built-in rules.
  */
 final class Trees2 {
-    private Trees2() {
-    }
+    private Trees2() {}
 
     /**
      * Every simple name referred to under {@code root} (identifiers, member selects, method references).
@@ -62,17 +61,18 @@ final class Trees2 {
      * True if an identifier named {@code name} appears under {@code root}.
      */
     static boolean usesIdentifier(Tree root, String name) {
-        Boolean found = new TreeScanner<Boolean, Void>() {
-            @Override
-            public Boolean visitIdentifier(IdentifierTree t, Void v) {
-                return t.getName().contentEquals(name);
-            }
+        Boolean found =
+                new TreeScanner<Boolean, Void>() {
+                    @Override
+                    public Boolean visitIdentifier(IdentifierTree t, Void v) {
+                        return t.getName().contentEquals(name);
+                    }
 
-            @Override
-            public Boolean reduce(Boolean a, Boolean b) {
-                return (a != null && a) || (b != null && b);
-            }
-        }.scan(root, null);
+                    @Override
+                    public Boolean reduce(Boolean a, Boolean b) {
+                        return (a != null && a) || (b != null && b);
+                    }
+                }.scan(root, null);
         return found != null && found;
     }
 
@@ -123,7 +123,7 @@ final class Trees2 {
         int ls = src.lastIndexOf('\n', start - 1) + 1;
         int le = src.indexOf('\n', end);
         le = le < 0 ? src.length() : le + 1;
-        if (src.substring(ls, start).isBlank() && src.substring(end, le).isBlank()) return new int[]{ls, le};
-        return new int[]{start, end};
+        if (src.substring(ls, start).isBlank() && src.substring(end, le).isBlank()) return new int[] {ls, le};
+        return new int[] {start, end};
     }
 }

@@ -5,6 +5,7 @@ import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
+import dev.jpm.format.FileContext;
 import dev.jpm.format.Source;
 import dev.jpm.format.api.Context;
 
@@ -46,9 +47,15 @@ public final class JavadocLayout implements IntelliJRule {
     }
 
     @Override
+    public boolean ownStyle() {
+        return true;
+    }
+
+    @Override
     public String format(Context ctx) {
         String src = ctx.source();
         String nl = Source.newline(src);
+        boolean own = ctx instanceof FileContext fc && fc.settings().ownStyle();
         Set<Integer> owners = owners(ctx);
         StringBuilder out = new StringBuilder(src.length() + 64);
         int i = 0, copied = 0, n = src.length();
@@ -68,9 +75,11 @@ public final class JavadocLayout implements IntelliJRule {
                 int end = src.indexOf("*/", i + 2);
                 if (end < 0) break;
                 end += 2;
-                if (src.startsWith("/**", i) && !src.startsWith("/**/", i)
+                if (src.startsWith("/**", i)
+                        && !src.startsWith("/**/", i)
                         && (owners == null || owners.contains(nextCode(src, end)))) {
-                    String formatted = javadoc(src.substring(i, end), column(src, i), nl);
+                    String comment = src.substring(i, end);
+                    String formatted = own ? plain(comment, nl) : javadoc(comment, column(src, i), nl);
                     if (formatted != null) {
                         out.append(src, copied, i).append(formatted);
                         copied = end;
@@ -101,7 +110,8 @@ public final class JavadocLayout implements IntelliJRule {
         Set<Integer> out = new HashSet<>();
         if (cu.getPackage() != null) out.add(ctx.start(cu.getPackage()));
         if (cu.getModule() != null) out.add(ctx.start(cu.getModule()));
-        for (Tree t : cu.getTypeDecls()) if (t instanceof ClassTree c) members(ctx, c, out);
+        for (Tree t : cu.getTypeDecls())
+            if (t instanceof ClassTree c) members(ctx, c, out);
         return out;
     }
 
@@ -154,7 +164,8 @@ public final class JavadocLayout implements IntelliJRule {
 
     private static int column(String src, int i) {
         int start = src.lastIndexOf('\n', i - 1) + 1;
-        for (int k = start; k < i; k++) if (!Character.isWhitespace(src.charAt(k))) return -1;
+        for (int k = start; k < i; k++)
+            if (!Character.isWhitespace(src.charAt(k))) return -1;
         return i - start;
     }
 
@@ -195,6 +206,48 @@ public final class JavadocLayout implements IntelliJRule {
         }
         return text;
     }
+
+    /**
+     * A comment in the {@code jpm} style, which keeps its text and its lines: a space after each {@code *}, one before
+     * and after the name of a {@code @param}, and a blank line between the description and the first block tag. Null if it
+     * is so already.
+     */
+    private static String plain(String text, String nl) {
+        String[] lines = text.split("\\r?\\n", -1);
+        if (lines.length == 1) return null;
+        List<String> out = new ArrayList<>(List.of(lines[0]));
+        int pre = 0;
+        boolean tagged = false, padded = false;
+        for (int k = 1; k < lines.length; k++) {
+            String l = lines[k], margin = l.substring(0, l.length() - l.stripLeading().length()) + "*";
+            if (!l.startsWith(margin)) return null;
+            String rest = l.substring(margin.length());
+            if (k == lines.length - 1 && rest.startsWith("/")) {
+                out.add(l);
+                break;
+            }
+            if (pre == 0) {
+                if (!rest.isEmpty() && rest.charAt(0) != ' ' && rest.charAt(0) != '*' && rest.charAt(0) != '\t')
+                    rest = " " + rest;
+                String line = rest.strip();
+                if (line.startsWith("@") && !line.startsWith("@ ")) {
+                    String single = PADDED.matcher(WIDE_TAG.matcher(line).replaceFirst("$1 ")).replaceFirst("$1 ");
+                    padded = !rest.equals(" " + single);
+                    rest = " " + single;
+                    boolean blank = out.getLast().strip().equals("*") || out.getLast().strip().equals("/**");
+                    if (!tagged && !blank) out.add(margin);
+                    tagged = true;
+                } else if (tagged && padded && rest.startsWith("      ")) {
+                    rest = "     " + line;
+                }
+            }
+            pre = Math.max(0, pre + preDepth(rest));
+            out.add((margin + rest).stripTrailing());
+        }
+        return changed(text, String.join(nl, out));
+    }
+
+    private static final Pattern PADDED = Pattern.compile("^(@(?:param|throws|exception)\\s+\\S+)\\s{2,}");
 
     static String javadoc(String text, int column, String nl) {
         if (column < 0) return null;
@@ -261,7 +314,9 @@ public final class JavadocLayout implements IntelliJRule {
         String previous = "";
         for (String l : lines) {
             boolean tight = !l.isEmpty() && OPEN_LINK.matcher(previous).find();
-            sb.append(indent).append(l.isEmpty() ? " *" : tight ? " *" + l.stripLeading() : " * " + l).append(nl);
+            sb.append(indent)
+                    .append(l.isEmpty() ? " *" : tight ? " *" + l.stripLeading() : " * " + l)
+                    .append(nl);
             previous = l;
         }
         return changed(text, sb.append(indent).append(" */").toString());
@@ -318,7 +373,8 @@ public final class JavadocLayout implements IntelliJRule {
     private static void reorder(List<String> lines, int firstTag) {
         if (firstTag >= lines.size()) return;
         List<String> tail = lines.subList(firstTag, lines.size());
-        for (String l : tail) if (PRE_START.matcher(l).find()) return;
+        for (String l : tail)
+            if (PRE_START.matcher(l).find()) return;
         int end = tail.size();
         while (end > 0 && tail.get(end - 1).isBlank()) end--;
         List<List<String>> blocks = new ArrayList<>();
@@ -474,7 +530,9 @@ public final class JavadocLayout implements IntelliJRule {
         for (int k = from; k < to; k++) {
             String l = lines.get(k);
             String text = tag && k == from ? tagText(l) : l;
-            if (keepFrom < 0 && !(tag && k == from) && !(emptyTag && k == from + 1)
+            if (keepFrom < 0
+                    && !(tag && k == from)
+                    && !(emptyTag && k == from + 1)
                     && KEEP_INDENTS.matcher(text.strip() + " ").find()) {
                 keepFrom = k;
             }

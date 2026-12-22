@@ -9,8 +9,40 @@ text. Lint rules only report.
 
 ### JavaFormat
 
-The layout of the code: indentation, line breaks, spacing. In the default `java.style: "intellij"` it is
-jpm-format's own layout engine (ADR 0006), which keeps the input's line breaks, as IntelliJ does ("Keep when
+The layout of the code: indentation, line breaks, spacing. `java.style` picks it:
+
+- `"jpm"`, the default: the style below, which decides nearly every line break itself (ADR 0012);
+- `"intellij"`: IntelliJ's default code style, which keeps the line breaks the code has (ADR 0006);
+- another formatter, see [Other formatters](#other-formatters).
+
+#### The jpm style
+
+The same code always looks the same, however it was typed, and a line break shows the structure of what it breaks.
+Lines are up to `java.lineWidth` (120), blocks 4 in and wrapped lines 8.
+
+- **What fits on a line stays on one.** What does not is broken at its outermost place first.
+- **Chains** of calls get one call per line when they do not fit, or when their last call starts past column 80. A fluent
+  logger's `log.atInfo()` stays together.
+- **Lambdas**, anonymous classes, switches and text blocks stay on the line of their call, with only their body below it.
+- **Arguments and parameters** move to the next line together if they fit there, else they get a line each. A format string
+  gets a line of its own and its values go together on the next.
+- **Values** move after the `=` as a whole when that is all it takes.
+- **`&&` and `||`** break before every operator of a condition, **`+`** only where the line is full, with a label and its value
+  kept together, and **`? :`** before both.
+- **Strings** too long for a line are split at a space, and so are `//` comments on a line of their own.
+- **Headers**: `extends` stays while it fits, `implements` and `permits` go on a line of their own when the header does not fit; record components get a line
+  each when they do not fit.
+- A short `if (x) return;` stays on one line, empty bodies are `{}`, blocks neither start nor end with a blank line, and one
+  blank line in a row is kept at most (`java.maxBlankLines`).
+- Enum constants and the rows of an array keep their lines, and a statement with a comment in the middle stays as written.
+- Modifiers are in the usual order (`ModifierOrder`).
+
+`java.lineWidth`, `java.indentWidth`, `java.continuationIndentWidth`, `java.useTabs` and `java.maxBlankLines` change its
+numbers, as an `.editorconfig` does; nothing else can be configured. `// @formatter:off` keeps a part as it is.
+
+#### The IntelliJ style
+
+`java.style: "intellij"` is jpm-format's own layout engine (ADR 0006), which keeps the input's line breaks, as IntelliJ does ("Keep when
 reformatting: line breaks"): no line is joined, except that `{` moves up to the line it opens from, `else`,
 `catch` and `finally` move up after a `}`, the `;` of a field, a variable or an enum's constants moves up to them, and a switch rule's body moves up after its `->`
 when it fits; statements get a line each, block contents and the `}` lines of their own, and the annotations of
@@ -59,7 +91,10 @@ but one with lines that do not start with a `*` stays where it is, unless it com
 line it starts on, as in IntelliJ, which keeps its value; tabs in its indentation become spaces. Turn the whole formatter off with
 `java.enabled: false`.
 
-`java.style` can also name another formatter: `"palantir[@<version>]"` (Palantir Java Format, 2.103.0 without a
+#### Other formatters
+
+`java.style` can also name another formatter: `"open-java-format[@<version>]"`
+([open-java-format](https://openjavaformat.dev), its latest release without a version), `"palantir[@<version>]"` (Palantir Java Format, 2.103.0 without a
 version: the release jpm-format's own fork of it came from, before ADR 0006 removed the fork),
 `"google-java-format[@<version>]"` (its latest release without a version), in any version syntax jpm reads, or
 `"eclipse[@<version>]"`: Eclipse's JDT formatter, through Spotless's Eclipse step (Spotless 4.12.0, the Eclipse
@@ -75,6 +110,11 @@ tag without either; needs jpm 0.15.0 or newer, with the project's `dir`). The ja
 Java Format or google-java-format (their `Formatter` class, with their defaults), or a jpm-format rule set: a
 `RuleSet` listed in `META-INF/services/dev.jpm.format.api.RuleSet` whose `Formatter` rules then run in place of
 the layout engine, in the order they register, each on the previous one's output.
+
+### ModifierOrder
+
+Modifiers in the order the Java Language Specification lists them: `public static final`, not `final static public`.
+Annotations between them stay where they are. Not in the IntelliJ style, which keeps the order.
 
 ### EmptyBodies
 

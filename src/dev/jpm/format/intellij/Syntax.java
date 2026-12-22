@@ -61,19 +61,38 @@ import java.util.Set;
  * {@code >>>} that close type arguments are split into single {@code >}.
  */
 final class Syntax {
-    static final byte BIN = 1, PREFIX = 2, POSTFIX = 3, CAST_CLOSE = 4, CASE_COLON = 5, LABEL_COLON = 6,
-            TYPE_ARGS_CLOSE = 7, EMPTY_STATEMENT = 8;
+    static final byte BIN = 1,
+            PREFIX = 2,
+            POSTFIX = 3,
+            CAST_CLOSE = 4,
+            CASE_COLON = 5,
+            LABEL_COLON = 6,
+            TYPE_ARGS_CLOSE = 7,
+            EMPTY_STATEMENT = 8;
 
-    static final byte CODE = 1, LAMBDA = 2, CLASS = 3, ANONYMOUS = 4, ENUM = 5, SWITCH = 6, SWITCH_EXPRESSION = 7,
-            ARRAY = 8, SIMPLE_ENUM = 9;
+    static final byte CODE = 1,
+            LAMBDA = 2,
+            CLASS = 3,
+            ANONYMOUS = 4,
+            ENUM = 5,
+            SWITCH = 6,
+            SWITCH_EXPRESSION = 7,
+            ARRAY = 8,
+            SIMPLE_ENUM = 9;
 
     /**
      * Where a line starts. {@code CASE_LEVEL}: a statement of a {@code case} group at the label's indent, as
      * IntelliJ puts a block of the group that is not on the label's line and every statement from a block on.
      * {@code LABELED}: the statement of a label that is itself a body without braces, which stays on the label's line.
      */
-    static final byte STATEMENT = 1, CASE = 2, CASE_STATEMENT = 3, BODY = 4, ANNOTATED = 5, ENUM_CONSTANT = 6,
-            CASE_LEVEL = 7, LABELED = 8;
+    static final byte STATEMENT = 1,
+            CASE = 2,
+            CASE_STATEMENT = 3,
+            BODY = 4,
+            ANNOTATED = 5,
+            ENUM_CONSTANT = 6,
+            CASE_LEVEL = 7,
+            LABELED = 8;
 
     /**
      * What IntelliJ does with a line comment after a method's or constructor's annotation (on a field, a class or
@@ -95,13 +114,37 @@ final class Syntax {
      * {@code try}, with {@code EXPRESSION_HEADER} when an expression comes first in it. {@code MEMBER_COMMENT}: a
      * comment right before a member or top-level type.
      */
-    static final int PARAMETER = 1, CONTINUED = 2, STATEMENT_END = 4, CASE_END = 8, FIXED_ARGUMENTS = 16, CALL = 32,
-            UNION = 64, HEADER = 128, EXPRESSION_HEADER = 256, MEMBER_COMMENT = 512;
+    static final int PARAMETER = 1,
+            CONTINUED = 2,
+            STATEMENT_END = 4,
+            CASE_END = 8,
+            FIXED_ARGUMENTS = 16,
+            CALL = 32,
+            UNION = 64,
+            HEADER = 128,
+            EXPRESSION_HEADER = 256,
+            MEMBER_COMMENT = 512;
 
-    private static final Set<String> TYPE_USE_NULLNESS = Set.of("org.jspecify.annotations.Nullable",
-            "org.jspecify.annotations.NonNull", "org.jetbrains.annotations.Nullable", "org.jetbrains.annotations.NotNull");
-    private static final Set<String> MODIFIERS = Set.of("public", "protected", "private", "static", "abstract",
-            "final", "native", "synchronized", "transient", "volatile", "strictfp", "default", "sealed", "non");
+    private static final Set<String> TYPE_USE_NULLNESS = Set.of(
+            "org.jspecify.annotations.Nullable",
+            "org.jspecify.annotations.NonNull",
+            "org.jetbrains.annotations.Nullable",
+            "org.jetbrains.annotations.NotNull");
+    private static final Set<String> MODIFIERS = Set.of(
+            "public",
+            "protected",
+            "private",
+            "static",
+            "abstract",
+            "final",
+            "native",
+            "synchronized",
+            "transient",
+            "volatile",
+            "strictfp",
+            "default",
+            "sealed",
+            "non");
 
     final List<Tokens.Token> tokens;
     final byte[] role;
@@ -250,8 +293,7 @@ final class Syntax {
                         if (o > 0 && tokens.get(o - 1).op(".")) role[i] = TYPE_ARGS_CLOSE;
                     }
                 }
-                default -> {
-                }
+                default -> {}
             }
         }
     }
@@ -348,8 +390,8 @@ final class Syntax {
             for (Tree t : top) {
                 statement(t, true);
                 if (t instanceof ClassTree) leadingComments(t);
-                boolean imports = previous != null && previous.getKind() == Tree.Kind.IMPORT
-                        && t.getKind() == Tree.Kind.IMPORT;
+                boolean imports =
+                        previous != null && previous.getKind() == Tree.Kind.IMPORT && t.getKind() == Tree.Kind.IMPORT;
                 if (previous != null && !imports && s(t) >= 0) {
                     int i = index(e(previous));
                     int end = e(previous);
@@ -374,7 +416,8 @@ final class Syntax {
         }
 
         private boolean lineBetween(int from, int to) {
-            for (int k = from; k < to; k++) if (text.charAt(k) == '\n') return true;
+            for (int k = from; k < to; k++)
+                if (text.charAt(k) == '\n') return true;
             return false;
         }
 
@@ -409,7 +452,8 @@ final class Syntax {
         }
 
         private int word(int from, String w) {
-            for (int i = index(from); i < tokens.size(); i++) if (tokens.get(i).word(w)) return i;
+            for (int i = index(from); i < tokens.size(); i++)
+                if (tokens.get(i).word(w)) return i;
             return -1;
         }
 
@@ -472,7 +516,8 @@ final class Syntax {
                 if (next >= tokens.size()) continue;
                 int at = at(next);
                 if (start[at] == 0) start[at] = ANNOTATED;
-                boolean kept = a == mods.getAnnotations().getLast() && !lineBetween(e(a), at)
+                boolean kept = a == mods.getAnnotations().getLast()
+                        && !lineBetween(e(a), at)
                         && (typeUseNullness(a, next) || tokens.get(next - 1).comment());
                 if (wrap && leading && !kept) breakBefore[at] = true;
             }
@@ -493,7 +538,8 @@ final class Syntax {
             if (end < 0 || next >= tokens.size() || !tokens.get(next - 1).comment()) return;
             Tokens.Token c = tokens.get(index(end));
             boolean block = c.kind() == Tokens.Kind.BLOCK_COMMENT && !lineBetween(end, c.start());
-            boolean commented = first > 0 && tokens.get(first - 1).comment()
+            boolean commented = first > 0
+                    && tokens.get(first - 1).comment()
                     && (first == 1 || lineBetween(tokens.get(first - 2).end(), tokens.get(first - 1).start()));
             if (block || commented) flags[at(next)] |= CONTINUED;
         }
@@ -507,8 +553,10 @@ final class Syntax {
             for (AnnotationTree a : mods.getAnnotations()) {
                 if (e(a) < 0 || mods.getFlags().isEmpty() && a == mods.getAnnotations().getLast()) continue;
                 int k = index(e(a));
-                if (k < tokens.size() && tokens.get(k).kind() == Tokens.Kind.LINE_COMMENT
-                        && !lineBetween(e(a), at(k))) annotationComment[at(k)] = IF_LONG;
+                if (k < tokens.size()
+                        && tokens.get(k).kind() == Tokens.Kind.LINE_COMMENT
+                        && !lineBetween(e(a), at(k)))
+                    annotationComment[at(k)] = IF_LONG;
             }
         }
 
@@ -537,7 +585,8 @@ final class Syntax {
                     continue;
                 }
                 if (trailing) breakBefore[c.start()] = true;
-                if (!doc) for (int j = k; j < next; j++) annotationComment[at(j)] = SHIFTED;
+                if (!doc)
+                    for (int j = k; j < next; j++) annotationComment[at(j)] = SHIFTED;
             }
         }
 
@@ -548,10 +597,13 @@ final class Syntax {
          */
         private boolean typeUseNullness(AnnotationTree a, int next) {
             Tokens.Token t = tokens.get(next);
-            if (!t.op("<") && t.kind() != Tokens.Kind.WORD || MODIFIERS.contains(t.text())
-                    || Set.of("class", "interface", "enum", "record").contains(t.text())) return false;
+            if (!t.op("<") && t.kind() != Tokens.Kind.WORD
+                    || MODIFIERS.contains(t.text())
+                    || Set.of("class", "interface", "enum", "record").contains(t.text()))
+                return false;
             String name = a.getAnnotationType().toString();
-            return TYPE_USE_NULLNESS.contains(name) || nullnessNames.contains(name.substring(name.lastIndexOf('.') + 1));
+            return TYPE_USE_NULLNESS.contains(name)
+                    || nullnessNames.contains(name.substring(name.lastIndexOf('.') + 1));
         }
 
         private void brace(int i, byte kind) {
@@ -580,7 +632,8 @@ final class Syntax {
             int from = code(mods == null || s(mods) < 0 ? s(t) : Math.max(s(t), e(mods)));
             if (mods != null && !mods.getFlags().isEmpty() && s(mods) >= 0) {
                 int first = code(s(mods));
-                for (AnnotationTree a : mods.getAnnotations()) if (s(a) >= 0 && code(s(a)) == first) first = code(e(a));
+                for (AnnotationTree a : mods.getAnnotations())
+                    if (s(a) >= 0 && code(s(a)) == first) first = code(e(a));
                 from = Math.min(from, first);
             }
             for (int k = from; k < name && k < tokens.size(); k++) {
@@ -636,7 +689,10 @@ final class Syntax {
 
         @Override
         public Void scan(Tree t, Void v) {
-            if (t == null || t instanceof BlockTree || t instanceof ModifiersTree || t instanceof CompilationUnitTree
+            if (t == null
+                    || t instanceof BlockTree
+                    || t instanceof ModifiersTree
+                    || t instanceof CompilationUnitTree
                     || t instanceof LiteralTree && !nodes.isEmpty() && nodeBinary.get(nodes.peek())) {
                 return super.scan(t, v);
             }
@@ -769,7 +825,10 @@ final class Syntax {
                 int b = braceAfter(from);
                 if (b >= 0) brace(b, t.getKind() == Tree.Kind.ENUM ? ENUM : CLASS);
                 body = b >= 0 ? at(b) : 0;
-                if (b >= 0 && b + 1 < tokens.size() && tokens.get(b + 1).op("}") && !lineBetween(s(t), at(b))
+                if (b >= 0
+                        && b + 1 < tokens.size()
+                        && tokens.get(b + 1).op("}")
+                        && !lineBetween(s(t), at(b))
                         && t.getKind() != Tree.Kind.ENUM) {
                     breakBefore[at(b + 1)] = true;
                 }
@@ -779,8 +838,8 @@ final class Syntax {
             if (!firstConstant) brace[body] = SIMPLE_ENUM;
             for (Tree m : t.getMembers()) {
                 if (s(m) < 0 || s(m) < body) continue;
-                boolean constant = t.getKind() == Tree.Kind.ENUM && m instanceof VariableTree vt
-                        && isEnumConstantSyntax(vt);
+                boolean constant =
+                        t.getKind() == Tree.Kind.ENUM && m instanceof VariableTree vt && isEnumConstantSyntax(vt);
                 if (constant) {
                     members.add(m);
                     int i = code(s(m));
@@ -841,7 +900,8 @@ final class Syntax {
             if (stray < 0 || next == null || next instanceof VariableTree || tokens.get(stray - 1).comment()) return;
             int after = stray + 1;
             while (after < to && !lineBetween(tokens.get(after - 1).end(), at(after))) after++;
-            for (int k = after; k <= to; k++) if (blankBetween(tokens.get(k - 1).end(), at(k))) return;
+            for (int k = after; k <= to; k++)
+                if (blankBetween(tokens.get(k - 1).end(), at(k))) return;
             blankBefore[at(after)] = true;
         }
 
@@ -851,15 +911,19 @@ final class Syntax {
          */
         private void leadingComments(Tree m) {
             int i = code(s(m));
-            if (i > 0 && i < tokens.size() && tokens.get(i - 1).comment()
-                    && !blankBetween(tokens.get(i - 1).end(), at(i))) flags[at(i - 1)] |= MEMBER_COMMENT;
+            if (i > 0
+                    && i < tokens.size()
+                    && tokens.get(i - 1).comment()
+                    && !blankBetween(tokens.get(i - 1).end(), at(i)))
+                flags[at(i - 1)] |= MEMBER_COMMENT;
             ModifiersTree mods = switch (m) {
                 case MethodTree x -> x.getModifiers();
                 case VariableTree x -> x.getModifiers();
                 case ClassTree x -> x.getModifiers();
                 default -> null;
             };
-            if (mods != null && (!mods.getAnnotations().isEmpty() || m instanceof MethodTree && !mods.getFlags().isEmpty()))
+            if (mods != null
+                    && (!mods.getAnnotations().isEmpty() || m instanceof MethodTree && !mods.getFlags().isEmpty()))
                 return;
             if (i > 0 && i < tokens.size() && ownLine(i - 1) && !tokens.get(i - 1).text().startsWith("/**")) {
                 breakBefore[at(i)] = false;
@@ -942,11 +1006,13 @@ final class Syntax {
             if (!members.contains(t) && t.getModifiers() != null) {
                 for (AnnotationTree a : t.getModifiers().getAnnotations()) {
                     int k = index(e(a));
-                    boolean block = k < tokens.size() && tokens.get(k).kind() == Tokens.Kind.BLOCK_COMMENT
+                    boolean block = k < tokens.size()
+                            && tokens.get(k).kind() == Tokens.Kind.BLOCK_COMMENT
                             && !lineBetween(e(a), at(k));
                     if (!block && code(e(a)) < tokens.size()) flags[at(code(e(a)))] |= PARAMETER;
                     int next = index(e(a));
-                    if (next < tokens.size() && tokens.get(next).kind() == Tokens.Kind.WORD
+                    if (next < tokens.size()
+                            && tokens.get(next).kind() == Tokens.Kind.WORD
                             && MODIFIERS.contains(tokens.get(next).text())) {
                         joinBefore[at(next)] = true;
                     }
@@ -1118,7 +1184,8 @@ final class Syntax {
                     if (colon >= 0) mark(colon, CASE_COLON);
                     if (!c.getStatements().isEmpty()) {
                         StatementTree last = c.getStatements().getLast();
-                        boolean ends = last instanceof BreakTree || last instanceof ReturnTree
+                        boolean ends = last instanceof BreakTree
+                                || last instanceof ReturnTree
                                 || c.getStatements().stream().anyMatch(BlockTree.class::isInstance);
                         int end = index(e(last)) - 1;
                         if (ends && end >= 0) flags[at(end)] |= CASE_END;

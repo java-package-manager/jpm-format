@@ -60,7 +60,8 @@ public final class UnusedPrivateMember implements Lint {
                 for (Tree m : c.getMembers()) {
                     if (record
                             && m instanceof VariableTree rc
-                            && !rc.getModifiers().getFlags().contains(Modifier.STATIC)) continue;
+                            && !rc.getModifiers().getFlags().contains(Modifier.STATIC))
+                        continue;
                     if (m instanceof VariableTree f
                             && f.getModifiers().getFlags().contains(Modifier.PRIVATE)
                             && f.getModifiers().getAnnotations().isEmpty()) {

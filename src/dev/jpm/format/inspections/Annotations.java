@@ -45,27 +45,44 @@ import java.util.regex.PatternSyntaxException;
  * IntelliJ's inspections about what annotations promise: contracts, nullness, ranges and patterns.
  */
 final class Annotations {
-    private Annotations() {
-    }
+    private Annotations() {}
 
     static List<Inspection> all() {
-        return List.of(new Contract(), new NullableProblems(), new UnsatisfiedRange(), new MagicConstant(), new PatternValidation(),
-                new PatternNotApplicable(), new PatternOverriddenByNonAnnotatedMethod(), new Uninitialized());
+        return List.of(
+                new Contract(),
+                new NullableProblems(),
+                new UnsatisfiedRange(),
+                new MagicConstant(),
+                new PatternValidation(),
+                new PatternNotApplicable(),
+                new PatternOverriddenByNonAnnotatedMethod(),
+                new Uninitialized());
     }
 
     static final class Contract extends Inspection {
         Contract() {
-            super("Contract", "correctness", Types.REQUIRED,
-                    "An `@Contract` (JetBrains' or Spring's) that cannot be right, or that the method breaks. The first: a"
-                            + " syntax error, another number of constraints than the method has parameters, a constraint or"
-                            + " result the types do not have (`null` for an `int`, `true` for a `String`), `this` for a static"
-                            + " method, or `pure` for one that returns nothing. The second: a `return` that is reached with"
+            super(
+                    "Contract",
+                    "correctness",
+                    Types.REQUIRED,
+                    "An `@Contract` (JetBrains' or Spring's) that cannot be right, or that the method breaks. The "
+                            + "first: a"
+                            + " syntax error, another number of constraints than the method has parameters, a "
+                            + "constraint or"
+                            + " result the types do not have (`null` for an `int`, `true` for a `String`), `this` for "
+                            + "a static"
+                            + " method, or `pure` for one that returns nothing. The second: a `return` that is reached "
+                            + "with"
                             + " arguments a clause is about and does not do what it says, such as `return null` under"
-                            + " `_ -> !null`. Paths that call a method which may throw because of these arguments are not"
+                            + " `_ -> !null`. Paths that call a method which may throw because of these arguments are "
+                            + "not"
                             + " reported. A method also has to keep the contract of the one it overrides: its body, a"
-                            + " `@Nullable` on its result, and an `@Contract` of its own that says otherwise are reported."
-                            + " So is a method that is `pure`, or says what it `mutates`, and assigns a field or an array element"
-                            + " it may not change; a private field that only keeps a result (`if (hash == 0) hash = …`) may.");
+                            + " `@Nullable` on its result, and an `@Contract` of its own that says otherwise are "
+                            + "reported."
+                            + " So is a method that is `pure`, or says what it `mutates`, and assigns a field or an "
+                            + "array element"
+                            + " it may not change; a private field that only keeps a result (`if (hash == 0) hash = "
+                            + "…`) may.");
         }
 
         @Override
@@ -92,13 +109,15 @@ final class Annotations {
                     if (contract == null) return true;
                     Tree at = annotation(m);
                     String problem = null;
-                    if (e.getReturnType().getKind() == TypeKind.VOID && e.getKind() == ElementKind.METHOD
+                    if (e.getReturnType().getKind() == TypeKind.VOID
+                            && e.getKind() == ElementKind.METHOD
                             && Boolean.TRUE.equals(NullAnnotations.value(contract, "pure"))) {
                         problem = "A pure method must return something";
                     }
                     if (NullAnnotations.value(contract, "value") instanceof String text) {
                         try {
-                            for (Clause c : Clause.parse(text)) if (problem == null) problem = problem(c, e);
+                            for (Clause c : Clause.parse(text))
+                                if (problem == null) problem = problem(c, e);
                         } catch (IllegalArgumentException x) {
                             problem = x.getMessage();
                         }
@@ -108,7 +127,8 @@ final class Annotations {
                 }
 
                 private static String name(Contracts.Inherited over) {
-                    return over.method().getEnclosingElement().getSimpleName() + "." + over.method().getSimpleName() + "()";
+                    return over.method().getEnclosingElement().getSimpleName() + "." + over.method().getSimpleName()
+                            + "()";
                 }
 
                 /**
@@ -119,13 +139,19 @@ final class Annotations {
                     if (own.explicit() && own.value() == Null.MAYBE && base.value() == Null.UNKNOWN) {
                         Clause never = Clause.neverNull(over.clauses());
                         if (never != null) {
-                            s.report(m.getReturnType(), "May return null, but overrides '" + name(over) + "', whose contract is '" + never + "'");
+                            s.report(
+                                    m.getReturnType(),
+                                    "May return null, but overrides '" + name(over) + "', whose contract is '" + never
+                                            + "'");
                         }
                     }
                     for (Clause c : Contracts.declared(Contracts.contract(e), e)) {
                         Clause broken = c.contradicted(Contracts.declared(Contracts.contract(e), e), over.clauses());
                         if (broken == null) continue;
-                        s.report(annotation(m), "The contract clause '" + c + "' contradicts '" + broken + "' of the overridden '" + name(over) + "'");
+                        s.report(
+                                annotation(m),
+                                "The contract clause '" + c + "' contradicts '" + broken
+                                        + "' of the overridden '" + name(over) + "'");
                         return;
                     }
                 }
@@ -136,12 +162,17 @@ final class Annotations {
                 private void effects(MethodTree m, ExecutableElement e) {
                     AnnotationMirror contract = Contracts.contract(e);
                     if (contract == null) {
-                        contract = Contracts.overridden(s.types(), e).stream().map(Contracts::contract).filter(Objects::nonNull)
-                                .findFirst().orElse(null);
+                        contract = Contracts.overridden(s.types(), e)
+                                .stream()
+                                .map(Contracts::contract)
+                                .filter(Objects::nonNull)
+                                .findFirst()
+                                .orElse(null);
                     }
                     if (contract == null) return;
                     boolean pure = Boolean.TRUE.equals(NullAnnotations.value(contract, "pure"));
-                    String mutates = NullAnnotations.value(contract, "mutates") instanceof String x && !x.isBlank() ? x : null;
+                    String mutates =
+                            NullAnnotations.value(contract, "mutates") instanceof String x && !x.isBlank() ? x : null;
                     if (!pure && mutates == null) return;
                     Set<String> allowed = new HashSet<>();
                     if (mutates != null)
@@ -150,14 +181,19 @@ final class Annotations {
                     if (e.getKind() == ElementKind.CONSTRUCTOR) allowed.add("this");
                     for (Effects.Change c : Effects.of(s, m, e)) {
                         if (allowed.contains(c.owner())) continue;
-                        s.report(c.at(), "The contract says that the method "
-                                + (pure ? "is pure" : "only changes " + mutates) + ", but it changes '" + s.text(c.at()) + "'");
+                        s.report(
+                                c.at(),
+                                "The contract says that the method " + (pure ? "is pure" : "only changes " + mutates)
+                                        + ", but it changes '" + s.text(c.at()) + "'");
                     }
                 }
 
                 private static Tree annotation(MethodTree m) {
                     return m.getModifiers().getAnnotations().stream()
-                            .filter(a -> Scan.simpleName(a.getAnnotationType()).equals("Contract")).findFirst().map(a -> (Tree) a).orElse(m);
+                            .filter(a -> Scan.simpleName(a.getAnnotationType()).equals("Contract"))
+                            .findFirst()
+                            .map(a -> (Tree) a)
+                            .orElse(m);
                 }
 
                 private void body(MethodTree m, List<Clause> clauses, String of, Set<Tree> reported) {
@@ -168,7 +204,8 @@ final class Annotations {
                         if (!a.run(c)) return;
                         for (Analysis.Return r : a.returns()) {
                             if (!r.certain() || mayMatch(clauses.subList(0, k), r) || !breaks(c, r)) continue;
-                            Tree at = r.tree() == null ? m.getReturnType() == null ? m : m.getReturnType()
+                            Tree at = r.tree() == null
+                                    ? m.getReturnType() == null ? m : m.getReturnType()
                                     : r.tree().getExpression() == null ? r.tree() : r.tree().getExpression();
                             if (reported.add(at)) s.report(at, "The contract clause '" + c + "'" + of + " is violated");
                         }
@@ -183,8 +220,8 @@ final class Annotations {
         private static String problem(Clause c, ExecutableElement e) {
             int params = e.getParameters().size();
             if (c.args().size() != params) {
-                return "the method has " + params + (params == 1 ? " parameter" : " parameters") + ", but the clause '" + c + "' has "
-                        + c.args().size();
+                return "the method has " + params + (params == 1 ? " parameter" : " parameters")
+                        + ", but the clause '" + c + "' has " + c.args().size();
             }
             for (int k = 0; k < params; k++) {
                 VariableElement p = e.getParameters().get(k);
@@ -196,13 +233,17 @@ final class Annotations {
             boolean nothing = type.getKind() == TypeKind.VOID;
             return switch (c.effect()) {
                 case ANY, FAIL -> null;
-                case THIS ->
-                        nothing || e.getModifiers().contains(Modifier.STATIC) || e.getKind() == ElementKind.CONSTRUCTOR
-                                ? "'this' is only for instance methods that return something" : null;
-                case PARAM -> c.param() >= params ? "there is no parameter " + (c.param() + 1)
+                case THIS -> nothing
+                        || e.getModifiers().contains(Modifier.STATIC)
+                        || e.getKind() == ElementKind.CONSTRUCTOR
+                        ? "'this' is only for instance methods that return something"
+                        : null;
+                case PARAM -> c.param() >= params
+                        ? "there is no parameter " + (c.param() + 1)
                         : nothing ? "the method returns nothing, so its clauses can only end in 'fail'" : null;
                 case NEW -> nothing && e.getKind() == ElementKind.METHOD || type.getKind().isPrimitive()
-                        ? "'new' is only for methods that return an object" : null;
+                        ? "'new' is only for methods that return an object"
+                        : null;
                 case NULL, NOT_NULL, TRUE, FALSE -> {
                     if (nothing) yield "the method returns nothing, so its clauses can only end in 'fail'";
                     String wrong = wrong(c.effect().name(), type);
@@ -215,8 +256,11 @@ final class Annotations {
             boolean primitive = type.getKind().isPrimitive();
             return switch (constraint) {
                 case "NULL", "NOT_NULL" -> primitive ? "is primitive and never null" : null;
-                case "TRUE", "FALSE" -> type.getKind() == TypeKind.BOOLEAN || type.getKind() == TypeKind.TYPEVAR
-                        || Set.of("Boolean", "Object").contains(type.toString().replaceAll(".*\\.", "")) ? null : "is not a boolean";
+                case "TRUE", "FALSE" -> type.getKind() == TypeKind.BOOLEAN
+                        || type.getKind() == TypeKind.TYPEVAR
+                        || Set.of("Boolean", "Object").contains(type.toString().replaceAll(".*\\.", ""))
+                        ? null
+                        : "is not a boolean";
                 default -> null;
             };
         }
@@ -260,12 +304,18 @@ final class Annotations {
 
     static final class NullableProblems extends Inspection {
         NullableProblems() {
-            super("NullableProblems", "correctness", Types.REQUIRED,
+            super(
+                    "NullableProblems",
+                    "correctness",
+                    Types.REQUIRED,
                     "Nullness annotations, of any library, that contradict each other or their type: a nullable and a"
-                            + " non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and"
-                            + " overrides one that never returns `null`, and a parameter that may not be `null` where the"
+                            + " non-null one on the same declaration, one on a primitive type, a method that is "
+                            + "`@Nullable` and"
+                            + " overrides one that never returns `null`, and a parameter that may not be `null` where "
+                            + "the"
                             + " overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. Also a"
-                            + " `List<@Nullable T>` that is passed, returned or assigned where a `List<T>` without `null` is"
+                            + " `List<@Nullable T>` that is passed, returned or assigned where a `List<T>` without "
+                            + "`null` is"
                             + " asked for, and other types with arguments.");
         }
 
@@ -274,16 +324,22 @@ final class Annotations {
             new Values(s) {
                 @Override
                 void value(ExpressionTree e, Element target, TypeMirror type) {
-                    if (target.getKind() == ElementKind.LOCAL_VARIABLE && !(getCurrentPath().getLeaf() instanceof VariableTree v && isTyped(v)))
+                    if (target.getKind() == ElementKind.LOCAL_VARIABLE
+                            && !(getCurrentPath().getLeaf() instanceof VariableTree v && isTyped(v)))
                         return;
                     Written.Mismatch m = Written.mismatch(Written.of(s.types(), e), target);
                     if (m == null) return;
-                    s.report(e, "The type argument '" + s.typeUtils().asElement(m.argument()).getSimpleName() + "' of '" + s.text(e)
-                            + "' is @Nullable, but that of " + describe(target) + " is " + m.why());
+                    s.report(
+                            e,
+                            "The type argument '" + s.typeUtils().asElement(m.argument()).getSimpleName()
+                                    + "' of '" + s.text(e) + "' is @Nullable, but that of " + describe(target)
+                                    + " is " + m.why());
                 }
 
                 private boolean isTyped(VariableTree v) {
-                    return v.getType() != null && s.start(v.getType()) >= 0 && s.end(v.getType()) > s.start(v.getType())
+                    return v.getType() != null
+                            && s.start(v.getType()) >= 0
+                            && s.end(v.getType()) > s.start(v.getType())
                             && !s.text(v.getType()).equals("var");
                 }
             }.run();
@@ -304,14 +360,16 @@ final class Annotations {
 
                 @Override
                 public Void visitMethod(MethodTree m, Void v) {
-                    if (s.element(getCurrentPath()) instanceof ExecutableElement e && e.getKind() == ElementKind.METHOD) {
+                    if (s.element(getCurrentPath()) instanceof ExecutableElement e
+                            && e.getKind() == ElementKind.METHOD) {
                         annotations(e, e.getReturnType(), m.getModifiers().getAnnotations(), m.getReturnType());
                         for (ExecutableElement o : Contracts.overridden(s.types(), e)) overrides(m, e, o);
                     }
                     return super.visitMethod(m, v);
                 }
 
-                private void annotations(Element e, TypeMirror type, List<? extends AnnotationTree> trees, Tree typeTree) {
+                private void annotations(
+                        Element e, TypeMirror type, List<? extends AnnotationTree> trees, Tree typeTree) {
                     Tree at = typeTree;
                     List<AnnotationMirror> all = new ArrayList<>(e.getAnnotationMirrors());
                     if (type.getKind() != TypeKind.ARRAY) all.addAll(type.getAnnotationMirrors());
@@ -324,14 +382,21 @@ final class Annotations {
                     if (nullable == null && nonNull == null) return;
                     for (AnnotationTree t : trees) {
                         String n = Scan.simpleName(t.getAnnotationType());
-                        if (nullable != null && n.equals(NullAnnotations.name(nullable)) || nonNull != null && n.equals(NullAnnotations.name(nonNull))) {
+                        if (nullable != null && n.equals(NullAnnotations.name(nullable))
+                                || nonNull != null && n.equals(NullAnnotations.name(nonNull))) {
                             at = t;
                         }
                     }
                     if (type.getKind().isPrimitive()) {
-                        report(at, "A primitive type is never null: @" + NullAnnotations.name(nullable != null ? nullable : nonNull) + " says nothing");
+                        report(
+                                at,
+                                "A primitive type is never null: @"
+                                        + NullAnnotations.name(nullable != null ? nullable : nonNull)
+                                        + " says nothing");
                     } else if (nullable != null && nonNull != null) {
-                        report(at, "Both @" + NullAnnotations.name(nullable) + " and @" + NullAnnotations.name(nonNull));
+                        report(
+                                at,
+                                "Both @" + NullAnnotations.name(nullable) + " and @" + NullAnnotations.name(nonNull));
                     }
                 }
 
@@ -339,14 +404,18 @@ final class Annotations {
                     String name = o.getEnclosingElement().getSimpleName() + "." + o.getSimpleName();
                     NullAnnotations.Declared own = NullAnnotations.of(e), over = NullAnnotations.of(o);
                     if (own.explicit() && own.value() == Null.MAYBE && over.value() == Null.NON_NULL) {
-                        report(m.getReturnType(), "May return null, but overrides '" + name + "()', whose result is " + over.why());
+                        report(
+                                m.getReturnType(),
+                                "May return null, but overrides '" + name + "()', whose result is " + over.why());
                     }
                     for (int k = 0; k < m.getParameters().size(); k++) {
                         NullAnnotations.Declared p = NullAnnotations.of(e.getParameters().get(k));
                         NullAnnotations.Declared q = NullAnnotations.of(o.getParameters().get(k));
                         if (p.value() == Null.NON_NULL && q.explicit() && q.value() == Null.MAYBE) {
-                            report(m.getParameters().get(k), "Parameter '" + m.getParameters().get(k).getName() + "' is " + p.why() + ", but in '"
-                                    + name + "()' it is " + q.why());
+                            report(
+                                    m.getParameters().get(k),
+                                    "Parameter '" + m.getParameters().get(k).getName() + "' is " + p.why()
+                                            + ", but in '" + name + "()' it is " + q.why());
                         }
                     }
                 }
@@ -404,7 +473,9 @@ final class Annotations {
 
         @Override
         public Void visitAssignment(AssignmentTree a, Void v) {
-            Element e = parent() instanceof AnnotationTree ? null : s.element(new TreePath(getCurrentPath(), Scan.strip(a.getVariable())));
+            Element e = parent() instanceof AnnotationTree
+                    ? null
+                    : s.element(new TreePath(getCurrentPath(), Scan.strip(a.getVariable())));
             if (e != null && e.getKind().isVariable()) each(a.getExpression(), e, e.asType());
             return super.visitAssignment(a, v);
         }
@@ -438,11 +509,18 @@ final class Annotations {
 
     static final class UnsatisfiedRange extends Inspection {
         UnsatisfiedRange() {
-            super("UnsatisfiedRange", "correctness", Types.REQUIRED,
-                    "A number outside the range that JetBrains' `@Range`, AndroidX's `@IntRange` or an annotation such as `@Positive` and"
-                            + " `@NonNegative` allows: passed to a parameter, returned from a method, or assigned to a field or"
-                            + " variable. It is a constant, or limited by the conditions on the way there (`if (n < 0) setSize(n)`)."
-                            + " Also a parameter whose annotation allows a number for which the method always throws. Annotations"
+            super(
+                    "UnsatisfiedRange",
+                    "correctness",
+                    Types.REQUIRED,
+                    "A number outside the range that JetBrains' `@Range`, AndroidX's `@IntRange` or an annotation such "
+                            + "as `@Positive` and"
+                            + " `@NonNegative` allows: passed to a parameter, returned from a method, or assigned to a "
+                            + "field or"
+                            + " variable. It is a constant, or limited by the conditions on the way there (`if (n < 0) "
+                            + "setSize(n)`)."
+                            + " Also a parameter whose annotation allows a number for which the method always throws. "
+                            + "Annotations"
                             + " of Bean Validation, which are checked at run time, do not count.");
         }
 
@@ -455,8 +533,11 @@ final class Annotations {
                     Limit limit = Limit.of(target);
                     if (limit == null || !(Constants.of(s.types(), e) instanceof Long n)) return;
                     if (n >= limit.range().from() && n <= limit.range().to()) return;
-                    reported.add(new int[]{s.start(e), s.end(e)});
-                    s.report(e, "The value " + n + " is outside the range of " + describe(target) + ", " + limit.describe());
+                    reported.add(new int[] {s.start(e), s.end(e)});
+                    s.report(
+                            e,
+                            "The value " + n + " is outside the range of " + describe(target) + ", "
+                                    + limit.describe());
                 }
 
                 @Override
@@ -473,8 +554,10 @@ final class Annotations {
                         Limit limit = Limit.of(p);
                         Range all = Range.of(p.asType()), both = limit == null ? null : limit.range().and(f.when());
                         if (both == null) continue;
-                        s.report(m.getParameters().get(f.param()), limit.annotation() + " allows '" + p.getSimpleName() + "' to be "
-                                + both.describe(all) + ", but the method throws if it is " + f.when().describe(all));
+                        s.report(
+                                m.getParameters().get(f.param()),
+                                limit.annotation() + " allows '" + p.getSimpleName() + "' to be " + both.describe(all)
+                                        + ", but the method throws if it is " + f.when().describe(all));
                     }
                 }
             }.run();
@@ -484,10 +567,18 @@ final class Annotations {
                     int start = s.start(e.operand()), end = s.end(e.operand());
                     Limit limit = Limit.of(e.target());
                     if (e.values().stream().anyMatch(v -> v.range() == null || v.range().and(limit.range()) != null)
-                            || reported.stream().anyMatch(x -> x[0] >= start && x[1] <= end)) continue;
+                            || reported.stream().anyMatch(x -> x[0] >= start && x[1] <= end))
+                        continue;
                     Range is = e.values().stream().map(Analysis.Val::range).reduce(Range::or).orElseThrow();
-                    s.report(e.operand(), "'" + s.text(e.operand()) + "' is " + is.describe(Range.of(e.target() instanceof ExecutableElement m
-                            ? m.getReturnType() : e.target().asType())) + ", outside the range of " + Values.describe(e.target()) + ", " + limit.describe());
+                    s.report(
+                            e.operand(),
+                            "'" + s.text(e.operand()) + "' is "
+                                    + is.describe(Range.of(
+                                            e.target() instanceof ExecutableElement m
+                                                    ? m.getReturnType()
+                                                    : e.target().asType()))
+                                    + ", outside the range of " + Values.describe(e.target()) + ", "
+                                    + limit.describe());
                 }
             }
         }
@@ -495,9 +586,14 @@ final class Annotations {
 
     static final class PatternValidation extends Inspection {
         PatternValidation() {
-            super("PatternValidation", "correctness", Types.REQUIRED,
-                    "A constant string that does not match the regular expression that JetBrains' `@Pattern` asks for, on the"
-                            + " parameter, method, field or variable it goes to or on an annotation of it (`@Identifier`, or one of"
+            super(
+                    "PatternValidation",
+                    "correctness",
+                    Types.REQUIRED,
+                    "A constant string that does not match the regular expression that JetBrains' `@Pattern` asks for, "
+                            + "on the"
+                            + " parameter, method, field or variable it goes to or on an annotation of it "
+                            + "(`@Identifier`, or one of"
                             + " the project's own), or that is no regular expression where `@RegExp` asks for one.");
         }
 
@@ -510,8 +606,10 @@ final class Annotations {
                     if (all.isEmpty() || !(Constants.of(s.types(), e) instanceof String text)) return;
                     for (AnnotationMirror a : all) {
                         if (NullAnnotations.qualified(a).equals("org.intellij.lang.annotations.RegExp")) {
-                            String prefix = Objects.requireNonNullElse(NullAnnotations.value(a, "prefix"), "").toString();
-                            String suffix = Objects.requireNonNullElse(NullAnnotations.value(a, "suffix"), "").toString();
+                            String prefix =
+                                    Objects.requireNonNullElse(NullAnnotations.value(a, "prefix"), "").toString();
+                            String suffix =
+                                    Objects.requireNonNullElse(NullAnnotations.value(a, "suffix"), "").toString();
                             if (compiled(prefix + text + suffix) == null) {
                                 s.report(e, "Not a regular expression, which " + describe(target) + " has to be");
                                 return;
@@ -520,7 +618,10 @@ final class Annotations {
                         String regex = pattern(a, 0);
                         Pattern p = regex == null ? null : compiled(regex);
                         if (p != null && !p.matcher(text).matches()) {
-                            s.report(e, "\"" + text + "\" does not match the pattern of " + describe(target) + ": " + regex);
+                            s.report(
+                                    e,
+                                    "\"" + text + "\" does not match the pattern of " + describe(target) + ": "
+                                            + regex);
                             return;
                         }
                     }
@@ -558,8 +659,12 @@ final class Annotations {
 
     static final class PatternNotApplicable extends Inspection {
         PatternNotApplicable() {
-            super("PatternNotApplicable", "correctness", Types.REQUIRED,
-                    "JetBrains' `@Pattern`, or an annotation that has one, on something that is no `String`: nothing checks it there.");
+            super(
+                    "PatternNotApplicable",
+                    "correctness",
+                    Types.REQUIRED,
+                    "JetBrains' `@Pattern`, or an annotation that has one, on something that is no `String`: nothing "
+                            + "checks it there.");
         }
 
         @Override
@@ -587,7 +692,8 @@ final class Annotations {
 
                 @Override
                 public Void visitMethod(MethodTree m, Void v) {
-                    if (s.element(getCurrentPath()) instanceof ExecutableElement e && e.getKind() == ElementKind.METHOD)
+                    if (s.element(getCurrentPath()) instanceof ExecutableElement e
+                            && e.getKind() == ElementKind.METHOD)
                         check(m.getModifiers().getAnnotations(), e.getReturnType());
                     return super.visitMethod(m, v);
                 }
@@ -597,8 +703,12 @@ final class Annotations {
 
     static final class PatternOverriddenByNonAnnotatedMethod extends Inspection {
         PatternOverriddenByNonAnnotatedMethod() {
-            super("PatternOverriddenByNonAnnotatedMethod", "correctness", Types.REQUIRED,
-                    "A method without JetBrains' `@Pattern` that overrides one with it: what it returns is not checked against the"
+            super(
+                    "PatternOverriddenByNonAnnotatedMethod",
+                    "correctness",
+                    Types.REQUIRED,
+                    "A method without JetBrains' `@Pattern` that overrides one with it: what it returns is not checked "
+                            + "against the"
                             + " pattern, neither here nor when it runs.");
         }
 
@@ -606,18 +716,26 @@ final class Annotations {
         protected void run(Scan s) {
             new Visitor(s) {
                 private static String pattern(ExecutableElement m) {
-                    return m.getAnnotationMirrors().stream().map(a -> PatternValidation.pattern(a, 0)).filter(Objects::nonNull)
-                            .findFirst().orElse(null);
+                    return m.getAnnotationMirrors().stream()
+                            .map(a -> PatternValidation.pattern(a, 0))
+                            .filter(Objects::nonNull)
+                            .findFirst()
+                            .orElse(null);
                 }
 
                 @Override
                 public Void visitMethod(MethodTree m, Void v) {
-                    if (s.element(getCurrentPath()) instanceof ExecutableElement e && isString(e.getReturnType()) && pattern(e) == null) {
+                    if (s.element(getCurrentPath()) instanceof ExecutableElement e
+                            && isString(e.getReturnType())
+                            && pattern(e) == null) {
                         for (ExecutableElement o : Contracts.overridden(s.types(), e)) {
                             String regex = pattern(o);
                             if (regex == null) continue;
-                            s.report(m.getReturnType(), "Overrides '" + o.getEnclosingElement().getSimpleName() + "." + o.getSimpleName()
-                                    + "()', whose result has the pattern " + regex + ", but is not annotated with it");
+                            s.report(
+                                    m.getReturnType(),
+                                    "Overrides '" + o.getEnclosingElement().getSimpleName() + "." + o.getSimpleName()
+                                            + "()', whose result has the pattern " + regex
+                                            + ", but is not annotated with it");
                             break;
                         }
                     }

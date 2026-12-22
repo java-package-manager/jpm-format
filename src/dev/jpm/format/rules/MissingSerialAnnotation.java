@@ -80,8 +80,11 @@ public final class MissingSerialAnnotation implements Lint {
             edits.add(new Fix.Edit(at, at, annotation));
             if (imp != null) edits.add(imp);
             String name = m instanceof MethodTree mt ? mt.getName() + "()" : ((VariableTree) m).getName().toString();
-            ctx.report(at, Math.max(at, ctx.end(mods)) == at ? at + 1 : ctx.end(mods),
-                    "'" + name + "' is a serialization member without @Serial", new Fix("Add @Serial", edits));
+            ctx.report(
+                    at,
+                    Math.max(at, ctx.end(mods)) == at ? at + 1 : ctx.end(mods),
+                    "'" + name + "' is a serialization member without @Serial",
+                    new Fix("Add @Serial", edits));
         }
     }
 
@@ -121,7 +124,8 @@ public final class MissingSerialAnnotation implements Lint {
             var flags = f.getModifiers().getFlags();
             if (!flags.contains(Modifier.STATIC) || !flags.contains(Modifier.FINAL)) return false;
             String n = f.getName().toString();
-            return n.equals("serialVersionUID") && f.getType() instanceof PrimitiveTypeTree p
+            return n.equals("serialVersionUID")
+                    && f.getType() instanceof PrimitiveTypeTree p
                     && p.getPrimitiveTypeKind() == TypeKind.LONG
                     || n.equals("serialPersistentFields") && f.getType().toString().endsWith("ObjectStreamField[]");
         }
@@ -131,9 +135,13 @@ public final class MissingSerialAnnotation implements Lint {
         String ret = mt.getReturnType() == null ? "" : mt.getReturnType().toString();
         boolean priv = mt.getModifiers().getFlags().contains(Modifier.PRIVATE);
         return switch (n) {
-            case "writeObject" -> priv && ret.equals("void") && params == 1
+            case "writeObject" -> priv
+                    && ret.equals("void")
+                    && params == 1
                     && Scan.simpleName(mt.getParameters().getFirst().getType()).equals("ObjectOutputStream");
-            case "readObject" -> priv && ret.equals("void") && params == 1
+            case "readObject" -> priv
+                    && ret.equals("void")
+                    && params == 1
                     && Scan.simpleName(mt.getParameters().getFirst().getType()).equals("ObjectInputStream");
             case "readObjectNoData" -> priv && ret.equals("void") && params == 0;
             case "writeReplace", "readResolve" -> params == 0 && Scan.simpleName(mt.getReturnType()).equals("Object");
@@ -164,7 +172,8 @@ public final class MissingSerialAnnotation implements Lint {
         }
         List<? extends ImportTree> imports = ctx.tree().getImports();
         if (!imports.isEmpty()) {
-            return new Fix.Edit(ctx.start(imports.getFirst()), ctx.start(imports.getFirst()), "import java.io.Serial;\n");
+            return new Fix.Edit(
+                    ctx.start(imports.getFirst()), ctx.start(imports.getFirst()), "import java.io.Serial;\n");
         }
         if (ctx.tree().getPackage() != null) {
             int end = ctx.end(ctx.tree().getPackage());

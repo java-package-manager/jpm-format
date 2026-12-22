@@ -12,11 +12,9 @@ public final class LineDiff {
     /**
      * {@code [start, end)} of the old text, made of whole lines, becomes {@code replacement}.
      */
-    public record Hunk(int start, int end, String replacement) {
-    }
+    public record Hunk(int start, int end, String replacement) {}
 
-    private LineDiff() {
-    }
+    private LineDiff() {}
 
     /**
      * Above this many changed lines (old times new) the middle is reported as one hunk.
@@ -99,11 +97,11 @@ public final class LineDiff {
         int start = 0;
         for (int i = 0; i < s.length(); i++) {
             if (s.charAt(i) == '\n') {
-                out.add(new int[]{start, i + 1});
+                out.add(new int[] {start, i + 1});
                 start = i + 1;
             }
         }
-        if (start < s.length()) out.add(new int[]{start, s.length()});
+        if (start < s.length()) out.add(new int[] {start, s.length()});
         return out;
     }
 

@@ -39,7 +39,8 @@ import java.util.regex.Pattern;
  * {@code unused}.
  */
 public final class UnusedParameter implements Lint {
-    static final Set<String> SERIALIZATION = Set.of("writeObject", "readObject", "readObjectNoData", "writeReplace", "readResolve");
+    static final Set<String> SERIALIZATION =
+            Set.of("writeObject", "readObject", "readObjectNoData", "writeReplace", "readResolve");
 
     @Override
     public String id() {
@@ -66,7 +67,8 @@ public final class UnusedParameter implements Lint {
         new TreePathScanner<Void, Void>() {
             @Override
             public Void visitMethod(MethodTree m, Void v) {
-                if (m.getBody() != null && m.getModifiers().getFlags().contains(Modifier.PRIVATE)
+                if (m.getBody() != null
+                        && m.getModifiers().getFlags().contains(Modifier.PRIVATE)
                         && !Trees2.hasAnnotation(m.getModifiers(), "Override")
                         && !SERIALIZATION.contains(m.getName().toString())
                         && getCurrentPath().getParentPath().getLeaf() instanceof ClassTree owner) {
@@ -74,12 +76,14 @@ public final class UnusedParameter implements Lint {
                     for (int k = 0; k < params.size(); k++) {
                         VariableTree p = params.get(k);
                         String n = p.getName().toString();
-                        if (UnusedLocalVariable.skipName(n) || !p.getModifiers().getAnnotations().isEmpty()
-                                || isVarargs(ctx, p) || Trees2.usesIdentifier(m.getBody(), n)) {
+                        if (UnusedLocalVariable.skipName(n)
+                                || !p.getModifiers().getAnnotations().isEmpty()
+                                || isVarargs(ctx, p)
+                                || Trees2.usesIdentifier(m.getBody(), n)) {
                             continue;
                         }
-                        UnusedLocalVariable.report(ctx, p, "Parameter '" + n + "' is never used",
-                                fix(ctx, owner, m, k));
+                        UnusedLocalVariable.report(
+                                ctx, p, "Parameter '" + n + "' is never used", fix(ctx, owner, m, k));
                     }
                 }
                 return super.visitMethod(m, v);
@@ -88,7 +92,8 @@ public final class UnusedParameter implements Lint {
     }
 
     private static boolean isVarargs(Context ctx, VariableTree p) {
-        return p.getType() != null && ctx.source().substring(ctx.start(p), Math.max(ctx.start(p), ctx.end(p))).contains("...");
+        return p.getType() != null
+                && ctx.source().substring(ctx.start(p), Math.max(ctx.start(p), ctx.end(p))).contains("...");
     }
 
     /**
@@ -108,7 +113,8 @@ public final class UnusedParameter implements Lint {
             @Override
             public Void visitMethodInvocation(MethodInvocationTree mi, Void v) {
                 ExpressionTree sel = mi.getMethodSelect();
-                String called = sel instanceof IdentifierTree id ? id.getName().toString()
+                String called = sel instanceof IdentifierTree id
+                        ? id.getName().toString()
                         : sel instanceof MemberSelectTree ms ? ms.getIdentifier().toString() : "";
                 boolean match = constructor ? called.equals("this") : called.equals(name);
                 if (match) add(mi, mi.getArguments());

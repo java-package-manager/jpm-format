@@ -68,7 +68,11 @@ class DeprecationTest {
     }
 
     private List<String> findings(String source, String rule) throws IOException {
-        return check(source).stream().filter(f -> f.contains(rule)).map(f -> f.replace(rule, "")).toList();
+        return check(source)
+                .stream()
+                .filter(f -> f.contains(rule))
+                .map(f -> f.replace(rule, ""))
+                .toList();
     }
 
     private List<String> check(String source) throws IOException {
@@ -76,9 +80,13 @@ class DeprecationTest {
         String text = "package q; " + source;
         write("q/Use.java", text);
         Registry registry = Registry.builtins();
-        Engine engine = new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true, w -> {
-        });
-        return engine.run("q/Use.java", text, Engine.Mode.CHECK).findings().stream().map(Finding::brief).toList();
+        Engine engine =
+                new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true, w -> {});
+        return engine.run("q/Use.java", text, Engine.Mode.CHECK)
+                .findings()
+                .stream()
+                .map(Finding::brief)
+                .toList();
     }
 
     private void write(String path, String text) throws IOException {
@@ -89,20 +97,22 @@ class DeprecationTest {
 
     @Test
     void usesOfEachKindOfElement() throws IOException {
-        assertEquals(List.of(
-                "4:5 'Old' is deprecated",
-                "5:17 'Old' is deprecated",
-                "7:13 'Api()' is deprecated",
-                "8:13 'Api(int)' is deprecated and marked for removal",
-                "9:11 'field' is deprecated since 2",
-                "9:23 'CONSTANT' is deprecated",
-                "10:11 'old(String, int[])' is deprecated",
-                "11:11 'removed()' is deprecated since 3 and marked for removal",
-                "12:13 'helper()' is deprecated",
-                "13:27 'helper()' is deprecated",
-                "14:51 'Api()' is deprecated",
-                "15:11 'documented()' is deprecated",
-                "17:10 'OldAnnotation' is deprecated"), uses("""
+        assertEquals(
+                List.of(
+                        "4:5 'Old' is deprecated",
+                        "5:17 'Old' is deprecated",
+                        "7:13 'Api()' is deprecated",
+                        "8:13 'Api(int)' is deprecated and marked for removal",
+                        "9:11 'field' is deprecated since 2",
+                        "9:23 'CONSTANT' is deprecated",
+                        "10:11 'old(String, int[])' is deprecated",
+                        "11:11 'removed()' is deprecated since 3 and marked for removal",
+                        "12:13 'helper()' is deprecated",
+                        "13:27 'helper()' is deprecated",
+                        "14:51 'Api()' is deprecated",
+                        "15:11 'documented()' is deprecated",
+                        "17:10 'OldAnnotation' is deprecated"),
+                uses("""
                         class Use {
                             Old type;
                             int s = 0 + Old.count;
@@ -158,9 +168,11 @@ class DeprecationTest {
 
     @Test
     void eachKeySuppressesItsOwnKindOfDeprecation() throws IOException {
-        assertEquals(List.of(
-                "4:67 'removed()' is deprecated since 3 and marked for removal",
-                "5:52 'old(String, int[])' is deprecated"), uses("""
+        assertEquals(
+                List.of(
+                        "4:67 'removed()' is deprecated since 3 and marked for removal",
+                        "5:52 'old(String, int[])' is deprecated"),
+                uses("""
                         class Use {
                             @SuppressWarnings("deprecation") void f(Api a) { a.old(""); a.removed(); }
                             @SuppressWarnings("removal") void g(Api a) { a.old(""); a.removed(); }
@@ -190,25 +202,29 @@ class DeprecationTest {
                 @SuppressWarnings("deprecation") class B extends Api {}
                 class C extends Api { C() { super(""); } @SuppressWarnings("deprecation") public void old(String s, int... r) {} }
                 """, "complexity/RedundantSuppression ");
-        assertEquals(List.of(
-                "5:23 Redundant suppression: javac reports no deprecation warning here",
-                "6:23 Redundant suppression: javac reports no removal warning here"), found);
+        assertEquals(
+                List.of(
+                        "5:23 Redundant suppression: javac reports no deprecation warning here",
+                        "6:23 Redundant suppression: javac reports no removal warning here"),
+                found);
     }
 
     @Test
     void overridingAndImplicitConstructors() throws IOException {
-        assertEquals(List.of(
-                "3:7 'Api()' is deprecated",
-                "4:23 'Api()' is deprecated",
-                "5:29 'Api(int)' is deprecated and marked for removal",
-                "7:17 Overrides 'Api.old(String, int[])', which is deprecated",
-                "8:17 Overrides 'Api.removed()', which is deprecated since 3 and marked for removal",
-                "11:49 Overrides 'I.i()', which is deprecated",
-                "11:68 Overrides 'I.d()', which is deprecated",
-                "12:58 Overrides 'Abs.a()', which is deprecated",
-                "13:49 Overrides 'I.i()', which is deprecated",
-                "13:68 Overrides 'I.d()', which is deprecated",
-                "14:26 'Api(int)' is deprecated and marked for removal"), uses("""
+        assertEquals(
+                List.of(
+                        "3:7 'Api()' is deprecated",
+                        "4:23 'Api()' is deprecated",
+                        "5:29 'Api(int)' is deprecated and marked for removal",
+                        "7:17 Overrides 'Api.old(String, int[])', which is deprecated",
+                        "8:17 Overrides 'Api.removed()', which is deprecated since 3 and marked for removal",
+                        "11:49 Overrides 'I.i()', which is deprecated",
+                        "11:68 Overrides 'I.d()', which is deprecated",
+                        "12:58 Overrides 'Abs.a()', which is deprecated",
+                        "13:49 Overrides 'I.i()', which is deprecated",
+                        "13:68 Overrides 'I.d()', which is deprecated",
+                        "14:26 'Api(int)' is deprecated and marked for removal"),
+                uses("""
                         class Use extends Api {}
                         class B extends Api { B(int x) {} }
                         class C extends Api { C() { super(1); } }
@@ -227,10 +243,16 @@ class DeprecationTest {
 
     @Test
     void silentWithoutTypesAndWhereNamesDoNotResolve() throws IOException {
-        assertEquals(List.of(), RuleTester.of(new Deprecation())
-                .findings("class A { int f() { return new java.util.Date().getYear(); } }"), "without types");
-        assertEquals(List.of("1:49 suspicious/Deprecation 'getYear()' is deprecated"), RuleTester.of(new Deprecation())
-                .withTypes().findings("class A { int f() { return new java.util.Date().getYear(); } }"));
+        assertEquals(
+                List.of(),
+                RuleTester.of(new Deprecation())
+                        .findings("class A { int f() { return new java.util.Date().getYear(); } }"),
+                "without types");
+        assertEquals(
+                List.of("1:49 suspicious/Deprecation 'getYear()' is deprecated"),
+                RuleTester.of(new Deprecation())
+                        .withTypes()
+                        .findings("class A { int f() { return new java.util.Date().getYear(); } }"));
         assertEquals(List.of("8:11 'old(String, int[])' is deprecated"), uses("""
                 class Use {
                     Missing m;

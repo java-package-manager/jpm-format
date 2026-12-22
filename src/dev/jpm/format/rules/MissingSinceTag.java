@@ -58,7 +58,8 @@ public final class MissingSinceTag implements Lint {
         List<Comments.Comment> comments = ((FileContext) ctx).parsed().comments();
         Set<Integer> seen = new HashSet<>();
         PackageTree pkg = ctx.tree().getPackage();
-        if (pkg != null && (ctx.path().equals("package-info.java") || ctx.path().endsWith("/package-info.java"))
+        if (pkg != null
+                && (ctx.path().equals("package-info.java") || ctx.path().endsWith("/package-info.java"))
                 && missing(src, comments, ctx.start(pkg))) {
             ctx.report(pkg.getPackageName(), message(pkg.getPackageName().toString()));
         }

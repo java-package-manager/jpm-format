@@ -18,8 +18,7 @@ import java.util.stream.Stream;
  * accident.
  */
 final class SnapshotTests {
-    private SnapshotTests() {
-    }
+    private SnapshotTests() {}
 
     static int run(List<String> args) {
         boolean update = false;
@@ -43,8 +42,7 @@ final class SnapshotTests {
         }
         List<Path> inputs;
         try (Stream<Path> s = Files.walk(dir)) {
-            inputs = s.filter(
-                            p -> p.toString().endsWith(".java") && !p.toString().endsWith(".expected.java"))
+            inputs = s.filter(p -> p.toString().endsWith(".java") && !p.toString().endsWith(".expected.java"))
                     .sorted()
                     .toList();
         } catch (IOException e) {
@@ -75,7 +73,8 @@ final class SnapshotTests {
                 for (String p : problems) System.err.println(p.indent(8).stripTrailing());
             }
         }
-        System.err.println(inputs.size() + " rule test" + (inputs.size() == 1 ? "" : "s") + ", " + failed + " failed"
+        System.err.println(inputs.size() + " rule test" + (inputs.size() == 1 ? "" : "s") + ", " + failed
+                + " failed"
                 + (written > 0 ? ", " + written + " snapshot" + (written == 1 ? "" : "s") + " written" : ""));
         return failed > 0 ? 1 : 0;
     }
@@ -90,8 +89,7 @@ final class SnapshotTests {
                 }
                 return 0;
             }
-            if (Files.exists(file)
-                    && Files.readString(file, StandardCharsets.UTF_8).equals(actual)) return 0;
+            if (Files.exists(file) && Files.readString(file, StandardCharsets.UTF_8).equals(actual)) return 0;
             Files.writeString(file, actual, StandardCharsets.UTF_8);
             return 1;
         } catch (IOException e) {

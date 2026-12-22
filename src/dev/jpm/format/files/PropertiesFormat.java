@@ -18,8 +18,7 @@ package dev.jpm.format.files;
  * files, and {@code "UTF-8"} writes those escapes as the characters, for files read as UTF-8.
  */
 public final class PropertiesFormat {
-    private PropertiesFormat() {
-    }
+    private PropertiesFormat() {}
 
     public static String format(String text, int maxBlankLines) {
         return format(text, maxBlankLines, 0, 4, null);
@@ -103,7 +102,9 @@ public final class PropertiesFormat {
             if (c == ' ' && k > separator(entry)) lastBreak = k + 1;
             int length = k - start + 1 + (out.isEmpty() ? 0 : indent);
             if (length + 2 > width && lastBreak > start) {
-                out.append(out.isEmpty() ? "" : " ".repeat(indent)).append(entry, start, lastBreak).append("\\\n");
+                out.append(out.isEmpty() ? "" : " ".repeat(indent))
+                        .append(entry, start, lastBreak)
+                        .append("\\\n");
                 start = lastBreak;
             }
         }

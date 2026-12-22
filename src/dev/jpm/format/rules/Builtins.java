@@ -18,9 +18,17 @@ public final class Builtins {
      * {@code @SuppressWarnings} or {@code //noinspection} of them is certain to be unused.
      */
     public static final Set<String> OWN = Set.of(
-            "NonJavadocComment", "BareJavadocUrl", "TrailingComma", "FullyQualifiedNameCanBeImported", "DeprecatedWithoutJavadoc",
-            "DuplicateKey", "JsonComment", "NullnessAnnotations", "MissingSinceTag",
-            Nullability.ID, MissingContract.ID);
+            "NonJavadocComment",
+            "BareJavadocUrl",
+            "TrailingComma",
+            "FullyQualifiedNameCanBeImported",
+            "DeprecatedWithoutJavadoc",
+            "DuplicateKey",
+            "JsonComment",
+            "NullnessAnnotations",
+            "MissingSinceTag",
+            Nullability.ID,
+            MissingContract.ID);
 
     /**
      * The rules the engine runs over every file of the project at once ({@code ProjectRules}), not file by file.
@@ -29,8 +37,7 @@ public final class Builtins {
 
     static final String DOCS = "https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#";
 
-    private Builtins() {
-    }
+    private Builtins() {}
 
     public static void register(Rules rules) {
         rules.add(new LicenseHeader());

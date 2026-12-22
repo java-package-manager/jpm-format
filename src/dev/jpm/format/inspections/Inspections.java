@@ -7,8 +7,7 @@ import java.util.List;
  * Every built-in IntelliJ inspection, in the order docs/inspections.md lists them.
  */
 public final class Inspections {
-    private Inspections() {
-    }
+    private Inspections() {}
 
     public static List<Inspection> all() {
         List<Inspection> out = new ArrayList<>();
@@ -19,6 +18,7 @@ public final class Inspections {
         out.addAll(Strings.all());
         out.addAll(Migrations.all());
         out.addAll(Library.all());
+        out.addAll(Replacements.all());
         out.addAll(Javadoc.all());
         out.addAll(Nullness.all());
         out.addAll(Annotations.all());

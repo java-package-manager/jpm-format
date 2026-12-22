@@ -71,7 +71,8 @@ class SchemaTest {
      */
     private static Map<String, String> ruleDescriptions() throws IOException {
         Map<String, String> out = new LinkedHashMap<>();
-        Matcher m = Pattern.compile("(?m)^\\| `(\\w+)` +\\|[^|]*\\|[^|]*\\| (.*?) +\\|$").matcher(Files.readString(Path.of("README.md")));
+        Matcher m = Pattern.compile("(?m)^\\| `(\\w+)` +\\|[^|]*\\|[^|]*\\| (.*?) +\\|$")
+                .matcher(Files.readString(Path.of("README.md")));
         while (m.find()) out.put(m.group(1), m.group(2));
         String docs = Files.readString(Path.of("docs/rules.md"));
         m = Pattern.compile("(?m)^### (\\w+)\\n\\n((?:.+\\n)+)").matcher(docs);
@@ -105,20 +106,33 @@ class SchemaTest {
         Map<String, Object> defs = new LinkedHashMap<>();
         for (Map.Entry<String, Map<String, Object>> c : byCategory.entrySet()) {
             categories.put(c.getKey(), obj("$ref", "#/definitions/rules." + c.getKey()));
-            defs.put("rules." + c.getKey(), obj(
-                    "description", "The built-in " + c.getKey() + " rules; custom rules of this category go here too",
-                    "type", "object",
-                    "propertyNames", obj("pattern", NAME),
-                    "properties", c.getValue(),
-                    "additionalProperties", obj("$ref", "#/definitions/rule")));
+            defs.put(
+                    "rules." + c.getKey(),
+                    obj(
+                            "description",
+                            "The built-in " + c.getKey() + " rules; custom rules of this category go here too",
+                            "type",
+                            "object",
+                            "propertyNames",
+                            obj("pattern", NAME),
+                            "properties",
+                            c.getValue(),
+                            "additionalProperties",
+                            obj("$ref", "#/definitions/rule")));
         }
         Map<String, Object> rules = obj(
-                "description", "Each rule by category: \"off\", \"warn\" or \"error\", or { \"level\": …, \"options\": { … } }."
-                        + " Naming an unknown rule or the wrong category is an error; custom rules default to the category \"custom\"",
-                "type", "object",
-                "propertyNames", obj("pattern", "^[a-z][a-zA-Z0-9_-]*$"),
-                "properties", categories,
-                "additionalProperties", obj("$ref", "#/definitions/category"));
+                "description",
+                "Each rule by category: \"off\", \"warn\" or \"error\", or { \"level\": …, \"options\": { … } }."
+                        + " Naming an unknown rule or the wrong category is an error; custom rules default to the "
+                        + "category \"custom\"",
+                "type",
+                "object",
+                "propertyNames",
+                obj("pattern", "^[a-z][a-zA-Z0-9_-]*$"),
+                "properties",
+                categories,
+                "additionalProperties",
+                obj("$ref", "#/definitions/category"));
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map.Entry<String, Object> d : map(schema.get("definitions")).entrySet()) {
             if (d.getKey().startsWith("rules.")) continue;
@@ -156,7 +170,19 @@ class SchemaTest {
         override.add("include");
         assertEquals(override, props(def(s, "override")));
         assertEquals(Set.of("include", "steps"), props(def(s, "files")));
-        for (String d : List.of("default", "java", "json", "xml", "properties", "toml", "yaml", "shell", "imports", "linter", "override", "files")) {
+        for (String d : List.of(
+                "default",
+                "java",
+                "json",
+                "xml",
+                "properties",
+                "toml",
+                "yaml",
+                "shell",
+                "imports",
+                "linter",
+                "override",
+                "files")) {
             assertEquals(Boolean.FALSE, def(s, d).get("additionalProperties"), d + " takes no other keys");
         }
     }
@@ -166,10 +192,14 @@ class SchemaTest {
     void theSchemaHasEveryStepWithItsOptions() throws IOException {
         Map<String, Object> s = schema();
         List<Object> forms = (List<Object>) def(s, "step").get("anyOf");
-        assertEquals(new TreeSet<>(SpotlessSteps.STEPS.keySet()), new TreeSet<>((List<String>) map(forms.getFirst()).get("enum")));
+        assertEquals(
+                new TreeSet<>(SpotlessSteps.STEPS.keySet()),
+                new TreeSet<>((List<String>) map(forms.getFirst()).get("enum")));
         Set<String> versioned = new TreeSet<>(SpotlessSteps.STEPS.keySet());
         versioned.removeAll(SpotlessSteps.NO_VERSION);
-        assertEquals("^(" + String.join("|", versioned) + ")@\\S+$", sortedPattern((String) map(forms.get(1)).get("pattern")));
+        assertEquals(
+                "^(" + String.join("|", versioned) + ")@\\S+$",
+                sortedPattern((String) map(forms.get(1)).get("pattern")));
         Set<String> refs = new TreeSet<>();
         for (Object f : forms.subList(2, forms.size())) refs.add((String) map(f).get("$ref"));
         Set<String> want = new TreeSet<>();
@@ -207,14 +237,16 @@ class SchemaTest {
     void theReadmesExamplesAndOwnConfigAreValid() throws IOException {
         Map<String, Object> schema = schema();
         String readme = Files.readString(Path.of("README.md"));
-        assertTrue(readme.contains("\"$schema\": \"" + schema.get("$id") + "\""), "the README's example names the schema");
+        assertTrue(
+                readme.contains("\"$schema\": \"" + schema.get("$id") + "\""), "the README's example names the schema");
         Matcher m = Pattern.compile("```jsonc\\n(.*?)```", Pattern.DOTALL).matcher(readme);
         List<String> examples = new ArrayList<>();
         while (m.find()) examples.add(m.group(1).strip().startsWith("\"") ? "{" + m.group(1) + "}" : m.group(1));
         assertTrue(examples.size() >= 4, "the README's jsonc examples");
         String own = Files.readString(Path.of(Config.FILE));
         examples.add(own);
-        assertEquals(SCHEMA.toString(), Json.object(own, Config.FILE).get("$schema"), "jpm-format.jsonc names the schema");
+        assertEquals(
+                SCHEMA.toString(), Json.object(own, Config.FILE).get("$schema"), "jpm-format.jsonc names the schema");
         Files.createDirectories(dir.resolve("config"));
         Files.writeString(dir.resolve("config/format.jsonc"), "{}");
         Files.writeString(dir.resolve("LICENSE_HEADER"), "/* (c) */");
@@ -245,7 +277,8 @@ class SchemaTest {
                 "{ \"files\": [{ \"include\": [\"*.kt\"] }] }",
                 "{ \"files\": [{ \"include\": [\"*.kt\"], \"steps\": [\"kotlinfmt\"] }] }",
                 "{ \"files\": [{ \"include\": [\"*.kt\"], \"steps\": [\"trimTrailingWhitespace@1\"] }] }",
-                "{ \"files\": [{ \"include\": [\"*.json\"], \"steps\": [{ \"step\": \"jsonSimple\", \"width\": 2 }] }] }")) {
+                "{ \"files\": [{ \"include\": [\"*.json\"], \"steps\": [{ \"step\": \"jsonSimple\", \"width\": 2 }] }] "
+                        + "}")) {
             Map<String, Object> config = Json.object(bad, "test");
             assertFalse(validate(schema, schema, config, "").isEmpty(), "the schema accepts " + bad);
             assertThrows(FormatException.class, () -> {
@@ -262,9 +295,25 @@ class SchemaTest {
         assertEquals(List.of(), unknown);
     }
 
-    private static final Set<String> KEYWORDS = Set.of("$ref", "allOf", "anyOf", "type", "enum", "const", "pattern", "minLength",
-            "minimum", "maximum", "properties", "additionalProperties", "propertyNames", "required", "items", "minItems");
-    private static final Set<String> ANNOTATIONS = Set.of("$schema", "$id", "title", "description", "default", "definitions");
+    private static final Set<String> KEYWORDS = Set.of(
+            "$ref",
+            "allOf",
+            "anyOf",
+            "type",
+            "enum",
+            "const",
+            "pattern",
+            "minLength",
+            "minimum",
+            "maximum",
+            "properties",
+            "additionalProperties",
+            "propertyNames",
+            "required",
+            "items",
+            "minItems");
+    private static final Set<String> ANNOTATIONS =
+            Set.of("$schema", "$id", "title", "description", "default", "definitions");
 
     private static void keywords(Map<String, Object> s, String at, List<String> unknown) {
         if (s.containsKey("$ref") && s.size() > 1)
@@ -284,8 +333,7 @@ class SchemaTest {
                 case "additionalProperties" -> {
                     if (e.getValue() instanceof Map<?, ?> m) keywords(map(m), at + "/" + k, unknown);
                 }
-                default -> {
-                }
+                default -> {}
             }
         }
     }
@@ -297,7 +345,8 @@ class SchemaTest {
     static List<String> validate(Map<String, Object> root, Map<String, Object> s, Object v, String at) {
         List<String> errors = new ArrayList<>();
         if (s.get("$ref") instanceof String ref) {
-            return validate(root, map(map(root.get("definitions")).get(ref.substring("#/definitions/".length()))), v, at);
+            return validate(
+                    root, map(map(root.get("definitions")).get(ref.substring("#/definitions/".length()))), v, at);
         }
         if (s.containsKey("allOf")) {
             for (Object o : (List<Object>) s.get("allOf")) errors.addAll(validate(root, map(o), v, at));
@@ -369,7 +418,6 @@ class SchemaTest {
 
     private record Custom(String id) implements Lint {
         @Override
-        public void check(Context ctx) {
-        }
+        public void check(Context ctx) {}
     }
 }

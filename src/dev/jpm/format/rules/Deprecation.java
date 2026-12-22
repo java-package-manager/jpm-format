@@ -81,8 +81,7 @@ public final class Deprecation implements Lint {
          * Where an element is used: javac's tree may have one use twice, as a record's components are also the
          * parameters of its constructor.
          */
-        private record Use(int start, Element element) {
-        }
+        private record Use(int start, Element element) {}
 
         private final Context ctx;
         private final TypeInfo ti;
@@ -166,8 +165,12 @@ public final class Deprecation implements Lint {
                     && ti.elements().getOrigin(m) == Elements.Origin.EXPLICIT) {
                 for (ExecutableElement other : overridden(m)) {
                     int[] name = declaredName(t, t.getName().toString());
-                    report(other, name[0], name[1], "Overrides '" + other.getEnclosingElement().getSimpleName() + "."
-                            + label(other) + "', which is deprecated");
+                    report(
+                            other,
+                            name[0],
+                            name[1],
+                            "Overrides '" + other.getEnclosingElement().getSimpleName() + "." + label(other)
+                                    + "', which is deprecated");
                 }
             }
             return super.visitMethod(t, v);
@@ -190,9 +193,12 @@ public final class Deprecation implements Lint {
                 for (ExecutableElement other : ElementFilter.methodsIn(type.getEnclosedElements())) {
                     if (!other.getSimpleName().equals(m.getSimpleName())
                             || !deprecated(other)
-                            || !ti.elements().overrides(m, other, owner)) continue;
+                            || !ti.elements().overrides(m, other, owner))
+                        continue;
                     ExecutableElement inherited = implementation(other, owner);
-                    if (type.getKind().isInterface() ? direct.contains(type) || inherited == null : other.equals(inherited)) {
+                    if (type.getKind().isInterface()
+                            ? direct.contains(type) || inherited == null
+                            : other.equals(inherited)) {
                         out.add(other);
                     }
                 }
@@ -206,7 +212,8 @@ public final class Deprecation implements Lint {
         private static Set<TypeElement> supertypes(TypeElement c) {
             Set<TypeElement> out = new LinkedHashSet<>();
             if (superclass(c) instanceof TypeElement s) out.add(s);
-            for (TypeMirror i : c.getInterfaces()) if (element(i) instanceof TypeElement e) out.add(e);
+            for (TypeMirror i : c.getInterfaces())
+                if (element(i) instanceof TypeElement e) out.add(e);
             return out;
         }
 
@@ -219,7 +226,8 @@ public final class Deprecation implements Lint {
                     : superclass(owner);
             for (TypeElement c = base; c != null; c = superclass(c)) {
                 for (ExecutableElement e : ElementFilter.methodsIn(c.getEnclosedElements())) {
-                    if (e.equals(m) || e.getSimpleName().equals(m.getSimpleName()) && ti.elements().overrides(e, m, base)) {
+                    if (e.equals(m)
+                            || e.getSimpleName().equals(m.getSimpleName()) && ti.elements().overrides(e, m, base)) {
                         return e;
                     }
                 }
@@ -248,11 +256,12 @@ public final class Deprecation implements Lint {
                 int[] at = null;
                 if (name.isEmpty()) {
                     if (p.getParentPath().getLeaf() instanceof NewClassTree n) {
-                        at = new int[]{start(n.getIdentifier()), end(n.getIdentifier())};
+                        at = new int[] {start(n.getIdentifier()), end(n.getIdentifier())};
                     }
                 } else if (constructor != null) {
                     Element declared = ti.trees().getElement(TreePath.getPath(p, constructor));
-                    boolean explicit = declared != null && ti.elements().getOrigin(declared) == Elements.Origin.EXPLICIT;
+                    boolean explicit =
+                            declared != null && ti.elements().getOrigin(declared) == Elements.Origin.EXPLICIT;
                     at = explicit ? declaredName(constructor, name) : declaredName(c, name);
                 }
                 if (at != null) used(e, at[0], at[1]);
@@ -273,8 +282,8 @@ public final class Deprecation implements Lint {
             String pattern = "\\b" + Pattern.quote(name) + (t instanceof MethodTree ? "\\s*\\(" : "\\b");
             Matcher m = Pattern.compile(pattern).matcher(ctx.source());
             return m.find(Math.max(from, modifiers))
-                    ? new int[]{m.start(), m.start() + name.length()}
-                    : new int[]{from, from};
+                    ? new int[] {m.start(), m.start() + name.length()}
+                    : new int[] {from, from};
         }
 
         /**
@@ -352,7 +361,8 @@ public final class Deprecation implements Lint {
         private static Object argument(Element e, String annotation, String name) {
             for (AnnotationMirror a : e.getAnnotationMirrors()) {
                 if (!(a.getAnnotationType().asElement() instanceof TypeElement t)
-                        || !t.getQualifiedName().contentEquals(annotation)) continue;
+                        || !t.getQualifiedName().contentEquals(annotation))
+                    continue;
                 for (var v : a.getElementValues().entrySet()) {
                     if (v.getKey().getSimpleName().contentEquals(name)) return v.getValue().getValue();
                 }
@@ -363,9 +373,10 @@ public final class Deprecation implements Lint {
         private String label(Element e) {
             if (!(e instanceof ExecutableElement m)) return e.getSimpleName().toString();
             Element named = m.getKind() == ElementKind.CONSTRUCTOR ? m.getEnclosingElement() : m;
-            return named.getSimpleName() + m.getParameters().stream()
-                    .map(p -> ti.types().erasure(p.asType()).toString().replaceAll("[\\w$]+\\.", ""))
-                    .collect(Collectors.joining(", ", "(", ")"));
+            return named.getSimpleName()
+                    + m.getParameters().stream()
+                            .map(p -> ti.types().erasure(p.asType()).toString().replaceAll("[\\w$]+\\.", ""))
+                            .collect(Collectors.joining(", ", "(", ")"));
         }
 
         /**
@@ -375,7 +386,8 @@ public final class Deprecation implements Lint {
         private boolean written(int start, String name) {
             String src = ctx.source();
             int end = start + name.length();
-            return start >= 0 && src.startsWith(name, start)
+            return start >= 0
+                    && src.startsWith(name, start)
                     && (end >= src.length() || !Character.isJavaIdentifierPart(src.charAt(end)));
         }
 

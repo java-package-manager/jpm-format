@@ -65,24 +65,36 @@ public final class Nullability implements Lint {
         SourcePositions at = ti.trees().getSourcePositions();
         for (Analysis a : Bodies.of(ti, Analysis.Mode.LENIENT)) {
             for (Analysis.Event e : a.events()) {
-                Analysis.Val v = e.values().stream().filter(x -> (x.n() == Null.NULL || x.n() == Null.MAYBE)
-                        && (lookups || !Analysis.MISSING_KEY.equals(x.why()) && !Analysis.NO_ELEMENT.equals(x.why()))).findFirst().orElse(null);
+                Analysis.Val v = e.values().stream()
+                        .filter(x -> (x.n() == Null.NULL || x.n() == Null.MAYBE)
+                                && (lookups
+                                        || !Analysis.MISSING_KEY.equals(x.why())
+                                                && !Analysis.NO_ELEMENT.equals(x.why())))
+                        .findFirst()
+                        .orElse(null);
                 if (v == null || certain.get(e.tree()) == e.kind()) continue;
                 String operand = text(ctx, at, ti, e.operand());
                 String problem = switch (e.kind()) {
                     case DEREFERENCE -> dereference(e.tree(), operand) + " may produce 'NullPointerException'";
                     case UNBOXING -> "Unboxing of '" + operand + "' may produce 'NullPointerException'";
-                    case ARGUMENT ->
-                            target(e, "Argument '" + operand + "' may be null, but parameter '" + e.target().getSimpleName() + "' is ");
+                    case ARGUMENT -> target(
+                            e,
+                            "Argument '" + operand + "' may be null, but parameter '" + e.target().getSimpleName()
+                                    + "' is ");
                     case RETURN -> target(e, "'" + operand + "' may be null, but the method's result is ");
-                    case ASSIGNMENT ->
-                            target(e, "'" + operand + "' may be null, but '" + e.target().getSimpleName() + "' is ");
+                    case ASSIGNMENT -> target(
+                            e, "'" + operand + "' may be null, but '" + e.target().getSimpleName() + "' is ");
                     default -> null;
                 };
                 if (problem == null) continue;
-                String why = v.why() != null ? ": " + v.why() : v.n() == Null.NULL ? ": it is null on a path to here" : "";
+                String why =
+                        v.why() != null ? ": " + v.why() : v.n() == Null.NULL ? ": it is null on a path to here" : "";
                 Tree where = e.kind() == Analysis.Kind.DEREFERENCE ? e.tree() : e.operand();
-                ctx.report((int) at.getStartPosition(ti.tree(), where), (int) at.getEndPosition(ti.tree(), where), problem + why, null);
+                ctx.report(
+                        (int) at.getStartPosition(ti.tree(), where),
+                        (int) at.getEndPosition(ti.tree(), where),
+                        problem + why,
+                        null);
             }
         }
     }

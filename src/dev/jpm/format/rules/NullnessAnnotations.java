@@ -38,23 +38,43 @@ public final class NullnessAnnotations implements Lint {
     /**
      * A library's package, and its annotations for "may be null" and "is not null".
      */
-    record Family(String name, String pkg, String nullable, String nonNull, Set<String> others) {
-    }
+    record Family(String name, String pkg, String nullable, String nonNull, Set<String> others) {}
 
     static final List<Family> FAMILIES = List.of(
-            new Family("jspecify", "org.jspecify.annotations", "Nullable", "NonNull", Set.of("NullMarked", "NullUnmarked")),
+            new Family(
+                    "jspecify",
+                    "org.jspecify.annotations",
+                    "Nullable",
+                    "NonNull",
+                    Set.of("NullMarked", "NullUnmarked")),
             new Family("jetbrains", "org.jetbrains.annotations", "Nullable", "NotNull", Set.of("UnknownNullability")),
-            new Family("jsr305", "javax.annotation", "Nullable", "Nonnull",
+            new Family(
+                    "jsr305",
+                    "javax.annotation",
+                    "Nullable",
+                    "Nonnull",
                     Set.of("CheckForNull", "ParametersAreNonnullByDefault", "ParametersAreNullableByDefault")),
             new Family("jakarta", "jakarta.annotation", "Nullable", "Nonnull", Set.of()),
-            new Family("spotbugs", "edu.umd.cs.findbugs.annotations", "Nullable", "NonNull",
+            new Family(
+                    "spotbugs",
+                    "edu.umd.cs.findbugs.annotations",
+                    "Nullable",
+                    "NonNull",
                     Set.of("CheckForNull", "PossiblyNull", "UnknownNullness")),
-            new Family("checker", "org.checkerframework.checker.nullness.qual", "Nullable", "NonNull",
+            new Family(
+                    "checker",
+                    "org.checkerframework.checker.nullness.qual",
+                    "Nullable",
+                    "NonNull",
                     Set.of("MonotonicNonNull", "PolyNull")),
             new Family("android", "androidx.annotation", "Nullable", "NonNull", Set.of()),
             new Family("android-support", "android.support.annotation", "Nullable", "NonNull", Set.of()),
             new Family("eclipse", "org.eclipse.jdt.annotation", "Nullable", "NonNull", Set.of("NonNullByDefault")),
-            new Family("spring", "org.springframework.lang", "Nullable", "NonNull",
+            new Family(
+                    "spring",
+                    "org.springframework.lang",
+                    "Nullable",
+                    "NonNull",
                     Set.of("NonNullApi", "NonNullFields")));
 
     @Override
@@ -81,14 +101,16 @@ public final class NullnessAnnotations implements Lint {
      * An annotation of a library in the file, and whether the fix can move it: its kind is {@code nullable} or
      * {@code nonNull}, and it stands where both kinds of annotation mean the same.
      */
-    private record Use(AnnotationTree tree, Family family, String simple, boolean movable) {
-    }
+    private record Use(AnnotationTree tree, Family family, String simple, boolean movable) {}
 
     @Override
     public void check(Context ctx) {
         Object option = ctx.options().getOrDefault("preferred", "jspecify");
         String preferredName = String.valueOf(option);
-        Family preferred = FAMILIES.stream().filter(f -> f.name().equals(preferredName)).findFirst().orElse(null);
+        Family preferred = FAMILIES.stream()
+                .filter(f -> f.name().equals(preferredName))
+                .findFirst()
+                .orElse(null);
         if (preferred == null && !preferredName.equals("any")) return;
         CompilationUnitTree cu = ctx.tree();
         Map<String, Family> single = new LinkedHashMap<>();
@@ -117,7 +139,10 @@ public final class NullnessAnnotations implements Lint {
                 String simple = name.substring(name.lastIndexOf('.') + 1);
                 if (name.contains(".")) {
                     String pkg = name.substring(0, name.lastIndexOf('.'));
-                    f = FAMILIES.stream().filter(x -> x.pkg().equals(pkg) && names(x).contains(simple)).findFirst().orElse(null);
+                    f = FAMILIES.stream()
+                            .filter(x -> x.pkg().equals(pkg) && names(x).contains(simple))
+                            .findFirst()
+                            .orElse(null);
                 } else if (single.containsKey(name)) {
                     f = single.get(name);
                 } else {
@@ -134,8 +159,12 @@ public final class NullnessAnnotations implements Lint {
             Family firstFamily = uses.getFirst().family();
             for (Use u : uses) {
                 if (u.family() != firstFamily) {
-                    ctx.report(ctx.start(u.tree()), ctx.end(u.tree()), "Nullness annotation from " + u.family().pkg()
-                            + " in a file that also uses " + firstFamily.pkg(), null);
+                    ctx.report(
+                            ctx.start(u.tree()),
+                            ctx.end(u.tree()),
+                            "Nullness annotation from " + u.family().pkg()
+                                    + " in a file that also uses " + firstFamily.pkg(),
+                            null);
                 }
             }
             return;
@@ -144,10 +173,15 @@ public final class NullnessAnnotations implements Lint {
         for (Use u : uses) {
             if (u.family() == preferred) continue;
             Fix fix = fixes.computeIfAbsent(u.family(), f -> fix(ctx, f, preferred, uses, single, importOf));
-            String target = u.simple().equals(u.family().nullable()) ? preferred.nullable()
+            String target = u.simple().equals(u.family().nullable())
+                    ? preferred.nullable()
                     : u.simple().equals(u.family().nonNull()) ? preferred.nonNull() : null;
-            ctx.report(ctx.start(u.tree()), ctx.end(u.tree()), "@" + u.simple() + " is from " + u.family().pkg()
-                    + "; the project uses " + preferred.pkg() + (target == null ? "" : " (@" + target + ")"), fix);
+            ctx.report(
+                    ctx.start(u.tree()),
+                    ctx.end(u.tree()),
+                    "@" + u.simple() + " is from " + u.family().pkg() + "; the project uses " + preferred.pkg()
+                            + (target == null ? "" : " (@" + target + ")"),
+                    fix);
         }
     }
 
@@ -177,15 +211,21 @@ public final class NullnessAnnotations implements Lint {
     }
 
     private static boolean simpleType(Tree t) {
-        return t instanceof IdentifierTree || t instanceof ParameterizedTypeTree p && p.getType() instanceof IdentifierTree;
+        return t instanceof IdentifierTree
+                || t instanceof ParameterizedTypeTree p && p.getType() instanceof IdentifierTree;
     }
 
     /**
      * The edits that move every annotation of {@code from} in the file to {@code to}, or null if one cannot move or
      * the names would clash.
      */
-    private static Fix fix(Context ctx, Family from, Family to, List<Use> uses, Map<String, Family> single,
-                           Map<String, ImportTree> importOf) {
+    private static Fix fix(
+            Context ctx,
+            Family from,
+            Family to,
+            List<Use> uses,
+            Map<String, Family> single,
+            Map<String, ImportTree> importOf) {
         List<Fix.Edit> edits = new ArrayList<>();
         Set<String> needed = new TreeSet<>();
         for (Use u : uses) {
@@ -219,8 +259,10 @@ public final class NullnessAnnotations implements Lint {
             } else {
                 int ls = src.lastIndexOf('\n', s - 1) + 1;
                 int le = src.indexOf('\n', e);
-                edits.add(src.substring(ls, s).isBlank() && (le < 0 || src.substring(e, le).isBlank())
-                        ? new Fix.Edit(ls, le < 0 ? src.length() : le + 1, "") : new Fix.Edit(s, e, ""));
+                edits.add(
+                        src.substring(ls, s).isBlank() && (le < 0 || src.substring(e, le).isBlank())
+                                ? new Fix.Edit(ls, le < 0 ? src.length() : le + 1, "")
+                                : new Fix.Edit(s, e, ""));
             }
         }
         return new Fix("Use " + to.pkg(), edits);

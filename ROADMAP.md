@@ -3,8 +3,6 @@
 What jpm-format does not do yet. jpm's own plan is in its
 [ROADMAP.md](https://github.com/java-package-manager/jpm/blob/main/ROADMAP.md).
 
-- [ ] compare against https://openjavaformat.dev/ (i prefer its opinionated style over the unopinionated intellij style)
-
 ## Formatting
 
 Parity is measured against IntelliJ's own formatter on real projects (`checks/Parity.java`, see
@@ -23,9 +21,9 @@ Parity is measured against IntelliJ's own formatter on real projects (`checks/Pa
 
 The goal: every file type that is common in a Java project is formatted by `jpm format` out of the box, chosen
 by its extension, with no `"files"` entry needed; `"files"` still overrides the defaults. Out of the box today:
-`.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt, a native binary jpm-format
-downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
-for JavaScript, TypeScript, CSS, HTML and GraphQL, shfmt for shell scripts, buf for Protobuf, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
+`.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt) and shell scripts (shfmt; both are
+native binaries jpm-format downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
+for JavaScript, TypeScript, CSS, HTML and GraphQL, buf for Protobuf, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
 YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
 - [ ] **More native formatters** (`NativeTools`, as oxfmt): a binary per platform, pinned by version and SHA-256.
@@ -37,9 +35,6 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
   Java, which needs no binary per platform.
 
-- [ ] **`.editorconfig`**: read its indent and line settings where jpm-format's own config sets none; then shfmt can format
-      `*.sh` and `*.bash` by default.
-
 - [ ] **Defaults by file type**:
 
   | Files                             | Where they come from in a Java project | Candidate                                         |
@@ -48,7 +43,6 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`        | `ktfmt` (today)                                   |
   | SQL                               | Flyway and Liquibase migrations        | `dbeaverSql` (today)                              |
   | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates    | oxfmt in `"files"` (today); by default, to decide |
-  | Shell                             | scripts                                | `shell` in `"files"` (today)                      |
   | Dockerfile                        | containers                             | dprint                                            |
   | Protobuf, gRPC                    | `.proto`                               | `buf` in `"files"` (today)                        |
   | GraphQL                           | schemas                                | oxfmt in `"files"` (today)                        |
@@ -62,14 +56,10 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 - [ ] **More of IntelliJ's data flow**: values are followed through branches, calls, loops and `try` blocks, with simple
       arithmetic on integers and how two of them compare. Not followed: fields after a call that may change them, what
       strings contain, indexes compared with the length of an array, and how two numbers compare after one of them changed.
-- [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there. Useful
-      next: `ReplaceAllNonRegex`, `Java8ListSort`, `SuspiciousToArrayCall`, `StringBufferReplaceableByString`, `RedundantCast`.
+- [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there.
 
 ## Running
 
-- [ ] **Fewer files checked again after a change**: a file's kept results depend on every file it reaches by the simple
-      names of types, so adding a method to a much-used class checks most of the project again. Counting only types of its own
-      package and those it imports or qualifies would leave far fewer.
 - [ ] **Prebuilt native binaries**: jpm 0.25.0 builds jpm-format natively when it installs it (ADR 0008), which
       takes a minute and a few GB of memory on every machine, once per version. A release job could build it with
       Mandrel 25 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub

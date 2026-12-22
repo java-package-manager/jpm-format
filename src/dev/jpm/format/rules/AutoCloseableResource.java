@@ -78,7 +78,8 @@ public final class AutoCloseableResource implements Lint {
             public Void visitBlock(BlockTree b, Void v) {
                 List<? extends StatementTree> st = b.getStatements();
                 for (int k = 0; k < st.size(); k++) {
-                    if (st.get(k) instanceof VariableTree var && Scan.strip(var.getInitializer()) instanceof NewClassTree nc
+                    if (st.get(k) instanceof VariableTree var
+                            && Scan.strip(var.getInitializer()) instanceof NewClassTree nc
                             && nc.getClassBody() == null) {
                         check(var, nc, st.subList(k + 1, st.size()));
                     }
@@ -103,7 +104,8 @@ public final class AutoCloseableResource implements Lint {
                                     || call.getMethodSelect() != sel
                                     || sel.getIdentifier().contentEquals("close")
                                     || !(ti.elementOf(call) instanceof ExecutableElement ee)
-                                    || ee.getReturnType().getKind() != TypeKind.VOID && !primitiveOrString(ti, ee.getReturnType())) {
+                                    || ee.getReturnType().getKind() != TypeKind.VOID
+                                            && !primitiveOrString(ti, ee.getReturnType())) {
                                 escapes[0] = true;
                             }
                             return null;
@@ -112,11 +114,15 @@ public final class AutoCloseableResource implements Lint {
                     if (escapes[0]) return;
                 }
                 long start = ti.trees().getSourcePositions().getStartPosition(ti.tree(), var);
-                int at = ctx.source().indexOf(var.getName().toString(),
+                int at = ctx.source().indexOf(
+                        var.getName().toString(),
                         (int) ti.trees().getSourcePositions().getEndPosition(ti.tree(), var.getType()));
                 if (start < 0 || at < 0) return;
-                ctx.report(at, at + var.getName().length(),
-                        "'" + Scan.simpleName(nc.getIdentifier()) + "' is never closed: use try-with-resources", null);
+                ctx.report(
+                        at,
+                        at + var.getName().length(),
+                        "'" + Scan.simpleName(nc.getIdentifier()) + "' is never closed: use try-with-resources",
+                        null);
             }
         }.scan(new TreePath(ti.tree()), null);
     }
@@ -153,7 +159,9 @@ public final class AutoCloseableResource implements Lint {
      */
     private static boolean primitiveOrString(TypeInfo ti, TypeMirror t) {
         if (t.getKind().isPrimitive()) return true;
-        return ti.is(t, "java.lang.String") || ti.is(t, "java.lang.Integer") || ti.is(t, "java.lang.Long")
+        return ti.is(t, "java.lang.String")
+                || ti.is(t, "java.lang.Integer")
+                || ti.is(t, "java.lang.Long")
                 || ti.is(t, "java.lang.Boolean");
     }
 }

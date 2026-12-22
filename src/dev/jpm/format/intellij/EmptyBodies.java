@@ -59,7 +59,7 @@ public final class EmptyBodies implements IntelliJRule {
 
             private void block(Tree t, Tree owner) {
                 if (t instanceof BlockTree b && b.getStatements().isEmpty())
-                    braces.add(new int[]{ctx.start(b), ctx.start(owner)});
+                    braces.add(new int[] {ctx.start(b), ctx.start(owner)});
             }
 
             @Override
@@ -73,9 +73,10 @@ public final class EmptyBodies implements IntelliJRule {
                 int end = ctx.end(c);
                 boolean empty = c.getMembers().stream().allMatch(m -> ctx.start(m) < 0 || ctx.start(m) < end - 2);
                 if (empty && c.getKind() != Tree.Kind.ENUM && end >= 2 && src.charAt(end - 1) == '}') {
-                    braces.add(new int[]{end - 2, ctx.start(c)});
+                    braces.add(new int[] {end - 2, ctx.start(c)});
                 }
-                for (Tree m : c.getMembers()) if (m instanceof BlockTree) block(m);
+                for (Tree m : c.getMembers())
+                    if (m instanceof BlockTree) block(m);
                 return super.visitClass(c, v);
             }
 
@@ -88,7 +89,7 @@ public final class EmptyBodies implements IntelliJRule {
                 if (n.getClassBody() != null) {
                     if (n.getClassBody().getMembers().stream().allMatch(m -> ctx.start(m) < 0)) {
                         int end = ctx.end(n);
-                        if (end >= 2 && src.charAt(end - 1) == '}') braces.add(new int[]{end - 2, ctx.start(n)});
+                        if (end >= 2 && src.charAt(end - 1) == '}') braces.add(new int[] {end - 2, ctx.start(n)});
                     }
                     scan(n.getClassBody().getMembers(), v);
                 }
@@ -154,7 +155,7 @@ public final class EmptyBodies implements IntelliJRule {
 
             private void emptySwitch(Tree t, List<? extends CaseTree> cases) {
                 int end = ctx.end(t);
-                if (cases.isEmpty() && end >= 2) braces.add(new int[]{end - 2, ctx.start(t)});
+                if (cases.isEmpty() && end >= 2) braces.add(new int[] {end - 2, ctx.start(t)});
             }
 
             @Override

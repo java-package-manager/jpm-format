@@ -60,7 +60,8 @@ public final class SameReturnValue implements Lint {
                         for (ExpressionTree e : values) same &= Objects.equals(first, literal(e));
                         if (same) {
                             String value = Trees2.text(ctx, unparen(values.getFirst()));
-                            int[] name = MissingOverrideAnnotation.nameRange(ctx.source(), m.getName().toString(), ctx.start(m));
+                            int[] name = MissingOverrideAnnotation.nameRange(
+                                    ctx.source(), m.getName().toString(), ctx.start(m));
                             ctx.report(
                                     name[0],
                                     name[1],

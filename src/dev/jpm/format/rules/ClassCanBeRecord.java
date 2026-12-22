@@ -67,12 +67,15 @@ public final class ClassCanBeRecord implements Lint {
     }
 
     private static void check(Context ctx, ClassTree c, TreePath path) {
-        if (c.getKind() != Tree.Kind.CLASS || c.getExtendsClause() != null || !c.getModifiers().getAnnotations().isEmpty())
+        if (c.getKind() != Tree.Kind.CLASS
+                || c.getExtendsClause() != null
+                || !c.getModifiers().getAnnotations().isEmpty())
             return;
         Set<Modifier> flags = c.getModifiers().getFlags();
         Tree parent = path.getParentPath().getLeaf();
         boolean topLevel = parent instanceof CompilationUnitTree;
-        if (!flags.contains(Modifier.FINAL) || !topLevel && !(parent instanceof ClassTree && flags.contains(Modifier.STATIC)))
+        if (!flags.contains(Modifier.FINAL)
+                || !topLevel && !(parent instanceof ClassTree && flags.contains(Modifier.STATIC)))
             return;
         for (Tree i : c.getImplementsClause()) {
             String n = Scan.simpleName(i);
@@ -85,31 +88,32 @@ public final class ClassCanBeRecord implements Lint {
         List<MethodTree> methods = new ArrayList<>();
         for (Tree m : c.getMembers()) {
             switch (m) {
-                case VariableTree f when f.getModifiers().getFlags().contains(Modifier.STATIC) -> {
-                }
+                case VariableTree f when f.getModifiers().getFlags().contains(Modifier.STATIC) -> {}
                 case VariableTree f -> {
                     Set<Modifier> ff = f.getModifiers().getFlags();
-                    if (!ff.contains(Modifier.PRIVATE) || !ff.contains(Modifier.FINAL) || f.getInitializer() != null
+                    if (!ff.contains(Modifier.PRIVATE)
+                            || !ff.contains(Modifier.FINAL)
+                            || f.getInitializer() != null
                             || !f.getModifiers().getAnnotations().isEmpty()) {
                         return;
                     }
                     fields.add(f);
                 }
                 case MethodTree mt when mt.getName().contentEquals("<init>") -> {
-                    if (constructor != null || !mt.getModifiers().getAnnotations().isEmpty() || !mt.getTypeParameters().isEmpty()
+                    if (constructor != null
+                            || !mt.getModifiers().getAnnotations().isEmpty()
+                            || !mt.getTypeParameters().isEmpty()
                             || !mt.getThrows().isEmpty()) {
                         return;
                     }
                     constructor = mt;
                 }
-                case MethodTree mt when mt.getModifiers().getFlags().contains(Modifier.STATIC) -> {
-                }
+                case MethodTree mt when mt.getModifiers().getFlags().contains(Modifier.STATIC) -> {}
                 case MethodTree mt -> methods.add(mt);
-                case ClassTree nested when nested.getModifiers().getFlags().contains(Modifier.STATIC)
-                        || nested.getKind() != Tree.Kind.CLASS -> {
-                }
-                case BlockTree b when b.isStatic() -> {
-                }
+                case ClassTree nested
+                        when nested.getModifiers().getFlags().contains(Modifier.STATIC)
+                                || nested.getKind() != Tree.Kind.CLASS -> {}
+                case BlockTree b when b.isStatic() -> {}
                 default -> {
                     return;
                 }
@@ -132,8 +136,10 @@ public final class ClassCanBeRecord implements Lint {
                 String field = returned(m);
                 if (field == null || !noArgs || !m.getTypeParameters().isEmpty()) return;
                 if (n.equals(field)) {
-                    if (!Scan.same(m.getReturnType(), byName.get(field).getType()) || !m.getModifiers().getAnnotations().isEmpty()
-                            && !(m.getModifiers().getAnnotations().size() == 1 && Trees2.hasAnnotation(m.getModifiers(), "Override"))) {
+                    if (!Scan.same(m.getReturnType(), byName.get(field).getType())
+                            || !m.getModifiers().getAnnotations().isEmpty()
+                                    && !(m.getModifiers().getAnnotations().size() == 1
+                                            && Trees2.hasAnnotation(m.getModifiers(), "Override"))) {
                         return;
                     }
                     removed.add(m);
@@ -159,7 +165,8 @@ public final class ClassCanBeRecord implements Lint {
         if (params.size() != fields.size() || m.getBody() == null) return false;
         for (int k = 0; k < params.size(); k++) {
             VariableTree p = params.get(k), f = fields.get(k);
-            if (!p.getName().equals(f.getName()) || !Scan.same(p.getType(), f.getType())
+            if (!p.getName().equals(f.getName())
+                    || !Scan.same(p.getType(), f.getType())
                     || !p.getModifiers().getAnnotations().isEmpty()) {
                 return false;
             }
@@ -168,7 +175,8 @@ public final class ClassCanBeRecord implements Lint {
         if (st.size() != fields.size()) return false;
         Set<String> assigned = new HashSet<>();
         for (StatementTree s : st) {
-            if (!(s instanceof ExpressionStatementTree e) || !(e.getExpression() instanceof AssignmentTree a)
+            if (!(s instanceof ExpressionStatementTree e)
+                    || !(e.getExpression() instanceof AssignmentTree a)
                     || !(a.getVariable() instanceof MemberSelectTree target)
                     || !target.getExpression().toString().equals("this")
                     || !(Scan.strip(a.getExpression()) instanceof IdentifierTree value)
@@ -177,7 +185,8 @@ public final class ClassCanBeRecord implements Lint {
             }
             assigned.add(value.getName().toString());
         }
-        for (VariableTree f : fields) if (!assigned.contains(f.getName().toString())) return false;
+        for (VariableTree f : fields)
+            if (!assigned.contains(f.getName().toString())) return false;
         return true;
     }
 
@@ -185,8 +194,10 @@ public final class ClassCanBeRecord implements Lint {
      * The field a method only returns, {@code return x;} or {@code return this.x;}, or null.
      */
     private static String returned(MethodTree m) {
-        if (m.getBody() == null || m.getBody().getStatements().size() != 1
-                || !(m.getBody().getStatements().getFirst() instanceof ReturnTree r) || r.getExpression() == null) {
+        if (m.getBody() == null
+                || m.getBody().getStatements().size() != 1
+                || !(m.getBody().getStatements().getFirst() instanceof ReturnTree r)
+                || r.getExpression() == null) {
             return null;
         }
         return switch (Scan.strip(r.getExpression())) {
@@ -216,7 +227,8 @@ public final class ClassCanBeRecord implements Lint {
         for (Tree t : removed) {
             int[] r = Trees2.wholeLines(src, ctx.start(t), ctx.end(t));
             int docStart = src.lastIndexOf("/*", ctx.start(t));
-            if (docStart >= 0 && src.substring(docStart, ctx.start(t)).contains("*/")
+            if (docStart >= 0
+                    && src.substring(docStart, ctx.start(t)).contains("*/")
                     && src.substring(src.indexOf("*/", docStart) + 2, ctx.start(t)).isBlank()) {
                 return null;
             }

@@ -39,8 +39,7 @@ final class NativeImage {
 
     private static volatile Jdk jdk;
 
-    private NativeImage() {
-    }
+    private NativeImage() {}
 
     /**
      * True when this is the native image.
@@ -116,7 +115,11 @@ final class NativeImage {
      * The JVM for {@code what}, which needs one ({@link #jvm(String, Function, Path)}). Throws if there is none.
      */
     static Jvm jvm(String what) {
-        Path self = ProcessHandle.current().info().command().map(c -> Path.of(c).toAbsolutePath()).orElse(null);
+        Path self = ProcessHandle.current()
+                .info()
+                .command()
+                .map(c -> Path.of(c).toAbsolutePath())
+                .orElse(null);
         return jvm(what, System::getenv, self);
     }
 
