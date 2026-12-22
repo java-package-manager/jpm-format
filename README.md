@@ -247,7 +247,8 @@ The API (`dev.jpm.format.api`) is two interfaces:
   every formatter is also a linter for `--check`. Anything applied automatically is a formatter.
 
 Rules see javac's syntax tree (`ctx.tree()`), the same one the formatter uses, and type information
-(`ctx.types()`) when the classpath is known. Only an `id` is required; `category` (default `custom`),
+(`ctx.types()`) when the classpath is known. Only the file's own code has its types from the start; for the body of a
+method in another file, ask `TypeInfo.attributed(method)`. Only an `id` is required; `category` (default `custom`),
 `severity` (`warn` for lints, `error` for formatters), `docs`, `aliases` and `typeAware` are optional.
 
 **Order.** Formatters run in a fixed order, each on the previous one's output. A plain rule file is added

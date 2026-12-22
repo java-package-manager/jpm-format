@@ -1,8 +1,15 @@
 package dev.jpm.format;
 
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreePath;
+import dev.jpm.format.api.TypeInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.lang.model.element.Element;
 import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -16,7 +23,9 @@ import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProjectTest {
@@ -66,6 +75,63 @@ class ProjectTest {
         assertTrue(with.attributeAll(Map.of(file, text), true).containsKey(file.toAbsolutePath().normalize()));
         assertNotEquals(without.batchKey(file), with.batchKey(file));
         assertNotEquals(without.classpathKey(), with.classpathKey());
+    }
+
+    /**
+     * The file asked for is attributed, not what it uses: an error in the body of a method it calls is not its own, and
+     * that body gets its types only when {@link TypeInfo#attributed} is asked for it.
+     */
+    @Test
+    void onlyTheFilesAskedForAreAttributed() throws IOException {
+        write("src/a/Far.java", "package a;\n\nclass Far {\n    int n = undefined();\n}\n");
+        write("src/a/Used.java", """
+                package a;
+
+                class Used extends Base {
+                    static String name() {
+                        return new Far().toString();
+                    }
+                }
+                """);
+        write("src/a/Base.java", "package a;\n\nclass Base {\n    int n = undefined();\n}\n");
+        Path file = write("src/a/A.java", """
+                package a;
+
+                class A {
+                    String f() {
+                        return Used.name();
+                    }
+                }
+
+                class B {
+                    int n = new A().f().length();
+                }
+                """);
+        Project p = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        String text = Files.readString(file);
+        assertFalse(p.check(file, text).errors());
+        assertTrue(p.check(file, text.replace("Used.name()", "Used.other()")).errors());
+        assertEquals(List.of(), p.flowErrors(file, text));
+        assertEquals(1, p.flowErrors(file, text.replace("return Used.name();", "")).size());
+        assertEquals(List.of(), p.warnings(file, text, "cast"));
+        assertEquals(1, p.warnings(file, text.replace("Used.name()", "(String) Used.name()"), "cast").size());
+
+        TypeInfo ti = p.attribute(file, text);
+        ClassTree b = (ClassTree) ti.tree().getTypeDecls().getLast();
+        assertEquals("int", ti.typeOf(((VariableTree) b.getMembers().getLast()).getInitializer()).toString());
+        Element name = ti.elements().getTypeElement("a.Used").getEnclosedElements().stream()
+                .filter(e -> e.getSimpleName().contentEquals("name")).findFirst().orElseThrow();
+        assertNull(ti.trees().getTypeMirror(returned(ti.trees().getPath(name))));
+        assertEquals("java.lang.String", ti.trees().getTypeMirror(returned(ti.attributed(name))).toString());
+        assertNull(ti.attributed(ti.elements().getTypeElement("java.lang.String")));
+    }
+
+    /**
+     * The path of the expression that the method at {@code method} returns first.
+     */
+    private static TreePath returned(TreePath method) {
+        ReturnTree r = (ReturnTree) ((MethodTree) method.getLeaf()).getBody().getStatements().getFirst();
+        return new TreePath(new TreePath(method, r), r.getExpression());
     }
 
     @Test

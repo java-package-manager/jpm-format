@@ -406,6 +406,15 @@ class InspectionsTest {
         MORE_CASES.put("Convert2Diamond/typed", """
                 typed:import java.util.*;
                 class A { List<String> a = new »ArrayList<String>(); Object o = new ArrayList<String>(); List<String> b = new ArrayList<>(); }""");
+        MORE_CASES.put("Convert2Diamond/standalone", """
+                typed:import java.util.*;
+                class A<T> { void f(List<String> l, Comparator<String> c) {
+                  var a = new ArrayList<String>(); final var b = new HashMap<String, List<String>>(); var d = new »ArrayList<Object>();
+                  var e = new »ArrayList<String>(l); var g = new EnumMap<Thread.State, String>(Thread.State.class); var h = new »TreeSet<String>(c);
+                  int n = new ArrayList<String>().size() + new »ArrayList<String>(l).size(); var i = new Box<Integer>(); var j = new »Box<Number>();
+                  var k = new Pair<String, List<String>>(); List<T> m = new »ArrayList<T>(); } }
+                class Box<T extends Number> {}
+                class Pair<A, B extends List<A>> {}""");
         CASES.put("Convert2Lambda", """
                 typed:class A { Runnable r = new »Runnable() { @Override public void run() { System.out.println(); } };
                   Runnable s = new Runnable() { public void run() { this.hashCode(); } }; Object o = new Runnable() { public void run() {} }; }""");

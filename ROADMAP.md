@@ -3,9 +3,6 @@
 What jpm-format does not do yet. jpm's own plan is in its
 [ROADMAP.md](https://github.com/java-package-manager/jpm/blob/main/ROADMAP.md).
 
-- [ ] improve check performance with type information
-      running format --check in [CharacterPlugin.java](../characters/plugin/src/net/thenextlvl/character/plugin/CharacterPlugin.java) takes around 8 seconds cold
-      the LSP can't keep up like that in any scenario
 - [ ] compare against https://openjavaformat.dev/ (i prefer its opinionated style over the unopinionated intellij style)
 
 ## Formatting

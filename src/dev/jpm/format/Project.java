@@ -1,7 +1,10 @@
 package dev.jpm.format;
 
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.JavacTask;
+import com.sun.source.util.TaskEvent;
+import com.sun.source.util.TaskListener;
 import com.sun.source.util.Trees;
 import dev.jpm.api.client.JpmClient;
 import dev.jpm.api.client.JpmError;
@@ -27,11 +30,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -377,7 +383,7 @@ public final class Project {
         try {
             List<CompilationUnitTree> cus = new ArrayList<>();
             for (CompilationUnitTree u : task.parse()) cus.add(u);
-            task.analyze();
+            attributeOnly(task, cus);
             noteUnreadable(diags);
             if (complete && diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR))
                 return Map.of();
@@ -392,6 +398,88 @@ public final class Project {
         } catch (IOException | RuntimeException e) {
             noteFailure(e);
             return Map.of();
+        }
+    }
+
+    /**
+     * Thrown out of javac when it starts on a file that was not asked for ({@link #attributeOnly}).
+     */
+    private static final class NotAsked extends RuntimeException {
+        NotAsked() {
+            super(null, null, false, false);
+        }
+    }
+
+    /**
+     * Attributes and flow-analyzes {@code unit}, the file {@code task} was given; false if javac fails. javac takes one
+     * class after another and goes on with those of the files the first ones use, as {@link #attributeOnly} says; as its
+     * exception ends the task here, it is thrown once no class of {@code unit} is left.
+     */
+    private boolean flow(JavacTask task, JavaFileObject unit, DiagnosticCollector<JavaFileObject> diags) {
+        task.addTaskListener(new TaskListener() {
+            private int left = -1;
+
+            @Override
+            public void finished(TaskEvent e) {
+                if (e.getKind() != TaskEvent.Kind.PARSE || !same(e)) return;
+                left = (int) e.getCompilationUnit().getTypeDecls().stream().filter(ClassTree.class::isInstance).count();
+                if (left == 0) task.removeTaskListener(this);
+            }
+
+            @Override
+            public void started(TaskEvent e) {
+                if (e.getKind() != TaskEvent.Kind.ANALYZE) return;
+                if (same(e)) left--;
+                else if (left == 0) throw new NotAsked();
+            }
+
+            private boolean same(TaskEvent e) {
+                return e.getSourceFile().toUri().equals(unit.toUri());
+            }
+        });
+        boolean ok = true;
+        try {
+            ok = task.call();
+        } catch (RuntimeException e) {
+            if (!(e.getCause() instanceof NotAsked)) {
+                noteFailure(e);
+                return false;
+            }
+        }
+        noteUnreadable(diags);
+        if (ok || diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR)) return true;
+        noteFailure(new IllegalStateException("javac gave no reason"));
+        return false;
+    }
+
+    /**
+     * Attributes {@code units} and no other file. {@link JavacTask#analyze} goes on with every source file these use, and
+     * the files those use, which is most of a project for one file. A listener's exception makes it give up the file it is
+     * about to start on, and the next call goes on with the one after it. The bodies in the files left out are still there,
+     * without types; {@link TypeInfo#attributed} attributes one that is needed. A module declaration outside a
+     * {@code module-info.java} is an error that javac has no event for: it fails when there is a listener.
+     */
+    private static void attributeOnly(JavacTask task, List<CompilationUnitTree> units) throws IOException {
+        Set<CompilationUnitTree> asked = Collections.newSetFromMap(new IdentityHashMap<>());
+        asked.addAll(units);
+        if (units.stream().anyMatch(u -> u.getModule() != null && !u.getSourceFile().isNameCompatible("module-info", JavaFileObject.Kind.SOURCE))) {
+            task.analyze();
+            return;
+        }
+        task.addTaskListener(new TaskListener() {
+            @Override
+            public void started(TaskEvent e) {
+                if (e.getKind() == TaskEvent.Kind.ANALYZE && !asked.contains(e.getCompilationUnit()))
+                    throw new NotAsked();
+            }
+        });
+        while (true) {
+            try {
+                task.analyze();
+                return;
+            } catch (RuntimeException e) {
+                if (!(e.getCause() instanceof NotAsked)) throw e;
+            }
         }
     }
 
@@ -419,14 +507,7 @@ public final class Project {
         JavaFileObject unit = Source.fileObject(abs, text);
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         JavacTask task = task(diags, opts, List.of(unit));
-        try {
-            task.parse();
-            task.analyze();
-            noteUnreadable(diags);
-        } catch (IOException | RuntimeException e) {
-            noteFailure(e);
-            return null;
-        }
+        if (!flow(task, unit, diags)) return null;
         List<Long> out = new ArrayList<>();
         for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
             if (d.getKind() == Diagnostic.Kind.ERROR) return null;
@@ -456,14 +537,7 @@ public final class Project {
         JavaFileObject unit = Source.fileObject(abs, text);
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         JavacTask task = task(diags, opts, List.of(unit));
-        try {
-            task.parse();
-            task.analyze();
-            noteUnreadable(diags);
-        } catch (IOException | RuntimeException e) {
-            noteFailure(e);
-            return null;
-        }
+        if (!flow(task, unit, diags)) return null;
         List<Error> out = new ArrayList<>();
         for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
             if (d.getKind() != Diagnostic.Kind.ERROR) continue;
@@ -491,7 +565,7 @@ public final class Project {
         JavacTask task = task(diags, opts, List.of(Source.fileObject(abs, text)));
         try {
             CompilationUnitTree cu = task.parse().iterator().next();
-            task.analyze();
+            attributeOnly(task, List.of(cu));
             noteUnreadable(diags);
             boolean errors = diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR);
             return new Checked(new TypeInfo(cu, Trees.instance(task), task.getTypes(), task.getElements()), errors);

@@ -21,7 +21,6 @@ import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
-import com.sun.source.util.Trees;
 import dev.jpm.format.api.TypeInfo;
 
 import javax.lang.model.element.AnnotationMirror;
@@ -472,8 +471,7 @@ public final class Contracts {
     }
 
     private TreePath findBody(ExecutableElement m) {
-        Trees trees = ti.trees();
-        TreePath path = trees.getPath(m);
+        TreePath path = ti.trees().getPath(m);
         if (path == null || !(path.getLeaf() instanceof MethodTree t) || t.getBody() == null) return null;
         int[] nodes = {0};
         new TreeScanner<Void, Void>() {
@@ -482,7 +480,7 @@ public final class Contracts {
                 return tree == null || ++nodes[0] > MAX_NODES ? null : super.scan(tree, v);
             }
         }.scan(t.getBody(), null);
-        return nodes[0] > MAX_NODES ? null : path;
+        return nodes[0] > MAX_NODES ? null : ti.attributed(m);
     }
 
     /**
