@@ -1,5 +1,42 @@
 # jpm-format
 
+## 0.19.0
+
+### Minor Changes
+
+- --lines, --changed and --since format and check only what touches some lines: those given, those changed since the last commit, or those changed since the branch left another
+- New inspections of IntelliJ's: MagicConstant, for numbers written out where one of some constants is asked for, PatternNotApplicable and PatternOverriddenByNonAnnotatedMethod, for JetBrains' @Pattern on something that is no String or missing on an overriding method. NullableProblems also reports a List<@Nullable T> where a List<T> without null is asked for
+- DataFlowIssue reports indexes of arrays, lists and strings that are certainly out of bounds, such as a[a.length], list.get(list.size()) and a[i] in a loop that runs while i <= a.length
+- ConstantValue, DataFlowIssue, Nullability and inferred contracts follow variables through loops and try blocks, simple arithmetic on integers (n + 1, n % 4, i++, the length of arrays, strings and collections) and how two integers compare, and know that equals is false for null. Nullability no longer reports what is only null on a path that may not exist, in methods with very many paths
+- RedundantSuppression also judges "rawtypes": it is redundant where javac reports no raw type and none is written, as IntelliJ, which reads the same key, also reports those in casts
+- The fixes of MissingOverrideAnnotation, FullyQualifiedNameCanBeImported and RedundantSuppression are applied without being named in linter.quickFix
+- The project's .editorconfig files set indents and line widths where jpm-format.jsonc does not, and shell scripts (*.sh, *.bash) are formatted with shfmt by default
+- New inspections: ReplaceAllNonRegex, Java8ListSort, SuspiciousToArrayCall, StringBufferReplaceableByString and RedundantCast; java.style can be open-java-format
+- New inspection of IntelliJ's: MismatchedCollectionQueryUpdate, for collections and maps that are filled but never read, or read but never filled
+- The language server runs the project-wide rules WeakerAccess and UnusedDeclaration in the background, with the unsaved changes of all open files, and what they learn about each file is cached: later runs only attribute the files that changed and those that use a changed declaration
+- A `buf` step for `"files"` formats Protobuf files with buf 1.76.0, which jpm-format downloads and checks as it does oxfmt
+- More nullability and contract checks. Nullability is a warning by default now, and also reports @NonNull where @NullMarked already says so, @Nullable on final fields that are never null, and JDK methods that may return null. New inspections OptionalGetWithoutIsPresent and NotNullFieldNotInitialized, and the rule MissingContract (off by default), which writes inferred contracts as @Contract. DataFlowIssue reports calls that always throw for a number, by the method's body or the JDK's documentation, changes to unmodifiable collections, elements of empty ones, empty Optionals and closed readers. ConstantValue reports comparisons of integers and boolean variables, UnsatisfiedRange follows values and knows @Positive and the like, Contract reports methods that break the contract they override, or their own pure or mutates, and ResultOfMethodCallIgnored reports ignored results of equals, hashCode, toString and compareTo
+- The new default java.style, "jpm", chooses every line break itself so that code reads well and always looks the same: one call per line in long chains, lambdas on the line of their call, arguments together or one per line, long strings and comments split, modifiers in the usual order. It replaces the "intellij" style, which is gone, with its rules EmptyBodies, KeepBlankLines and LineCommentSpacing
+- New step `shell`: shfmt 3.15.0 for shell scripts, which jpm-format downloads and checks as it does oxfmt, where `"files": [{ "include": ["**/*.sh"], "steps": ["shell"] }]` asks for it; the `shell` section has its settings
+- Seven more of IntelliJ's inspections: EqualsBetweenInconvertibleTypes, SuspiciousMethodCalls, ArrayObjectsEquals, NewStringBufferWithCharArgument, NullArgumentToVariableArgMethod, ReflectionForUnavailableAnnotation and ThreadWithDefaultRunMethod
+
+### Patch Changes
+
+- IndexOfReplaceableByContains no longer reports indexOf of a character held in an int, and a named file that jpm-format has no formatter for is left alone instead of being an error
+- Convert2Diamond no longer asks javac about new expressions whose diamond cannot infer the same type, such as var names = new ArrayList<String>()
+- Markdown, YAML, TOML and other files oxfmt formats go through one run of oxfmt together, which halves the time on projects with many of them
+- FieldMayBeFinal no longer reports private fields of a nested class that code around it assigns
+- WeakerAccess no longer reports a field whose access other fields of the same declaration need, as in public int a, b, and UnusedDeclaration offers no fix that would delete all of them
+- A change to a file checks far fewer other files again: a name only counts for types of the file's own package and of those it imports or qualifies
+- `jpm format` removes unnecessary semicolons (UnnecessarySemicolon) without linter.quickFix, and the rule no longer reports semicolons in the arguments of enum constants and annotations
+- Results kept between runs no longer go out of date when another source file changes: a file is checked again when a declaration or method body its findings depend on does
+- Checking with types is about twice as fast, and the language server answers an edit in about a sixth of the time: javac attributes only the files being checked, not every file they use. An error in another file no longer hides findings that javac confirms, such as FullyQualifiedNameCanBeImported
+- Checking with types is faster, by about a third on a large project: contracts are worked out once per method, and names that cannot be shortened are not tried
+- Faster and with less memory: the native binary starts in 10 ms instead of 120 ms, as it no longer reads all of itself on every start, formatting takes about a third less CPU, and files checked together share one parser
+- The cache and the language server notice when class files in a classpath folder, such as another module's classes, or jars change
+- Files with a loop over an unnamed variable, as in for (String _ : list), no longer make the check run forever
+- Fewer leftovers of IntelliJ's layout: a comment after an annotation stays on its line, wrapped parameters next to a comment are one continuation indent in, statements after a block in a case line up with the others, and a comment in an array is indented like its elements
+
 ## 0.18.0
 
 ### Minor Changes
