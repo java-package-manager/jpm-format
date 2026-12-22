@@ -52,10 +52,34 @@ Status: accepted
 - `ConstantValue` and `DataFlowIssue` report what holds on every path. They do not take a nullness annotation for a
   fact: checking a `@NotNull` parameter for null is a guard, not a mistake. Passing or returning a certain `null` where
   an annotation forbids it is reported.
-- `Nullability` reports what may be null on some path, so it is a warning: beyond null checks, comparisons of integers with
-  constants and conditions that are written the same, it cannot see that two conditions exclude each other. Where nothing is known of a value, it says nothing: an unannotated argument does not make the
+- `Nullability` reports what may be null on some path, so it is a warning: beyond null checks, comparisons of integers
+  and conditions that are written the same, it cannot see that two conditions exclude each other. Where nothing is known of a value, it says nothing: an unannotated argument does not make the
   result of `getOrDefault(key, value)` nullable, nor does a comparison with a variable that may be null. If a type
   inherits a method as both `@Nullable` and `@NotNull`, which of them javac picks is chance, so neither counts.
+- IntelliJ's `NotNullParameterReceivesNull` has no rule of its own: it marks the parameter that some call passes `null` to, in
+  the editor only. `DataFlowIssue` reports the call, as IntelliJ does outside the editor.
+- `MagicConstant` compares by value: javac folds constants, so a variable of the project's own with the value of an allowed
+  constant is fine, and so is a number that a compiled `@MagicConstant` lists. What the JDK's parameters take is a table; methods
+  that return such constants are not in it.
+- A `List<@Nullable T>` that goes where a `List<T>` is asked for is reported by `NullableProblems`, as in IntelliJ, and only if
+  something says that the `T` there is not null: an annotation, or `@NullMarked` and the like. Type variables may stand for a
+  nullable type, so they do not count.
+- Loops are followed round by round until a round starts with nothing new. A counter that grew is then taken to grow to the next
+  constant that the loop compares something with, or without end, and after six rounds everything the loop assigns counts as unknown.
+- `Nullability` does not report a variable that is `null` after a loop only if the loop never ran (`String last = null; for (…)
+  last = s; last.trim()`): most code rules that out before, where the analysis cannot see it. If some round may leave it
+  `null`, as when it looks for something, it is reported. Nor does it report what is only `null` on a path once a method has so many
+  paths that they were joined: it is no longer known then which values go together.
+- A `catch` starts with what the variables were before the `try` and after each assignment in it, as any code may throw.
+- `equals` returns false for `null`, also where a class of the project overrides it: its documentation asks for that.
+- `EqualsBetweenInconvertibleTypes` and `SuspiciousMethodCalls` report only what is never equal by the types: two classes of
+  which neither extends the other, or a final class and an interface it does not implement. Types with a common supertype
+  that defines `equals` (two kinds of `List`) may be equal. What `assertFalse` is given is a test of just that, and left alone.
+- Left out of IntelliJ's list on purpose, as they are often not mistakes: `IterableUsedAsVararg` (`List.of(list)`),
+  `ThreadLocalSetWithNull` (`remove()` brings the initial value back) and arrays passed to varargs in
+  `NullArgumentToVariableArgMethod` (`printf(format, array)`).
+- `RedundantSuppression` judges `"rawtypes"` more carefully than javac does: IntelliJ's `RawUseOfParameterizedType` reads the
+  same key and also reports raw types in casts, so any raw type that is written in the declaration keeps the suppression.
 - `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.
 - A call that always fails by its contract is not reported in a `try` with a `catch` or in an assertion that expects an
   exception: there the failure is the point.

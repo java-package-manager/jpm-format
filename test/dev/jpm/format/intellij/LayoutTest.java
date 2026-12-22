@@ -54,7 +54,7 @@ class LayoutTest {
                 }));
             }
         }
-        assertEquals(20, tests.size());
+        assertEquals(30, tests.size());
         return tests.stream();
     }
 

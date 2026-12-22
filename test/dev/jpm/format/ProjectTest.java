@@ -1,13 +1,21 @@
 package dev.jpm.format;
 
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreePath;
+import dev.jpm.format.api.TypeInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.lang.model.element.Element;
 import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +24,9 @@ import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProjectTest {
@@ -66,6 +76,63 @@ class ProjectTest {
         assertTrue(with.attributeAll(Map.of(file, text), true).containsKey(file.toAbsolutePath().normalize()));
         assertNotEquals(without.batchKey(file), with.batchKey(file));
         assertNotEquals(without.classpathKey(), with.classpathKey());
+    }
+
+    /**
+     * The file asked for is attributed, not what it uses: an error in the body of a method it calls is not its own, and
+     * that body gets its types only when {@link TypeInfo#attributed} is asked for it.
+     */
+    @Test
+    void onlyTheFilesAskedForAreAttributed() throws IOException {
+        write("src/a/Far.java", "package a;\n\nclass Far {\n    int n = undefined();\n}\n");
+        write("src/a/Used.java", """
+                package a;
+
+                class Used extends Base {
+                    static String name() {
+                        return new Far().toString();
+                    }
+                }
+                """);
+        write("src/a/Base.java", "package a;\n\nclass Base {\n    int n = undefined();\n}\n");
+        Path file = write("src/a/A.java", """
+                package a;
+
+                class A {
+                    String f() {
+                        return Used.name();
+                    }
+                }
+
+                class B {
+                    int n = new A().f().length();
+                }
+                """);
+        Project p = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        String text = Files.readString(file);
+        assertFalse(p.check(file, text).errors());
+        assertTrue(p.check(file, text.replace("Used.name()", "Used.other()")).errors());
+        assertEquals(List.of(), p.flowErrors(file, text));
+        assertEquals(1, p.flowErrors(file, text.replace("return Used.name();", "")).size());
+        assertEquals(List.of(), p.warnings(file, text, "cast"));
+        assertEquals(1, p.warnings(file, text.replace("Used.name()", "(String) Used.name()"), "cast").size());
+
+        TypeInfo ti = p.attribute(file, text);
+        ClassTree b = (ClassTree) ti.tree().getTypeDecls().getLast();
+        assertEquals("int", ti.typeOf(((VariableTree) b.getMembers().getLast()).getInitializer()).toString());
+        Element name = ti.elements().getTypeElement("a.Used").getEnclosedElements().stream()
+                .filter(e -> e.getSimpleName().contentEquals("name")).findFirst().orElseThrow();
+        assertNull(ti.trees().getTypeMirror(returned(ti.trees().getPath(name))));
+        assertEquals("java.lang.String", ti.trees().getTypeMirror(returned(ti.attributed(name))).toString());
+        assertNull(ti.attributed(ti.elements().getTypeElement("java.lang.String")));
+    }
+
+    /**
+     * The path of the expression that the method at {@code method} returns first.
+     */
+    private static TreePath returned(TreePath method) {
+        ReturnTree r = (ReturnTree) ((MethodTree) method.getLeaf()).getBody().getStatements().getFirst();
+        return new TreePath(new TreePath(method, r), r.getExpression());
     }
 
     @Test
@@ -131,5 +198,36 @@ class ProjectTest {
         Project split = new Project(dir, List.of(new Project.Module(dir, srcs, List.of(lib, one, two), List.of(),
                 new Project.Split("com.acme", List.of(lib)))), null);
         assertTrue(split.attributeAll(texts, true).containsKey(file.toAbsolutePath().normalize()));
+    }
+
+    @Test
+    void aChangedJarOrClassFileIsReadAgain() throws IOException {
+        Path jar = library("old", 1000), classes = Files.createDirectories(dir.resolve("classes"));
+        Path file = write("src/a/A.java", "package a;\n\nclass A {\n    int n = lib.Lib.renamed();\n}\n");
+        String text = Files.readString(file);
+        Project p = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(jar, classes))), null);
+        String before = p.classpathKey();
+        Project.classpath(before);
+        assertTrue(p.check(file, text).errors());
+        library("renamed", 5000);
+        String after = p.classpathKey();
+        assertNotEquals(before, after);
+        assertTrue(Project.classpath(after));
+        assertFalse(Project.classpath(after));
+        assertFalse(p.check(file, text).errors());
+        Files.createDirectories(classes.resolve("x"));
+        assertEquals(after, p.classpathKey());
+        write("classes/x/X.class", "1");
+        assertNotEquals(after, p.classpathKey());
+    }
+
+    /**
+     * {@code lib.jar} anew, with a class {@code lib.Lib} that has a static method {@code name}, changed at {@code time}.
+     */
+    private Path library(String name, long time) throws IOException {
+        Files.deleteIfExists(dir.resolve("lib.jar"));
+        Path jar = jar("lib.jar", Map.of("lib.Lib", "package lib;\n\npublic class Lib {\n    public static int " + name
+                + "() {\n        return 1;\n    }\n}\n"));
+        return Files.setLastModifiedTime(jar, FileTime.fromMillis(time));
     }
 }

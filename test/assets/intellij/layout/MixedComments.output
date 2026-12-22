@@ -1,0 +1,120 @@
+// w
+class Misc {
+    @Nullable
+    <T> T a();
+
+    @org.jetbrains.annotations.Nullable <T> T b();
+
+    @org.jetbrains.annotations.Nullable String c();
+
+    @A
+    <T> T d();
+
+    int x;    // tab
+    int y;        // tabs
+    int zz;        /* tabs */
+
+    int f(int a, int b);    // tab
+
+    int z;
+
+    void l() {
+        a:
+        // c
+        for (; ; ) {
+        }
+        b: /* c */
+        for (; ; ) {
+        }
+        c:
+        // c
+        f();
+        do {
+        } while (x);
+        if (a
+                // c
+                && b
+            // d
+        ) {
+        }
+        if (a
+            // c
+        ) {
+        }
+        foo(a,
+                // c
+                b
+                // d
+        );
+        foo(a, b,
+                // c
+                b);
+        foo(
+                a, b, x(c,
+                        d),
+                // c
+                b);
+        new F
+                (a(b,
+                        c),
+                        // c
+                        b);
+        int[] q = {
+                1,
+                // c
+        };
+    }
+}
+
+@A(1) // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+class L1 {
+}
+
+@A(1)
+// ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+@B
+public class L2 {
+    @A(1) // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    int x;
+    @A(1)
+    // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    @B
+    // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    public int y;
+
+    @A(1) // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    class I {
+    }
+
+    @A(1) // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    enum J {
+        @A // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+        X
+    }
+}
+
+record L3(int a,
+          // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+          int b
+          // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+) {
+}
+
+record L4(int a,
+          Map<Enchantment, Integer> enchantments
+          // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+) {
+}
+
+class M1 {
+    // Paper start
+    /**
+     * Doc.
+     */
+    int x;
+    // Paper start
+    /**
+     * Doc.
+     */
+    int y;
+}

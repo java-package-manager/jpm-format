@@ -1,7 +1,10 @@
 package dev.jpm.format;
 
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.JavacTask;
+import com.sun.source.util.TaskEvent;
+import com.sun.source.util.TaskListener;
 import com.sun.source.util.Trees;
 import dev.jpm.api.client.JpmClient;
 import dev.jpm.api.client.JpmError;
@@ -18,20 +21,25 @@ import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.FileObject;
 import javax.tools.ForwardingJavaFileManager;
-import javax.tools.JavaFileManager;
+import javax.tools.ForwardingJavaFileObject;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -90,16 +98,33 @@ public final class Project {
      */
     public final String noTypesReason;
 
-    private final AtomicReference<String> typeProblem = new AtomicReference<>();
-    private final AtomicBoolean typeProblemTaken = new AtomicBoolean();
+    private final AtomicReference<String> typeProblem;
+    private final AtomicBoolean typeProblemTaken;
+    private final Map<Path, String> sources;
 
     public Project(Path root, List<Module> modules, String noTypesReason) {
+        this(root, modules, noTypesReason, null, new AtomicReference<>(), new AtomicBoolean());
+    }
+
+    private Project(Path root, List<Module> modules, String noTypesReason, Map<Path, String> sources,
+                    AtomicReference<String> typeProblem, AtomicBoolean typeProblemTaken) {
         this.root = root;
+        this.sources = sources;
+        this.typeProblem = typeProblem;
+        this.typeProblemTaken = typeProblemTaken;
         List<Module> sorted = new ArrayList<>(modules);
         sorted.sort(
                 Comparator.comparingInt((Module m) -> m.dir().getNameCount()).reversed());
         this.modules = List.copyOf(sorted);
         this.noTypesReason = noTypesReason;
+    }
+
+    /**
+     * This project with the text of each source file, by absolute path, as {@code sources} has it, whatever is on disk by
+     * now; javac finds no other source files.
+     */
+    Project withSources(Map<Path, String> sources) {
+        return new Project(root, modules, noTypesReason, Map.copyOf(sources), typeProblem, typeProblemTaken);
     }
 
     /**
@@ -254,72 +279,135 @@ public final class Project {
     }
 
     /**
-     * A hash of every classpath, for the cache.
+     * A hash of every classpath, for the cache: the time each jar was changed, and each file in a folder, such as the
+     * classes of another module.
      */
     public String classpathKey() {
         StringBuilder sb = new StringBuilder();
+        Map<Path, String> stamps = new HashMap<>();
         for (Module m : modules) {
             sb.append(m.dir()).append('\n');
             for (String a : m.javacArgs()) sb.append(a).append('\0');
             sb.append('\n');
             for (Path p : m.classpath()) {
                 sb.append(p);
-                try {
-                    sb.append('@').append(Files.getLastModifiedTime(p).toMillis());
-                } catch (IOException ignored) {
-                    sb.append("@missing");
-                }
+                sb.append(stamps.computeIfAbsent(p, Project::stamp));
                 sb.append('\n');
             }
         }
         return Hashing.sha256(sb.toString());
     }
 
-    private static final ThreadLocal<JavaFileManager> FILE_MANAGERS = ThreadLocal.withInitial(
-            () -> new InMemoryAware(Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8)));
+    private static String stamp(Path p) {
+        try {
+            if (!Files.isDirectory(p)) return "@" + Files.getLastModifiedTime(p).toMillis();
+            StringBuilder sb = new StringBuilder("@");
+            try (var walk = Files.walk(p)) {
+                for (Path f : (Iterable<Path>) walk.filter(Files::isRegularFile).sorted()::iterator) {
+                    sb.append(p.relativize(f)).append(' ').append(Files.size(f)).append(' ')
+                            .append(Files.getLastModifiedTime(f).toMillis()).append('\n');
+                }
+            }
+            return sb.toString();
+        } catch (IOException | UncheckedIOException e) {
+            return "@missing";
+        }
+    }
 
     /**
-     * File managers with a module patched, by {@code --patch-module} value: javac's file manager keeps a patch once
-     * given and refuses the same module's patch again, so each patch gets a file manager of its own.
+     * A thread's file managers, which keep the jars they have read open: those of an earlier {@link #classpath} are not
+     * used again. {@code patched}: file managers with a module patched, by {@code --patch-module} value: javac's file
+     * manager keeps a patch once given and refuses the same module's patch again, so each patch gets a file manager of its
+     * own.
      */
-    private static final ThreadLocal<Map<String, JavaFileManager>> PATCHED_FILE_MANAGERS =
-            ThreadLocal.withInitial(HashMap::new);
+    private record FileManagers(String classpath, InMemoryAware plain, Map<String, InMemoryAware> patched) {
+    }
+
+    private static final ThreadLocal<FileManagers> FILE_MANAGERS = new ThreadLocal<>();
+
+    private static volatile String classpath = "";
+
+    /**
+     * Reads the classpath's jars again from now on if {@code key} ({@link #classpathKey}) is not the one given last; true
+     * if so.
+     */
+    static boolean classpath(String key) {
+        if (classpath.equals(key)) return false;
+        classpath = key;
+        return true;
+    }
+
+    private static FileManagers fileManagers() {
+        String now = classpath;
+        FileManagers known = FILE_MANAGERS.get();
+        if (known != null && known.classpath().equals(now)) return known;
+        FileManagers out = new FileManagers(now, new InMemoryAware(Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8)), new HashMap<>());
+        FILE_MANAGERS.set(out);
+        return out;
+    }
 
     /**
      * A javac task for {@code units} with {@link #options}; a {@code --patch-module} among them is given to its own
      * file manager, once, instead of to every task.
      */
-    private static JavacTask task(DiagnosticCollector<JavaFileObject> diags, List<String> opts,
-                                  Iterable<? extends JavaFileObject> units) {
-        JavaFileManager fm = FILE_MANAGERS.get();
+    private JavacTask task(DiagnosticCollector<JavaFileObject> diags, List<String> opts,
+                           Iterable<? extends JavaFileObject> units) {
+        InMemoryAware fm = fileManagers().plain();
         int i = opts.indexOf("--patch-module");
         if (i >= 0) {
             String patch = opts.get(i + 1);
             List<String> rest = new ArrayList<>(opts);
             rest.subList(i, i + 2).clear();
             opts = rest;
-            fm = PATCHED_FILE_MANAGERS.get().computeIfAbsent(patch, p -> {
+            fm = fileManagers().patched().computeIfAbsent(patch, p -> {
                 StandardJavaFileManager s = Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8);
                 s.handleOption("--patch-module", List.of(p).iterator());
                 return new InMemoryAware(s);
             });
         }
+        fm.sources = sources;
         return (JavacTask) Source.JAVAC.getTask(Source.quiet(), fm, diags, opts, null, units);
     }
 
     /**
      * javac's file manager only knows its own file objects: in module mode it asks which source folder holds
      * each file, and throws for the in-memory ones we attribute (their text may not be on disk yet). This
-     * answers from the file's path instead.
+     * answers from the file's path instead. With {@code sources}, it gives the source files their text from there and
+     * leaves out those that are not in it.
      */
     private static final class InMemoryAware extends ForwardingJavaFileManager<StandardJavaFileManager> {
+        private Map<Path, String> sources;
+
         InMemoryAware(StandardJavaFileManager fm) {
             super(fm);
         }
 
         @Override
+        public Iterable<JavaFileObject> list(Location location, String packageName, Set<JavaFileObject.Kind> kinds,
+                                             boolean recurse) throws IOException {
+            Iterable<JavaFileObject> all = super.list(location, packageName, kinds, recurse);
+            if (sources == null || !kinds.contains(JavaFileObject.Kind.SOURCE)) return all;
+            List<JavaFileObject> out = new ArrayList<>();
+            for (JavaFileObject f : all) {
+                if (f.getKind() != JavaFileObject.Kind.SOURCE) {
+                    out.add(f);
+                    continue;
+                }
+                String text = sources.get(Path.of(f.toUri()));
+                if (text != null) out.add(new Snapshot(f, text));
+            }
+            return out;
+        }
+
+        @Override
+        public String inferBinaryName(Location location, JavaFileObject file) {
+            return super.inferBinaryName(location, file instanceof Snapshot s ? s.onDisk() : file);
+        }
+
+        @Override
         public boolean contains(Location location, FileObject fo) throws IOException {
-            if (!(fo instanceof Source.InMemory)) return super.contains(location, fo);
+            if (!(fo instanceof Source.InMemory))
+                return super.contains(location, fo instanceof Snapshot s ? s.onDisk() : fo);
             Path p = Path.of(fo.toUri());
             Iterable<? extends Path> dirs = fileManager.getLocationAsPaths(location);
             if (dirs == null) return false;
@@ -329,9 +417,33 @@ public final class Project {
 
         @Override
         public boolean isSameFile(FileObject a, FileObject b) {
-            if (a instanceof Source.InMemory || b instanceof Source.InMemory)
-                return a.toUri().equals(b.toUri());
+            if (inMemory(a) || inMemory(b)) return a.toUri().equals(b.toUri());
             return super.isSameFile(a, b);
+        }
+
+        private static boolean inMemory(FileObject f) {
+            return f instanceof Source.InMemory || f instanceof Snapshot;
+        }
+    }
+
+    /**
+     * A source file with the text it had when it was read ({@link #withSources}).
+     */
+    private static final class Snapshot extends ForwardingJavaFileObject<JavaFileObject> {
+        private final String text;
+
+        Snapshot(JavaFileObject onDisk, String text) {
+            super(onDisk);
+            this.text = text;
+        }
+
+        JavaFileObject onDisk() {
+            return fileObject;
+        }
+
+        @Override
+        public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+            return text;
         }
     }
 
@@ -369,18 +481,21 @@ public final class Project {
         if (texts.isEmpty()) return Map.of();
         List<String> opts = options(texts.keySet().iterator().next());
         if (opts == null) return Map.of();
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        Map<Path, TypeInfo> out = attribute(opts, texts, diags);
+        return complete && diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR) ? Map.of() : out;
+    }
+
+    private Map<Path, TypeInfo> attribute(List<String> opts, Map<Path, String> texts, DiagnosticCollector<JavaFileObject> diags) {
         List<JavaFileObject> units = new ArrayList<>();
         for (Map.Entry<Path, String> e : texts.entrySet())
             units.add(Source.fileObject(e.getKey().toAbsolutePath().normalize(), e.getValue()));
-        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         JavacTask task = task(diags, opts, units);
         try {
             List<CompilationUnitTree> cus = new ArrayList<>();
             for (CompilationUnitTree u : task.parse()) cus.add(u);
-            task.analyze();
+            attributeOnly(task, cus);
             noteUnreadable(diags);
-            if (complete && diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR))
-                return Map.of();
             Trees trees = Trees.instance(task);
             Map<Path, TypeInfo> out = new HashMap<>();
             for (CompilationUnitTree cu : cus) {
@@ -393,6 +508,114 @@ public final class Project {
             noteFailure(e);
             return Map.of();
         }
+    }
+
+    /**
+     * Thrown out of javac when it starts on a file that was not asked for ({@link #attributeOnly}).
+     */
+    private static final class NotAsked extends RuntimeException {
+        NotAsked() {
+            super(null, null, false, false);
+        }
+    }
+
+    /**
+     * Attributes and flow-analyzes {@code unit}, the file {@code task} was given; false if javac fails. javac takes one
+     * class after another and goes on with those of the files the first ones use, as {@link #attributeOnly} says; as its
+     * exception ends the task here, it is thrown once no class of {@code unit} is left.
+     */
+    private boolean flow(JavacTask task, JavaFileObject unit, DiagnosticCollector<JavaFileObject> diags) {
+        task.addTaskListener(new TaskListener() {
+            private int left = -1;
+
+            @Override
+            public void finished(TaskEvent e) {
+                if (e.getKind() != TaskEvent.Kind.PARSE || !same(e)) return;
+                left = (int) e.getCompilationUnit().getTypeDecls().stream().filter(ClassTree.class::isInstance).count();
+                if (left == 0) task.removeTaskListener(this);
+            }
+
+            @Override
+            public void started(TaskEvent e) {
+                if (e.getKind() != TaskEvent.Kind.ANALYZE) return;
+                if (same(e)) left--;
+                else if (left == 0) throw new NotAsked();
+            }
+
+            private boolean same(TaskEvent e) {
+                return e.getSourceFile().toUri().equals(unit.toUri());
+            }
+        });
+        boolean ok = true;
+        try {
+            ok = task.call();
+        } catch (RuntimeException e) {
+            if (!(e.getCause() instanceof NotAsked)) {
+                noteFailure(e);
+                return false;
+            }
+        }
+        noteUnreadable(diags);
+        if (ok || diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR)) return true;
+        noteFailure(new IllegalStateException("javac gave no reason"));
+        return false;
+    }
+
+    /**
+     * Attributes {@code units} and no other file. {@link JavacTask#analyze} goes on with every source file these use, and
+     * the files those use, which is most of a project for one file. A listener's exception makes it give up the file it is
+     * about to start on, and the next call goes on with the one after it. The bodies in the files left out are still there,
+     * without types; {@link TypeInfo#attributed} attributes one that is needed. A module declaration outside a
+     * {@code module-info.java} is an error that javac has no event for: it fails when there is a listener.
+     */
+    private static void attributeOnly(JavacTask task, List<CompilationUnitTree> units) throws IOException {
+        Set<CompilationUnitTree> asked = Collections.newSetFromMap(new IdentityHashMap<>());
+        asked.addAll(units);
+        if (units.stream().anyMatch(u -> u.getModule() != null && !u.getSourceFile().isNameCompatible("module-info", JavaFileObject.Kind.SOURCE))) {
+            task.analyze();
+            return;
+        }
+        task.addTaskListener(new TaskListener() {
+            @Override
+            public void started(TaskEvent e) {
+                if (e.getKind() == TaskEvent.Kind.ANALYZE && !asked.contains(e.getCompilationUnit()))
+                    throw new NotAsked();
+            }
+        });
+        while (true) {
+            try {
+                task.analyze();
+                return;
+            } catch (RuntimeException e) {
+                if (!(e.getCause() instanceof NotAsked)) throw e;
+            }
+        }
+    }
+
+    /**
+     * Files attributed together: what is known of each, and those javac reports an error in. {@code unread} if it reports
+     * one that is in no source file, such as a class file it cannot read, so that names may not resolve in any.
+     */
+    record Attributed(Map<Path, TypeInfo> types, Set<Path> errors, boolean unread) {
+    }
+
+    /**
+     * As {@link #attributeAll(Map)}, and says where javac reported errors; null if javac fails.
+     */
+    Attributed attributeWithErrors(Map<Path, String> texts) {
+        List<String> opts = options(texts.keySet().iterator().next());
+        if (opts == null) return null;
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        Map<Path, TypeInfo> types = attribute(opts, texts, diags);
+        if (types.size() != texts.size()) return null;
+        Set<Path> errors = new HashSet<>();
+        boolean unread = false;
+        for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+            if (d.getKind() != Diagnostic.Kind.ERROR) continue;
+            if (d.getSource() == null || d.getSource().getKind() != JavaFileObject.Kind.SOURCE) unread = true;
+            else errors.add(Path.of(d.getSource().toUri()));
+        }
+        return new Attributed(types, errors, unread);
     }
 
     /**
@@ -419,14 +642,7 @@ public final class Project {
         JavaFileObject unit = Source.fileObject(abs, text);
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         JavacTask task = task(diags, opts, List.of(unit));
-        try {
-            task.parse();
-            task.analyze();
-            noteUnreadable(diags);
-        } catch (IOException | RuntimeException e) {
-            noteFailure(e);
-            return null;
-        }
+        if (!flow(task, unit, diags)) return null;
         List<Long> out = new ArrayList<>();
         for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
             if (d.getKind() == Diagnostic.Kind.ERROR) return null;
@@ -456,14 +672,7 @@ public final class Project {
         JavaFileObject unit = Source.fileObject(abs, text);
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         JavacTask task = task(diags, opts, List.of(unit));
-        try {
-            task.parse();
-            task.analyze();
-            noteUnreadable(diags);
-        } catch (IOException | RuntimeException e) {
-            noteFailure(e);
-            return null;
-        }
+        if (!flow(task, unit, diags)) return null;
         List<Error> out = new ArrayList<>();
         for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
             if (d.getKind() != Diagnostic.Kind.ERROR) continue;
@@ -491,7 +700,7 @@ public final class Project {
         JavacTask task = task(diags, opts, List.of(Source.fileObject(abs, text)));
         try {
             CompilationUnitTree cu = task.parse().iterator().next();
-            task.analyze();
+            attributeOnly(task, List.of(cu));
             noteUnreadable(diags);
             boolean errors = diags.getDiagnostics().stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR);
             return new Checked(new TypeInfo(cu, Trees.instance(task), task.getTypes(), task.getElements()), errors);

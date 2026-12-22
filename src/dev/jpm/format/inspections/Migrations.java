@@ -47,15 +47,20 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.IntersectionType;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.TypeVariable;
+import javax.lang.model.type.WildcardType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * IntelliJ's inspections that move code to newer Java: pattern variables, {@code switch} expressions, the
@@ -732,10 +737,59 @@ final class Migrations {
                         return;
                     }
                     TypeMirror t = s.type(nc);
-                    if (t != null) changes.add(new Change(nc, text, t.toString(), p, c.message(), c.description()));
+                    if (t != null && !(standalone(nc) && loses(s, nc, t)))
+                        changes.add(new Change(nc, text, t.toString(), p, c.message(), c.description()));
+                }
+
+                /**
+                 * True where nothing expects a type of {@code nc}: the initializer of a {@code var}, and what a member is
+                 * selected from.
+                 */
+                private boolean standalone(NewClassTree nc) {
+                    if (parent() instanceof MemberSelectTree) return true;
+                    return parent() instanceof VariableTree var && var.getInitializer() == nc
+                            && s.source().substring(s.start(var), s.start(nc)).matches("(?s).*\\bvar\\s+" + Pattern.quote(var.getName().toString()) + "\\s*=\\s*");
                 }
             }.run();
             for (Change c : confirmed(s, changes)) report(s, c);
+        }
+
+        /**
+         * True if the diamond surely infers another type than {@code t} for {@code nc}, where nothing expects one: a type
+         * parameter that no parameter of the constructor and no bound mentions becomes its bound, {@code Object} mostly. This
+         * spares javac the question for {@code var names = new ArrayList<String>()}, which it would have to answer for each
+         * alone, as one such change fails all.
+         */
+        private static boolean loses(Scan s, NewClassTree nc, TypeMirror t) {
+            if (!(t instanceof DeclaredType d) || !(d.asElement() instanceof TypeElement te)
+                    || !(s.element(nc) instanceof ExecutableElement constructor) || !constructor.getTypeParameters().isEmpty()) {
+                return false;
+            }
+            List<TypeMirror> known = new ArrayList<>();
+            for (var p : constructor.getParameters()) known.add(p.asType());
+            for (var p : te.getTypeParameters()) known.addAll(p.getBounds());
+            for (int i = 0; i < Math.min(te.getTypeParameters().size(), d.getTypeArguments().size()); i++) {
+                TypeParameterElement p = te.getTypeParameters().get(i);
+                if (p.getBounds().size() != 1 || te.getTypeParameters().stream().anyMatch(q -> mentions(p.getBounds().getFirst(), q))
+                        || known.stream().anyMatch(k -> mentions(k, p))) {
+                    continue;
+                }
+                if (!s.typeUtils().isSameType(d.getTypeArguments().get(i), p.getBounds().getFirst())) return true;
+            }
+            return false;
+        }
+
+        private static boolean mentions(TypeMirror t, TypeParameterElement p) {
+            return switch (t) {
+                case TypeVariable v -> v.asElement().equals(p);
+                case ArrayType a -> mentions(a.getComponentType(), p);
+                case WildcardType w -> w.getExtendsBound() != null && mentions(w.getExtendsBound(), p)
+                        || w.getSuperBound() != null && mentions(w.getSuperBound(), p);
+                case DeclaredType d ->
+                        mentions(d.getEnclosingType(), p) || d.getTypeArguments().stream().anyMatch(a -> mentions(a, p));
+                case IntersectionType i -> i.getBounds().stream().anyMatch(b -> mentions(b, p));
+                default -> false;
+            };
         }
     }
 

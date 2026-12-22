@@ -15,6 +15,7 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.TreeScanner;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.TypeInfo;
 
@@ -27,16 +28,25 @@ import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.IntersectionType;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.TypeVariable;
+import javax.lang.model.type.WildcardType;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -88,6 +98,12 @@ final class ProjectRules {
      */
     record Decl(String key, String rel, String name, boolean method, Access access, String topLevel, String pkg,
                 int start, int end, int from, int to, int modifiers, boolean removable) {
+        /**
+         * This declaration, not removable.
+         */
+        Decl kept() {
+            return new Decl(key, rel, name, method, access, topLevel, pkg, start, end, from, to, modifiers, false);
+        }
     }
 
     /**
@@ -98,9 +114,10 @@ final class ProjectRules {
 
     /**
      * One file's part: its declarations, its uses, the methods that override another (by their keys), those that
-     * another overrides, and the members a framework finds by their name, such as JUnit's argument factories.
+     * another overrides, and the members a framework finds by their name, such as JUnit's argument factories. Only members
+     * of types that are named like one of the project's count.
      */
-    record Facts(List<Decl> decls, List<Use> uses, Set<String> overriding, Set<String> overridden,
+    record Facts(List<Decl> decls, Set<Use> uses, Set<String> overriding, Set<String> overridden,
                  Set<String> reflected) {
     }
 
@@ -129,11 +146,70 @@ final class ProjectRules {
     }
 
     /**
-     * The facts of the file {@code rel}, attributed as {@code ti}, whose text is {@code text}.
+     * The top-level type {@code e} is or is in, or null.
      */
-    static Facts facts(TypeInfo ti, String rel, String text) {
+    private static TypeElement topLevel(Element e) {
+        TypeElement out = null;
+        for (Element x = e; x != null && !(x instanceof PackageElement); x = x.getEnclosingElement())
+            if (x instanceof TypeElement t) out = t;
+        return out;
+    }
+
+    /**
+     * The simple names of the top-level types javac met in the file {@code ti}, written there or not: those that declare
+     * what it uses, and those in the types of its expressions.
+     */
+    static Set<String> seen(TypeInfo ti) {
+        Set<String> out = new HashSet<>();
+        Set<Element> done = Collections.newSetFromMap(new IdentityHashMap<>());
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void scan(Tree t, Void v) {
+                if (t instanceof ExpressionTree) {
+                    add(ti.elementOf(t));
+                    add(ti.typeOf(t), 0);
+                }
+                return super.scan(t, v);
+            }
+
+            private void add(Element e) {
+                if (e == null || !done.add(e)) return;
+                if (topLevel(e) instanceof TypeElement t) out.add(t.getSimpleName().toString());
+            }
+
+            private void add(TypeMirror t, int depth) {
+                if (depth > 8) return;
+                switch (t) {
+                    case DeclaredType d -> {
+                        add(d.asElement());
+                        for (TypeMirror a : d.getTypeArguments()) add(a, depth + 1);
+                    }
+                    case ArrayType a -> add(a.getComponentType(), depth + 1);
+                    case ExecutableType x -> {
+                        add(x.getReturnType(), depth + 1);
+                        for (TypeMirror a : x.getParameterTypes()) add(a, depth + 1);
+                    }
+                    case TypeVariable x -> add(x.getUpperBound(), depth + 1);
+                    case WildcardType w -> {
+                        add(w.getExtendsBound(), depth + 1);
+                        add(w.getSuperBound(), depth + 1);
+                    }
+                    case IntersectionType i -> i.getBounds().forEach(b -> add(b, depth + 1));
+                    case null, default -> {
+                    }
+                }
+            }
+        }.scan(ti.tree(), null);
+        return out;
+    }
+
+    /**
+     * The facts of the file {@code rel}, attributed as {@code ti}, whose text is {@code text}; {@code ours}: the simple
+     * names of the project's top-level types.
+     */
+    static Facts facts(TypeInfo ti, String rel, String text, Set<String> ours) {
         List<Decl> decls = new ArrayList<>();
-        List<Use> uses = new ArrayList<>();
+        Set<Use> uses = new HashSet<>();
         Set<String> overriding = new HashSet<>(), overridden = new HashSet<>(), reflected = new HashSet<>();
         CompilationUnitTree cu = ti.tree();
         SourcePositions pos = ti.trees().getSourcePositions();
@@ -148,7 +224,7 @@ final class ProjectRules {
                 String outer = topLevel;
                 if (e instanceof TypeElement te) {
                     if (topLevel == null) topLevel = ti.elements().getBinaryName(te).toString();
-                    overrides(ti, te, overriding, overridden);
+                    overrides(ti, te, ours, overriding, overridden);
                     junitReferences(ti, te, te, reflected);
                     if (declaresMembers(te)) declarations(c, te);
                 }
@@ -203,7 +279,7 @@ final class ProjectRules {
 
             private void use(Element e) {
                 if (e == null || topLevel == null) return;
-                if (e.getKind() != ElementKind.METHOD && e.getKind() != ElementKind.FIELD) return;
+                if (e.getKind() != ElementKind.METHOD && e.getKind() != ElementKind.FIELD || !named(e, ours)) return;
                 String k = key(ti, e);
                 if (k == null || !self.isEmpty() && k.equals(self.peek())) return;
                 uses.add(new Use(k, topLevel, pkg));
@@ -352,11 +428,15 @@ final class ProjectRules {
         return true;
     }
 
+    private static boolean named(Element e, Set<String> ours) {
+        return topLevel(e) instanceof TypeElement t && ours.contains(t.getSimpleName().toString());
+    }
+
     /**
      * Records, for every method {@code te} has (its own and those it inherits), which method of a supertype it
      * overrides or implements there.
      */
-    private static void overrides(TypeInfo ti, TypeElement te, Set<String> overriding, Set<String> overridden) {
+    private static void overrides(TypeInfo ti, TypeElement te, Set<String> ours, Set<String> overriding, Set<String> overridden) {
         Map<String, List<ExecutableElement>> above = new HashMap<>();
         for (TypeElement s : supertypes(ti, te)) {
             for (Element e : s.getEnclosedElements()) {
@@ -368,7 +448,7 @@ final class ProjectRules {
             if (!(e instanceof ExecutableElement m) || m.getKind() != ElementKind.METHOD) continue;
             for (ExecutableElement s : above.getOrDefault(m.getSimpleName().toString(), List.of())) {
                 if (s.equals(m) || !ti.elements().overrides(m, s, te)) continue;
-                String a = key(ti, m), b = key(ti, s);
+                String a = named(m, ours) ? key(ti, m) : null, b = named(s, ours) ? key(ti, s) : null;
                 if (a != null) overriding.add(a);
                 if (b != null) overridden.add(b);
             }
@@ -415,7 +495,8 @@ final class ProjectRules {
      * What each declaration of the files in {@code report} can become, from the facts of every file of the project:
      * unused if nothing uses it; {@code private} if every use is in its top-level class; package-private if every use
      * is in its package and it is {@code public} or {@code protected}. Methods that override another, or that another
-     * overrides, and members a framework finds by their name, are left alone.
+     * overrides, and members a framework finds by their name, are left alone. Fields declared together
+     * ({@code public int a, b;}) have one access, so what one of them can become is what all can, and none is deleted alone.
      */
     static List<Verdict> judge(List<Facts> all, Set<String> report) {
         Map<String, List<Use>> uses = new HashMap<>();
@@ -428,19 +509,27 @@ final class ProjectRules {
             reflected.addAll(f.reflected());
             for (Decl d : f.decls()) declared.merge(d.key(), 1, Integer::sum);
         }
+        Function<Decl, Access> needed = d -> {
+            if (declared.get(d.key()) > 1 || reflected.contains(d.key())) return d.access();
+            List<Use> us = uses.getOrDefault(d.key(), List.of());
+            if (us.stream().allMatch(u -> u.topLevel().equals(d.topLevel()))) return Access.PRIVATE;
+            return us.stream().allMatch(u -> u.pkg().equals(d.pkg())) ? Access.PACKAGE : d.access();
+        };
         List<Verdict> out = new ArrayList<>();
         for (Facts f : all) {
+            Map<Integer, List<Decl>> together = new HashMap<>();
+            for (Decl d : f.decls())
+                if (!d.method()) together.computeIfAbsent(d.modifiers(), k -> new ArrayList<>()).add(d);
             for (Decl d : f.decls()) {
                 if (!report.contains(d.rel()) || declared.get(d.key()) > 1 || reflected.contains(d.key())) continue;
                 if (d.method() && (overriding.contains(d.key()) || overridden.contains(d.key()))) continue;
-                List<Use> us = uses.getOrDefault(d.key(), List.of());
-                if (us.isEmpty()) {
-                    out.add(new Verdict(d, true, null));
-                } else if (us.stream().allMatch(u -> u.topLevel().equals(d.topLevel()))) {
-                    out.add(new Verdict(d, false, Access.PRIVATE));
-                } else if (d.access() != Access.PACKAGE && us.stream().allMatch(u -> u.pkg().equals(d.pkg()))) {
-                    out.add(new Verdict(d, false, Access.PACKAGE));
+                List<Decl> same = together.getOrDefault(d.modifiers(), List.of(d));
+                if (!uses.containsKey(d.key())) {
+                    out.add(new Verdict(same.size() > 1 ? d.kept() : d, true, null));
+                    continue;
                 }
+                Access access = same.stream().map(needed).max(Comparator.naturalOrder()).orElseThrow();
+                if (access.compareTo(d.access()) < 0) out.add(new Verdict(d, false, access));
             }
         }
         return out;

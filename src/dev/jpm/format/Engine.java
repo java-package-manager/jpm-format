@@ -18,6 +18,7 @@ import dev.jpm.format.rules.UnusedImport;
 import dev.jpm.format.rules.WeakerAccess;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,7 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 /**
  * Runs the rules on one file. {@link Mode#FORMAT} runs every formatter in order, each on the previous one's
@@ -73,6 +75,7 @@ public final class Engine {
     private final boolean debug;
     private final Consumer<String> warn;
     private final AtomicBoolean warnedTypes = new AtomicBoolean();
+    private final AtomicBoolean warnedProject = new AtomicBoolean();
 
     /**
      * {@code --all}: in {@link Mode#CHECK}, every lint rule runs, those that are off at a warning (or their own
@@ -167,6 +170,7 @@ public final class Engine {
      * the files of one call run one after another on the calling thread.
      */
     public List<Result> runAll(List<Map.Entry<String, String>> files, Mode mode) {
+        SpotlessSteps.prepare(config.root, config, files);
         List<Pending> pending = new ArrayList<>();
         for (Map.Entry<String, String> f : files) pending.add(prepare(f.getKey(), f.getValue(), mode));
         Map<String, Map<Path, String>> byKey = new HashMap<>();
@@ -462,72 +466,93 @@ public final class Engine {
     }
 
     /**
+     * True if one of the project-wide rules is on in the file {@code rel}.
+     */
+    boolean projectWide(String rel, Mode mode) {
+        return projectLevels(rel, mode) != null;
+    }
+
+    /**
+     * The levels of {@link WeakerAccess} and {@link UnusedDeclaration} in the file {@code rel}, or null if both are off.
+     */
+    private Severity[] projectLevels(String rel, Mode mode) {
+        if (!rel.endsWith(".java") || !project.typed()) return null;
+        Config.Settings settings = config.settings(rel);
+        Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
+        Severity w = weaker == null ? Severity.OFF : level(settings, weaker, mode);
+        Severity u = unused == null ? Severity.OFF : level(settings, unused, mode);
+        return w == Severity.OFF && u == Severity.OFF ? null : new Severity[]{w, u};
+    }
+
+    /**
+     * As {@link #projectFindings(List, Mode, ProjectIndex, Map)}, of the files as they are on disk and without an index.
+     */
+    public Map<String, List<Finding>> projectFindings(List<String> report, Mode mode) {
+        return projectFindings(report, mode, new ProjectIndex(), Map.of());
+    }
+
+    /**
      * The findings of the project-wide rules ({@link WeakerAccess}, {@link UnusedDeclaration}) in the files
      * {@code report}, by path, for those files that have one of them on. Every Java file of the project's modules is
-     * read from disk and attributed, in as many javac tasks as {@link Project#batchKey} and {@code chunk} allow, in
+     * read from disk, unless {@code open} has its text by absolute path, and those that {@code index} has no entry for that
+     * still holds are attributed, in as many javac tasks as {@link Project#batchKey} and the threads allow, in
      * parallel; when javac reports an error in any of them, or cannot attribute one, nothing is reported, as a use
      * may be missing. A change to {@code private} is checked with javac in its file. Fixes are offered, never applied.
      */
-    public Map<String, List<Finding>> projectFindings(List<String> report, Mode mode, int chunk) {
+    Map<String, List<Finding>> projectFindings(List<String> report, Mode mode, ProjectIndex index, Map<Path, String> open) {
         Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
         Map<String, Severity[]> levels = new HashMap<>();
         for (String rel : report) {
-            if (!rel.endsWith(".java")) continue;
-            Config.Settings settings = config.settings(rel);
-            Severity w = weaker == null ? Severity.OFF : level(settings, weaker, mode);
-            Severity u = unused == null ? Severity.OFF : level(settings, unused, mode);
-            if (w != Severity.OFF || u != Severity.OFF) levels.put(rel, new Severity[]{w, u});
+            Severity[] of = projectLevels(rel, mode);
+            if (of != null) levels.put(rel, of);
         }
-        if (levels.isEmpty() || !project.typed()) return Map.of();
-        Map<String, List<Path>> byKey = new LinkedHashMap<>();
-        for (Project.Module m : project.modules) {
-            for (Path dir : m.sourceDirs()) {
-                if (!Files.isDirectory(dir)) continue;
-                try (var walk = Files.walk(dir)) {
-                    walk.filter(f -> f.toString().endsWith(".java") && !f.getFileName().toString().equals("module-info.java"))
-                            .map(f -> f.toAbsolutePath().normalize())
-                            .forEach(f -> {
-                                String key = project.batchKey(f);
-                                if (key != null) byKey.computeIfAbsent(key, k -> new ArrayList<>()).add(f);
-                            });
-                } catch (IOException e) {
-                    warn.accept("project-wide rules skipped: could not list " + dir + ": " + e.getMessage());
-                    return Map.of();
-                }
-            }
+        if (levels.isEmpty()) return Map.of();
+        String classpath = project.classpathKey();
+        Project.classpath(classpath);
+        Map<Path, String> sources = new HashMap<>();
+        Map<String, Path> files = new LinkedHashMap<>();
+        Map<String, String> texts = new LinkedHashMap<>(), batches = new HashMap<>();
+        Set<Path> all = projectSources();
+        if (all == null) return Map.of();
+        for (Path f : all) {
+            String text = open.containsKey(f) ? open.get(f) : Workspace.read(f);
+            if (text == null) return unjudged(f);
+            sources.put(f, text);
+            String batch = f.getFileName().toString().equals("module-info.java") ? null : project.batchKey(f);
+            if (batch == null) continue;
+            String rel = Config.rel(config.root, f);
+            files.put(rel, f);
+            texts.put(rel, text);
+            batches.put(rel, batch);
         }
-        List<List<Path>> chunks = new ArrayList<>();
-        for (List<Path> g : byKey.values()) {
-            for (int k = 0; k < g.size(); k += chunk) chunks.add(g.subList(k, Math.min(g.size(), k + chunk)));
+        StringBuilder modules = new StringBuilder(classpath);
+        sources.entrySet().stream().filter(e -> e.getKey().endsWith("module-info.java"))
+                .sorted(Map.Entry.comparingByKey()).forEach(e -> modules.append('\n').append(e.getKey()).append('\n').append(e.getValue()));
+        String shared = Hashing.sha256(modules.toString());
+        ProjectIndex.Keys keys = index.keys(texts, rel -> shared + "\n" + batches.get(rel));
+        if (keys == null) return unjudged(null);
+        Project snapshot = project.withSources(sources);
+        Map<String, List<String>> todo = new LinkedHashMap<>();
+        for (String rel : texts.keySet().parallelStream().filter(r -> !keys.holds(r)).toList())
+            todo.computeIfAbsent(batches.get(rel), k -> new ArrayList<>()).add(rel);
+        int size = Math.clamp(todo.values().stream().mapToInt(List::size).sum() / Runtime.getRuntime().availableProcessors(), MIN_BATCH, MAX_BATCH);
+        List<List<String>> chunks = new ArrayList<>();
+        for (List<String> g : todo.values())
+            for (int k = 0; k < g.size(); k += size) chunks.add(g.subList(k, Math.min(g.size(), k + size)));
+        Map<String, ProjectIndex.Entry> fresh = new ConcurrentHashMap<>();
+        boolean attributed = chunks.parallelStream().allMatch(c -> attributeFacts(snapshot, keys, c, files, texts, fresh));
+        if (!attributed) return unjudged(null);
+        boolean unchanged = files.values().stream().allMatch(Files::isRegularFile) && classpath.equals(project.classpathKey());
+        ProjectIndex known = unchanged ? index : new ProjectIndex();
+        if (!unchanged) for (String rel : texts.keySet()) if (!fresh.containsKey(rel)) known.put(rel, index.get(rel));
+        fresh.forEach(known::put);
+        List<ProjectRules.Facts> facts = new ArrayList<>();
+        for (String rel : texts.keySet()) {
+            ProjectIndex.Entry e = known.get(rel);
+            if (e.facts() == null) return unjudged(files.get(rel));
+            facts.add(e.facts());
         }
-        Map<String, String> texts = new ConcurrentHashMap<>();
-        AtomicBoolean failed = new AtomicBoolean();
-        List<ProjectRules.Facts> facts = chunks.parallelStream().flatMap(c -> {
-            Map<Path, String> in = new LinkedHashMap<>();
-            for (Path f : c) {
-                String text = Workspace.read(f);
-                if (text == null) {
-                    failed.set(true);
-                    return Stream.empty();
-                }
-                in.put(f, text);
-                texts.put(Config.rel(config.root, f), text);
-            }
-            Map<Path, TypeInfo> attributed = project.attributeAll(in, true);
-            if (attributed.size() != in.size()) {
-                failed.set(true);
-                return Stream.empty();
-            }
-            List<ProjectRules.Facts> out = new ArrayList<>();
-            for (Map.Entry<Path, TypeInfo> e : attributed.entrySet())
-                out.add(ProjectRules.facts(e.getValue(), Config.rel(config.root, e.getKey()), in.get(e.getKey())));
-            return out.stream();
-        }).toList();
-        if (failed.get()) {
-            warn.accept("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in the"
-                    + " project's sources, or could not read them");
-            return Map.of();
-        }
+        warnedProject.set(false);
         Map<String, List<ProjectRules.Verdict>> byFile = new LinkedHashMap<>();
         for (ProjectRules.Verdict v : ProjectRules.judge(facts, levels.keySet()))
             byFile.computeIfAbsent(v.decl().rel(), k -> new ArrayList<>()).add(v);
@@ -536,7 +561,7 @@ public final class Engine {
             String rel = e.getKey(), text = texts.get(rel);
             Severity[] lv = levels.get(rel);
             Source src = new Source(rel, text);
-            Set<ProjectRules.Verdict> compiles = privateCompiles(rel, text, e.getValue());
+            Set<String> compiles = privateCompiles(snapshot, known, rel, text, e.getValue());
             Suppressions sup = Suppressions.of(src, registry);
             List<Finding> found = new ArrayList<>();
             for (ProjectRules.Verdict v : e.getValue()) {
@@ -549,7 +574,7 @@ public final class Engine {
                     f = FileContext.finding(src, UnusedDeclaration.ID, unused.category(), lv[1], d.start(), d.end(),
                             what + " is never used", fix);
                 } else {
-                    if (lv[0] == Severity.OFF || v.access() == ProjectRules.Access.PRIVATE && !compiles.contains(v))
+                    if (lv[0] == Severity.OFF || v.access() == ProjectRules.Access.PRIVATE && !compiles.contains(d.key()))
                         continue;
                     String to = v.access() == ProjectRules.Access.PRIVATE ? "private" : "package-private";
                     f = FileContext.finding(src, WeakerAccess.ID, weaker.category(), lv[0], d.start(), d.end(),
@@ -563,26 +588,105 @@ public final class Engine {
     }
 
     /**
-     * The verdicts of {@code verdicts} that make a member {@code private} and with which the file still compiles:
-     * all of them if it compiles with all, else each that does on its own (at most 16).
+     * The fewest and the most files the project-wide rules attribute in one javac task: every thread gets files, but not so
+     * few that reading the classpath is most of the work.
      */
-    private Set<ProjectRules.Verdict> privateCompiles(String rel, String text, List<ProjectRules.Verdict> verdicts) {
+    private static final int MIN_BATCH = 16, MAX_BATCH = 512;
+
+    /**
+     * What the findings in each Java file of the project depend on besides its own text ({@link ProjectIndex#uses}), by
+     * path; empty without types, as rules then look at nothing else. The declarations of modules and packages count for all
+     * files, as an annotation such as {@code @NullMarked} there does.
+     */
+    Map<String, String> uses(ProjectIndex index) {
+        Set<Path> all = project.typed() ? projectSources() : Set.of();
+        if (all == null) return Map.of();
+        Map<String, String> texts = new LinkedHashMap<>();
+        StringBuilder shared = new StringBuilder();
+        for (Path f : all) {
+            String text = Workspace.read(f), rel = Config.rel(config.root, f);
+            if (text == null) continue;
+            if (f.endsWith("module-info.java") || f.endsWith("package-info.java"))
+                shared.append(rel).append('\n').append(text).append('\n');
+            else texts.put(rel, text);
+        }
+        return index.uses(texts, Hashing.sha256(shared.toString()));
+    }
+
+    /**
+     * Every source file of the project's modules, by absolute path; null, with a warning, if a folder cannot be listed.
+     */
+    private Set<Path> projectSources() {
+        Set<Path> out = new TreeSet<>();
+        for (Project.Module m : project.modules) {
+            for (Path dir : m.sourceDirs()) {
+                if (!Files.isDirectory(dir)) continue;
+                try (var walk = Files.walk(dir)) {
+                    walk.filter(f -> f.toString().endsWith(".java") && Files.isRegularFile(f)).forEach(f -> out.add(f.toAbsolutePath().normalize()));
+                } catch (IOException | UncheckedIOException e) {
+                    warn.accept("project-wide rules skipped, and results of files that did not change may be out of date: could not list " + dir + ": " + e.getMessage());
+                    return null;
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Attributes the files {@code rels} together and puts what the project-wide rules need to know of them into
+     * {@code out}; false if that is not possible.
+     */
+    private boolean attributeFacts(Project snapshot, ProjectIndex.Keys keys, List<String> rels, Map<String, Path> files,
+                                   Map<String, String> texts, Map<String, ProjectIndex.Entry> out) {
+        Map<Path, String> in = new LinkedHashMap<>();
+        for (String rel : rels) in.put(files.get(rel), texts.get(rel));
+        Project.Attributed a = snapshot.attributeWithErrors(in);
+        if (a == null || a.unread()) return false;
+        for (String rel : rels) {
+            TypeInfo ti = a.types().get(files.get(rel));
+            Set<String> seen = ProjectRules.seen(ti);
+            ProjectRules.Facts facts = a.errors().contains(files.get(rel)) ? null : ProjectRules.facts(ti, rel, texts.get(rel), keys.types());
+            out.put(rel, new ProjectIndex.Entry(keys.key(rel, seen), seen, facts, null, null));
+        }
+        return true;
+    }
+
+    /**
+     * No findings, as the project-wide rules cannot tell; warns the first time in a row, and names {@code file} if that is
+     * where the error is.
+     */
+    private Map<String, List<Finding>> unjudged(Path file) {
+        if (warnedProject.compareAndSet(false, true)) {
+            warn.accept("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in "
+                    + (file == null ? "the project's sources" : Config.rel(config.root, file)) + ", or could not read them");
+        }
+        return Map.of();
+    }
+
+    /**
+     * The keys of the members that {@code verdicts} make {@code private} and with which the file still compiles:
+     * all of them if it compiles with all, else each that does on its own (at most 16). {@code index} keeps the answer.
+     */
+    private Set<String> privateCompiles(Project snapshot, ProjectIndex index, String rel, String text, List<ProjectRules.Verdict> verdicts) {
         List<ProjectRules.Verdict> todo = verdicts.stream()
                 .filter(v -> !v.unused() && v.access() == ProjectRules.Access.PRIVATE).toList();
-        Set<ProjectRules.Verdict> out = new HashSet<>();
-        if (todo.isEmpty()) return out;
+        if (todo.isEmpty()) return Set.of();
+        Set<String> asked = todo.stream().map(v -> v.decl().key()).collect(Collectors.toSet());
+        ProjectIndex.Entry entry = index.get(rel);
+        if (asked.equals(entry.asked())) return entry.compiles();
         Path abs = config.root.resolve(rel).toAbsolutePath().normalize();
         Predicate<List<ProjectRules.Verdict>> ok = vs -> {
-            List<Fix.Edit> edits = new ArrayList<>();
+            Set<Fix.Edit> edits = new LinkedHashSet<>();
             for (ProjectRules.Verdict v : vs) edits.addAll(ProjectRules.access(text, v.decl(), v.access()));
-            Project.Checked c = project.check(abs, Fix.apply(text, edits));
+            Project.Checked c = snapshot.check(abs, Fix.apply(text, List.copyOf(edits)));
             return c != null && !c.errors();
         };
-        if (ok.test(todo)) {
-            out.addAll(todo);
-            return out;
-        }
-        for (int i = 0; i < Math.min(16, todo.size()); i++) if (ok.test(List.of(todo.get(i)))) out.add(todo.get(i));
+        Set<String> out = new HashSet<>();
+        if (ok.test(todo)) out.addAll(asked);
+        else
+            for (ProjectRules.Verdict v : todo.subList(0, Math.min(16, todo.size())))
+                if (ok.test(List.of(v))) out.add(v.decl().key());
+        index.put(rel, new ProjectIndex.Entry(entry.key(), entry.seen(), entry.facts(), asked, out));
         return out;
     }
 

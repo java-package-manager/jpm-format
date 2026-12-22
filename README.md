@@ -66,7 +66,8 @@ headers, try resources and record components line up as in IntelliJ. The Intelli
 - methods, nested classes and initializers get a blank line around them, also when they start with a comment;
 - empty methods, classes and blocks are written `{` and `}` on two lines; lambdas and anonymous classes keep `{}`;
 - Javadoc gets aligned `@param` descriptions, a blank line before the tags and `<p>` on empty lines;
-- comments stay as written: line comments are not wrapped, keep their spacing and stay at the first column.
+- comments stay as written: line comments are not wrapped, keep their spacing and stay at the first column; a block
+  comment whose lines do not start with `*`, such as commented-out code, keeps its lines as they are.
 
 `"java": {"style": "palantir"}` is Palantir Java Format's output as it is (2.103.0, from its own jar): it
 chooses the line breaks itself, wrapping at 120. Imports follow
@@ -127,9 +128,10 @@ Each rule is `off`, `warn` or `error`, or `{ "level": …, "options": { … } }`
 and naming an unknown rule or the wrong category is an error. `quickFix` names rules by category in the same
 way; `jpm format` applies the fixes of their findings, then formats the file again and lints it, so that a fix's
 code is laid out like the rest. A rule must be on to have findings to fix, a suppressed finding is not fixed, and a
-formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. The fixes of `TrailingComma` (a trailing comma in a JSON file) and `UnnecessaryFullyQualifiedName` are applied
-without being named, since they cannot change what the file means; turn the rule off to keep what they remove. `--check` applies no
-fixes; it reports the findings. `wildcardThreshold` is off by default because
+formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. The fixes of
+`TrailingComma` (a trailing comma in a JSON file), `UnnecessaryFullyQualifiedName` and `UnnecessarySemicolon` are
+applied without being named, since they cannot change what the file means; turn the rule off to keep what they
+remove. `--check` applies no fixes; it reports the findings. `wildcardThreshold` is off by default because
 merging imports into a wildcard can make names ambiguous; the rule `OnDemandImport` (off by default) reports
 wildcard imports instead, and cannot be on together with `wildcardThreshold`.
 
@@ -181,7 +183,7 @@ line.
 | `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                               |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
 | `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                       |
-| 163 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
+| 175 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
 
 Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspection names, so existing
 `@SuppressWarnings` and `//noinspection` suppressions carry over.
@@ -247,7 +249,8 @@ The API (`dev.jpm.format.api`) is two interfaces:
   every formatter is also a linter for `--check`. Anything applied automatically is a formatter.
 
 Rules see javac's syntax tree (`ctx.tree()`), the same one the formatter uses, and type information
-(`ctx.types()`) when the classpath is known. Only an `id` is required; `category` (default `custom`),
+(`ctx.types()`) when the classpath is known. Only the file's own code has its types from the start; for the body of a
+method in another file, ask `TypeInfo.attributed(method)`. Only an `id` is required; `category` (default `custom`),
 `severity` (`warn` for lints, `error` for formatters), `docs`, `aliases` and `typeAware` are optional.
 
 **Order.** Formatters run in a fixed order, each on the previous one's output. A plain rule file is added
@@ -292,7 +295,8 @@ gives steps). It gives diagnostics as you type, document formatting, quick fixes
 apply safe fixes"; formatting a selection works in Java files. A file that is not formatted is one diagnostic on the
 lines formatting would change, with the formatted lines as its quick fix. Other files are left alone. While you
 type, a file is checked once you pause (150 ms) rather than on every keystroke, and requests the editor has
-cancelled are skipped; "Format and apply safe fixes" formats the file only when you pick it, in editors that
+cancelled are skipped. The [project-wide rules](docs/rules.md#weakeraccess), if they are on, follow a moment later:
+they run in the background and see the unsaved changes of all open files. "Format and apply safe fixes" formats the file only when you pick it, in editors that
 resolve code actions (IntelliJ, VS Code). In
 `project.jsonc` it shows jpm's own warnings and errors (what `jpm check` reports for the manifest, its
 dependencies, license and paths) at the line they are about, when the file is opened and saved, as
@@ -303,7 +307,8 @@ jpm-intellij does.
 `jpm format check` in CI. `--reporter github` gives pull-request annotations and is picked automatically
 in GitHub Actions; `--reporter sarif` feeds code scanning; `--reporter json` is for scripts. Results are
 cached in `.cache/format/`, keyed by file content, config, tool version and build (a local build of the same version starts afresh) and, for type-aware rules, the
-classpath, so unchanged files are skipped; restore that folder between CI runs to keep the speed-up. With
+classpath, so unchanged files are skipped. The project-wide rules keep there what they know of each file, for as long as
+neither it nor a declaration it depends on changes. Restore that folder between CI runs to keep the speed-up. With
 [setup-jpm](https://github.com/java-package-manager/setup-jpm) 1.1 or newer that is one input:
 
 ```yaml
@@ -348,6 +353,14 @@ difference for them; nothing fails. To use oxfmt offline, copy its binary to
 `<tools folder>/oxfmt/0.82.0-<platform>/oxfmt` (`.exe` on Windows; the platform is `linux-x64`, `macos-arm64`,
 ...) on a machine that has it.
 
+Shell scripts are formatted by [shfmt](https://github.com/mvdan/sh) (3.15.0) where a `"files"` entry asks for it
+(`{ "include": ["**/*.sh"], "steps": ["shell"] }`), not by default, as an `.editorconfig` with their style is not read yet. jpm-format gets shfmt in the same way (for Linux and macOS on x64 and arm64, and Windows on x64), kept as
+`<tools folder>/shfmt/3.15.0-<platform>/shfmt`. The indent is 2 unless `"shell"` or `"default"` sets another; the
+dialect comes from the script's `#!` line, and is Bash without one.
+
+Protobuf files (`*.proto`) are formatted by [buf](https://buf.build/docs/format/) (1.76.0) where a `"files"` entry asks
+for it (`"steps": ["buf"]`), not by default: its binary is about 50 MB. It has no settings.
+
 Cucumber's `*.feature` files are formatted out of the box too, by Spotless's `gherkinUtils` step, which jpm
 downloads the first time. A `"files"` entry that includes a file replaces its default, and `"steps": []` turns it
 off.
@@ -385,10 +398,11 @@ a section named after a type sets that type's settings, and its own options:
 | `xml`        | `indentWidth` (4), `maxBlankLines`                                                                                                                                                                                                                                                                                                                                                                      |
 | `yaml`       | oxfmt's `tabWidth` (`indentWidth`), `printWidth` (`lineWidth`) and `useTabs`; oxfmt's defaults (2, 100) when not set                                                                                                                                                                                                                                                                                    |
 | `toml`       | as `yaml`                                                                                                                                                                                                                                                                                                                                                                                               |
+| `shell`      | `indentWidth` (2), `useTabs`, and shfmt's options: `binaryNextLine` (`&&` and `\|` start a continued line), `caseIndent` (the patterns of a `case` are indented), `spaceRedirects` (`> file`), all off                                                                                                                                                                                                  |
 | `properties` | `wrap`: values longer than `lineWidth` go on over `\` continuation lines, `indentWidth` (4) in; `encoding`: `"ISO-8859-1"` writes characters outside ASCII as Unicode escapes, `"UTF-8"` writes those escapes as the characters; `maxBlankLines`, `lineWidth`                                                                                                                                           |
 
 A `"files"` entry (below) that includes a file replaces these defaults, and one with `"steps": []` turns them off;
-the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (the last two run oxfmt), which take the options
+the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (these two run oxfmt) and `shell` (shfmt), which take the options
 above (`indent` for `indentWidth`):
 
 ```jsonc
@@ -462,9 +476,9 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary
   (`jpm build --bundle --native` writes both) on the JDK above
   ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
-- Native formatters (oxfmt, for Markdown) are binaries jpm-format downloads from the tool's release, pinned by
-  version and SHA-256 and cached outside the project; each file is formatted by one run of the binary on a copy of it
-  in a temporary folder ([ADR 0009](docs/adr/0009-native-formatters.md)).
+- Native formatters (oxfmt, for Markdown, YAML and TOML, and, where asked for, shfmt for shell scripts and buf for Protobuf) are binaries jpm-format downloads from the tool's release, pinned by
+  version and SHA-256 and cached outside the project; oxfmt formats copies of the files in a temporary folder,
+  many in one run ([ADR 0009](docs/adr/0009-native-formatters.md)).
 
 ## Status
 

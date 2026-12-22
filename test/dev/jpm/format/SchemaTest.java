@@ -156,7 +156,7 @@ class SchemaTest {
         override.add("include");
         assertEquals(override, props(def(s, "override")));
         assertEquals(Set.of("include", "steps"), props(def(s, "files")));
-        for (String d : List.of("default", "java", "json", "xml", "properties", "toml", "yaml", "imports", "linter", "override", "files")) {
+        for (String d : List.of("default", "java", "json", "xml", "properties", "toml", "yaml", "shell", "imports", "linter", "override", "files")) {
             assertEquals(Boolean.FALSE, def(s, d).get("additionalProperties"), d + " takes no other keys");
         }
     }

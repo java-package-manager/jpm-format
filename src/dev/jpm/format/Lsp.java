@@ -15,16 +15,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.BlockingDeque;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -35,17 +36,21 @@ import java.util.function.Function;
  * formats selections of Java files. In {@code project.jsonc} it shows jpm's own warnings and errors, from
  * {@code jpm check} over jpm's protocol, when the file is opened and saved.
  */
-final class Lsp {
+class Lsp {
     private final InputStream in;
     private final OutputStream out;
     private final Map<String, String> docs = new ConcurrentHashMap<>();
     private final Map<String, List<Finding>> findings = new ConcurrentHashMap<>();
     private final Map<String, List<Object>> problems = new ConcurrentHashMap<>();
     private final Map<String, Engine.Result> formatted = new ConcurrentHashMap<>();
-    private final BlockingQueue<Map<String, Object>> inbox = new LinkedBlockingQueue<>();
+    private final Map<String, Placed> projectWide = new ConcurrentHashMap<>();
+    private final BlockingDeque<Map<String, Object>> inbox = new LinkedBlockingDeque<>();
     private final Set<Object> cancelled = ConcurrentHashMap.newKeySet();
     private final Set<String> stale = new LinkedHashSet<>();
     private Workspace ws;
+    private ProjectIndex index;
+    private boolean projectStale;
+    private boolean projectRunning;
     private Path root;
     private boolean shutdown;
     private boolean resolvesEdits;
@@ -60,6 +65,24 @@ final class Lsp {
     private static final Map<String, Object> END = Map.of();
     private final Function<Path, List<Problem>> checker;
     private final Executor checks;
+    private final Executor projects;
+
+    /**
+     * What the project-wide rules found in an open file when its text was {@code text}.
+     */
+    private record Placed(String text, List<Finding> findings) {
+    }
+
+    /**
+     * What the project-wide rules found in the open files, by path, when these had the {@code texts}, by URI.
+     */
+    private record Judged(Workspace ws, Map<String, String> texts, Map<String, List<Finding>> found) {
+    }
+
+    /**
+     * The method of the message with which a finished run of the project-wide rules ({@link Judged}) joins the inbox.
+     */
+    private static final String JUDGED = "$/jpm-format/judged";
 
     /**
      * The checks of {@code jpm check} that are about project.jsonc itself and need no build.
@@ -67,11 +90,15 @@ final class Lsp {
     static final List<String> MANIFEST_CHECKS = List.of("manifest", "dependencies", "license", "paths");
 
     Lsp(InputStream in, OutputStream out) {
-        this(in, out, dir -> Project.check(dir, MANIFEST_CHECKS), Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "jpm-format-check");
+        this(in, out, dir -> Project.check(dir, MANIFEST_CHECKS), background("jpm-format-check"));
+    }
+
+    private static Executor background(String name) {
+        return Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, name);
             t.setDaemon(true);
             return t;
-        }));
+        });
     }
 
     Lsp(InputStream in, OutputStream out, Function<Path, List<Problem>> checker, Executor checks) {
@@ -79,6 +106,7 @@ final class Lsp {
         this.out = out;
         this.checker = checker;
         this.checks = checks;
+        this.projects = background("jpm-format-project");
     }
 
     /**
@@ -138,7 +166,7 @@ final class Lsp {
 
     /**
      * The next message; while none is waiting and files changed since they were last checked, waits
-     * {@value #SETTLE_MS} ms for one and checks those files if none comes.
+     * {@value #SETTLE_MS} ms for one and checks those files if none comes. Then the project-wide rules run.
      */
     private Map<String, Object> next() throws InterruptedException {
         Map<String, Object> msg = inbox.poll();
@@ -147,7 +175,10 @@ final class Lsp {
             msg = inbox.poll(SETTLE_MS, TimeUnit.MILLISECONDS);
             if (msg != null) return msg;
             for (String uri : List.copyOf(stale)) lintIfStale(uri);
+            msg = inbox.poll();
+            if (msg != null) return msg;
         }
+        judgeProject();
         return inbox.take();
     }
 
@@ -206,12 +237,14 @@ final class Lsp {
             }
             case "shutdown" -> {
                 for (String uri : List.copyOf(stale)) lintIfStale(uri);
+                if (index != null && !projectRunning) index.save();
                 shutdown = true;
                 return null;
             }
             case "textDocument/didOpen" -> {
                 Map<String, Object> td = (Map<String, Object>) p.get("textDocument");
                 docs.put((String) td.get("uri"), (String) td.get("text"));
+                projectStale = true;
                 lint((String) td.get("uri"));
                 if (isManifest((String) td.get("uri"))) checkManifest((String) td.get("uri"));
                 return null;
@@ -222,10 +255,20 @@ final class Lsp {
                 Map<String, Object> last = (Map<String, Object>) changes.getLast();
                 docs.put(uri, (String) last.get("text"));
                 stale.add(uri);
+                projectStale = true;
+                return null;
+            }
+            case "workspace/didChangeWatchedFiles" -> {
+                projectStale = true;
+                return null;
+            }
+            case JUDGED -> {
+                if (p.get("judged") instanceof Judged j) judged(j);
                 return null;
             }
             case "textDocument/didSave" -> {
                 String uri = uri(p);
+                projectStale = true;
                 String name = Path.of(URI.create(uri)).getFileName().toString();
                 if (name.equals("project.jsonc") || name.equals(Config.FILE) || uri.contains("/rules/")) {
                     reload();
@@ -241,7 +284,9 @@ final class Lsp {
                 stale.remove(uri);
                 formatted.remove(uri);
                 findings.remove(uri);
+                projectWide.remove(uri);
                 problems.remove(uri);
+                projectStale = true;
                 publish(uri, List.of(), "");
                 return null;
             }
@@ -278,8 +323,15 @@ final class Lsp {
         }
     }
 
+    /**
+     * The project at {@code root}; tests give their own.
+     */
+    Project load(Path root) {
+        return Project.load(root);
+    }
+
     private void reload() {
-        ws = Workspace.open(root, false, this::log);
+        ws = Workspace.open(root, load(root), false, this::log);
         formatted.clear();
     }
 
@@ -394,19 +446,122 @@ final class Lsp {
             publish(uri, List.of(), text);
             return;
         }
+        readClasspath();
         Engine.Result r = ws.engine.run(rel, text, Engine.Mode.CHECK);
         findings.put(uri, r.findings());
+        projectWide.computeIfPresent(uri, (k, placed) -> moved(placed, text));
         publish(uri, r.findings(), text);
     }
 
     /**
-     * Publishes {@code fs} together with jpm's problems with the file, if it is a project.jsonc: each publication
-     * replaces the file's diagnostics, so both go in every one.
+     * Forgets what was read of the classpath if a jar or class file in it was changed since.
+     */
+    private void readClasspath() {
+        if (Project.classpath(ws.project.classpathKey())) formatted.clear();
+    }
+
+    /**
+     * Runs the project-wide rules for the open files on a thread of its own, if one of them has such a rule on and anything
+     * changed since they last ran; one run at a time. All files count as they are in the editor, or else on disk.
+     */
+    private void judgeProject() {
+        if (!projectStale || projectRunning) return;
+        projectStale = false;
+        Map<String, String> texts = new LinkedHashMap<>();
+        Map<Path, String> open = new HashMap<>();
+        List<String> report = new ArrayList<>();
+        docs.forEach((uri, text) -> {
+            if (!isJava(uri) || !uri.startsWith("file:")) return;
+            texts.put(uri, text);
+            open.put(Path.of(URI.create(uri)).toAbsolutePath().normalize(), text);
+            String rel = rel(uri);
+            if (!ws.config.ignored(rel) && ws.engine.projectWide(rel, Engine.Mode.CHECK)) report.add(rel);
+        });
+        if (report.isEmpty() && projectWide.isEmpty()) return;
+        boolean first = index == null;
+        if (first) index = ProjectIndex.open(root);
+        Workspace now = ws;
+        ProjectIndex kept = index;
+        projectRunning = true;
+        projects.execute(() -> {
+            Map<String, List<Finding>> found = Map.of();
+            try {
+                found = now.engine.projectFindings(report, Engine.Mode.CHECK, kept, open);
+                if (first) kept.save();
+            } catch (RuntimeException | StackOverflowError e) {
+                log("project-wide rules: " + e);
+            }
+            inbox.addFirst(Map.of("method", JUDGED, "params", Map.of("judged", new Judged(now, texts, found))));
+        });
+    }
+
+    /**
+     * Publishes what a run of the project-wide rules found in the files that are still open. Where a file was changed
+     * meanwhile, its findings are moved along; another run follows.
+     */
+    private void judged(Judged j) {
+        projectRunning = false;
+        if (j.ws() != ws) {
+            projectStale = true;
+            return;
+        }
+        j.texts().forEach((uri, text) -> {
+            String now = docs.get(uri);
+            if (now == null) return;
+            Placed before = projectWide.get(uri), after = moved(new Placed(text, j.found().getOrDefault(rel(uri), List.of())), now);
+            if (after.findings().isEmpty()) projectWide.remove(uri);
+            else projectWide.put(uri, after);
+            List<Finding> shown = before == null ? List.of() : before.findings();
+            if (!stale.contains(uri) && !shown.equals(after.findings()))
+                publish(uri, findings.getOrDefault(uri, List.of()), now);
+        });
+    }
+
+    /**
+     * The findings of {@code placed} at their places in {@code text}, without those that have to do with what changed: a
+     * finding, or its fix, that reaches into the text between the first and the last difference.
+     */
+    private static Placed moved(Placed placed, String text) {
+        String old = placed.text();
+        if (old.equals(text)) return placed;
+        int same = 0, max = Math.min(old.length(), text.length());
+        while (same < max && old.charAt(same) == text.charAt(same)) same++;
+        int tail = 0;
+        while (tail < max - same && old.charAt(old.length() - 1 - tail) == text.charAt(text.length() - 1 - tail))
+            tail++;
+        int delta = text.length() - old.length();
+        Source src = new Source("", text);
+        List<Finding> out = new ArrayList<>();
+        for (Finding f : placed.findings()) {
+            List<Fix.Edit> edits = f.fix() == null ? List.of() : f.fix().edits();
+            int from = f.start(), to = f.end();
+            for (Fix.Edit e : edits) {
+                from = Math.min(from, e.start());
+                to = Math.max(to, e.end());
+            }
+            if (to < same) {
+                out.add(f);
+            } else if (from > old.length() - tail) {
+                Fix fix = f.fix() == null ? null : new Fix(f.fix().description(), edits.stream()
+                        .map(e -> new Fix.Edit(e.start() + delta, e.end() + delta, e.replacement())).toList());
+                int start = f.start() + delta, end = f.end() + delta;
+                out.add(new Finding(f.rule(), f.category(), f.severity(), f.path(), start, end, src.line(start), src.column(start),
+                        src.line(end), src.column(end), f.message(), fix));
+            }
+        }
+        return new Placed(text, out);
+    }
+
+    /**
+     * Publishes {@code fs} together with what the project-wide rules found, and jpm's problems with the file, if it is a
+     * project.jsonc: each publication replaces the file's diagnostics, so all go in every one.
      */
     private void publish(String uri, List<Finding> fs, String text) {
         Source src = new Source(uri, text);
         List<Object> diags = new ArrayList<>(problems.getOrDefault(uri, List.of()));
-        for (Finding f : fs) {
+        List<Finding> all = new ArrayList<>(fs);
+        if (projectWide.get(uri) instanceof Placed p && p.text().equals(text)) all.addAll(p.findings());
+        for (Finding f : all) {
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("range", range(src, f.start(), f.end()));
             d.put("severity", f.severity() == Severity.ERROR ? 1 : 2);
@@ -436,7 +591,9 @@ final class Lsp {
         if (wanted(only, "quickfix")) {
             Source src = new Source(uri, text);
             int s = offset(src, cast(range.get("start"))), e = offset(src, cast(range.get("end")));
-            for (Finding f : fs) {
+            List<Finding> all = new ArrayList<>(fs);
+            if (projectWide.get(uri) instanceof Placed p && p.text().equals(text)) all.addAll(p.findings());
+            for (Finding f : all) {
                 if (f.fix() == null || f.end() < s || f.start() > e) continue;
                 List<Object> edits = new ArrayList<>();
                 for (Fix.Edit ed : f.fix().edits()) edits.add(edit(text, ed.start(), ed.end(), ed.replacement()));

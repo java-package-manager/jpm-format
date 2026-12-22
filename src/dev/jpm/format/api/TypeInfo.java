@@ -1,5 +1,6 @@
 package dev.jpm.format.api;
 
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
@@ -39,6 +40,21 @@ public record TypeInfo(CompilationUnitTree tree, Trees trees, Types types, Eleme
     public static TreePath path(CompilationUnitTree unit, Tree node) {
         TreePath root = new TreePath(unit);
         return node == unit ? root : new TreePath(root, node);
+    }
+
+    /**
+     * The declaration of {@code element} in the project's sources, with its body attributed, or null if there is none. Only
+     * the bodies of the file itself are attributed from the start; those of other files are when this is asked for them.
+     */
+    public TreePath attributed(Element element) {
+        TreePath path = trees.getPath(element);
+        for (TreePath p = path; p != null; p = p.getParentPath()) {
+            if (p.getLeaf() instanceof ClassTree c) {
+                trees.getElement(new TreePath(p, c.getModifiers()));
+                break;
+            }
+        }
+        return path;
     }
 
     /**

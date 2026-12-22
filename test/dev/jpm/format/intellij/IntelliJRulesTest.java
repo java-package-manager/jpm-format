@@ -332,6 +332,82 @@ class IntelliJRulesTest {
     }
 
     @Test
+    void importsWithACommentAfterThemGetTheirBlankLinesToo() {
+        intellij().assertFormats("""
+                import a.A; // why
+
+                import a.B;
+                import java.util.List; // why
+                import org.Y;
+                // Section
+                import org.Z;
+
+                class A {
+                }
+                """, """
+                import a.A; // why
+                import a.B;
+
+                import java.util.List; // why
+
+                import org.Y;
+                // Section
+                import org.Z;
+
+                class A {
+                }
+                """);
+    }
+
+    @Test
+    void codeInPreAndInMarkdownKeepsItsIndentation() {
+        intellij().assertFormats("""
+                class A {
+                    /**
+                     * @param a the first
+                     * @param bcd as in
+                     * <pre>
+                     * if (x)
+                     *     y();
+                     * </pre>
+                     */
+                    int a;
+                    /// Text.
+                    /// ```
+                    /// @A
+                    /// ```
+                    /// @param x y
+                    int b;
+                    //// Not Markdown.
+                    //// @param x y
+                    int c;
+                }
+                """, """
+                class A {
+                    /**
+                     * @param a the first
+                     * @param bcd as in
+                     * <pre>
+                     * if (x)
+                     *     y();
+                     * </pre>
+                     */
+                    int a;
+                    /// Text.
+                    /// ```
+                    /// @A
+                    /// ```
+                    ///
+                    /// @param x y
+                    int b;
+                    //// Not Markdown.
+                    //// @param x y
+                    int c;
+                }
+                """);
+    }
+
+    @Test
     void aFirstMethodsJavadocAfterACommentGetsABlankLine() {
         intellij().assertFormats("""
                 class A {

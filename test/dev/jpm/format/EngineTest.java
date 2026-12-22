@@ -314,7 +314,7 @@ class EngineTest {
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
         Map<String, List<Finding>> found = ws.engine.projectFindings(
-                List.of("src/a/Shape.java", "src/a/User.java"), Engine.Mode.CHECK, 512);
+                List.of("src/a/Shape.java", "src/a/User.java"), Engine.Mode.CHECK);
         assertEquals(List.of("4:9 correctness/UnusedDeclaration Method 'f()' is never used"),
                 found.get("src/a/User.java").stream().map(Finding::brief).toList());
         List<Finding> shape = found.get("src/a/Shape.java");
@@ -329,12 +329,45 @@ class EngineTest {
         assertTrue(fixed.contains("    static final int MAX = 10;\n\n    int area()"), fixed);
         assertTrue(fixed.contains("    private int helper()"), fixed);
         write("src/a/User.java", "package a;\n\nclass User {\n    // jpm-ignore lint/correctness/UnusedDeclaration: kept\n    public int x;\n}\n");
-        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/User.java"), Engine.Mode.CHECK, 1));
+        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/User.java"), Engine.Mode.CHECK));
         write("src/a/Broken.java", "package a;\n\nclass Broken { int f() { return missing(); } }\n");
-        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK, 512),
+        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK),
                 "an error may hide a use");
-        assertEquals(Map.of(), open().engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK, 512),
+        assertEquals(Map.of(), open().engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK),
                 "off by default and needs types");
+    }
+
+    /**
+     * Fields of one declaration have one access and go together.
+     */
+    @Test
+    void fieldsDeclaredTogetherAreJudgedTogether() throws IOException {
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"WeakerAccess\": \"warn\" },"
+                + " \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
+        write("src/a/A.java", """
+                package a;
+
+                public class A {
+                    public int one, two;
+                    public int three, four;
+                    int five, six;
+
+                    static int sum(A a) {
+                        return a.one + a.two + a.three + a.four + a.five;
+                    }
+                }
+                """);
+        write("src/b/B.java", "package b;\n\nclass B {\n    static int two = new a.A().two;\n    static int n = two + B.n;\n}\n");
+        write("src/a/C.java", "package a;\n\nclass C {\n    static int n = A.sum(null) + new A().four;\n}\n");
+        Project typed = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        List<Finding> found = Workspace.open(dir, typed, false, w -> {
+        }).engine.projectFindings(List.of("src/a/A.java"), Engine.Mode.CHECK).get("src/a/A.java");
+        assertEquals(List.of(
+                "5:16 style/WeakerAccess Field 'three' can be package-private",
+                "5:23 style/WeakerAccess Field 'four' can be package-private",
+                "6:9 style/WeakerAccess Field 'five' can be private",
+                "6:15 correctness/UnusedDeclaration Field 'six' is never used"), found.stream().map(Finding::brief).toList());
+        assertNull(found.getLast().fix());
     }
 
     @Test
@@ -434,7 +467,7 @@ class EngineTest {
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
         Map<String, List<Finding>> found = ws.engine.projectFindings(
-                List.of("test/a/ShapeTest.java", "test/a/Factories.java", "test/a/OldTest.java"), Engine.Mode.CHECK, 512);
+                List.of("test/a/ShapeTest.java", "test/a/Factories.java", "test/a/OldTest.java"), Engine.Mode.CHECK);
         assertEquals(Map.of(
                         "test/a/Factories.java", List.of("8:42 correctness/UnusedDeclaration Method 'unused()' is never used"),
                         "test/a/OldTest.java", List.of("7:17 correctness/UnusedDeclaration Method 'helper()' is never used")),
@@ -477,12 +510,10 @@ class EngineTest {
                 null);
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
-        for (int chunk : new int[]{1, 512}) {
-            Map<String, List<Finding>> found = ws.engine.projectFindings(
-                    List.of("src/com/acme/Shape.java"), Engine.Mode.CHECK, chunk);
-            assertEquals(List.of("8:16 correctness/UnusedDeclaration Method 'unused()' is never used"),
-                    found.get("src/com/acme/Shape.java").stream().map(Finding::brief).toList());
-        }
+        Map<String, List<Finding>> found = ws.engine.projectFindings(
+                List.of("src/com/acme/Shape.java"), Engine.Mode.CHECK);
+        assertEquals(List.of("8:16 correctness/UnusedDeclaration Method 'unused()' is never used"),
+                found.get("src/com/acme/Shape.java").stream().map(Finding::brief).toList());
     }
 
     @Test
@@ -1012,6 +1043,56 @@ class EngineTest {
     }
 
     @Test
+    void unnecessarySemicolonsAreRemovedUnlessTheRuleIsOff() throws IOException {
+        write("project.jsonc", "{}");
+        String in = """
+                import java.util.List;;
+
+                class A {
+                    int x;;
+
+                    void f(List<String> l) {
+                        ;
+                        for (;;) ;
+                    };
+
+                    ;
+
+                    // kept
+                    ;
+                    enum E {
+                        X, Y;
+
+                        int y;
+                    };
+                };
+                """;
+        String out = """
+                import java.util.List;
+
+                class A {
+                    int x;
+
+                    void f(List<String> l) {
+                        for (; ; ) ;
+                    }
+
+                    // kept
+                    enum E {
+                        X, Y;
+
+                        int y;
+                    }
+                }
+                """;
+        Workspace ws = open();
+        assertEquals(out, ws.engine.run("A.java", in, Engine.Mode.FORMAT).output());
+        assertEquals(out, ws.engine.run("A.java", out, Engine.Mode.FORMAT).output());
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"complexity\": { \"UnnecessarySemicolon\": \"off\" } } } }");
+        assertTrue(open().engine.run("A.java", in, Engine.Mode.FORMAT).output().contains("int x;\n    ;\n"), "off keeps them");
+    }
+
+    @Test
     void duplicateKeysAndCommentsInJsonAreFoundInFilesThatAreNotJavaAndJpmIgnoreSuppressesThem() throws IOException {
         write("project.jsonc", "{}");
         Workspace ws = open();
@@ -1181,15 +1262,16 @@ class EngineTest {
     @Test
     void cacheSkipsUnchangedFiles() {
         Workspace ws = open();
-        Cache c = Cache.open(dir, ws.cacheKey);
+        Cache c = Cache.open(dir, ws.cacheKey, Map.of());
         Engine.Result r = ws.engine.run("A.java", "class A { void f() { int x; } }\n", Engine.Mode.CHECK);
         c.put("A.java", r.output(), false, r.findings());
         c.save();
-        Cache again = Cache.open(dir, ws.cacheKey);
+        Cache again = Cache.open(dir, ws.cacheKey, Map.of());
         Cache.Entry e = again.get("A.java", "class A { void f() { int x; } }\n");
         assertEquals(r.findings(), e.findings());
         assertNull(again.get("A.java", "class B {}\n"));
-        assertNull(Cache.open(dir, "other-config").get("A.java", "class A { void f() { int x; } }\n"));
+        assertNull(Cache.open(dir, ws.cacheKey, Map.of("A.java", "changed")).get("A.java", "class A { void f() { int x; } }\n"));
+        assertNull(Cache.open(dir, "other-config", Map.of()).get("A.java", "class A { void f() { int x; } }\n"));
     }
 
     @Test

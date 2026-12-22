@@ -15,6 +15,7 @@ public final class Inspections {
         out.addAll(ControlFlow.all());
         out.addAll(Declarations.all());
         out.addAll(Expressions.all());
+        out.addAll(Calls.all());
         out.addAll(Strings.all());
         out.addAll(Migrations.all());
         out.addAll(Library.all());

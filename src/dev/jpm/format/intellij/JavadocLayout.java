@@ -57,6 +57,12 @@ public final class JavadocLayout implements IntelliJRule {
             if (c == '"' || c == '\'') {
                 i = skipLiteral(src, i);
             } else if (c == '/' && i + 1 < n && src.charAt(i + 1) == '/') {
+                int end = markdownEnd(src, i);
+                if (end > i && owners != null && owners.contains(nextCode(src, end))) {
+                    out.append(src, copied, i).append(markdown(src.substring(i, end), nl));
+                    copied = end;
+                    i = end;
+                }
                 while (i < n && src.charAt(i) != '\n') i++;
             } else if (c == '/' && i + 1 < n && src.charAt(i + 1) == '*') {
                 int end = src.indexOf("*/", i + 2);
@@ -107,7 +113,7 @@ public final class JavadocLayout implements IntelliJRule {
         }
     }
 
-    private static int nextCode(String src, int i) {
+    static int nextCode(String src, int i) {
         int n = src.length();
         while (i < n) {
             char c = src.charAt(i);
@@ -152,30 +158,66 @@ public final class JavadocLayout implements IntelliJRule {
         return i - start;
     }
 
+    /**
+     * The end of the {@code ///} comment that starts at {@code i}, the first on its line, or -1 for another comment.
+     */
+    private static int markdownEnd(String src, int i) {
+        if (!markdownLine(src, i) || column(src, i) < 0) return -1;
+        int end = i;
+        while (true) {
+            int eol = src.indexOf('\n', end);
+            if (eol < 0) return src.length();
+            int next = eol + 1;
+            while (next < src.length() && (src.charAt(next) == ' ' || src.charAt(next) == '\t')) next++;
+            if (!markdownLine(src, next)) return src.charAt(eol - 1) == '\r' ? eol - 1 : eol;
+            end = next;
+        }
+    }
+
+    private static boolean markdownLine(String src, int i) {
+        return src.startsWith("///", i) && !src.startsWith("////", i);
+    }
+
+    /**
+     * A Markdown comment with a blank line between its description and its first block tag.
+     */
+    private static String markdown(String text, String nl) {
+        String[] lines = text.split("\\r?\\n", -1);
+        boolean fenced = false;
+        for (int k = 0; k < lines.length; k++) {
+            String rest = lines[k].strip().substring(3).strip();
+            if (rest.startsWith("```") || rest.startsWith("~~~")) fenced = !fenced;
+            if (fenced || !rest.startsWith("@")) continue;
+            if (k == 0 || lines[k - 1].strip().equals("///")) return text;
+            List<String> out = new ArrayList<>(List.of(lines));
+            out.add(k, lines[k].substring(0, lines[k].indexOf("///")) + "///");
+            return String.join(nl, out);
+        }
+        return text;
+    }
+
     static String javadoc(String text, int column, String nl) {
         if (column < 0) return null;
         String indent = " ".repeat(column);
+        if (text.equals("/***/")) return null;
         if (!text.contains("\n")) {
             String inner = text.substring(3, text.length() - 2).strip();
-            return inner.isEmpty() ? null : expand(indent, inner, nl);
+            return expand(indent, inner, nl);
         }
-        String[] raw = text.split("\\r?\\n", -1);
-        if (!raw[0].strip().equals("/**") || !raw[raw.length - 1].strip().equals("*/")) return null;
+        List<String> raw = opened(text);
+        if (raw == null) return null;
         List<String> body = new ArrayList<>();
-        boolean unspaced = false;
         int inPre = 0;
-        for (int k = 1; k < raw.length - 1; k++) {
-            String l = raw[k].stripLeading();
+        for (String r : raw) {
+            String l = r.stripLeading();
             if (!l.startsWith("*")) return null;
             String rest = l.substring(1);
-            if (!rest.isEmpty() && !rest.startsWith(" ") && (body.isEmpty() || !OPEN_LINK.matcher(body.getLast()).find())) {
-                unspaced = true;
-            }
             String line = rest.startsWith(" ") ? rest.substring(1) : rest;
             if (inPre == 0 && line.startsWith(" ") && line.stripLeading().startsWith("@")) line = line.stripLeading();
             body.add(line);
             inPre = Math.max(0, inPre + preDepth(line));
         }
+        if (body.stream().allMatch(String::isBlank)) return changed(text, expand(indent, "", nl));
         int firstTag = -1, pre = 0;
         for (int k = 0; k < body.size(); k++) {
             String l = body.get(k);
@@ -188,8 +230,9 @@ public final class JavadocLayout implements IntelliJRule {
         boolean tagged = firstTag >= 0;
         if (!tagged) firstTag = body.size();
         List<String> lines = new ArrayList<>(body);
-        indents(lines, firstTag);
-        paragraphs(lines, firstTag);
+        boolean indentedPre = indentedPre(lines, firstTag);
+        indents(lines, firstTag, indentedPre);
+        paragraphs(lines, 0, firstTag);
         boolean described = false;
         for (int k = 0; k < firstTag; k++) described |= !lines.get(k).isBlank();
         if (tagged && described && !lines.get(firstTag - 1).isBlank()) {
@@ -203,10 +246,17 @@ public final class JavadocLayout implements IntelliJRule {
         references(lines);
         join(lines, firstTag);
         tagBlankLines(lines, firstTag);
+        for (int k = firstTag; k < lines.size(); k++) {
+            int end = k + 1;
+            while (end < lines.size() && !lines.get(end).startsWith("@")) end++;
+            paragraphs(lines, k, end);
+            k = end - 1;
+        }
         reorder(lines, firstTag);
-        align(lines, firstTag, "param");
-        align(lines, firstTag, "throws");
-        if (lines.equals(body) && !unspaced) return null;
+        if (!indentedPre) {
+            align(lines, firstTag, "param");
+            align(lines, firstTag, "throws");
+        }
         StringBuilder sb = new StringBuilder("/**").append(nl);
         String previous = "";
         for (String l : lines) {
@@ -214,21 +264,55 @@ public final class JavadocLayout implements IntelliJRule {
             sb.append(indent).append(l.isEmpty() ? " *" : tight ? " *" + l.stripLeading() : " * " + l).append(nl);
             previous = l;
         }
-        return sb.append(indent).append(" */").toString();
+        return changed(text, sb.append(indent).append(" */").toString());
+    }
+
+    private static String changed(String text, String formatted) {
+        return formatted.equals(text) ? null : formatted;
+    }
+
+    /**
+     * The lines of a comment without its {@code /**} and its end, with the text that is on one of these lines on a line
+     * of its own, or null for a comment that starts or ends in another way.
+     */
+    private static List<String> opened(String text) {
+        List<String> raw = new ArrayList<>(List.of(text.split("\\r?\\n", -1)));
+        String first = raw.removeFirst().substring(3), last = raw.removeLast().strip();
+        if (first.startsWith("*") || last.endsWith("**/")) return null;
+        if (!first.isBlank()) raw.addFirst("* " + first.strip());
+        last = last.substring(0, last.length() - 2).stripTrailing();
+        if (!last.isEmpty()) raw.add(last);
+        return raw;
     }
 
     private static String expand(String indent, String inner, String nl) {
-        return "/**" + nl + indent + " * " + inner + nl + indent + " */";
+        return "/**" + nl + indent + (inner.isEmpty() ? " *" : " * " + inner) + nl + indent + " */";
     }
+
+    private static final Pattern WIDE_TAG = Pattern.compile("^(@\\w+)\\s{2,}");
 
     private static void tagBlankLines(List<String> lines, int firstTag) {
         for (int k = lines.size() - 2; k > firstTag; k--) {
             if (lines.get(k).isBlank() && lines.get(k + 1).startsWith("@")) lines.remove(k);
         }
         for (int k = firstTag; k < lines.size(); k++) {
-            if (lines.get(k).startsWith("@return "))
-                lines.set(k, "@return " + lines.get(k).substring(8).stripLeading());
+            Matcher m = WIDE_TAG.matcher(lines.get(k));
+            if (m.find()) lines.set(k, m.group(1) + " " + lines.get(k).substring(m.end()));
         }
+    }
+
+    /**
+     * Whether a {@code <pre>} whose code is indented is in the block tags: they are not aligned, which would take the
+     * indentation away.
+     */
+    private static boolean indentedPre(List<String> lines, int firstTag) {
+        int from = -1;
+        for (String l : lines.subList(firstTag, lines.size())) {
+            if (from >= 0 && l.contains("</pre>")) from = -1;
+            if (from >= 0 && !l.isBlank() && indent(l) > from) return true;
+            if (preDepth(l) > 0) from = l.startsWith("@") ? 0 : indent(l);
+        }
+        return false;
     }
 
     private static void reorder(List<String> lines, int firstTag) {
@@ -283,25 +367,35 @@ public final class JavadocLayout implements IntelliJRule {
             if (desc == null || desc.isEmpty()) continue;
             int column = ("@" + m.group(1) + " ").length() + width + 1;
             lines.set(k, head + " ".repeat(column - head.length()) + desc);
-            for (int c = k + 1; c < lines.size(); c++) {
+            int end = k + 1;
+            while (end < lines.size() && !lines.get(end).isBlank() && !lines.get(end).startsWith("@")) end++;
+            boolean list = false;
+            int min = Integer.MAX_VALUE;
+            for (int c = k + 1; c < end; c++) {
+                list |= KEEP_INDENTS.matcher(lines.get(c).strip() + " ").find();
+                if (list) min = Math.min(min, indent(lines.get(c)));
+            }
+            list = false;
+            for (int c = k + 1; c < end; c++) {
                 String l = lines.get(c);
-                if (l.isBlank() || l.startsWith("@")) break;
-                lines.set(c, " ".repeat(column) + l.strip());
+                list |= KEEP_INDENTS.matcher(l.strip() + " ").find();
+                lines.set(c, " ".repeat(column) + (list ? l.substring(min).stripTrailing() : l.strip()));
             }
         }
     }
 
-    private static void paragraphs(List<String> lines, int firstTag) {
+    private static void paragraphs(List<String> lines, int from, int to) {
         boolean pre = false, text = false;
-        for (int k = 0; k < firstTag; k++) {
+        for (int k = from; k < to; k++) {
             String l = lines.get(k);
+            if (!pre && l.strip().equalsIgnoreCase("<p>")) lines.set(k, "<p>");
             if (PRE_START.matcher(l).find()) pre = true;
             if (l.contains("</pre>")) pre = false;
             if (!l.isBlank()) {
                 text = true;
                 continue;
             }
-            if (pre || !text || k + 1 >= firstTag) continue;
+            if (pre || !text || k + 1 >= to) continue;
             String n = lines.get(k + 1).strip();
             if (n.isEmpty() || n.startsWith("<")) continue;
             lines.set(k, "<p>");
@@ -309,6 +403,7 @@ public final class JavadocLayout implements IntelliJRule {
     }
 
     private static final Pattern LINK = Pattern.compile("(\\{@link(?:plain)?\\s+[^}\\s(]*\\()([^)}]*)(\\))");
+    private static final Pattern LINKED = Pattern.compile("^([^}\\s(]*\\()([^)}]*)(\\))");
     private static final Pattern SEE = Pattern.compile("^(@see\\s+[^\\s(]*\\()([^)]*)(\\))");
 
     private static void references(List<String> lines) {
@@ -320,7 +415,8 @@ public final class JavadocLayout implements IntelliJRule {
                 if (l.contains("</pre>")) pre = false;
                 continue;
             }
-            lines.set(k, spaced(SEE, spaced(LINK, l)));
+            boolean open = k > 0 && lines.get(k - 1).endsWith("{@link");
+            lines.set(k, spaced(SEE, spaced(LINK, open ? spaced(LINKED, l) : l)));
         }
     }
 
@@ -361,13 +457,13 @@ public final class JavadocLayout implements IntelliJRule {
     private static final Pattern PRE_START = Pattern.compile("<pre\\s*(\\w+\\s*=.*)?>");
     private static final Pattern KEEP_INDENTS = Pattern.compile("^<(table|ol|ul|div|dl)[\\s>/]");
 
-    private static void indents(List<String> lines, int firstTag) {
+    private static void indents(List<String> lines, int firstTag, boolean indentedPre) {
         indents(lines, 0, firstTag, false);
         for (int k = firstTag; k < lines.size(); k++) {
             if (!lines.get(k).startsWith("@")) continue;
             int end = k + 1;
             while (end < lines.size() && !lines.get(end).startsWith("@")) end++;
-            if (!TAG.matcher(lines.get(k)).matches()) indents(lines, k, end, true);
+            if (indentedPre || !TAG.matcher(lines.get(k)).matches()) indents(lines, k, end, true);
             k = end - 1;
         }
     }

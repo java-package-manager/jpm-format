@@ -35,8 +35,8 @@ import java.util.regex.Pattern;
  *
  * <p>Five steps are jpm-format's own and need nothing downloaded: {@code properties}, {@code json}, {@code xml},
  * {@code yaml} and {@code toml}
- * ({@code dev.jpm.format.files}). {@code oxfmt} runs a native binary jpm-format downloads itself ({@link Oxfmt},
- * {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
+ * ({@code dev.jpm.format.files}). {@code oxfmt}, {@code shell} and {@code buf} run native binaries jpm-format downloads itself
+ * ({@link Oxfmt}, {@link Shfmt}, {@link Buf}, {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
  * entry includes the file; an entry with {@code "steps": []} turns them off for the files it includes.
  *
  * <pre>
@@ -76,6 +76,7 @@ final class SpotlessSteps {
             Map.entry("jacksonYaml", Set.of()),
             Map.entry("dbeaverSql", Set.of("config")),
             Map.entry("oxfmt", Set.of("config", "options")),
+            Map.entry("buf", Set.of()),
             Map.entry("gherkinUtils", Set.of("indent")),
             Map.entry("greclipse", Set.of("config")),
             Map.entry("sortPom", Set.of("encoding", "lineSeparator", "expandEmptyElements", "spaceBeforeCloseEmptyElement",
@@ -90,7 +91,8 @@ final class SpotlessSteps {
             Map.entry("json", Set.of("indent", "maxBlankLines", "lineWidth", "style")),
             Map.entry("xml", Set.of("indent", "maxBlankLines")),
             Map.entry("toml", Set.of("indent", "lineWidth", "useTabs")),
-            Map.entry("yaml", Set.of("indent", "lineWidth", "useTabs")));
+            Map.entry("yaml", Set.of("indent", "lineWidth", "useTabs")),
+            Map.entry("shell", Set.of("indent", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects")));
 
     /**
      * The options of jpm-format's own formats in their config sections ({@code "json": {"indentWidth": 2}}), with
@@ -101,7 +103,8 @@ final class SpotlessSteps {
             "json", Set.of("indentWidth", "maxBlankLines", "lineWidth", "style"),
             "xml", Set.of("indentWidth", "maxBlankLines"),
             "toml", Set.of("indentWidth", "lineWidth", "useTabs"),
-            "yaml", Set.of("indentWidth", "lineWidth", "useTabs"));
+            "yaml", Set.of("indentWidth", "lineWidth", "useTabs"),
+            "shell", Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"));
 
     /**
      * The built-in steps files get by their extension when no {@code "files"} entry includes them.
@@ -124,13 +127,52 @@ final class SpotlessSteps {
             Map.entry("feature", "gherkinUtils"));
 
     static final Set<String> NO_VERSION = Set.of("jsonSimple", "jacksonJson", "jacksonYaml", "dbeaverSql", "trimTrailingWhitespace",
-            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml", "oxfmt");
+            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml", "oxfmt", "shell", "buf");
 
     /**
      * Formats text with one step; the plugin's steps run Spotless, tests replace them.
      */
     interface Fn {
         String format(String text, File file) throws Exception;
+    }
+
+    /**
+     * A step that formats many files at once faster than one by one: {@link #prepare} takes files it will be asked to
+     * format next.
+     */
+    interface Batch extends Fn {
+        void prepare(Map<File, String> files);
+    }
+
+    /**
+     * The steps that run oxfmt, the only {@link Batch}.
+     */
+    private static final Set<String> BATCHED = Set.of("oxfmt", "yaml", "toml");
+
+    /**
+     * What the files whose first step formats many at once share ({@link Batch}), or null for other files.
+     */
+    static Step batch(List<Step> steps) {
+        return steps.isEmpty() || !BATCHED.contains(steps.getFirst().name()) ? null : steps.getFirst();
+    }
+
+    /**
+     * Has the first step of these files format those that share it in one run, before {@link #run} is called for each.
+     */
+    static void prepare(Path root, Config config, List<Map.Entry<String, String>> files) {
+        Map<Step, Map<File, String>> groups = new LinkedHashMap<>();
+        for (Map.Entry<String, String> f : files) {
+            Step step = f.getKey().endsWith(".java") ? null : batch(config.steps(f.getKey()));
+            if (step != null) groups.computeIfAbsent(step, s -> new LinkedHashMap<>())
+                    .put(root.resolve(f.getKey()).toAbsolutePath().toFile(), f.getValue().replace("\r\n", "\n"));
+        }
+        groups.forEach((step, group) -> {
+            if (group.size() > 1 && made(root, step) instanceof Batch b) b.prepare(group);
+        });
+    }
+
+    private static Fn made(Path root, Step s) {
+        return MADE.computeIfAbsent(root + "\n" + s, k -> factory.apply(root, s));
     }
 
     /**
@@ -283,7 +325,7 @@ final class SpotlessSteps {
         boolean partial = false;
         List<String> ran = new ArrayList<>();
         for (Step s : steps) {
-            Fn fn = MADE.computeIfAbsent(root + "\n" + s, k -> factory.apply(root, s));
+            Fn fn = made(root, s);
             try {
                 String next = fn.format(cur, file);
                 if (next != null) cur = next;
@@ -386,6 +428,18 @@ final class SpotlessSteps {
         return out;
     }
 
+    /**
+     * The shfmt flags of the {@code shell} step: {@code indent} spaces (2 by default) or tabs, and shfmt's own options.
+     */
+    static List<String> shfmtFlags(Step s) {
+        List<String> out = new ArrayList<>();
+        out.add("--indent=" + (Boolean.TRUE.equals(flag(s, "useTabs")) ? 0 : number(s, "indent", 2)));
+        if (Boolean.TRUE.equals(flag(s, "binaryNextLine"))) out.add("--binary-next-line");
+        if (Boolean.TRUE.equals(flag(s, "caseIndent"))) out.add("--case-indent");
+        if (Boolean.TRUE.equals(flag(s, "spaceRedirects"))) out.add("--space-redirects");
+        return out;
+    }
+
     private static Fn create(Path root, Step s) {
         int blank = number(s, "maxBlankLines", 2);
         switch (s.name()) {
@@ -408,6 +462,12 @@ final class SpotlessSteps {
             case "yaml", "toml" -> {
                 return Oxfmt.fn(root, new Step("oxfmt", null, Map.of("options", oxfmtOptions(s))),
                         () -> NativeTools.binary(Oxfmt.TOOL));
+            }
+            case "shell" -> {
+                return Shfmt.fn(shfmtFlags(s), () -> NativeTools.binary(Shfmt.TOOL));
+            }
+            case "buf" -> {
+                return Buf.fn(() -> NativeTools.binary(Buf.TOOL));
             }
             case "oxfmt" -> {
                 return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));

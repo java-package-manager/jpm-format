@@ -37,7 +37,7 @@ public final class Comments {
             int k = start;
             while (k < end && (s.charAt(k) == ' ' || s.charAt(k) == '\t')) k++;
             if (k < end && markers.indexOf(s.charAt(k)) >= 0) {
-                int e = end > k && s.charAt(end - 1) == '\r' ? end - 1 : end;
+                int e = s.charAt(end - 1) == '\r' ? end - 1 : end;
                 out.add(new Comment(k, e, "//" + s.substring(k + 1, e), true));
             }
             start = end + 1;

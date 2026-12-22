@@ -1,0 +1,214 @@
+class Js {
+    void f() {
+        switch (x) {
+            case 0:
+                return;
+            // c
+            case 1:
+                return 1;
+            // c
+            case 2:
+                continue;
+                // c
+            case 3:
+                throw x;
+                // c
+            case 4:
+                yield 1;
+                // c
+            case 5:
+                break;
+            // c
+            case 6:
+                break a;
+            // c
+            case 7:
+                f();
+                // c
+            case 8:
+                x = 1;
+                // c
+            case 9:
+                int x;
+                // c
+            case 10:
+                if (x) f();
+                // c
+            case 11:
+                if (x) return;
+                // c
+            case 12:
+                for (; ; ) {
+                }
+                // c
+            case 13: {
+                f();
+            }
+            // c
+            case 14:
+                f();
+            {
+                f();
+            }
+            // c
+            case 15: {
+                f();
+            }
+            f();
+            // c
+            case 16:
+                while (x) {
+                    f();
+                }
+                // c
+            case 17:
+                try {
+                } finally {
+                }
+                // c
+            case 18:
+                switch (y) {
+                    case 1:
+                }
+                // c
+            case 19:
+                ;
+                // c
+            case 20:
+                l:
+                f();
+                // c
+            case 21:
+                synchronized (x) {
+                    f();
+                }
+                // c
+        }
+        switch (x) {
+            case 1:
+                return;
+            // c
+        }
+        switch (x) {
+            case 1:
+                return 1;
+            // c
+        }
+        switch (x) {
+            case 1:
+                continue;
+                // c
+        }
+        switch (x) {
+            case 1:
+                throw x;
+                // c
+        }
+        switch (x) {
+            case 1:
+                yield 1;
+                // c
+        }
+        switch (x) {
+            case 1:
+                break;
+            // c
+        }
+        switch (x) {
+            case 1:
+                break a;
+            // c
+        }
+        switch (x) {
+            case 1:
+                f();
+                // c
+        }
+        switch (x) {
+            case 1:
+                x = 1;
+                // c
+        }
+        switch (x) {
+            case 1:
+                int x;
+                // c
+        }
+        switch (x) {
+            case 1:
+                if (x) f();
+                // c
+        }
+        switch (x) {
+            case 1:
+                if (x) return;
+                // c
+        }
+        switch (x) {
+            case 1:
+                for (; ; ) {
+                }
+                // c
+        }
+        switch (x) {
+            case 1: {
+                f();
+            }
+            // c
+        }
+        switch (x) {
+            case 1:
+                f();
+            {
+                f();
+            }
+            // c
+        }
+        switch (x) {
+            case 1: {
+                f();
+            }
+            f();
+            // c
+        }
+        switch (x) {
+            case 1:
+                while (x) {
+                    f();
+                }
+                // c
+        }
+        switch (x) {
+            case 1:
+                try {
+                } finally {
+                }
+                // c
+        }
+        switch (x) {
+            case 1:
+                switch (y) {
+                    case 1:
+                }
+                // c
+        }
+        switch (x) {
+            case 1:
+                ;
+                // c
+        }
+        switch (x) {
+            case 1:
+                l:
+                f();
+                // c
+        }
+        switch (x) {
+            case 1:
+                synchronized (x) {
+                    f();
+                }
+                // c
+        }
+    }
+}
