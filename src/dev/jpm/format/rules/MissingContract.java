@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  * Methods whose body shows a contract that callers without the source cannot see: the fix writes it as JetBrains'
  * {@code @Contract}. Only where that is on the class or module path, for methods that cannot be overridden and that a module
  * exports. With {@code --all}, and where there is no {@code module-info.java} but the config turns the rule on, all that are not
- * private count. Needs types.
+ * private count. Contracts that only say what kind of object is always returned need {@code --all}. Needs types.
  */
 public final class MissingContract implements Lint {
     public static final String ID = "MissingContract";
@@ -65,6 +65,7 @@ public final class MissingContract implements Lint {
         TypeInfo ti = ctx.types().orElse(null);
         if (ti == null || ti.elements().getTypeElement(CONTRACT) == null) return;
         ModuleElement module = ModuleApi.of(ti);
+        boolean everywhere = ((FileContext) ctx).everywhere();
         boolean all = ModuleApi.everything((FileContext) ctx, module, id());
         if (!all && module == null) return;
         Contracts contracts = Contracts.of(ti);
@@ -90,7 +91,7 @@ public final class MissingContract implements Lint {
                 Contracts.Known known = contracts.of(e);
                 if (known.explicit() || known.ends()) return;
                 List<Clause> clauses = known.clauses().stream().filter(c -> says(c, e)).toList();
-                if (clauses.isEmpty()) return;
+                if (clauses.isEmpty() || !everywhere && clauses.stream().allMatch(MissingContract::isMinor)) return;
                 String text = clauses.stream().map(Clause::toString).collect(Collectors.joining("; "));
                 boolean pure = known.pure() && !known.fails() && e.getKind() == ElementKind.METHOD;
                 String annotation =
@@ -118,6 +119,17 @@ public final class MissingContract implements Lint {
                 return new Fix("Add @Contract", edits);
             }
         }.scan(new TreePath(ti.tree()), null);
+    }
+
+    /**
+     * True if {@code c} only says that a method always returns a new object, {@code this} or something that is not null, which
+     * helps callers little.
+     */
+    private static boolean isMinor(Clause c) {
+        return c.unconditional()
+                && (c.effect() == Clause.Effect.NEW
+                        || c.effect() == Clause.Effect.THIS
+                        || c.effect() == Clause.Effect.NOT_NULL);
     }
 
     /**

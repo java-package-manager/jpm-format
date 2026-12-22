@@ -505,6 +505,37 @@ class EngineTest {
         assertEquals(every, styles(module, false, "src/api/A.java"), "without a module, the config decides");
     }
 
+    @Test
+    void contractsThatOnlyNameTheResultNeedAll() throws IOException {
+        Project.Module module = new Project.Module(dir, List.of(dir.resolve("src")), List.of());
+        write("src/module-info.java", "module m {\n    exports api;\n}\n");
+        write(
+                "src/org/jetbrains/annotations/Contract.java",
+                "package org.jetbrains.annotations;\n\npublic @interface Contract {\n    String value();\n}\n");
+        write("src/api/A.java", """
+                package api;
+
+                public final class A {
+                    public static A make(int n) {
+                        return new A();
+                    }
+
+                    public A self() {
+                        return this;
+                    }
+
+                    public A checked(Object o) {
+                        if (o == null) throw new IllegalArgumentException();
+                        return this;
+                    }
+                }
+                """);
+        assertEquals(List.of("12 MissingContract"), styles(module, false, "src/api/A.java"));
+        assertEquals(
+                List.of("4 MissingContract", "8 MissingContract", "12 MissingContract"),
+                styles(module, true, "src/api/A.java"));
+    }
+
     /**
      * Tests run on the class path, where they see modules of the JDK that the main module does not require.
      */

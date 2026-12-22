@@ -334,6 +334,8 @@ if they do not have the source: the fix writes it as JetBrains' `@Contract`, suc
   the rule reports nothing, unless the config turns it on: then all that are not private count there, as they do everywhere
   with `--all`.
 - Counted: methods and constructors that cannot be overridden and have no `@Contract` themselves.
+- Contracts that only say that a method always returns a new object, `this` or something that is not null (`_ -> new`) are
+  reported only with `--all`.
 - What nullness annotations say already is left out. The numbers for which a method throws cannot be written as a contract.
 
 ### LocalCanBeFinal
