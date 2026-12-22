@@ -47,7 +47,9 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 - [ ] **More of IntelliJ's data flow**: values are followed through branches, calls, loops and `try` blocks, with simple
       arithmetic on integers and how two of them compare. Not followed: fields after a call that may change them, what
       strings contain, indexes compared with the length of an array, and how two numbers compare after one of them changed.
-- [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there.
+- [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there. Missing are
+      `SameParameterValue`, `UnusedReturnValue` and `EmptyMethod`, which need the whole project, and those that depend on the
+      project's language level.
 
 ## Running
 

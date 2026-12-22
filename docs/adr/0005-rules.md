@@ -74,3 +74,8 @@ Status: accepted
 - `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.
 - A call that always fails by its contract is not reported in a `try` with a `catch` or in an assertion that expects an
   exception: there the failure is the point.
+- `MismatchedCollectionQueryUpdate` lists the methods that only read or only change a collection; any other use rules the
+  variable out. A field that only keeps objects from being garbage collected looks the same as one that was forgotten. It is
+  reported, as in IntelliJ, except in files that import `java.lang.ref`. Serializers may read and write private
+  fields without a trace in the file, so an instance field counts only if nothing in its class hints at that, and one
+  that is never filled only if it is `final` or assigned. Blocking queues are left out: `put` and `take` wait.

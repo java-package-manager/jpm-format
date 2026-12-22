@@ -2398,6 +2398,15 @@
           ],
           "default": "warn"
         },
+        "MismatchedCollectionQueryUpdate": {
+          "description": "A local variable or `private` field with a collection or map of the JDK that is filled but never read, or read although nothing is ever put into it. An update whose result is used (`if (seen.add(x))`) reads too. Not reported: collections that go anywhere else, as they are passed on, returned, assigned, compared or used as `list::add`; those that something else made; blocking queues; fields that other code may use by reflection, as they or their class have an annotation, or the class is a record, `Serializable` or looks like data for a serializer; and collections that are only filled in files that use weak references. Another field that only keeps objects from being garbage collected is reported: suppress it there. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mismatchedcollectionqueryupdate",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "SuspiciousToArrayCall": {
           "description": "`toArray()` with an array the elements do not fit in, such as `strings.toArray(new Integer[0])`, which throws an `ArrayStoreException`, and `(String[]) strings.toArray()`, which throws a `ClassCastException`, as the array is an `Object[]`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspicioustoarraycall",
           "allOf": [

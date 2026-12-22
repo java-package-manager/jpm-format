@@ -124,7 +124,6 @@ public final class ClassCanBeRecord implements Lint {
         removed.addAll(fields);
         Map<String, VariableTree> byName = new HashMap<>();
         for (VariableTree f : fields) byName.put(f.getName().toString(), f);
-        Set<String> accessorNames = new HashSet<>();
         for (MethodTree m : methods) {
             String n = m.getName().toString();
             boolean noArgs = m.getParameters().isEmpty();
@@ -143,7 +142,6 @@ public final class ClassCanBeRecord implements Lint {
                         return;
                     }
                     removed.add(m);
-                    accessorNames.add(n);
                 } else if (!n.equals("get" + capitalize(field)) && !n.equals("is" + capitalize(field))) {
                     return;
                 }
