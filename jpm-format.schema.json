@@ -320,7 +320,7 @@
       }
     },
     "shell": {
-      "description": "Shell scripts (.sh, .bash), formatted by shfmt",
+      "description": "Settings of the shell step, which formats shell scripts with shfmt where \"files\" asks for it",
       "type": "object",
       "additionalProperties": false,
       "properties": {

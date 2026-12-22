@@ -550,7 +550,7 @@ class InspectionsTest {
                     void f() {
                         »// int x = compute();
                         // use(x);
-                
+
                         // A plain comment, about why.
                     }
                 }""");

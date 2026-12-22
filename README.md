@@ -67,9 +67,7 @@ headers, try resources and record components line up as in IntelliJ. The Intelli
 - empty methods, classes and blocks are written `{` and `}` on two lines; lambdas and anonymous classes keep `{}`;
 - Javadoc gets aligned `@param` descriptions, a blank line before the tags and `<p>` on empty lines;
 - comments stay as written: line comments are not wrapped, keep their spacing and stay at the first column; a block
-  comment whose lines do not start with `*`, such as commented-out code, keeps its lines as they are;
-- blank lines in a text block get the block's indent, as in IntelliJ, which leaves spaces at their ends (the string is
-  the same).
+  comment whose lines do not start with `*`, such as commented-out code, keeps its lines as they are.
 
 `"java": {"style": "palantir"}` is Palantir Java Format's output as it is (2.103.0, from its own jar): it
 chooses the line breaks itself, wrapping at 120. Imports follow
@@ -355,11 +353,10 @@ difference for them; nothing fails. To use oxfmt offline, copy its binary to
 `<tools folder>/oxfmt/0.82.0-<platform>/oxfmt` (`.exe` on Windows; the platform is `linux-x64`, `macos-arm64`,
 ...) on a machine that has it.
 
-Shell scripts (`*.sh`, `*.bash`) are formatted out of the box by [shfmt](https://github.com/mvdan/sh) (3.15.0), which
-jpm-format gets in the same way (for Linux and macOS on x64 and arm64, and Windows on x64), kept as
+Shell scripts are formatted by [shfmt](https://github.com/mvdan/sh) (3.15.0) where a `"files"` entry asks for it
+(`{ "include": ["**/*.sh"], "steps": ["shell"] }`), not by default, as an `.editorconfig` with their style is not read yet. jpm-format gets shfmt in the same way (for Linux and macOS on x64 and arm64, and Windows on x64), kept as
 `<tools folder>/shfmt/3.15.0-<platform>/shfmt`. The indent is 2 unless `"shell"` or `"default"` sets another; the
-dialect comes from the script's `#!` line, and is Bash without one. An `.editorconfig` is not read. Scripts without an extension, such as `gradlew` and
-`mvnw`, are left alone.
+dialect comes from the script's `#!` line, and is Bash without one.
 
 Protobuf files (`*.proto`) are formatted by [buf](https://buf.build/docs/format/) (1.76.0) where a `"files"` entry asks
 for it (`"steps": ["buf"]`), not by default: its binary is about 50 MB. It has no settings.
@@ -479,7 +476,7 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary
   (`jpm build --bundle --native` writes both) on the JDK above
   ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
-- Native formatters (oxfmt, for Markdown, YAML and TOML, shfmt, for shell scripts, and buf, for Protobuf) are binaries jpm-format downloads from the tool's release, pinned by
+- Native formatters (oxfmt, for Markdown, YAML and TOML, and, where asked for, shfmt for shell scripts and buf for Protobuf) are binaries jpm-format downloads from the tool's release, pinned by
   version and SHA-256 and cached outside the project; oxfmt formats copies of the files in a temporary folder,
   many in one run ([ADR 0009](docs/adr/0009-native-formatters.md)).
 

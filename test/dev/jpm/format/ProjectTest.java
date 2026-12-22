@@ -58,9 +58,9 @@ class ProjectTest {
     void attributionUsesTheModulesJavacArgs() throws IOException {
         Path file = write("src/a/Trees.java", """
                 package a;
-                
+
                 import com.sun.tools.javac.tree.JCTree;
-                
+
                 class Trees {
                     int tag(JCTree t) {
                         return t.getTag().ordinal();
@@ -87,7 +87,7 @@ class ProjectTest {
         write("src/a/Far.java", "package a;\n\nclass Far {\n    int n = undefined();\n}\n");
         write("src/a/Used.java", """
                 package a;
-                
+
                 class Used extends Base {
                     static String name() {
                         return new Far().toString();
@@ -97,13 +97,13 @@ class ProjectTest {
         write("src/a/Base.java", "package a;\n\nclass Base {\n    int n = undefined();\n}\n");
         Path file = write("src/a/A.java", """
                 package a;
-                
+
                 class A {
                     String f() {
                         return Used.name();
                     }
                 }
-                
+
                 class B {
                     int n = new A().f().length();
                 }
@@ -141,9 +141,9 @@ class ProjectTest {
         write("src/com/acme/Shape.java", "package com.acme;\n\npublic class Shape {\n}\n");
         Path test = write("test/com/acme/test/ShapeTest.java", """
                 package com.acme.test;
-                
+
                 import com.acme.Shape;
-                
+
                 class ShapeTest {
                     Shape s = new Shape();
                 }
@@ -185,7 +185,7 @@ class ProjectTest {
         write("src/module-info.java", "module com.acme {\n    requires lib;\n}\n");
         Path file = write("src/com/acme/Shape.java", """
                 package com.acme;
-                
+
                 class Shape {
                     lib.Lib lib;
                     shared.One one;

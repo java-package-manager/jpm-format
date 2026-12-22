@@ -23,8 +23,8 @@ Parity is measured against IntelliJ's own formatter on real projects (`checks/Pa
 The goal: every file type that is common in a Java project is formatted by `jpm format` out of the box, chosen
 by its extension, with no `"files"` entry needed; `"files"` still overrides the defaults. Out of the box today:
 `.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt, a native binary jpm-format
-downloads, [ADR 0009](docs/adr/0009-native-formatters.md)), shell scripts (shfmt, another such binary) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
-for JavaScript, TypeScript, CSS, HTML and GraphQL, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
+downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
+for JavaScript, TypeScript, CSS, HTML and GraphQL, shfmt for shell scripts, buf for Protobuf, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
 YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
 - [ ] **More native formatters** (`NativeTools`, as oxfmt): a binary per platform, pinned by version and SHA-256.
@@ -36,6 +36,9 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
   Java, which needs no binary per platform.
 
+- [ ] **`.editorconfig`**: read its indent and line settings where jpm-format's own config sets none; then shfmt can format
+      `*.sh` and `*.bash` by default.
+
 - [ ] **Defaults by file type**:
 
   | Files                             | Where they come from in a Java project | Candidate                                         |
@@ -44,6 +47,7 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`        | `ktfmt` (today)                                   |
   | SQL                               | Flyway and Liquibase migrations        | `dbeaverSql` (today)                              |
   | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates    | oxfmt in `"files"` (today); by default, to decide |
+  | Shell                             | scripts                                | `shell` in `"files"` (today)                      |
   | Dockerfile                        | containers                             | dprint                                            |
   | Protobuf, gRPC                    | `.proto`                               | `buf` in `"files"` (today)                        |
   | GraphQL                           | schemas                                | oxfmt in `"files"` (today)                        |

@@ -206,9 +206,9 @@ class FileFormatsTest {
                     "a": 1, // trailing
                   /* block */ "b": [1,
                       2],
-                
-                
-                
+
+
+
                   "s": "with \\"quote\\" and // not comment"
                 }
                 """, """
@@ -217,8 +217,8 @@ class FileFormatsTest {
                   "a": 1, // trailing
                   /* block */ "b": [1,
                     2],
-                
-                
+
+
                   "s": "with \\"quote\\" and // not comment"
                 }
                 """);
@@ -243,9 +243,9 @@ class FileFormatsTest {
                 other="2">
                 </d>
                 <!-- comment -->
-                
-                
-                
+
+
+
                 <e><f>v</f></e>
                   </b>
                 </project>
@@ -259,8 +259,8 @@ class FileFormatsTest {
                            other="2">
                         </d>
                         <!-- comment -->
-                
-                
+
+
                         <e>
                             <f>v</f>
                         </e>

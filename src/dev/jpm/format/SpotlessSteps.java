@@ -124,8 +124,6 @@ final class SpotlessSteps {
             Map.entry("yaml", "yaml"),
             Map.entry("md", "oxfmt"),
             Map.entry("markdown", "oxfmt"),
-            Map.entry("sh", "shell"),
-            Map.entry("bash", "shell"),
             Map.entry("feature", "gherkinUtils"));
 
     static final Set<String> NO_VERSION = Set.of("jsonSimple", "jacksonJson", "jacksonYaml", "dbeaverSql", "trimTrailingWhitespace",

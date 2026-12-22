@@ -42,7 +42,7 @@ class RulesTest {
         RuleTester.withBuiltins().assertFormats("class A{int x;void f(){if(x>0){x--;}}}", """
                 class A {
                     int x;
-                
+
                     void f() {
                         if (x > 0) {
                             x--;
@@ -107,7 +107,7 @@ class RulesTest {
     void importOrderFollowsIntelliJLayout() {
         RuleTester.of(new ImportOrder()).assertFormats("""
                 package p;
-                
+
                 import static org.junit.Assert.assertTrue;
                 import javax.swing.JFrame;
                 import java.util.List;
@@ -116,21 +116,21 @@ class RulesTest {
                 import org.Bar;
                 import static java.util.Objects.requireNonNull;
                 import com.google.Foo;
-                
+
                 class A {}
                 """, """
                 package p;
-                
+
                 import com.google.Foo;
                 import org.Bar;
-                
+
                 import javax.swing.JFrame;
                 import java.util.ArrayList;
                 import java.util.List;
-                
+
                 import static java.util.Objects.requireNonNull;
                 import static org.junit.Assert.assertTrue;
-                
+
                 class A {}
                 """);
     }
@@ -143,7 +143,7 @@ class RulesTest {
         assertEquals(
                 """
                         import java.util.*;
-                        
+
                         import a.B;
                         import static x.Y.z;
                         class A {}
@@ -173,7 +173,7 @@ class RulesTest {
         RuleTester t = RuleTester.of(new UnusedImport());
         String in = """
                 package p;
-                
+
                 import java.util.List;
                 import java.util.Map;
                 import java.lang.String;
@@ -183,18 +183,18 @@ class RulesTest {
                 import java.io.*;
                 import static java.util.Objects.requireNonNull;
                 import static java.util.Objects.hash;
-                
+
                 /** See {@link Map}. */
                 class A { Set<String> s; Object o = requireNonNull(null); }
                 """;
         t.assertFormats(in, """
                 package p;
-                
+
                 import java.util.Map;
                 import java.util.Set;
                 import java.io.*;
                 import static java.util.Objects.requireNonNull;
-                
+
                 /** See {@link Map}. */
                 class A { Set<String> s; Object o = requireNonNull(null); }
                 """);
@@ -217,7 +217,7 @@ class RulesTest {
                 import java.util.List;
                 import java.util.Map;
                 import java.util.Set;
-                
+
                 /**
                  * {@link #m(Map, int[])} and {@link String#join(CharSequence, Set...)}.
                  */
@@ -551,7 +551,7 @@ class RulesTest {
                 .config("{\"linter\": {\"rules\": {\"style\": {\"LocalCanBeFinal\": \"warn\"}}}}");
         String in = """
                 import java.util.List;
-                
+
                 class A {
                     int m(int p, int q, final int r, @Deprecated String s) {
                         q++;
@@ -605,7 +605,7 @@ class RulesTest {
                 import java.util.List;
                 import java.util.Map;
                 import java.util.Objects;
-                
+
                 class A {
                     java.util.List<java.lang.String> a = java.util.List.of();
                     java.util.Map.Entry<String, String> e;
@@ -640,7 +640,7 @@ class RulesTest {
         RuleTester t = RuleTester.of(new FullyQualifiedNameCanBeImported()).withTypes();
         String in = """
                 import java.util.List;
-                
+
                 /** Uses {@link Instant}. */
                 class A {
                     java.util.Set<String> s = new java.util.HashSet<>();
@@ -679,7 +679,7 @@ class RulesTest {
                 import java.util.*;
                 import java.util.concurrent.*;
                 import static java.util.Objects.*;
-                
+
                 /** Reads with a {@link Reader}. */
                 class A {
                     List<Map<String, Integer>> l = new ArrayList<>();
@@ -714,22 +714,22 @@ class RulesTest {
         String in = """
                 import java.util.ArrayList;
                 import java.util.List;
-                
+
                 class A {
                     @SuppressWarnings("unchecked")
                     List<String> needed(Object o) { return (List<String>) o; }
-                
+
                     @SuppressWarnings("unchecked")
                     List<String> redundant(List<String> l) { return l; }
-                
+
                     @SuppressWarnings({"rawtypes", "unchecked"})
                     List<String> rawButChecked() { List l = new ArrayList(); return new ArrayList<>(); }
-                
+
                     void local(Object o) {
                         @SuppressWarnings(value = "unchecked") List<String> l = (List<String>) o;
                         @SuppressWarnings("unchecked") List<String> m = new ArrayList<>();
                     }
-                
+
                     @SuppressWarnings("unchecked")
                     static class Outer {
                         @SuppressWarnings("unchecked")
@@ -751,7 +751,7 @@ class RulesTest {
 
         assertEquals(List.of(), t.findings("""
                 import java.util.List;
-                
+
                 class A {
                     static final String KEY = "unchecked";
                     @SuppressWarnings(KEY) List<String> a(List<String> l) { return l; }
@@ -765,7 +765,7 @@ class RulesTest {
                 """), "javac reports an error: not certain");
         assertEquals(List.of(), t.findings("""
                 import java.util.List;
-                
+
                 class A {
                     record R(@SuppressWarnings("unchecked") List<String> l) {}
                     @SuppressWarnings("unchecked") List<String> b(List<String> l) { return l; }
@@ -777,7 +777,7 @@ class RulesTest {
     void quickFixAppliesTheFixesOfTheRulesItNames() {
         String in = """
                 import java.util.List;
-                
+
                 class A implements Comparable<A> {
                     public int compareTo(A o) { return 0; }
                     public String toString() { return ""; }
@@ -793,26 +793,26 @@ class RulesTest {
                 """);
         t.assertFormats(in, """
                 import java.util.List;
-                
+
                 class A implements Comparable<A> {
                     @Override
                     public int compareTo(A o) {
                         return 0;
                     }
-                
+
                     @Override
                     public String toString() {
                         return "";
                     }
-                
+
                     String first(List<String> l) {
                         return l.getFirst();
                     }
-                
+
                     String last(List<String> l) {
                         return l.getLast();
                     }
-                
+
                     boolean eq(String a, String b) {
                         return a == b;
                     }

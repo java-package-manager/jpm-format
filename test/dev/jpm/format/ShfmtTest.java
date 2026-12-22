@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The {@code shell} step, the default of shell scripts, and the {@code buf} step: with a fake shfmt and buf in the tool cache, with none to be had, and
+ * The {@code shell} step and the {@code buf} step: with a fake shfmt and buf in the tool cache, with none to be had, and
  * (tagged {@code live}, only with {@code JPM_FORMAT_LIVE=1}) with the real binary downloaded from its release.
  */
 class ShfmtTest {
@@ -38,16 +38,18 @@ class ShfmtTest {
         NativeTools.reset();
     }
 
-    private Workspace open() {
+    private Workspace open() throws IOException {
+        Path config = dir.resolve("jpm-format.jsonc");
+        if (!Files.exists(config))
+            Files.writeString(config, "{ \"files\": [{ \"include\": [\"**/*.sh\"], \"steps\": [\"shell\"] }] }");
         return Workspace.open(dir, Project.untyped(dir, "test"), false, warnings::add);
     }
 
     @Test
-    void shellScriptsAreFormattedByDefaultButNotScriptsWithoutAnExtension() {
+    void shellScriptsAreNotFormattedByDefault() {
         for (String f : new String[]{"run.sh", "bin/run.bash"}) {
-            assertEquals(List.of("shell"), SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList());
+            assertEquals(List.of(), SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList());
         }
-        assertEquals(List.of(), SpotlessSteps.stepsFor(List.of(), "gradlew"), "a wrapper script is not the project's own");
     }
 
     @Test
@@ -70,7 +72,7 @@ class ShfmtTest {
                 echo "$@: $in"
                 """);
         Files.writeString(dir.resolve("jpm-format.jsonc"), """
-                { "default": { "indentWidth": 4 }, "shell": { "caseIndent": true } }
+                { "default": { "indentWidth": 4 }, "shell": { "caseIndent": true }, "files": [{ "include": ["**/*.sh"], "steps": ["shell"] }] }
                 """);
         Workspace ws = open();
         assertEquals("--indent=4 --case-indent --filename=a.sh -: x\r\n", ws.engine.run("bin/a.sh", "x\r\n", Engine.Mode.FORMAT).output());
@@ -82,7 +84,7 @@ class ShfmtTest {
     }
 
     @Test
-    void withoutShfmtScriptsAreLeftAsTheyAre() {
+    void withoutShfmtScriptsAreLeftAsTheyAre() throws IOException {
         NativeTools.home = dir.resolve("tools");
         NativeTools.platform = "windows-arm64";
         Engine.Result r = open().engine.run("a.sh", "if a; then\nb\nfi\n", Engine.Mode.FORMAT);

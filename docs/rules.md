@@ -56,7 +56,7 @@ but one with lines that do not start with a `*` stays where it is, unless it com
 `java.indentWidth` (1 to 16),
 `java.continuationIndentWidth` (1 to 32; twice `indentWidth` by default, as IntelliJ's 4 and 8) and
 `java.useTabs`. In the IntelliJ style a text block moves as a whole to one continuation indent in from the
-line it starts on, as in IntelliJ, which keeps its value; its blank lines get that indent as well, and tabs in its indentation become spaces. Turn the whole formatter off with
+line it starts on, as in IntelliJ, which keeps its value; tabs in its indentation become spaces. Turn the whole formatter off with
 `java.enabled: false`.
 
 `java.style` can also name another formatter: `"palantir[@<version>]"` (Palantir Java Format, 2.103.0 without a

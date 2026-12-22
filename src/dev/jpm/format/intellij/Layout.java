@@ -771,7 +771,8 @@ public final class Layout {
             String base = " ".repeat(from + continuation);
             for (int k = 1; k < parts.length; k++) {
                 String p = parts[k];
-                b.append('\n').append(base);
+                b.append('\n');
+                if (!p.isEmpty()) b.append(base);
                 if (!p.isBlank() || k == parts.length - 1) b.append(p.substring(min));
             }
         }

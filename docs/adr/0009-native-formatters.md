@@ -57,11 +57,11 @@ native programs, published per platform, and their npm packages need Node, which
   `maxBlankLines` is gone, since oxfmt keeps at most one. oxfmt cannot format XML, and jpm-format's JSON formatter
   keeps line breaks where oxfmt (Prettier) joins short arrays and adds trailing commas to JSONC, which jpm-format's
   own `TrailingComma` rule removes; so XML, JSON, JSONC and `.properties` stay on jpm-format's own formatters.
-- shfmt is the second tool, pinned at 3.15.0, the `shell` step and the default for `*.sh` and `*.bash`. Its release files
+- shfmt is the second tool, pinned at 3.15.0, the `shell` step. Its release files
   are the binaries themselves, so an asset whose binary has the file's own name is not unpacked. It reads standard
   input, so nothing is written beside the script. The indent is always passed, which also stops shfmt from reading an
-  `.editorconfig`: 2, as in jpm-format's other files, rather than shfmt's tabs. The scripts that are often vendored,
-  `gradlew` and `mvnw`, have no extension and stay as they are; those with one are mostly the project's own.
+  `.editorconfig`: 2, as in jpm-format's other files, rather than shfmt's tabs. It is not a default
+  until an `.editorconfig` is read: a project that sets its scripts' style there would see them reformatted against it.
 - buf, pinned at 1.76.0, is the `buf` step for Protobuf. It is not a default: its binary is about 50 MB, and a Java
   project's `.proto` files are often copies of someone else's.
 

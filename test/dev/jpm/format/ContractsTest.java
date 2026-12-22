@@ -631,10 +631,10 @@ class ContractsTest {
         String source = "package q;\n\nimport java.util.List;\n\nfinal class Use {\n    static boolean b(List<?> o) { return o == null; }\n}\n";
         assertEquals("""
                 package q;
-                
+
                 import java.util.List;
                 import org.jetbrains.annotations.Contract;
-                
+
                 final class Use {
                     @Contract(value = "null -> true; !null -> false", pure = true)
                     static boolean b(List<?> o) { return o == null; }
