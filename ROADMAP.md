@@ -66,6 +66,9 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 
 ## Running
 
+- [ ] **Fewer files checked again after a change**: a file's kept results depend on every file it reaches by the simple
+      names of types, so adding a method to a much-used class checks most of the project again. Counting only types of its own
+      package and those it imports or qualifies would leave far fewer.
 - [ ] **Prebuilt native binaries**: jpm 0.25.0 builds jpm-format natively when it installs it (ADR 0008), which
       takes a minute and a few GB of memory on every machine, once per version. A release job could build it with
       Mandrel 25 on Linux, macOS and Windows (x64 and arm64) and attach the binaries and `SHA256SUMS` to the tag's GitHub
