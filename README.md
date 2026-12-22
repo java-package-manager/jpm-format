@@ -4,10 +4,13 @@
 with an opinionated style that needs no configuration, and your own rules.
 
 ```sh
-jpm add -g format     # or github:java-package-manager/jpm-format; needs jpm 0.35.0 or newer
+jpm add format        # or github:java-package-manager/jpm-format; needs jpm 0.35.0 or newer
 jpm format            # format every file and apply every safe fix
 jpm format check      # change nothing; report problems and exit 1 if any is an error (for CI)
 ```
+
+Without a jpm project, or in one that does not declare it, `jpm x format` (or `jpmx format`, jpm 0.36 or newer) runs it;
+`jpm add -g format` keeps it installed for that.
 
 It is a jpm extension, `java-package-manager/jpm-format`: the `"extension"` block of its `project.jsonc` declares
 its commands, their options and arguments, and what each runs (a class of jpm-format, with jpm's ADR 0023
@@ -301,7 +304,7 @@ t.assertFormats(input, expected); // also checks idempotence
 ## Editor support
 
 With jpm 0.35 or newer, let your editor start `jpm lsp`: jpm's language server serves `project.jsonc` itself and runs
-jpm-format's for the other files, in every project that has jpm-format as an extension or if it is installed globally.
+jpm-format's for the other files, in every project that declares jpm-format as an extension.
 `jpm format lsp` is jpm-format's server alone.
 
 It is a language server for VS Code, Zed, Neovim and others, for every file `jpm format` formats:
@@ -330,7 +333,6 @@ neither it nor a declaration it depends on changes. Restore that folder between 
       - uses: java-package-manager/setup-jpm@v1
         with:
           format-cache: true
-      - run: jpm add -g github:java-package-manager/jpm-format
       - run: jpm format check
 ```
 
@@ -530,7 +532,7 @@ before stop at it as an unknown field); building it in any project needs jpm 0.1
 `"javacArgs"` opens with `--add-exports`, and javac refuses that together with `--release`. jpm 0.14.0 builds an
 extension with the JDK its own `"java"` names (25 here), so it compiles without `--release` whatever the project's
 `"java"`; older versions build it with the project's JDK, and stop with `"javacArgs" has --add-exports ...` when
-that is not 25 (`jpm jvm exec 25 jpm format` works around it). Installing jpm-format (`jpm add -g`) builds it from
+that is not 25 (`jpm jvm exec 25 jpm format` works around it). Installing jpm-format builds it from
 source, so this applies there too.
 
 ```sh
