@@ -1802,6 +1802,36 @@ class EngineTest {
     }
 
     @Test
+    void languageServerLeavesTheManifestToJpmLsp() throws IOException {
+        Path manifest = dir.resolve("project.jsonc");
+        Files.writeString(manifest, "{}\n");
+        List<Path> asked = new ArrayList<>();
+        StringBuilder in = new StringBuilder();
+        for (String m : List.of(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"jpm\"},\"rootUri\":"
+                        + Json.quote(dir.toUri().toString()) + "}}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":"
+                        + Json.quote(manifest.toUri().toString())
+                        + ",\"languageId\":\"jsonc\",\"version\":1,\"text\":\"{}\\n\"}}}",
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"shutdown\"}",
+                "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}"))
+            in.append("Content-Length: ").append(m.length()).append("\r\n\r\n").append(m);
+        Function<Path, List<Problem>> checker = d -> {
+            asked.add(d);
+            return List.of();
+        };
+        int code =
+                new Lsp(
+                        new ByteArrayInputStream(in.toString().getBytes(StandardCharsets.UTF_8)),
+                        new ByteArrayOutputStream(),
+                        checker,
+                        Runnable::run)
+                        .run();
+        assertEquals(0, code);
+        assertEquals(List.of(), asked);
+    }
+
+    @Test
     void languageServerShowsJpmsProblemsInTheManifest() throws IOException {
         Path manifest = dir.resolve("project.jsonc");
         String text = "{\n  \"name\": \"demo\",\n  \"dependencies\": { \"g:a\": \"1\" }\n}\n";

@@ -34,7 +34,8 @@ import java.util.function.Function;
  * other editors. For every file {@code jpm format} formats (Java, and the files that have steps) it publishes
  * findings as diagnostics while you type, formats documents, and offers each finding's fix as a quick fix; it
  * formats selections of Java files. In {@code project.jsonc} it shows jpm's own warnings and errors, from
- * {@code jpm check} over jpm's protocol, when the file is opened and saved.
+ * {@code jpm check} over jpm's protocol, when the file is opened and saved, unless {@code jpm lsp}, which shows them itself,
+ * runs this server.
  */
 class Lsp {
     private final InputStream in;
@@ -54,6 +55,7 @@ class Lsp {
     private Path root;
     private boolean shutdown;
     private boolean resolvesEdits;
+    private boolean manifests = true;
 
     /**
      * How long typing pauses before the changed files are checked.
@@ -216,6 +218,7 @@ class Lsp {
                 root = Project.findRoot(root);
                 reload();
                 resolvesEdits = resolvesEdits(p);
+                manifests = !(p.get("clientInfo") instanceof Map<?, ?> client && "jpm".equals(client.get("name")));
                 Map<String, Object> caps = new LinkedHashMap<>();
                 caps.put(
                         "textDocumentSync",
@@ -383,6 +386,7 @@ class Lsp {
      * from disk, so this runs when it is opened and saved, on a thread of its own: starting jpm takes a moment.
      */
     private void checkManifest(String uri) {
+        if (!manifests) return;
         Path file = Path.of(URI.create(uri));
         checks.execute(() -> {
             List<Problem> problems;

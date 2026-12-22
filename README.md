@@ -4,7 +4,7 @@
 with an opinionated style that needs no configuration, and your own rules.
 
 ```sh
-jpm add -g format     # or github:java-package-manager/jpm-format; needs jpm 0.25.0 or newer
+jpm add -g format     # or github:java-package-manager/jpm-format; needs jpm 0.35.0 or newer
 jpm format            # format every file and apply every safe fix
 jpm format check      # change nothing; report problems and exit 1 if any is an error (for CI)
 ```
@@ -300,7 +300,11 @@ t.assertFormats(input, expected); // also checks idempotence
 
 ## Editor support
 
-`jpm format lsp` is a language server for VS Code, Zed, Neovim and others, for every file `jpm format` formats:
+With jpm 0.35 or newer, let your editor start `jpm lsp`: jpm's language server serves `project.jsonc` itself and runs
+jpm-format's for the other files, in every project that has jpm-format as an extension or if it is installed globally.
+`jpm format lsp` is jpm-format's server alone.
+
+It is a language server for VS Code, Zed, Neovim and others, for every file `jpm format` formats:
 Java and the [other file types](#other-file-types) (Properties, JSON, XML, Markdown, YAML, TOML and those `"files"`
 gives steps). It gives diagnostics as you type, document formatting, quick fixes for each finding, and "Format and
 apply safe fixes"; formatting a selection works in Java files. A file that is not formatted is one diagnostic on the
@@ -521,8 +525,8 @@ Before 1.0, nothing is stable. What is still to come is in [ROADMAP.md](ROADMAP.
 
 ## Developing
 
-Installing jpm-format needs jpm 0.25.0 or newer, which knows the `"native"` of its `"extension"` block (versions
-before 0.24.0 stop at it as an unknown field) and passes the native binary its JVM classpath; building it in any project needs jpm 0.14.0 or newer. The layout engine is built on javac's internal syntax tree, which
+Installing jpm-format needs jpm 0.35.0 or newer, which knows the `"lsp"` of its `"extension"` block (versions
+before stop at it as an unknown field); building it in any project needs jpm 0.14.0 or newer. The layout engine is built on javac's internal syntax tree, which
 `"javacArgs"` opens with `--add-exports`, and javac refuses that together with `--release`. jpm 0.14.0 builds an
 extension with the JDK its own `"java"` names (25 here), so it compiles without `--release` whatever the project's
 `"java"`; older versions build it with the project's JDK, and stop with `"javacArgs" has --add-exports ...` when
