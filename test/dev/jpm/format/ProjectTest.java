@@ -87,7 +87,7 @@ class ProjectTest {
         write("src/a/Far.java", "package a;\n\nclass Far {\n    int n = undefined();\n}\n");
         write("src/a/Used.java", """
                 package a;
-
+                
                 class Used extends Base {
                     static String name() {
                         return new Far().toString();
@@ -97,13 +97,13 @@ class ProjectTest {
         write("src/a/Base.java", "package a;\n\nclass Base {\n    int n = undefined();\n}\n");
         Path file = write("src/a/A.java", """
                 package a;
-
+                
                 class A {
                     String f() {
                         return Used.name();
                     }
                 }
-
+                
                 class B {
                     int n = new A().f().length();
                 }

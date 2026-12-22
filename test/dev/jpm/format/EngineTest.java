@@ -346,12 +346,12 @@ class EngineTest {
                 + " \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
         write("src/a/A.java", """
                 package a;
-
+                
                 public class A {
                     public int one, two;
                     public int three, four;
                     int five, six;
-
+                
                     static int sum(A a) {
                         return a.one + a.two + a.three + a.four + a.five;
                     }

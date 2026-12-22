@@ -282,22 +282,22 @@ class LintRulesTest {
                         
                             @SuppressWarnings("rawtypes")
                             int e() { return 1; }
-
+                        
                             @SuppressWarnings("rawtypes")
                             java.util.List f() { return null; }
-
+                        
                             @SuppressWarnings("rawtypes")
                             int g(Object o) { return ((java.util.List) o).size(); }
-
+                        
                             @SuppressWarnings("rawtypes")
                             boolean h(Object o) { return o instanceof java.util.Map.Entry; }
-
+                        
                             @SuppressWarnings("rawtypes")
                             Object i() { return new java.util.List[1]; }
-
+                        
                             @SuppressWarnings("rawtypes")
                             Object j(java.util.Map<String, java.util.List> m) { return m; }
-
+                        
                             @SuppressWarnings("rawtypes")
                             Object k(java.util.Map.Entry<String, ?> e) { return java.util.List.of(e, java.util.List.class, new java.util.ArrayList<>()); }
                         }

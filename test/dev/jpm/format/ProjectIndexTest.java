@@ -43,28 +43,28 @@ class ProjectIndexTest {
         write("jpm-format.jsonc", BOTH);
         write("src/a/Shape.java", """
                 package a;
-
+                
                 public class Shape {
                     public int sides() {
                         return 3;
                     }
-
+                
                     public Color color() {
                         return new Color();
                     }
-
+                
                     public void unused() {
                     }
                 }
                 """);
         write("src/a/Color.java", """
                 package a;
-
+                
                 public class Color {
                     public int red(Object o) {
                         return 1;
                     }
-
+                
                     public int red(String s) {
                         return 2;
                     }
@@ -72,7 +72,7 @@ class ProjectIndexTest {
                 """);
         write("src/b/User.java", """
                 package b;
-
+                
                 class User {
                     int f(a.Shape s) {
                         return s.color().red("");
@@ -81,7 +81,7 @@ class ProjectIndexTest {
                 """);
         write("src/b/Alone.java", """
                 package b;
-
+                
                 class Alone {
                     int g() {
                         return g();
