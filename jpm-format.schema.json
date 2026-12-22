@@ -198,11 +198,11 @@
           "default": false
         },
         "licenseHeader": {
-          "description": "The header every Java file starts with, a Java comment ($YEAR is the year), or { \"file\": \"LICENSE_HEADER\" }",
+          "description": "The text every Java file starts with, which jpm-format makes a comment ($YEAR is the year), or { \"file\": \"LICENSE_HEADER\" }",
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^\\s*(/\\*|//)"
+              "pattern": "^(?!\\s*(/\\*|//))(?![\\s\\S]*\\*/)\\s*\\S"
             },
             {
               "type": "object",

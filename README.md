@@ -112,7 +112,7 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
     "continuationIndentWidth": 8,              // wrapped lines; twice indentWidth by default
     "maxBlankLines": 1,                        // blank lines kept in a row, 1 to 10
     "useTabs": false,
-    "licenseHeader": "/* Copyright $YEAR Acme */"   // or { "file": "LICENSE_HEADER" }
+    "licenseHeader": "Copyright $YEAR Acme"    // without /* */; or { "file": "LICENSE_HEADER" }
   },
   "imports": {
     "removeUnused": true,                      // unused, redundant and duplicate imports

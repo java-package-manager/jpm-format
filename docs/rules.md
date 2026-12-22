@@ -99,9 +99,27 @@ Imports with comments between them are left alone. Off with `imports.sort: false
 
 ### LicenseHeader
 
-Puts `java.licenseHeader` (a comment, or `{ "file": "…" }`) at the top of every file, replacing the
-comments before the `package` line, like Spotless. `$YEAR` is the current year, but a year or range already in
-a matching header is kept. In a file without a package, other leading comments such as a class's Javadoc are
+Puts the text `java.licenseHeader` (or that in `{ "file": "…" }`) at the top of every file, replacing the comments before
+the `package` line, like Spotless. The text is written without `/*`, `*/` or `//`: jpm-format makes it a comment. One line
+that fits into `lineWidth` stays on one line:
+
+```java
+/* Copyright 2026 Acme */
+```
+
+Longer text is wrapped at `lineWidth`, and goes between `/*` and `*/` on lines of their own, as does text with line breaks,
+which are kept:
+
+```java
+/*
+Copyright 2026 Acme
+
+Licensed under the MIT License.
+*/
+```
+
+`$YEAR` is the current year, but a year or range already in a header with the same text is kept, also when that is
+laid out differently. In a file without a package, other leading comments such as a class's Javadoc are
 kept after the header. Only runs when a header is configured.
 
 ## style

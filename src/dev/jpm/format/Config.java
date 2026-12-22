@@ -36,7 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   "extends": ["config/format.jsonc"],
  *   "ignore": ["src/generated/**"],
  *   "java": { "enabled": true, "lineWidth": 120, "indentWidth": 4, "continuationIndentWidth": 8, "useTabs": false,
- *                  "licenseHeader": "/* (c) $YEAR Me *&#47;" },
+ *                  "licenseHeader": "(c) $YEAR Me" },
  *   "imports": { "removeUnused": true, "sort": true, "groups": ["*", ["javax.*", "java.*"], "static *"],
  *                "wildcardThreshold": 0 },
  *   "linter": { "enabled": true, "recommended": true,
@@ -458,9 +458,11 @@ public final class Config {
         else if (h != null) throw new FormatException("java.licenseHeader must be a string or {\"file\": \"...\"}");
         if (header != null) {
             header = header.replace("\r\n", "\n").strip();
-            if (!header.startsWith("/*") && !header.startsWith("//")) {
-                throw new FormatException("java.licenseHeader must be a Java comment (start with /* or //)");
+            if (header.startsWith("/*") || header.startsWith("//") || header.contains("*/")) {
+                throw new FormatException("java.licenseHeader is only the text: jpm-format makes it a comment, "
+                        + "so leave out /*, */ and //");
             }
+            if (header.isEmpty()) throw new FormatException("java.licenseHeader is empty");
         }
         List<List<String>> groups = new ArrayList<>();
         if (im.containsKey("groups")) {

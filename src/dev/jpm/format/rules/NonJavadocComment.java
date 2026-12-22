@@ -38,7 +38,9 @@ public final class NonJavadocComment implements Lint {
     @Override
     public void check(Context ctx) {
         String s = ctx.source();
-        for (Comments.Comment c : ((FileContext) ctx).parsed().comments()) {
+        FileContext fc = (FileContext) ctx;
+        for (Comments.Comment c : fc.parsed().comments()) {
+            if (c.start() == 0 && fc.settings().licenseHeader() != null) continue;
             if (javadoc(c) || suppression(c) || TodoComment.marked(c)) continue;
             ctx.report(c.start(), c.end(), "Comment that is not Javadoc", removal(s, c));
         }

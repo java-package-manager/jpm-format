@@ -203,10 +203,10 @@ class EngineTest {
     @Test
     void crlfFilesKeepTheirLineEndings() {
         String out = RuleTester.withBuiltins()
-                .config("{\"java\": {\"licenseHeader\": \"/*\\n * Acme\\n */\"}}")
+                .config("{\"java\": {\"licenseHeader\": \"Acme\\n\\nMIT\"}}")
                 .format("import b.B;\r\nimport java.util.List;\r\nimport a.A;\r\nclass C { A a; B b; List<A> l; }\r\n");
         assertEquals(
-                "/*\r\n * Acme\r\n */\r\n\r\nimport a.A;\r\nimport b.B;\r\n\r\nimport java.util.List;\r\n\r\n"
+                "/*\r\nAcme\r\n\r\nMIT\r\n*/\r\n\r\nimport a.A;\r\nimport b.B;\r\n\r\nimport java.util.List;\r\n\r\n"
                         + "class C {\r\n    A a;\r\n    B b;\r\n    List<A> l;\r\n}\r\n",
                 out);
     }
