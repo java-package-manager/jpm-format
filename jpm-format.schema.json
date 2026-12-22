@@ -602,13 +602,22 @@
           "default": "warn"
         },
         "NonJavadocComment": {
-          "description": "`//` and `/* */` comments https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#nonjavadoccomment",
+          "description": "`//` and `/* */` comments other than `TODO` and `FIXME` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#nonjavadoccomment",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
             }
           ],
           "default": "off"
+        },
+        "TodoComment": {
+          "description": "`TODO` and `FIXME` comments https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#todocomment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
         },
         "BareJavadocUrl": {
           "description": "URLs in Javadoc that are not in `<a href>` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#barejavadocurl",
@@ -690,6 +699,15 @@
             }
           ],
           "default": "warn"
+        },
+        "MissingSinceTag": {
+          "description": "Javadoc without an `@since` tag https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#missingsincetag",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
         },
         "ClassCanBeRecord": {
           "description": "Final classes that only hold data and can be records https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#classcanberecord",
@@ -1809,6 +1827,15 @@
       "properties": {
         "EmptyCatchBlock": {
           "description": "Catch blocks that hide the exception https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#emptycatchblock",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Deprecation": {
+          "description": "Uses and overrides of deprecated classes, methods, constructors and fields https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#deprecation",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

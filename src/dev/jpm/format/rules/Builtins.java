@@ -19,7 +19,7 @@ public final class Builtins {
      */
     public static final Set<String> OWN = Set.of(
             "NonJavadocComment", "BareJavadocUrl", "TrailingComma", "FullyQualifiedNameCanBeImported", "DeprecatedWithoutJavadoc",
-            "DuplicateKey", "JsonComment", "NullnessAnnotations");
+            "DuplicateKey", "JsonComment", "NullnessAnnotations", "MissingSinceTag");
 
     /**
      * The rules the engine runs over every file of the project at once ({@code ProjectRules}), not file by file.
@@ -41,6 +41,7 @@ public final class Builtins {
 
         rules.add(new MissingOverrideAnnotation());
         rules.add(new NonJavadocComment());
+        rules.add(new TodoComment());
         rules.add(new BareJavadocUrl());
         rules.add(new StringEquality());
         rules.add(new SequencedCollectionMethodCanBeUsed());
@@ -54,6 +55,7 @@ public final class Builtins {
         rules.add(new OnDemandImport());
         rules.add(new PointlessBooleanExpression());
         rules.add(new EmptyCatchBlock());
+        rules.add(new Deprecation());
         rules.add(new SameReturnValue());
         rules.add(new RedundantSuppression());
         rules.add(new UnusedLocalVariable());
@@ -62,6 +64,7 @@ public final class Builtins {
         rules.add(new UnusedPrivateMember());
         rules.add(new EqualsAndHashcode());
         rules.add(new DeprecatedWithoutJavadoc());
+        rules.add(new MissingSinceTag());
         rules.add(new ClassCanBeRecord());
         rules.add(new AutoCloseableResource());
         rules.add(new MissingSerialAnnotation());

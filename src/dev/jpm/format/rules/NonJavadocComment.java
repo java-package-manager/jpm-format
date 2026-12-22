@@ -9,8 +9,9 @@ import dev.jpm.format.api.Severity;
 
 /**
  * A {@code //} or {@code /* *}{@code /} comment, for projects that keep decisions in documents and explanations in
- * Javadoc. Off by default. Javadoc, suppression comments ({@code jpm-ignore}, {@code noinspection}) and comment
- * markers in strings, character literals and text blocks are left alone. The fix removes the comment: one on a
+ * Javadoc. Off by default. Javadoc, suppression comments ({@code jpm-ignore}, {@code noinspection}), the
+ * comments {@link TodoComment} is about and comment markers in strings, character literals and text blocks are left
+ * alone. The fix removes the comment: one on a
  * line of its own goes with its line, a trailing one with the space before it. It is offered, never applied.
  */
 public final class NonJavadocComment implements Lint {
@@ -38,7 +39,7 @@ public final class NonJavadocComment implements Lint {
     public void check(Context ctx) {
         String s = ctx.source();
         for (Comments.Comment c : ((FileContext) ctx).parsed().comments()) {
-            if (javadoc(c) || suppression(c)) continue;
+            if (javadoc(c) || suppression(c) || TodoComment.marked(c)) continue;
             ctx.report(c.start(), c.end(), "Comment that is not Javadoc", removal(s, c));
         }
     }
@@ -47,7 +48,7 @@ public final class NonJavadocComment implements Lint {
         return !c.line() && c.text().startsWith("/**") && !c.text().startsWith("/**/");
     }
 
-    private static boolean suppression(Comments.Comment c) {
+    static boolean suppression(Comments.Comment c) {
         String b = c.body();
         return b.startsWith("jpm-ignore") || b.startsWith("noinspection");
     }

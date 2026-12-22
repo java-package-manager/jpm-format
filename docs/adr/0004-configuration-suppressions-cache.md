@@ -9,6 +9,8 @@ Status: accepted
   (`extensions.format`), which now configures no formatter, so jpm's manifest and the formatter's config stay apart.
 - A suppression covers the line it is on and all of the element that starts on that line, so
   reformatting cannot move code out of its reach (`Suppressions`).
+  It covers the comments between it and that line too: `TodoComment` reports comments, and a comment on a line of its
+  own could not be suppressed otherwise.
 - Type attribution compiles a file as jpm does: a named module reads its dependencies from the module
   path; other folders (such as tests) see the classpath and the non-modular sources only (`Project`).
 - The cache is best effort. A broken cache is a cold one; failures to write it are ignored (`Cache`).

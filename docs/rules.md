@@ -175,10 +175,23 @@ adds it (offered, not applied).
 
 Off by default. A `//` or `/* */` comment, for projects that keep decisions in documents and explanations in
 Javadoc. Javadoc, suppression comments (`jpm-ignore`, `noinspection`) and comment markers inside strings,
-character literals and text blocks are left alone. The fix removes the comment, a comment on a line of its own
+character literals and text blocks are left alone, and so are comments with a `TODO` or `FIXME`, always: they are
+[TodoComment](#todocomment)'s, even when that rule is off. The fix removes the comment, a comment on a line of its own
 with its line and a trailing one with the space before it; it is offered, not applied. Turn it on with
 `"linter": { "rules": { "style": { "NonJavadocComment": "error" } } }`, and leave out vendored code with
 `ignore` or `overrides`.
+
+### TodoComment
+
+A warning by default. A `TODO` or `FIXME` in a `//`, `/* */` or Javadoc comment of a Java file; the message has the
+text from the marker to the end of its line. As in IntelliJ's default TODO patterns, the marker is a whole word in any
+case, anywhere in the comment: `// todo: x`, `//FIXME(ann) x` and `// a todo list` are reported, `TODO_LIST`, `todos`
+and `$todo` are not. Each line with a marker is one finding, at its first marker. String literals and text blocks are
+not comments. In Javadoc (and `///` comments), `{@code}`, `{@literal}`, `{@link}`, `{@linkplain}`, `{@value}`,
+`{@snippet}`, `<code>`, `<pre>`, backticks, HTML tags and the names after `@param` and `@see` are left alone, and so
+are suppression comments (`jpm-ignore`, `noinspection`) everywhere. Reported only. Keep one with
+`// jpm-ignore lint/style/TodoComment: <reason>` or `//noinspection TodoComment` on the line before it, or turn the
+rule off with `"linter": { "rules": { "style": { "TodoComment": "off" } } }`.
 
 ### BareJavadocUrl
 
@@ -229,6 +242,20 @@ A warning by default. A class, method or field with `@Deprecated` whose Javadoc 
 what to use instead, and one with a `@deprecated` tag but without `@Deprecated` (javac's `dep-ann`), which
 compilers and IDEs then do not warn about. The fix for the second adds `@Deprecated`; it is offered, and applied
 only if the rule is in `linter.quickFix`.
+
+### MissingSinceTag
+
+Off by default. Javadoc without an `@since` block tag, which says in which version something was added. Turn it on
+with `"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`, and leave out tests with `overrides`.
+
+- Counted: the Javadoc of types, methods, constructors, fields and enum constants, whatever their access, of a module,
+  and of the package in `package-info.java`. A member is reported also when its class has the tag.
+- Left alone: declarations without Javadoc, methods with `@Override`, Javadoc that is only `{@inheritDoc}`, record
+  components (`@param` documents them), a comment before `package` in any other file (Javadoc does not read it), and
+  Markdown doc comments (`///`).
+- An `@since` within a sentence or in an inline tag such as `{@code}` or `{@snippet}` is not a tag.
+
+There is no fix, as the version is not known.
 
 ### ClassCanBeRecord
 
@@ -464,6 +491,25 @@ statement that names the variable anywhere else, in a nested block, a loop or a 
 certain, since nothing outside the block sees the variable and lambdas cannot capture one that is assigned again.
 An initializer the variable loses before it is read is reported too. The fix deletes the assignment, or the
 initializer, when its value has no side effects. Also suppressed by `unused`.
+
+### Deprecation
+
+_Needs types._ A warning by default. A use of a class, method, constructor or field that is deprecated, by
+`@Deprecated` or by a `@deprecated` Javadoc tag, in the project, its dependencies or the JDK. The message has the
+annotation's `since`, and says "marked for removal" for `forRemoval = true`. As in javac, a call of a deprecated
+superclass constructor that is not written (`class B extends A {}`) is a use, and so is overriding or implementing a
+deprecated method, abstract ones included, unless the overriding method is deprecated too; a class that overrides it
+again further down is not reported.
+
+Not reported: uses in the outermost class that declares the element, in imports, in a class, method or field that is
+itself deprecated, and the enum constant a `case` names. javac does warn about elements marked for removal in deprecated
+code; this rule does not. What does not resolve is not reported, and neither are packages, modules and
+the element names in an annotation (`n` in `@Ann(n = 1)`).
+
+`@SuppressWarnings("deprecation")` suppresses it for elements that are not marked for removal, and
+`@SuppressWarnings("removal")` for those that are, as in javac; `"Deprecation"`, the rule's name and IntelliJ's, suppresses
+both, and is the name for `//noinspection`. Every finding is one of javac's warnings too, so `RedundantSuppression` keeps
+a suppression this rule needs. Reported only.
 
 ### SameReturnValue
 

@@ -80,7 +80,7 @@ class EngineTest {
     }
 
     /**
-     * Upper-cases "todo" comments; a formatter with the built-in check.
+     * Upper-cases {@code // todo}; a formatter with the built-in check.
      */
     static final class Upper implements Formatter {
         @Override
@@ -1049,7 +1049,7 @@ class EngineTest {
         assertEquals(code, ws.engine.run("A.java", code, Engine.Mode.FORMAT).output(), "the fix is offered only");
         ws.engine.all = true;
         List<Finding> every = ws.engine.run("A.java", code, Engine.Mode.CHECK).findings();
-        assertEquals(List.of("BareJavadocUrl", "LocalCanBeFinal"), every.stream().map(Finding::rule).toList());
+        assertEquals(List.of("BareJavadocUrl", "MissingSinceTag", "LocalCanBeFinal"), every.stream().map(Finding::rule).toList());
         assertEquals(Severity.WARN, every.get(1).severity(), "an off rule reports at a warning");
         String formatted = ws.engine.run("A.java", code, Engine.Mode.FORMAT).output();
         assertTrue(formatted.contains("<a href=\"https://example.com\">https://example.com</a>"), formatted);

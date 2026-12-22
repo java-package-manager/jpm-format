@@ -94,7 +94,7 @@ public final class DeprecatedWithoutJavadoc implements Lint {
     /**
      * The Javadoc comment right before {@code start}, with only whitespace and other comments between, or null.
      */
-    private static Comments.Comment javadoc(String src, List<Comments.Comment> comments, int start) {
+    static Comments.Comment javadoc(String src, List<Comments.Comment> comments, int start) {
         int k = start;
         for (int i = comments.size() - 1; i >= 0; i--) {
             Comments.Comment c = comments.get(i);

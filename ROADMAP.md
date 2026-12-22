@@ -6,10 +6,6 @@ What jpm-format does not do yet. jpm's own plan is in its
 - [ ] improve check performance with type information
       running format --check in [CharacterPlugin.java](../characters/plugin/src/net/thenextlvl/character/plugin/CharacterPlugin.java) takes around 8 seconds cold
       the LSP can't keep up like that in any scenario
-- [ ] add linting rule to print warning for fixme and todo comments (warn by default)
-  - [ ] the "comment" lint should always ignore fixme and todo comments
-- [ ] add linting rule to report deprecated usage
-- [ ] add linting rule (off by default) to flag javadocs that have no `@since` tag
 
 ## Formatting
 

@@ -154,13 +154,15 @@ line.
 | `UnusedImport`                       | style       | formatter               | Unused, redundant and duplicate imports                                                                  |
 | `UnnecessaryModifier`                | style       | formatter               | Modifiers the language implies, such as `public` on interface methods                                    |
 | `MissingOverrideAnnotation`          | style       | lint, needs types       | Overriding methods without `@Override`                                                                   |
-| `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments                                                                                |
+| `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments other than `TODO` and `FIXME`                                                  |
+| `TodoComment`                        | style       | lint, warn              | `TODO` and `FIXME` comments                                                                              |
 | `BareJavadocUrl`                     | style       | lint, warn              | URLs in Javadoc that are not in `<a href>`                                                               |
 | `SequencedCollectionMethodCanBeUsed` | style       | lint, needs types, warn | `get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` …     |
 | `MathClampMigration`                 | style       | lint, needs types, warn | `Math.max(lo, Math.min(v, hi))` and the like instead of Java 21's `Math.clamp(v, lo, hi)`                |
 | `WeakerAccess`                       | style       | lint, types, off        | Members whose uses are all in their class or package, project-wide                                       |
 | `NullnessAnnotations`                | style       | lint, warn              | Nullness annotations of another library than the project's (JSpecify by default)                         |
 | `DeprecatedWithoutJavadoc`           | style       | lint, warn              | `@Deprecated` without a `@deprecated` Javadoc tag, and the other way round                               |
+| `MissingSinceTag`                    | style       | lint, off by default    | Javadoc without an `@since` tag                                                                          |
 | `ClassCanBeRecord`                   | style       | lint, warn              | Final classes that only hold data and can be records                                                     |
 | `MissingSerialAnnotation`            | style       | lint, off by default    | Serialization members without `@Serial`                                                                  |
 | `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |
@@ -174,6 +176,7 @@ line.
 | `EqualsAndHashcode`                  | correctness | lint, warn              | Classes that override one of `equals(Object)` and `hashCode()` but not the other                         |
 | `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                               |
 | `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                     |
+| `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                               |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
 | `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                       |
 | 157 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
@@ -197,7 +200,7 @@ int probe = compute();
 ```
 
 - `// jpm-ignore lint/<category>/<rule>: <reason>` covers the next line (and the whole statement or
-  declaration that starts there, so reformatting cannot move code out of it). `jpm-ignore-all` covers the
+  declaration that starts there, so reformatting cannot move code out of it), and comments between. `jpm-ignore-all` covers the
   file, `jpm-ignore-start` … `jpm-ignore-end` a range. The target can also be `lint/<category>` or `lint`.
   A reason is required.
 - `@SuppressWarnings("RuleName")` on a class, method, field or variable, and `//noinspection RuleName`
