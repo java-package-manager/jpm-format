@@ -1,6 +1,6 @@
 # 0002. The layout engine first, then IntelliJ's rules
 
-Status: accepted. Since [0006](0006-intellij-style-without-palantir.md) the layout engine is `Layout`, and
+Status: accepted, but the IntelliJ rules are gone since [0012](0012-a-style-of-its-own.md). Since [0006](0006-intellij-style-without-palantir.md) the layout engine is `Layout`, and
 `"palantir"` is Palantir's own output, without jpm-format's widths.
 
 ## Decision

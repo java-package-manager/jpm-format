@@ -5,16 +5,15 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
 
 ## Commands
 
-| What                                                                                               | Command                                                                                       |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Tests                                                                                              | `jpm test`                                                                                    |
-| Tests that download real tools (oxfmt)                                                             | `JPM_FORMAT_LIVE=1 jpm test --tag live`                                                       |
-| Build                                                                                              | `jpm build`                                                                                   |
-| Self-check (formatting and lint of jpm-format's own code, among them: no `//` or `/* */` comments) | `jpm start -- --check`                                                                        |
-| Format files                                                                                       | `jpm start -- <files>`                                                                        |
-| Changeset (every change has one; `--minor`, `--major` or `--empty` instead of `--patch`)           | `jpm changeset add --patch -m "<summary>"`                                                    |
-| jpm's checks (among them: every change has a changeset), then the tests                            | `jpm check`                                                                                   |
-| IntelliJ parity (lines that differ from IntelliJ's formatter; may only go down)                    | `jpm build --bundle && java checks/Parity.java --idea <IntelliJ home> [--show 10] [--update]` |
+| What                                                                                               | Command                                    |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Tests                                                                                              | `jpm test`                                 |
+| Tests that download real tools (oxfmt)                                                             | `JPM_FORMAT_LIVE=1 jpm test --tag live`    |
+| Build                                                                                              | `jpm build`                                |
+| Self-check (formatting and lint of jpm-format's own code, among them: no `//` or `/* */` comments) | `jpm start -- --check`                     |
+| Format files                                                                                       | `jpm start -- <files>`                     |
+| Changeset (every change has one; `--minor`, `--major` or `--empty` instead of `--patch`)           | `jpm changeset add --patch -m "<summary>"` |
+| jpm's checks (among them: every change has a changeset), then the tests                            | `jpm check`                                |
 
 ## Where things live
 
@@ -33,13 +32,13 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. `Shfmt.java`: the `shell` step; `Buf.java`: the `buf` step.
   `EditorConfig.java`: the project's `.editorconfig` files (ADR 0013). `Lines.java`: `--lines`, `--changed` and `--since`. Tests never download:
   those that do are tagged `live` and need `JPM_FORMAT_LIVE=1`.
-- `src/dev/jpm/format/intellij/`: `Layout`, the layout engine (ADR 0006); `Breaks` and `LongText`, the line breaks of the
-  default `jpm` style (ADR 0012, tested by `JpmStyleTest` and `test/assets/jpm`); and the rules after them, most of which adjust
-  the output of the `intellij` style toward IntelliJ's. `src/dev/jpm/format/rules/`:
+- `src/dev/jpm/format/style/`: the `jpm` style (ADR 0012). `Layout`, with `Tokens` and `Syntax`: spacing and indents; `Breaks` and
+  `LongText`: the line breaks; the rules before and after them are in `JpmStyle`. `src/dev/jpm/format/rules/`:
   lint rules. `src/dev/jpm/format/inspections/`: IntelliJ's default inspections, one nested class each, named by
   IntelliJ's short name; each has a case in `InspectionsTest` and its summary generates `docs/inspections.md`
   (`UPDATE_DOCS=1 jpm test`). `src/dev/jpm/format/api/`: the rule API for custom rules.
-- `test/assets/intellij/layout`: unformatted code and IntelliJ's output for it, which `LayoutTest` runs.
+- `test/assets/jpm`: unformatted code and its output, which `JpmStyleTest` and `LayoutTest` run; `UPDATE_DOCS=1 jpm test` writes the
+  outputs of `layout/` anew. Read their diff.
 - `jpm-format.schema.json`: the JSON Schema of `jpm-format.jsonc`, attached to every release. A new key goes into
   `Config` (or `SpotlessSteps`), the schema and `README.md`; `SchemaTest` checks them against each other, and
   `UPDATE_DOCS=1 jpm test` regenerates the schema's rules from the rule registry.

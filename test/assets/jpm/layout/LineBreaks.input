@@ -1,0 +1,40 @@
+class D
+extends Object
+implements Runnable {
+@Override public void run() {}
+@Nullable private String s;
+@Deprecated
+private String t;
+void m() throws
+Exception {
+int x = f(1,
+
+2);
+a(); b();
+int[] q = {1, 2,};
+int[] r = new int[] {1, 2};
+enum E { A, B; int y; }
+if (x) foo();
+Runnable l = () -> {
+};
+foo(a
+);
+int y =
+5;
+String s = "a"
++ "b";
+z = a.
+b();
+@SuppressWarnings("x") final int w = 1;
+for (int i = 0;
+i < 10;
+i++) {
+}
+try (A a = new A();
+B b = new B()) {
+}
+}
+void n()
+throws Exception {
+}
+}

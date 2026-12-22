@@ -7,7 +7,7 @@
   "group": "dev.jpm",
   "version": "0.18.0",
   "license": "MIT",
-  "description": "Format and lint jpm projects: an IntelliJ-style formatter, built-in inspections and custom rules",
+  "description": "Format and lint jpm projects: an opinionated formatter, built-in inspections and custom rules",
   "url": "https://github.com/java-package-manager/jpm-format",
   "java": "25",
   "main": "dev.jpm.format.Main",

@@ -137,14 +137,13 @@
           "default": true
         },
         "style": {
-          "description": "\"jpm\" (line breaks chosen for readability, whatever the input has), \"intellij\" (IntelliJ IDEA's default code style, which keeps the line breaks), \"palantir[@<version>]\", \"open-java-format[@<version>]\", \"google-java-format[@<version>]\", \"eclipse[@<version>]\" (with \"eclipseConfig\"), a jar's URL (\"…/f.jar#sha256=…\") or \"github:author/formatter[@<version>|#<branch>]\"",
+          "description": "\"jpm\" (line breaks chosen for readability, whatever the input has), \"palantir[@<version>]\", \"open-java-format[@<version>]\", \"google-java-format[@<version>]\", \"eclipse[@<version>]\" (with \"eclipseConfig\"), a jar's URL (\"…/f.jar#sha256=…\") or \"github:author/formatter[@<version>|#<branch>]\"",
           "type": "string",
           "default": "jpm",
           "anyOf": [
             {
               "enum": [
                 "jpm",
-                "intellij",
                 "palantir",
                 "open-java-format",
                 "google-java-format",
@@ -181,13 +180,13 @@
           "default": 4
         },
         "continuationIndentWidth": {
-          "description": "Wrapped lines, 1 to 32; twice indentWidth by default, as in IntelliJ",
+          "description": "Wrapped lines, 1 to 32; twice indentWidth by default",
           "type": "integer",
           "minimum": 1,
           "maximum": 32
         },
         "maxBlankLines": {
-          "description": "Blank lines kept in a row, 1 to 10; 1 by default, 2 with the intellij style",
+          "description": "Blank lines kept in a row, 1 to 10; 1 by default",
           "type": "integer",
           "minimum": 1,
           "maximum": 10,
@@ -551,26 +550,8 @@
           ],
           "default": "error"
         },
-        "EmptyBodies": {
-          "description": "IntelliJ: empty bodies on two lines https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#emptybodies",
-          "allOf": [
-            {
-              "$ref": "#/definitions/rule"
-            }
-          ],
-          "default": "error"
-        },
         "MemberBlankLines": {
-          "description": "IntelliJ: a blank line around methods, classes and initializers https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#memberblanklines",
-          "allOf": [
-            {
-              "$ref": "#/definitions/rule"
-            }
-          ],
-          "default": "error"
-        },
-        "KeepBlankLines": {
-          "description": "IntelliJ: blank lines kept, up to `maxBlankLines` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#keepblanklines",
+          "description": "A blank line around methods, classes and initializers https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#memberblanklines",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -579,16 +560,7 @@
           "default": "error"
         },
         "JavadocLayout": {
-          "description": "IntelliJ: aligned `@param` and `@throws` descriptions, a blank line before the tags, `<p>` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#javadoclayout",
-          "allOf": [
-            {
-              "$ref": "#/definitions/rule"
-            }
-          ],
-          "default": "error"
-        },
-        "LineCommentSpacing": {
-          "description": "IntelliJ: `//comment` keeps its text right after the slashes https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#linecommentspacing",
+          "description": "Javadoc: spaces, and a blank line before the first tag https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#javadoclayout",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -597,7 +569,7 @@
           "default": "error"
         },
         "ImportBlankLines": {
-          "description": "The blank lines between imports, as IntelliJ's formatter sets them from its import layout (`imports.groups`): none between imports of one group, one between imports of different groups, in the order they are written (`ImportOrder` sorts them). https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#importblanklines",
+          "description": "The blank lines between imports, from `imports.groups`: none between imports of one group, one between imports of different groups, in the order they are written (`ImportOrder` sorts them). https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#importblanklines",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

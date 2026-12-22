@@ -543,17 +543,17 @@ class LintRulesTest {
         assertEquals(
                 List.of("8:8 style/TodoComment Unresolved TODO reported"),
                 t.findings("""
-                                class A {
-                                    // jpm-ignore lint/style/TodoComment: this TODO waits for a release
-                                    // TODO kept
-                                    int a;
-                                    //noinspection TodoComment
-                                    // FIXME kept
-                                    int b;
-                                    // TODO reported
-                                    int c;
-                                }
-                                """)
+                        class A {
+                            // jpm-ignore lint/style/TodoComment: this TODO waits for a release
+                            // TODO kept
+                            int a;
+                            //noinspection TodoComment
+                            // FIXME kept
+                            int b;
+                            // TODO reported
+                            int c;
+                        }
+                        """)
                         .stream()
                         .filter(f -> f.contains("TodoComment") || f.contains("suppressions/"))
                         .toList());

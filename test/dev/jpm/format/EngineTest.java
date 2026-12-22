@@ -854,7 +854,7 @@ class EngineTest {
     @Test
     void formattersByName() throws IOException {
         Path root = Path.of("/p");
-        assertNull(ExternalFormatter.parse("intellij", root, null));
+        assertNull(ExternalFormatter.parse("jpm", root, null));
         assertEquals("2.103.0", ExternalFormatter.parse("palantir", root, null).version());
         assertEquals(
                 new ExternalFormatter.Spec(
@@ -871,14 +871,14 @@ class EngineTest {
                         .contains("\"google-java-format[@<version>]\""));
         assertThrows(FormatException.class, () -> ExternalFormatter.parse("palantir@", root, null));
         assertEquals("4.32", ExternalFormatter.parse("eclipse@4.32", root, root.resolve("e.xml")).version());
-        assertThrows(FormatException.class, () -> ExternalFormatter.parse("intellij", root, root.resolve("e.xml")));
+        assertThrows(FormatException.class, () -> ExternalFormatter.parse("jpm", root, root.resolve("e.xml")));
         assertThrows(
                 FormatException.class,
                 () -> ExternalFormatter.parse("google-java-format", root, root.resolve("e.xml")));
         write("jpm-format.jsonc", "{ \"java\": { \"style\": \"google-java-format@1.24.0\" } }");
         Config.Settings s = open().config.settings("A.java");
         assertEquals("1.24.0", s.externalFormatter().version());
-        assertFalse(s.intellijStyle());
+        assertFalse(s.ownStyle());
     }
 
     @Test
@@ -940,7 +940,7 @@ class EngineTest {
         String sha = Hashing.sha256(Files.readAllBytes(jarFile));
         write("jpm-format.jsonc", "{ \"java\": { \"style\": \"" + jarFile.toUri() + "#sha256=" + sha + "\" } }");
         Config.Settings s = open().config.settings("A.java");
-        assertFalse(s.intellijStyle());
+        assertFalse(s.ownStyle());
         FileContext ctx =
                 new FileContext(new Source("A.java", "class a {}\n"), null, Severity.ERROR, s, null, new ArrayList<>());
         assertEquals("class A {}\n", ExternalFormatter.format(s.externalFormatter(), ctx));

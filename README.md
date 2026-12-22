@@ -79,12 +79,10 @@ arguments move to the next line together or get a line each. Long strings and co
 there is one blank line at most. [docs/rules.md](docs/rules.md#the-jpm-style) has the whole style, and
 [ADR 0012](docs/adr/0012-a-style-of-its-own.md) why it is the default.
 
-`"java": {"style": "intellij"}` is IntelliJ IDEA's default Java code style, the default before 0.19: it keeps your line breaks and
-sets only what IntelliJ always sets ([ADR 0006](docs/adr/0006-intellij-style-without-palantir.md)). `"open-java-format"`,
-`"palantir"`, `"google-java-format"` and `"eclipse"` run these formatters as they are. How jpm-format compares with
+`"java": {"style": "open-java-format"}` runs that formatter instead, as it is, and so do `"palantir"`, `"google-java-format"` and `"eclipse"`. How jpm-format compares with
 open-java-format in output and speed is in [docs/benchmark.md](docs/benchmark.md).
 
-Imports follow IntelliJ's layout in every style: all other imports, then `javax.*` and `java.*`, then static imports, with a
+Imports are sorted in every style: all other imports, then `javax.*` and `java.*`, then static imports, with a
 blank line between groups and each pattern's imports sorted alphabetically.
 
 ## Configuration
@@ -106,13 +104,13 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
   "ignore": ["src/generated/**"],              // besides what .gitignore ignores; .cache, dist, build, target, .git … always are
   "java": {
     "enabled": true,
-    "style": "jpm",                            // or "intellij", "open-java-format[@<version>]", "palantir[@<version>]", "google-java-format[@<version>]",
+    "style": "jpm",                            // or "open-java-format[@<version>]", "palantir[@<version>]", "google-java-format[@<version>]",
                                                // "eclipse[@<version>]" (with "eclipseConfig": "<profile>.xml")
                                                // a jar's URL ("…/f.jar#sha256=…") or "github:author/formatter[@<version>|#<branch>]"
     "lineWidth": 120,                          // 20 to 1000
     "indentWidth": 4,                          // 1 to 16
     "continuationIndentWidth": 8,              // wrapped lines; twice indentWidth by default
-    "maxBlankLines": 1,                        // blank lines kept in a row, 1 to 10; 2 with "intellij"
+    "maxBlankLines": 1,                        // blank lines kept in a row, 1 to 10
     "useTabs": false,
     "licenseHeader": "/* Copyright $YEAR Acme */"   // or { "file": "LICENSE_HEADER" }
   },
@@ -162,11 +160,8 @@ line.
 | ------------------------------------ | ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
 | `JavaFormat`                         | format      | formatter               | Layout: indentation, line breaks and spacing                                                             |
 | `ModifierOrder`                      | format      | formatter               | `public static final`, in the order the language specification lists them                                |
-| `EmptyBodies`                        | format      | formatter               | IntelliJ: empty bodies on two lines                                                                      |
-| `MemberBlankLines`                   | format      | formatter               | IntelliJ: a blank line around methods, classes and initializers                                          |
-| `KeepBlankLines`                     | format      | formatter               | IntelliJ: blank lines kept, up to `maxBlankLines`                                                        |
-| `JavadocLayout`                      | format      | formatter               | IntelliJ: aligned `@param` and `@throws` descriptions, a blank line before the tags, `<p>`               |
-| `LineCommentSpacing`                 | format      | formatter               | IntelliJ: `//comment` keeps its text right after the slashes                                             |
+| `MemberBlankLines`                   | format      | formatter               | A blank line around methods, classes and initializers                                                    |
+| `JavadocLayout`                      | format      | formatter               | Javadoc: spaces, and a blank line before the first tag                                                   |
 | `ImportOrder`                        | format      | formatter               | Import groups and order                                                                                  |
 | `LicenseHeader`                      | format      | formatter               | Header from `java.licenseHeader`                                                                         |
 | `UnusedImport`                       | style       | formatter               | Unused, redundant and duplicate imports                                                                  |
@@ -364,14 +359,13 @@ and in CI, for a pull request: `jpm format check --since origin/main`. A coding 
 ## Other file types
 
 `.properties`, JSON and XML files are formatted out of the box, by jpm-format's own formatters (nothing is
-downloaded), as IntelliJ IDEA's default code style does, with a few differences that keep files the way they were
-meant:
+downloaded), so that files stay the way they were meant:
 
-| Files                                                   | Formatting                                                                                                            | Unlike IntelliJ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `*.properties`                                          | `key=value` without spaces around `=` or `:`, no leading whitespace; values and continuation lines as written         | blank lines are kept (up to `maxBlankLines`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `*.json`, `*.jsonc`                                     | indent 2; `"a": 1`, `[1, 2]`; a line one indent in from the line its object or array opens on; comments stay          | line breaks are kept, except that an object or array that makes a line end past `lineWidth` (120) gets every value on a line of its own; IntelliJ does that to every one; a space inside braces on one line (`{"a": 1}` becomes `{ "a": 1 }`), none inside brackets (`[ "a" ]` becomes `["a"]`); an opening bracket ends its line exactly when its closing bracket starts one; a line break between a key and its object or array moves to before the key; an object that opens and closes on the lines of its first and last values but breaks between two entries gets every entry on a line of its own |
-| `*.xml`, `*.xsd`, `*.xsl`, `*.xslt`, `*.wsdl`, `*.fxml` | indent 4; one child element per line; attributes one space apart, those on lines of their own lined up with the first | text, CDATA and `xml:space="preserve"` content are never changed, and long lines are not wrapped                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Files                                                   | Formatting                                                                                                            | What stays as written                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `*.properties`                                          | `key=value` without spaces around `=` or `:`, no leading whitespace; values and continuation lines as written         | blank lines are kept (up to `maxBlankLines`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `*.json`, `*.jsonc`                                     | indent 2; `"a": 1`, `[1, 2]`; a line one indent in from the line its object or array opens on; comments stay          | line breaks are kept, except that an object or array that makes a line end past `lineWidth` (120) gets every value on a line of its own; a space inside braces on one line (`{"a": 1}` becomes `{ "a": 1 }`), none inside brackets (`[ "a" ]` becomes `["a"]`); an opening bracket ends its line exactly when its closing bracket starts one; a line break between a key and its object or array moves to before the key; an object that opens and closes on the lines of its first and last values but breaks between two entries gets every entry on a line of its own |
+| `*.xml`, `*.xsd`, `*.xsl`, `*.xslt`, `*.wsdl`, `*.fxml` | indent 4; one child element per line; attributes one space apart, those on lines of their own lined up with the first | text, CDATA and `xml:space="preserve"` content are never changed, and long lines are not wrapped                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 A file that does not parse is left as it is.
 
@@ -496,9 +490,8 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
 
 - One parser for everything: javac's. It parses every Java version exactly as the compiler does, and the same
   tree serves the formatter, the linter and type attribution.
-- The layout engine (`Layout`, with `Tokens` and `Syntax`) rewrites only the whitespace between javac's tokens; for the jpm style
-  `Breaks` chooses the line breaks. How close the IntelliJ style is to IntelliJ is measured on real projects
-  (`checks/Parity.java`).
+- The layout engine (`Layout`, with `Tokens` and `Syntax`) rewrites only the whitespace between javac's tokens; `Breaks` chooses
+  the line breaks.
 - The other styles (`"open-java-format"`, `"palantir"`, `"google-java-format"`, `"eclipse"`, a jar or a Git repository) run the formatter
   itself, which jpm downloads, in a class loader of its own.
 - Built-in rules are compiled into jpm-format. Files are processed in parallel.

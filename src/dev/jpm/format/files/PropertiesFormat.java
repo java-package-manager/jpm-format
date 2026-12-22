@@ -1,13 +1,13 @@
 package dev.jpm.format.files;
 
 /**
- * {@code .properties} files as IntelliJ IDEA's default code style formats them: no whitespace before a key or a
+ * {@code .properties} files: no whitespace before a key or a
  * comment, and none around the {@code =} or {@code :} between a key and its value ({@code key = value} becomes
  * {@code key=value}); a key and value separated by whitespace alone get one space. Values are left as they are,
  * trailing whitespace included, since it is part of the value, and so are the continuation lines of a value that
  * goes on over several lines.
  *
- * <p>Unlike IntelliJ, which removes every blank line, blank lines are kept, up to {@code maxBlankLines} in a row, so
+ * <p>Blank lines are kept, up to {@code maxBlankLines} in a row, so
  * that groups of keys stay apart; blank lines at the start and end of the file are removed. Text has {@code \n} line
  * ends.
  *

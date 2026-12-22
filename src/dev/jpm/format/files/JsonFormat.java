@@ -9,8 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * JSON and JSONC files with IntelliJ IDEA's default spacing and indents, but their line breaks kept: IntelliJ puts
- * every value of every object and array on a line of its own, which would turn compact files such as jpm's
+ * JSON and JSONC files with their line breaks kept: a line for every value would turn compact files such as jpm's
  * {@code project.jsonc} inside out. A colon has a space after it and none before, a comma the same; a line is one
  * indent in from the line its object or array opens on, and a closing bracket that starts a line lines up with that
  * line. Inside braces on one line there is always a space ({@code {"a": 1}} becomes {@code { "a": 1 }}), inside
@@ -21,7 +20,7 @@ import java.util.Set;
  * {@code { "b": 1 } }} on the next line becomes {@code {}, then {@code "a": { "b": 1 }} and {@code }} on lines of
  * their own. An object with its first key on the line of its opening brace and its closing brace on the line of its
  * last value, but a line break between two of its entries, gets every entry on a line of its own, and its closing
- * brace too. A line that would end past the line width is split as IntelliJ's "chop down if long" does: the outermost object or array that starts or separates
+ * brace too. A line that would end past the line width is split: the outermost object or array that starts or separates
  * elements on it gets every element on a line of its own and its closing bracket too, and the lines that makes are
  * measured again.
  *

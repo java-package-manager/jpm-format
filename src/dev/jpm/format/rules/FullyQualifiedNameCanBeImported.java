@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * reports, types in {@code java.lang} or the file's own package (an import of them is redundant), and a simple name
  * that already means another type somewhere in the file or appears in its Javadoc, since the import would change what
  * it means there. Of several such types with one simple name, the one named most often is imported and the others
- * stay qualified, as IntelliJ does. The fix adds the import and shortens the name; it is
+ * stay qualified. The fix adds the import and shortens the name; it is
  * offered, and applied only if the rule is in {@code linter.quickFix}.
  */
 public final class FullyQualifiedNameCanBeImported implements Lint {

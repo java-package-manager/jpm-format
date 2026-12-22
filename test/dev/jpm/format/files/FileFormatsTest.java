@@ -9,8 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * jpm-format's own formatters for {@code .properties}, JSON and XML. Where they follow IntelliJ IDEA's default code
- * style, the expected output is what IntelliJ's {@code format.sh -allowDefaults} makes of the input.
+ * jpm-format's own formatters for {@code .properties}, JSON and XML.
  */
 class FileFormatsTest {
     private static void properties(String in, String out) {
@@ -29,7 +28,7 @@ class FileFormatsTest {
     }
 
     @Test
-    void propertiesLikeIntelliJ() {
+    void properties() {
         properties(
                 """
                         # comment
@@ -246,7 +245,7 @@ class FileFormatsTest {
     }
 
     @Test
-    void xmlLikeIntelliJ() {
+    void xml() {
         xml(
                 """
                         <?xml version="1.0"?>
@@ -297,7 +296,7 @@ class FileFormatsTest {
                         ]]></script>
                         <pre xml:space="preserve">  keep   this  </pre>
                         <empty>  </empty>
-                        <url>https://example.com/a/very/long/url/that/IntelliJ/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
+                        <url>https://example.com/a/very/long/url/that/a/formatter/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
                         </root>
                         """,
                 """
@@ -309,7 +308,7 @@ class FileFormatsTest {
                         ]]></script>
                             <pre xml:space="preserve">  keep   this  </pre>
                             <empty>  </empty>
-                            <url>https://example.com/a/very/long/url/that/IntelliJ/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
+                            <url>https://example.com/a/very/long/url/that/a/formatter/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
                         </root>
                         """);
     }
