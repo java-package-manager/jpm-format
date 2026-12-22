@@ -74,8 +74,6 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 - [ ] **More of IntelliJ's annotation inspections**: `NotNullParameterReceivesNull`,
       `MagicConstant`, `PatternNotApplicable` and `PatternOverriddenByNonAnnotatedMethod`; and a `List<@Nullable T>`
       passed as a `List<T>`.
-- [ ] **Project-wide rules in the language server**, and a cache for them: `WeakerAccess` and `UnusedDeclaration`
-      attribute the whole project on every run.
 - [ ] parity with IntelliJ's inspections
 
 ## Running

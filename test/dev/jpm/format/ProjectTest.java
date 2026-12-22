@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -197,5 +198,36 @@ class ProjectTest {
         Project split = new Project(dir, List.of(new Project.Module(dir, srcs, List.of(lib, one, two), List.of(),
                 new Project.Split("com.acme", List.of(lib)))), null);
         assertTrue(split.attributeAll(texts, true).containsKey(file.toAbsolutePath().normalize()));
+    }
+
+    @Test
+    void aChangedJarOrClassFileIsReadAgain() throws IOException {
+        Path jar = library("old", 1000), classes = Files.createDirectories(dir.resolve("classes"));
+        Path file = write("src/a/A.java", "package a;\n\nclass A {\n    int n = lib.Lib.renamed();\n}\n");
+        String text = Files.readString(file);
+        Project p = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(jar, classes))), null);
+        String before = p.classpathKey();
+        Project.classpath(before);
+        assertTrue(p.check(file, text).errors());
+        library("renamed", 5000);
+        String after = p.classpathKey();
+        assertNotEquals(before, after);
+        assertTrue(Project.classpath(after));
+        assertFalse(Project.classpath(after));
+        assertFalse(p.check(file, text).errors());
+        Files.createDirectories(classes.resolve("x"));
+        assertEquals(after, p.classpathKey());
+        write("classes/x/X.class", "1");
+        assertNotEquals(after, p.classpathKey());
+    }
+
+    /**
+     * {@code lib.jar} anew, with a class {@code lib.Lib} that has a static method {@code name}, changed at {@code time}.
+     */
+    private Path library(String name, long time) throws IOException {
+        Files.deleteIfExists(dir.resolve("lib.jar"));
+        Path jar = jar("lib.jar", Map.of("lib.Lib", "package lib;\n\npublic class Lib {\n    public static int " + name
+                + "() {\n        return 1;\n    }\n}\n"));
+        return Files.setLastModifiedTime(jar, FileTime.fromMillis(time));
     }
 }

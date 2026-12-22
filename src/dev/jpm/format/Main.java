@@ -304,6 +304,7 @@ public final class Main {
 
         List<Path> files = ws.files(o.paths());
         Cache cache = o.cache() ? Cache.open(root, ws.cacheKey) : null;
+        ProjectIndex index = o.cache() ? ProjectIndex.open(root) : new ProjectIndex();
         Engine.Mode mode = o.check() ? Engine.Mode.CHECK : Engine.Mode.FORMAT;
         List<Engine.Result> results;
         ForkJoinPool pool = new ForkJoinPool(o.threads());
@@ -314,7 +315,7 @@ public final class Main {
                     .get();
             results = files.stream().map(byFile::get).toList();
             List<String> rels = results.stream().map(Engine.Result::path).toList();
-            Map<String, List<Finding>> project = pool.submit(() -> ws.engine.projectFindings(rels, mode, MAX_CHUNK)).get();
+            Map<String, List<Finding>> project = pool.submit(() -> ws.engine.projectFindings(rels, mode, index, Map.of())).get();
             if (!project.isEmpty())
                 results = results.stream().map(r -> withFindings(r, project.get(r.path()))).toList();
         } catch (InterruptedException e) {
@@ -328,6 +329,7 @@ public final class Main {
             pool.shutdown();
         }
         if (cache != null) cache.save();
+        index.save();
 
         int changed = (int) results.stream()
                 .filter(r -> o.check() ? hasFormatFinding(r, ws) : r.changed())

@@ -31,14 +31,15 @@ public final class Workspace {
         this.registry = registry;
         this.config = config;
         this.engine = engine;
-        this.cacheKey = Hashing.sha256(Main.VERSION + "\n" + CODE + "\n" + config.hash + "\n"
-                + (project.typed() ? project.classpathKey() : "untyped"));
+        String classpath = project.typed() ? project.classpathKey() : "untyped";
+        Project.classpath(classpath);
+        this.cacheKey = Hashing.sha256(Main.VERSION + "\n" + CODE + "\n" + config.hash + "\n" + classpath);
     }
 
     /**
      * jpm-format's own code, so a build of it with the same version does not reuse results of another.
      */
-    private static final String CODE = codeFingerprint();
+    static final String CODE = codeFingerprint();
 
     /**
      * A hash of the jar jpm-format runs from, or of the size and modification time of every file in the folder it runs

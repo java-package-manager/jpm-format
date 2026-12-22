@@ -422,10 +422,12 @@ Reflection and service files are not followed. A change to `private` is checked 
 changes the modifier; it is offered, never applied by `jpm format`.
 
 Project-wide rules run after the files, over every Java file of the project's modules at once (the files given
-on the command line only choose where findings are reported), so they cost as much as attributing the whole
-project with javac, on every run: their findings are not cached. If javac reports an error in any of the
-project's files, they report nothing and say so, since a use may not resolve. The language server does not run
-them.
+on the command line only choose where findings are reported). The first run attributes the whole project with javac;
+what it learns about each file is kept in `.cache/format/`, so later runs only attribute the files that changed and
+those that use a declaration that did. If javac reports an error in any of the project's files, they report nothing
+and say so, since a use may not resolve. Fields declared together (`public int a, b;`) have one access, so it is only
+reported if all of them can have the weaker one. The language server runs them in the background for the open files,
+with the unsaved changes of every open file.
 
 ### TrailingComma
 

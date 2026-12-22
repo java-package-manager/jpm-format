@@ -15,3 +15,4 @@ have no comments (see [0001](0001-decisions-live-in-adrs.md)).
 | [0008](0008-native-jpm-extension.md)                         | Running as a native jpm extension; jpm passes it its JVM classpath              |
 | [0009](0009-native-formatters.md)                            | Native formatters jpm-format downloads itself; oxfmt formats Markdown           |
 | [0010](0010-only-the-files-asked-for-are-attributed.md)      | Only the files asked for are attributed, not every file they use                |
+| [0011](0011-what-project-wide-rules-keep.md)                 | What project-wide rules keep between runs, and when it still holds              |

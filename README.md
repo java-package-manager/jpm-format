@@ -293,7 +293,8 @@ gives steps). It gives diagnostics as you type, document formatting, quick fixes
 apply safe fixes"; formatting a selection works in Java files. A file that is not formatted is one diagnostic on the
 lines formatting would change, with the formatted lines as its quick fix. Other files are left alone. While you
 type, a file is checked once you pause (150 ms) rather than on every keystroke, and requests the editor has
-cancelled are skipped; "Format and apply safe fixes" formats the file only when you pick it, in editors that
+cancelled are skipped. The [project-wide rules](docs/rules.md#weakeraccess), if they are on, follow a moment later:
+they run in the background and see the unsaved changes of all open files. "Format and apply safe fixes" formats the file only when you pick it, in editors that
 resolve code actions (IntelliJ, VS Code). In
 `project.jsonc` it shows jpm's own warnings and errors (what `jpm check` reports for the manifest, its
 dependencies, license and paths) at the line they are about, when the file is opened and saved, as
@@ -304,7 +305,8 @@ jpm-intellij does.
 `jpm format check` in CI. `--reporter github` gives pull-request annotations and is picked automatically
 in GitHub Actions; `--reporter sarif` feeds code scanning; `--reporter json` is for scripts. Results are
 cached in `.cache/format/`, keyed by file content, config, tool version and build (a local build of the same version starts afresh) and, for type-aware rules, the
-classpath, so unchanged files are skipped; restore that folder between CI runs to keep the speed-up. With
+classpath, so unchanged files are skipped. The project-wide rules keep there what they know of each file, for as long as
+neither it nor a declaration it depends on changes. Restore that folder between CI runs to keep the speed-up. With
 [setup-jpm](https://github.com/java-package-manager/setup-jpm) 1.1 or newer that is one input:
 
 ```yaml
