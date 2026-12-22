@@ -112,6 +112,7 @@ public final class Contracts {
             Map.entry("java.util.Optional.ofNullable/1", "_ -> !null"),
             Map.entry("java.util.Optional.empty/0", "-> !null"),
             Map.entry("java.lang.System.exit/1", "_ -> fail"),
+            Map.entry("java.lang.String.equalsIgnoreCase/1", "null -> false"),
             Map.entry("java.lang.Boolean.parseBoolean/1", "null -> false"));
 
     /**
@@ -445,6 +446,9 @@ public final class Contracts {
     private static List<Clause> jdk(ExecutableElement m) {
         String c = JDK.get(Library.key(m));
         if (c != null) return Clause.parse(c);
+        if (m.getSimpleName().contentEquals("equals") && m.getParameters().size() == 1 && m.getReturnType().getKind() == TypeKind.BOOLEAN
+                && m.getParameters().getFirst().asType().toString().endsWith("Object"))
+            return Clause.parse("null -> false");
         List<Clause> collections = Library.withoutNulls(m);
         if (!collections.isEmpty()) return collections;
         if (m.getEnclosingElement().toString().equals("java.lang.String") && !m.getReturnType().getKind().isPrimitive()

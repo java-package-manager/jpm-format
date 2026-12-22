@@ -1,6 +1,7 @@
 package dev.jpm.format.nullness;
 
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.type.TypeKind;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,6 +19,11 @@ final class Library {
      */
     record Order(int first, int second, boolean mayBeEqual) {
     }
+
+    /**
+     * What the length of an array, a string or a collection may be.
+     */
+    static final Range LENGTH = new Range(0, Integer.MAX_VALUE);
 
     private static final Range NEGATIVE = new Range(Long.MIN_VALUE, -1);
     private static final Range NOT_POSITIVE = new Range(Long.MIN_VALUE, 0);
@@ -92,6 +98,19 @@ final class Library {
             if (all != null && all.and(f.when()) != null) out.add(new Contracts.Failure(f.param(), all.and(f.when())));
         }
         return out;
+    }
+
+    /**
+     * The numbers {@code m} may return if it returns a length or an index; else null.
+     */
+    static Range result(ExecutableElement m) {
+        String name = m.getSimpleName().toString();
+        if (!name.equals("size") && !name.equals("length") && !name.equals("indexOf") && !name.equals("lastIndexOf"))
+            return null;
+        String owner = m.getEnclosingElement().toString();
+        if (!owner.startsWith("java.util.") && !owner.startsWith("java.lang.") || m.getReturnType().getKind() != TypeKind.INT)
+            return null;
+        return name.endsWith("ndexOf") ? new Range(-1, Integer.MAX_VALUE) : m.getParameters().isEmpty() ? LENGTH : null;
     }
 
     static Order order(ExecutableElement m) {

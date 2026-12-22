@@ -348,7 +348,7 @@ A call whose only effect is its result, thrown away: a method of an immutable cl
 
 ### ConstantValue
 
-A condition whose outcome is known. A null check of a local variable or parameter: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). With types, values are followed through branches, loops, fields and calls, by the contracts of the methods called; nullness annotations alone are not taken as proof, since a check may be there for callers that ignore them. Then also comparisons of integers (`n > 5` after `if (n < 3)`) and boolean variables, but not those of two constants, which may be settings. Reported only. Also suppressed by `ConstantConditions`.
+A condition whose outcome is known. A null check of a local variable or parameter: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). With types, values are followed through branches, loops, fields and calls, by the contracts of the methods called; nullness annotations alone are not taken as proof, since a check may be there for callers that ignore them. Then also comparisons of integers (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`) and boolean variables, but not those of two constants, which may be settings. Reported only. Also suppressed by `ConstantConditions`.
 
 ## complexity
 

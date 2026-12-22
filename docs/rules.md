@@ -317,7 +317,7 @@ It also reports nullness annotations that are needless, with a fix that removes 
   method or parameter it comes from. Fields of records are not reported.
 
 A value may be `null` if an annotation says so, if a check of it (`if (x == null) log();`) lets it through, or if a contract
-says so. Values are followed through assignments, branches, `switch`, `try`, lambdas and calls.
+says so. Values are followed through assignments, branches, loops, `switch`, `try`, lambdas and calls.
 
 - **Annotations** of every library [NullnessAnnotations](#nullnessannotations) knows, on declarations and on types: the
   elements of an array (`@Nullable String[]`) and type arguments (`list.get(0)` of a `List<@Nullable String>`). JSR 305's
@@ -340,9 +340,13 @@ says so. Values are followed through assignments, branches, `switch`, `try`, lam
 
 Then `containsKey(key)`, `!queue.isEmpty()` or a null check on the way rules it out.
 
-Not reported, as not enough is known: variables that a loop or `try` assigns, inside and after it, and fields after a call that
-may change them. Two conditions that are written the same are taken to have the same outcome. Type arguments that do not fit
-each other (`List<@Nullable String>` for a `List<String>`) are not checked. Non-null fields that no constructor initializes
+A variable that is `null` before a loop is reported after it if some round may leave it `null` (`for (String s : all) if (s.isEmpty())
+found = s; found.trim();`), but not if it can only be `null` because the loop never ran.
+
+Not reported, as not enough is known: fields after a call that may change them. Two conditions that are written the same are
+taken to have the same outcome, and two integers that were compared (`if (a < b)`) are remembered. Type arguments that do not fit
+each other (`List<@Nullable String>` for a `List<String>`) are reported by
+[NullableProblems](inspections.md#nullableproblems). Non-null fields that no constructor initializes
 are reported by [NotNullFieldNotInitialized](inspections.md#notnullfieldnotinitialized).
 
 ### MissingContract

@@ -65,6 +65,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
@@ -72,23 +73,26 @@ import javax.lang.model.util.ElementFilter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
  * Follows the values of a method's variables and fields through its body, path by path: which may be {@code null},
  * which booleans are known, and which are a parameter or {@code this}. A path ends where a value that is {@code null}
- * is dereferenced or a call fails by its contract ({@link Contracts}). What it cannot follow is
- * {@link Null#UNKNOWN}: variables a loop or a {@code try} assigns, after and inside it, and fields after a call. The rules read
- * {@link #events()} and {@link #returns()}.
+ * is dereferenced or a call fails by its contract ({@link Contracts}). A loop is followed until another round finds nothing
+ * new, and a {@code catch} starts with what its {@code try} may have assigned until something was thrown. What it cannot
+ * follow is {@link Null#UNKNOWN}, such as fields after a call. The rules read {@link #events()} and {@link #returns()}.
  */
 public final class Analysis {
     /**
@@ -131,6 +135,22 @@ public final class Analysis {
 
         private Val with(Set<Trait> other) {
             return new Val(id, n, bool, origin, why, range, other);
+        }
+
+        private boolean isKnown() {
+            return n != Null.UNKNOWN || bool != null || origin != null || range != null || !traits.isEmpty();
+        }
+
+        /**
+         * True if this may be anything that {@code o} may be. If {@code hints}, that nothing is known of this does not cover
+         * that {@code o} may be null.
+         */
+        private boolean covers(Val o, boolean hints) {
+            return (n == o.n || n == Null.UNKNOWN && !(hints && (o.n == Null.NULL || o.n == Null.MAYBE)))
+                    && (bool == null || bool.equals(o.bool))
+                    && (origin == null || origin.equals(o.origin))
+                    && (range == null || o.range != null && o.range.within(range))
+                    && o.traits.containsAll(traits);
         }
 
         private Val and(Trait t) {
@@ -240,6 +260,16 @@ public final class Analysis {
      */
     public static final String NO_ELEMENT = "it is null if the queue is empty";
     private static final int MAX_STEPS_INFER = 6_000;
+
+    /**
+     * How often the body of a loop is followed before the variables it assigns count as unknown.
+     */
+    private static final int MAX_ROUNDS = 6;
+
+    /**
+     * How two numbers may compare, as bits.
+     */
+    private static final int LESS = 1, EQUAL = 2, GREATER = 4;
     private static final Pattern ASSERTS_NON_NULL =
             Pattern.compile("assertNotNull|assertNonNull|checkNotNull|requireNonNull|requireNotNull|notNull|verifyNotNull");
     private static final Pattern ASSERTS_NULL = Pattern.compile("assertNull");
@@ -248,23 +278,46 @@ public final class Analysis {
 
     /**
      * What is known at one point of one path. {@code vars} has the values by the variables' keys ({@link #key}),
-     * {@code facts} the outcomes of conditions by their text.
+     * {@code facts} the outcomes of conditions by their text. {@code joined} if it was made from states with different values, so
+     * that it does not know any more which of them go together.
      */
-    private record State(Map<String, Val> vars, Map<String, Boolean> facts, boolean tainted) {
+    private record State(Map<String, Val> vars, Map<String, Boolean> facts, boolean tainted, boolean joined) {
         State put(String key, Val v) {
             Map<String, Val> m = new HashMap<>(vars);
             m.put(key, v);
-            return new State(m, facts, tainted);
+            return new State(m, facts, tainted, joined);
         }
 
         State fact(String text, boolean value) {
             Map<String, Boolean> m = new HashMap<>(facts);
             m.put(text, value);
-            return new State(vars, m, tainted);
+            return new State(vars, m, tainted, joined);
         }
 
         State taint() {
-            return tainted ? this : new State(vars, facts, true);
+            return tainted ? this : new State(vars, facts, true, joined);
+        }
+
+        /**
+         * True if {@code o} says all that is known here, or more, so that whatever may happen from there may happen from here;
+         * {@code hints} as in {@link Val#covers}.
+         */
+        boolean covers(State o, boolean hints) {
+            if (o.tainted && !tainted || joined && !o.joined && hints) return false;
+            for (Map.Entry<String, Boolean> f : facts.entrySet())
+                if (!f.getValue().equals(o.facts.get(f.getKey()))) return false;
+            Map<Integer, Integer> ids = new HashMap<>();
+            for (Map.Entry<String, Val> e : vars.entrySet()) {
+                Val here = e.getValue(), there = o.vars.get(e.getKey());
+                if (there == null) {
+                    if (here.isKnown()) return false;
+                    continue;
+                }
+                if (!here.covers(there, hints)) return false;
+                Integer same = ids.putIfAbsent(here.id, there.id);
+                if (same != null && same != there.id) return false;
+            }
+            return true;
         }
 
         /**
@@ -279,9 +332,10 @@ public final class Analysis {
          * Everything that has {@code v}'s value has {@code to} instead.
          */
         State replace(Val v, Val to) {
+            if (v.equals(to)) return this;
             Map<String, Val> m = new HashMap<>(vars);
             m.replaceAll((k, x) -> x.id() == v.id() ? to : x);
-            return new State(m, facts, tainted);
+            return new State(m, facts, tainted, joined);
         }
     }
 
@@ -321,8 +375,10 @@ public final class Analysis {
     private final Set<String> finals = new HashSet<>();
     private final Map<Tree, Map<Kind, Event>> events = new LinkedHashMap<>();
     private final List<Return> returns = new ArrayList<>();
+    private List<Event> all;
     private Deque<Frame> frames = new ArrayDeque<>();
     private Deque<Set<String>> finallys = new ArrayDeque<>();
+    private Deque<List<State>> tries = new ArrayDeque<>();
     private final Map<Tree, String> labels = new HashMap<>();
     private List<Contracts.Failure> numbers = List.of();
     private boolean threw;
@@ -359,7 +415,7 @@ public final class Analysis {
     public boolean run(Clause when) {
         mustFail = when != null && when.effect() == Clause.Effect.FAIL;
         try {
-            State s = new State(Map.of(), Map.of(), false);
+            State s = new State(Map.of(), Map.of(), false, false);
             switch (path.getLeaf()) {
                 case MethodTree m when m.getBody() != null && method != null -> {
                     for (int k = 0; k < m.getParameters().size(); k++) {
@@ -407,7 +463,8 @@ public final class Analysis {
      * What happened, in the order of the code's evaluation.
      */
     public List<Event> events() {
-        return events.values().stream().flatMap(m -> m.values().stream()).toList();
+        if (all == null) all = events.values().stream().flatMap(m -> m.values().stream()).toList();
+        return all;
     }
 
     public List<Return> returns() {
@@ -591,6 +648,11 @@ public final class Analysis {
         return !k.isClass() && !k.isInterface() && k != ElementKind.PACKAGE && k != ElementKind.TYPE_PARAMETER && k != ElementKind.MODULE;
     }
 
+    private static boolean mentions(String text, Collection<String> names) {
+        for (String n : names) if (mentions(text, n)) return true;
+        return false;
+    }
+
     private static boolean mentions(String text, String name) {
         int at = text.indexOf(name);
         while (at >= 0) {
@@ -607,14 +669,19 @@ public final class Analysis {
      */
     private State forget(State s, Collection<String> names) {
         if (names.isEmpty()) return s;
-        Map<String, Val> vars = new HashMap<>(s.vars());
-        for (Map.Entry<String, Val> v : vars.entrySet()) {
-            if (!v.getKey().startsWith("#") && names.stream().anyMatch(n -> mentions(v.getKey(), n)))
-                v.setValue(unknown());
+        Map<String, Val> vars = s.vars();
+        for (String key : s.vars().keySet()) {
+            if (local(key) ? !names.contains(key) : !mentions(key, names)) continue;
+            if (vars == s.vars()) vars = new HashMap<>(vars);
+            vars.put(key, unknown());
         }
-        Map<String, Boolean> facts = new HashMap<>(s.facts());
-        facts.keySet().removeIf(f -> names.stream().anyMatch(n -> mentions(f, n)));
-        return new State(vars, facts, s.tainted());
+        Map<String, Boolean> facts = s.facts();
+        for (String f : s.facts().keySet()) {
+            if (!mentions(f, names)) continue;
+            if (facts == s.facts()) facts = new HashMap<>(facts);
+            facts.remove(f);
+        }
+        return vars == s.vars() && facts == s.facts() ? s : new State(vars, facts, s.tainted(), s.joined());
     }
 
     /**
@@ -627,7 +694,7 @@ public final class Analysis {
         Map<String, Val> vars = new HashMap<>(s.vars());
         for (Map.Entry<String, Val> v : vars.entrySet())
             if (!local(v.getKey()) && !finals.contains(v.getKey())) v.setValue(unknown());
-        return new State(vars, s.facts(), s.tainted());
+        return new State(vars, s.facts(), s.tainted(), s.joined());
     }
 
     /**
@@ -636,21 +703,141 @@ public final class Analysis {
     private State havoc(State s, Tree... trees) {
         Set<String> names = new HashSet<>();
         for (Tree t : trees) names.addAll(assignedIn(t));
-        State out = forgetFields(forget(s, names));
+        return later(forget(s, names));
+    }
+
+    /**
+     * {@code s} after other code ran, which assigned none of the local variables.
+     */
+    private State later(State s) {
+        State out = refill(forgetFields(s));
+        if (out.facts().keySet().stream().noneMatch(f -> f.indexOf('(') >= 0)) return out;
         Map<String, Boolean> facts = new HashMap<>(out.facts());
         facts.keySet().removeIf(f -> f.indexOf('(') >= 0);
-        return refill(new State(out.vars(), facts, out.tainted()));
+        return new State(out.vars(), facts, out.tainted(), out.joined());
+    }
+
+    /**
+     * One round of a loop: from the states at its start to those in which it starts again.
+     */
+    private interface Round {
+        List<State> from(List<State> start);
+    }
+
+    /**
+     * Follows a loop of {@code parts} from {@code states} until another round starts with nothing new: each time {@code round}
+     * is given the states at the start that it was not given yet. It adds those in which the loop ends to {@code out}.
+     */
+    private void loop(List<State> states, Round round, List<State> out, Tree... parts) {
+        Set<String> own = new HashSet<>(), again = new HashSet<>();
+        Set<String> assigned = new HashSet<>();
+        for (Tree t : parts) {
+            own.addAll(declaredIn(t));
+            assigned.addAll(assignedIn(t));
+        }
+        Set<String> counters = countedIn(parts);
+        NavigableSet<Long> limits = counters.isEmpty() ? Collections.emptyNavigableSet() : limitsIn(parts);
+        List<State> seen = new ArrayList<>(), next = new ArrayList<>();
+        for (State s : states) next.add(later(forget(s, own)));
+        for (int k = 0; !next.isEmpty(); k++) {
+            if (k == MAX_ROUNDS || steps > maxSteps / 2) {
+                List<State> any = limit(states.stream().map(s -> havoc(s, parts)).toList());
+                any.forEach(this::mayThrow);
+                round.from(any);
+                break;
+            }
+            next = limit(next);
+            seen.addAll(next);
+            List<State> found = new ArrayList<>();
+            for (State end : round.from(next)) {
+                end.vars().forEach((name, v) -> {
+                    if (v.n() == Null.NULL) again.add(name);
+                });
+                State s = later(forget(mode == Mode.LENIENT ? guessed(end, assigned, assigned) : end, own));
+                if (covered(s, seen) || covered(s, found)) continue;
+                Map<String, String> known = signature(s);
+                for (State before : seen) {
+                    if (!signature(before).equals(known)) continue;
+                    s = widened(before, s, counters, k < MAX_ROUNDS / 2 ? limits : Collections.emptyNavigableSet());
+                    break;
+                }
+                if (!covered(s, seen) && !covered(s, found)) found.add(s);
+            }
+            next = found;
+        }
+        if (mode == Mode.LENIENT) out.replaceAll(s -> guessed(s, assigned, again));
+        List<State> different = new ArrayList<>();
+        for (State s : out.reversed()) if (!covered(s, different)) different.add(s);
+        out.clear();
+        out.addAll(different.reversed());
+    }
+
+    /**
+     * {@code s}, after a round of a loop that assigns {@code assigned} or after the loop, without what only the loop's own
+     * variables hint at: they are null at the end of a loop such as {@code for (p = path; p != null; …)}, but {@code path} need not
+     * be. Those that are not in {@code again}, the ones that are null after some round, can only be null if there is no round at
+     * all, which most code rules out before.
+     */
+    private State guessed(State s, Set<String> assigned, Set<String> again) {
+        State out = s;
+        for (String name : assigned) {
+            Val v = out.vars().get(name);
+            if (v == null || v.n() != Null.NULL) continue;
+            Map<String, Val> vars = new HashMap<>(out.vars());
+            Val other = unknown();
+            vars.replaceAll((k, x) -> x.id() != v.id() || assigned.contains(k) && again.contains(k) ? x : other);
+            out = new State(vars, out.facts(), out.tainted(), out.joined());
+        }
+        return out;
+    }
+
+    private boolean covered(State s, List<State> by) {
+        for (State o : by) if (o.covers(s, mode == Mode.LENIENT)) return true;
+        return false;
+    }
+
+    /**
+     * What {@code before} and {@code after}, a round later, have in common: of the {@code counters}, one that grew may grow on
+     * to the next of {@code limits}, and one that shrank may shrink on.
+     */
+    private State widened(State before, State after, Set<String> counters, NavigableSet<Long> limits) {
+        State both = join(List.of(before, after));
+        both.vars().replaceAll((k, v) -> {
+            Val old = before.vars().get(k);
+            if (v.range() == null || old == null || old.range() == null || !counters.contains(k)) return v;
+            Long from = v.range().from(), to = v.range().to();
+            if (from < old.range().from()) from = limits.floor(from);
+            if (to > old.range().to()) to = limits.ceiling(to);
+            return v.with(new Range(from == null ? Long.MIN_VALUE : from, to == null ? Long.MAX_VALUE : to));
+        });
+        return both;
+    }
+
+    /**
+     * Notes that what is run from {@code s} on may throw, for the {@code try} around it.
+     */
+    private void mayThrow(State s) {
+        for (List<State> t : tries) {
+            if (covered(s, t)) continue;
+            t.add(s);
+            if (t.size() <= maxStates) continue;
+            List<State> fewer = limit(t);
+            t.clear();
+            t.addAll(fewer);
+        }
     }
 
     /**
      * {@code s} after code ran that may have put something into any collection, or taken the next element of an iterator.
      */
     private static State refill(State s) {
-        if (s.vars().values().stream().noneMatch(v -> v.traits().contains(Trait.EMPTY))) return s;
+        boolean any = false;
+        for (Val v : s.vars().values()) any |= !v.traits().isEmpty() && v.traits().contains(Trait.EMPTY);
+        if (!any) return s;
         Map<String, Val> vars = new HashMap<>(s.vars());
         vars.replaceAll((k, v) -> !v.traits().contains(Trait.EMPTY) ? v
                 : v.with(v.traits().stream().filter(t -> t != Trait.EMPTY).collect(Collectors.toUnmodifiableSet())));
-        return new State(vars, s.facts(), s.tainted());
+        return new State(vars, s.facts(), s.tainted(), s.joined());
     }
 
     /**
@@ -716,6 +903,83 @@ public final class Analysis {
         return out;
     }
 
+    /**
+     * The constants that {@code trees} compare something with, and the numbers next to them.
+     */
+    private NavigableSet<Long> limitsIn(Tree... trees) {
+        NavigableSet<Long> out = new TreeSet<>();
+        TreeScanner<Void, Void> scanner = new TreeScanner<>() {
+            private void add(ExpressionTree e) {
+                if (!(Constants.of(ti, e) instanceof Long n) || n == Long.MIN_VALUE || n == Long.MAX_VALUE) return;
+                out.addAll(List.of(n - 1, n, n + 1));
+            }
+
+            @Override
+            public Void visitBinary(BinaryTree b, Void v) {
+                switch (b.getKind()) {
+                    case LESS_THAN, LESS_THAN_EQUAL, GREATER_THAN, GREATER_THAN_EQUAL, EQUAL_TO, NOT_EQUAL_TO -> {
+                        add(b.getLeftOperand());
+                        add(b.getRightOperand());
+                    }
+                    default -> {
+                    }
+                }
+                return super.visitBinary(b, v);
+            }
+        };
+        for (Tree t : trees) scanner.scan(t, null);
+        return out;
+    }
+
+    /**
+     * The names of the variables that {@code trees} change by calculating with their own value.
+     */
+    private static Set<String> countedIn(Tree... trees) {
+        Set<String> out = new HashSet<>();
+        TreeScanner<Void, Void> scanner = new TreeScanner<>() {
+            @Override
+            public Void visitAssignment(AssignmentTree a, Void v) {
+                String name = a.getVariable().toString();
+                if (mentions(a.getExpression().toString(), name)) out.add(name);
+                return super.visitAssignment(a, v);
+            }
+
+            @Override
+            public Void visitCompoundAssignment(CompoundAssignmentTree a, Void v) {
+                out.add(a.getVariable().toString());
+                return super.visitCompoundAssignment(a, v);
+            }
+
+            @Override
+            public Void visitUnary(UnaryTree u, Void v) {
+                if (increments(u)) out.add(u.getExpression().toString());
+                return super.visitUnary(u, v);
+            }
+        };
+        for (Tree t : trees) scanner.scan(t, null);
+        return out;
+    }
+
+    /**
+     * The names of the variables {@code t} declares.
+     */
+    private static Set<String> declaredIn(Tree t) {
+        Set<String> out = new HashSet<>();
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void visitVariable(VariableTree x, Void v) {
+                out.add(x.getName().toString());
+                return super.visitVariable(x, v);
+            }
+
+            @Override
+            public Void visitClass(ClassTree c, Void v) {
+                return null;
+            }
+        }.scan(t, null);
+        return out;
+    }
+
     private static boolean increments(UnaryTree u) {
         return switch (u.getKind()) {
             case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> true;
@@ -745,16 +1009,23 @@ public final class Analysis {
     private List<State> limit(List<State> states) {
         if (states.size() <= maxStates) return states;
         Map<Map<String, String>, List<State>> groups = new LinkedHashMap<>();
-        for (State s : states) {
-            Map<String, String> signature = new HashMap<>();
-            s.vars().forEach((k, v) -> {
-                if (v.n() != Null.UNKNOWN || v.bool() != null) signature.put(k, v.n() + "/" + v.bool());
-            });
-            groups.computeIfAbsent(signature, k -> new ArrayList<>()).add(s);
-        }
+        for (State s : states) groups.computeIfAbsent(signature(s), k -> new ArrayList<>()).add(s);
         List<State> out = new ArrayList<>();
         for (List<State> g : groups.values()) out.add(join(g));
-        return out.size() <= maxStates ? out : new ArrayList<>(List.of(join(out)));
+        if (out.size() <= maxStates) return out;
+        State all = join(out);
+        return new ArrayList<>(List.of(new State(all.vars(), all.facts(), all.tainted(), true)));
+    }
+
+    /**
+     * What is known about the values in {@code s} other than numbers.
+     */
+    private static Map<String, String> signature(State s) {
+        Map<String, String> out = new HashMap<>();
+        s.vars().forEach((k, v) -> {
+            if (v.n() != Null.UNKNOWN || v.bool() != null) out.put(k, v.n() + "/" + v.bool());
+        });
+        return out;
     }
 
     private State join(List<State> states) {
@@ -765,26 +1036,45 @@ public final class Analysis {
         Map<String, Val> vars = new HashMap<>();
         for (String k : keys) {
             List<Val> vs = new ArrayList<>();
-            for (State s : states) vs.add(s.vars().get(k));
-            if (vs.contains(null)) {
+            List<Integer> each = new ArrayList<>();
+            for (State s : states) {
+                Val v = s.vars().get(k);
+                if (v == null) break;
+                vs.add(v);
+                each.add(v.id());
+            }
+            if (vs.size() < states.size()) {
                 if (!local(k) || k.startsWith("#")) {
                     vars.put(k, unknown());
                 }
                 continue;
             }
-            Val first = vs.getFirst();
-            int id = same.computeIfAbsent(vs.stream().map(Val::id).toList(), x -> ++ids);
-            vars.put(k, new Val(id,
-                    vs.stream().allMatch(v -> v.n() == first.n()) ? first.n() : Null.UNKNOWN,
-                    vs.stream().allMatch(v -> Objects.equals(v.bool(), first.bool())) ? first.bool() : null,
-                    vs.stream().allMatch(v -> Objects.equals(v.origin(), first.origin())) ? first.origin() : null,
-                    first.why(),
-                    vs.stream().anyMatch(v -> v.range() == null) ? null : vs.stream().map(Val::range).reduce(Range::or).orElse(null),
-                    first.traits().stream().filter(t -> vs.stream().allMatch(v -> v.traits().contains(t))).collect(Collectors.toUnmodifiableSet())));
+            vars.put(k, joined(same.computeIfAbsent(each, x -> ++ids), vs));
         }
         Map<String, Boolean> facts = new HashMap<>(states.getFirst().facts());
         for (State s : states) facts.entrySet().removeIf(f -> !f.getValue().equals(s.facts().get(f.getKey())));
-        return new State(vars, facts, states.stream().anyMatch(State::tainted));
+        return new State(vars, facts, states.stream().anyMatch(State::tainted), states.stream().anyMatch(State::joined));
+    }
+
+    /**
+     * The value {@code id} of which only what all of {@code vs} have in common is known.
+     */
+    private static Val joined(int id, List<Val> vs) {
+        Val first = vs.getFirst();
+        Null n = first.n();
+        Boolean bool = first.bool();
+        String origin = first.origin();
+        Range range = first.range();
+        Set<Trait> traits = first.traits();
+        for (Val v : vs.subList(1, vs.size())) {
+            if (v.n() != n) n = Null.UNKNOWN;
+            if (!Objects.equals(v.bool(), bool)) bool = null;
+            if (!Objects.equals(v.origin(), origin)) origin = null;
+            range = range == null || v.range() == null ? null : range.or(v.range());
+            if (!traits.equals(v.traits()))
+                traits = traits.stream().filter(v.traits()::contains).collect(Collectors.toUnmodifiableSet());
+        }
+        return new Val(id, n, bool, origin, first.why(), range, traits);
     }
 
     private List<Out> limitOuts(List<Out> outs) {
@@ -795,7 +1085,7 @@ public final class Analysis {
         for (State s : limit(states)) {
             Map<String, Val> vars = new HashMap<>(s.vars());
             Val v = vars.remove("#value");
-            out.add(new Out(new State(vars, s.facts(), s.tainted()), v == null ? unknown() : v));
+            out.add(new Out(new State(vars, s.facts(), s.tainted(), s.joined()), v == null ? unknown() : v));
         }
         return out;
     }
@@ -805,11 +1095,18 @@ public final class Analysis {
     }
 
     /**
+     * {@code v} in {@code s} as it is reported: that it is null on a path to here is no hint if the path may not exist.
+     */
+    private Val sure(State s, Val v) {
+        return mode == Mode.LENIENT && s.joined() && v.n() == Null.NULL ? v.with(Null.UNKNOWN) : v;
+    }
+
+    /**
      * {@code s} where {@code operand}, with the value {@code v}, was dereferenced; null if that always throws.
      */
     private State use(Kind kind, Tree tree, ExpressionTree operand, State s, Val v) {
         Val now = s.now(v);
-        event(kind, tree, operand, null, now);
+        event(kind, tree, operand, null, sure(s, now));
         if (now.n() == Null.NULL) thrown();
         return now.n() == Null.NULL ? null : refine(s, now, Null.NON_NULL);
     }
@@ -892,8 +1189,16 @@ public final class Analysis {
                 if (u.getKind() == Tree.Kind.LOGICAL_COMPLEMENT) yield outcomes(u, s);
                 List<Out> out = new ArrayList<>();
                 for (Out o : evalUnboxed(u.getExpression(), s)) {
-                    out.add(new Out(increments(u) ? assign(u.getExpression(), o.s(), val(Null.NON_NULL)) : o.s(),
-                            number(increments(u) ? null : Constants.of(ti, u))));
+                    if (!increments(u)) {
+                        out.add(new Out(o.s(), number(Constants.of(ti, u))));
+                        continue;
+                    }
+                    boolean up = u.getKind() == Tree.Kind.PREFIX_INCREMENT || u.getKind() == Tree.Kind.POSTFIX_INCREMENT;
+                    boolean first = u.getKind() == Tree.Kind.PREFIX_INCREMENT || u.getKind() == Tree.Kind.PREFIX_DECREMENT;
+                    Range is = range(u.getExpression(), o.v()), all = Range.of(type(u.getExpression()));
+                    Range then = is == null ? null : is.with(up ? Tree.Kind.PLUS : Tree.Kind.MINUS, Range.of(1));
+                    Val v = then == null || !then.within(all) ? val(Null.NON_NULL) : val(Null.NON_NULL).with(then);
+                    out.add(new Out(assign(u.getExpression(), o.s(), v), first ? v : o.v()));
                 }
                 yield out;
             }
@@ -911,7 +1216,7 @@ public final class Analysis {
                 boolean number = isPrimitive(a) || isBoxed(a);
                 for (Out o : number ? evalUnboxed(a.getVariable(), s) : eval(a.getVariable(), s)) {
                     for (Out x : number ? evalUnboxed(a.getExpression(), o.s()) : eval(a.getExpression(), o.s())) {
-                        Val v = val(Null.NON_NULL);
+                        Val v = number ? calculated(a.getKind(), a, a.getVariable(), x.s().now(o.v()), a.getExpression(), x.v()) : val(Null.NON_NULL);
                         out.add(new Out(assign(a.getVariable(), x.s(), v), v));
                     }
                 }
@@ -997,7 +1302,9 @@ public final class Analysis {
             }
             default -> s;
         };
-        return key == null || key.equals("this") ? out : out.put(key, v);
+        State after = key == null || key.equals("this") ? out : out.put(key, v);
+        if (key != null && local(key)) mayThrow(after);
+        return after;
     }
 
     /**
@@ -1012,7 +1319,7 @@ public final class Analysis {
         }
         number(value, target, o.s().now(o.v()));
         Val now = o.s().now(o.v());
-        event(Kind.ASSIGNMENT, at, value, target, now);
+        event(Kind.ASSIGNMENT, at, value, target, sure(o.s(), now));
         return List.of(taken(NullAnnotations.of(target), new Out(o.s(), now)));
     }
 
@@ -1038,8 +1345,11 @@ public final class Analysis {
         Val v = key == null ? null : s.vars().get(key);
         if (v != null) return one(s, v);
         v = x == null || !x.getKind().isField() ? unknown() : declared(x);
-        if (x != null && x.asType().getKind().isPrimitive())
+        if (x != null && x.asType().getKind().isPrimitive()) {
             v = number(x instanceof VariableElement c ? Constants.plain(c.getConstantValue()) : null);
+            if (x.getSimpleName().contentEquals("length") && strip(e) instanceof MemberSelectTree m && type(m.getExpression()) instanceof ArrayType)
+                v = v.with(Library.LENGTH);
+        }
         return one(key == null ? s : s.put(key, v), v);
     }
 
@@ -1117,21 +1427,35 @@ public final class Analysis {
         }
         boolean number = Range.of(type(b)) != null && isPrimitive(b);
         Object constant = number ? Constants.of(ti, b) : null;
-        return operands(b, s).stream().map(x -> new Out(x, number(constant))).toList();
+        return operands(b, s, number && constant == null ? b : null).stream().map(o -> constant == null ? o : new Out(o.s(), number(constant))).toList();
     }
 
     /**
-     * The states after both sides of {@code b} were evaluated, unboxed where the operator does that.
+     * {@code l op r} for the integers {@code l} and {@code r}, which are {@code left} and {@code right}, in the type of
+     * {@code result}: any of it if it may overflow.
      */
-    private List<State> operands(BinaryTree b, State s) {
+    private Val calculated(Tree.Kind op, Tree result, ExpressionTree left, Val l, ExpressionTree right, Val r) {
+        Range x = range(left, l), y = range(right, r), all = Range.of(type(result));
+        Range out = x == null || y == null || all == null ? null : x.with(op, y);
+        Val v = val(Null.NON_NULL);
+        return out == null || !out.within(all) || out.equals(all) ? v : v.with(out);
+    }
+
+    /**
+     * The states after both sides of {@code b} were evaluated, unboxed where the operator does that, and the value if
+     * {@code result} is not null.
+     */
+    private List<Out> operands(BinaryTree b, State s, Tree result) {
         boolean equality = b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO;
         boolean unbox = equality ? isPrimitive(b.getLeftOperand()) || isPrimitive(b.getRightOperand()) : !isReference(b);
-        List<State> out = new ArrayList<>();
+        List<Out> out = new ArrayList<>();
         for (Out l : unbox ? evalUnboxed(b.getLeftOperand(), s) : eval(b.getLeftOperand(), s)) {
-            for (Out r : unbox ? evalUnboxed(b.getRightOperand(), l.s()) : eval(b.getRightOperand(), l.s()))
-                out.add(r.s());
+            for (Out r : unbox ? evalUnboxed(b.getRightOperand(), l.s()) : eval(b.getRightOperand(), l.s())) {
+                out.add(new Out(r.s(), result == null ? val(Null.NON_NULL)
+                        : calculated(b.getKind(), result, b.getLeftOperand(), r.s().now(l.v()), b.getRightOperand(), r.v())));
+            }
         }
-        return limit(out);
+        return limitOuts(out);
     }
 
     private Split cond(ExpressionTree e, List<State> states) {
@@ -1196,7 +1520,7 @@ public final class Analysis {
                         compare(b, r.s(), r.s().now(l.v()), r.s().now(r.v()), yes, no);
             }
             case BinaryTree b -> {
-                for (State x : operands(b, s)) opaque(b, x, yes, no);
+                for (Out x : operands(b, s, null)) opaque(b, x.s(), yes, no);
             }
             case InstanceOfTree i -> {
                 for (Out o : eval(i.getExpression(), s)) {
@@ -1267,7 +1591,7 @@ public final class Analysis {
             return;
         }
         List<State> is = new ArrayList<>(), not = new ArrayList<>();
-        opaque(b, s, is, not);
+        ordered(b, s, l, r, is, not);
         for (State i : is) if (limited(b.getKind(), i, l, x, r, y) instanceof State k) yes.add(k);
         Tree.Kind opposite = switch (b.getKind()) {
             case LESS_THAN -> Tree.Kind.GREATER_THAN_EQUAL;
@@ -1280,8 +1604,44 @@ public final class Analysis {
         };
         for (State n : not) if (limited(opposite, n, l, x, r, y) instanceof State k) no.add(k);
         if (Constants.of(ti, b.getLeftOperand()) != null && Constants.of(ti, b.getRightOperand()) != null) return;
-        boolean can = limited(b.getKind(), s, l, x, r, y) != null, cannot = limited(opposite, s, l, x, r, y) != null;
-        event(Kind.TEST, b, null, null, new Val(0, Null.NON_NULL, can == cannot ? null : Boolean.valueOf(can), null, null));
+        boolean can = !is.isEmpty() && limited(b.getKind(), s, l, x, r, y) != null;
+        boolean cannot = !not.isEmpty() && limited(opposite, s, l, x, r, y) != null;
+        if (!can && !cannot) return;
+        event(Kind.TEST, b, null, null, new Val(0, Null.NON_NULL, can && cannot ? null : Boolean.valueOf(can), null, null));
+    }
+
+    /**
+     * Splits {@code s} by the comparison {@code b} of two integers as {@link #opaque} does, but by which of them is greater, so
+     * that {@code a < b} also says something about {@code b >= a} and {@code a == b}.
+     */
+    private void ordered(BinaryTree b, State s, Val l, Val r, List<State> yes, List<State> no) {
+        String x = strip(b.getLeftOperand()).toString(), y = strip(b.getRightOperand()).toString();
+        boolean swap = x.compareTo(y) > 0;
+        int holds = switch (b.getKind()) {
+            case LESS_THAN -> swap ? GREATER : LESS;
+            case LESS_THAN_EQUAL -> EQUAL | (swap ? GREATER : LESS);
+            case GREATER_THAN -> swap ? LESS : GREATER;
+            case GREATER_THAN_EQUAL -> EQUAL | (swap ? LESS : GREATER);
+            case EQUAL_TO -> EQUAL;
+            default -> LESS | GREATER;
+        };
+        boolean lasts = mode == Mode.LENIENT || localsOnly(b);
+        String about = swap ? y + " ? " + x : x + " ? " + y;
+        int possible = l.id() == r.id() ? EQUAL : LESS | EQUAL | GREATER;
+        if (lasts)
+            for (int k : List.of(LESS, EQUAL, GREATER)) if (s.facts().containsKey(k + " " + about)) possible &= ~k;
+        if ((possible & holds) != 0) yes.add(lasts ? known(s, about, possible & holds) : s);
+        if ((possible & ~holds) != 0) no.add(lasts ? known(s, about, possible & ~holds) : s);
+    }
+
+    /**
+     * {@code s} where only {@code possible} of {@link #LESS}, {@link #EQUAL} and {@link #GREATER} are left for the two numbers
+     * {@code about} names.
+     */
+    private static State known(State s, String about, int possible) {
+        State out = s;
+        for (int k : List.of(LESS, EQUAL, GREATER)) if ((possible & k) == 0) out = out.fact(k + " " + about, false);
+        return out;
     }
 
     /**
@@ -1372,8 +1732,10 @@ public final class Analysis {
     private void lambda(LambdaExpressionTree l, State s) {
         Deque<Frame> outerFrames = frames;
         Deque<Set<String>> outerFinallys = finallys;
+        Deque<List<State>> outerTries = tries;
         frames = new ArrayDeque<>();
         finallys = new ArrayDeque<>();
+        tries = new ArrayDeque<>();
         lambdas++;
         Set<String> names = new HashSet<>();
         for (VariableTree p : l.getParameters()) names.add(p.getName().toString());
@@ -1387,6 +1749,7 @@ public final class Analysis {
         lambdas--;
         frames = outerFrames;
         finallys = outerFinallys;
+        tries = outerTries;
     }
 
     private static String name(MethodInvocationTree m) {
@@ -1456,7 +1819,7 @@ public final class Analysis {
                 if (e != null && k < e.getParameters().size() && !(e.isVarArgs() && k == e.getParameters().size() - 1)) {
                     VariableElement p = e.getParameters().get(k);
                     if (!p.asType().getKind().isPrimitive()) {
-                        event(Kind.ARGUMENT, args.get(k), args.get(k), p, v);
+                        event(Kind.ARGUMENT, args.get(k), args.get(k), p, sure(x, v));
                         Out t = taken(NullAnnotations.of(p), new Out(x, v));
                         x = t.s();
                         v = t.v();
@@ -1486,7 +1849,7 @@ public final class Analysis {
                 Val v = vars.remove("#arg" + k);
                 values.add(v == null ? unknown() : v);
             }
-            out.add(new Args(new State(vars, s.facts(), s.tainted()), values));
+            out.add(new Args(new State(vars, s.facts(), s.tainted(), s.joined()), values));
         }
         return out;
     }
@@ -1707,7 +2070,7 @@ public final class Analysis {
      */
     private Val returned(ExecutableElement e, ExpressionTree receiver) {
         if (e == null || e.getReturnType() == null) return unknown();
-        if (e.getReturnType().getKind().isPrimitive()) return val(Null.NON_NULL);
+        if (e.getReturnType().getKind().isPrimitive()) return val(Null.NON_NULL).with(Library.result(e));
         if (mode == Mode.CERTAIN) return unknown();
         Declared d = NullAnnotations.of(e);
         if (d.value() == Null.MAYBE && receiver != null && type(receiver) instanceof DeclaredType on
@@ -1815,7 +2178,7 @@ public final class Analysis {
                     for (Out o : primitive ? evalUnboxed(r.getExpression(), s) : eval(r.getExpression(), s)) {
                         if (lambdas > 0) continue;
                         if (!primitive && method != null)
-                            event(Kind.RETURN, r, r.getExpression(), method, o.s().now(o.v()));
+                            event(Kind.RETURN, r, r.getExpression(), method, sure(o.s(), o.s().now(o.v())));
                         if (method != null) number(r.getExpression(), method, o.s().now(o.v()));
                         leave(r, o);
                     }
@@ -1870,38 +2233,42 @@ public final class Analysis {
             case WhileLoopTree w -> {
                 Frame f = new Frame(w);
                 frames.push(f);
-                List<State> in = states.stream().map(s -> havoc(s, w.getCondition(), w.getStatement())).toList();
-                Split split = cond(w.getCondition(), in);
-                exec(w.getStatement(), split.yes());
+                List<State> out = new ArrayList<>();
+                loop(states, in -> {
+                    Split split = cond(w.getCondition(), in);
+                    out.addAll(split.no());
+                    return again(f, exec(w.getStatement(), split.yes()));
+                }, out, w.getCondition(), w.getStatement());
                 frames.pop();
-                List<State> out = new ArrayList<>(split.no());
                 out.addAll(f.breaks());
                 return out;
             }
             case DoWhileLoopTree d -> {
                 Frame f = new Frame(d);
                 frames.push(f);
-                List<State> end = new ArrayList<>(exec(d.getStatement(), states.stream().map(s -> havoc(s, d.getCondition(), d.getStatement())).toList()));
-                end.addAll(f.continues());
-                List<State> out = new ArrayList<>(cond(d.getCondition(), limit(end)).no());
+                List<State> out = new ArrayList<>();
+                loop(states, in -> {
+                    Split split = cond(d.getCondition(), limit(again(f, exec(d.getStatement(), in))));
+                    out.addAll(split.no());
+                    return split.yes();
+                }, out, d.getCondition(), d.getStatement());
                 frames.pop();
                 out.addAll(f.breaks());
                 return out;
             }
             case ForLoopTree l -> {
-                List<State> in = exec(l.getInitializer(), states);
                 List<Tree> parts = new ArrayList<>(l.getUpdate());
                 parts.add(l.getStatement());
                 if (l.getCondition() != null) parts.add(l.getCondition());
-                in = in.stream().map(s -> havoc(s, parts.toArray(Tree[]::new))).toList();
                 Frame f = new Frame(l);
                 frames.push(f);
-                Split split = l.getCondition() == null ? new Split(in, List.of()) : cond(l.getCondition(), in);
-                List<State> end = new ArrayList<>(exec(l.getStatement(), split.yes()));
-                end.addAll(f.continues());
-                exec(l.getUpdate(), limit(end));
+                List<State> out = new ArrayList<>();
+                loop(exec(l.getInitializer(), states), in -> {
+                    Split split = l.getCondition() == null ? new Split(in, List.of()) : cond(l.getCondition(), in);
+                    out.addAll(split.no());
+                    return exec(l.getUpdate(), limit(again(f, exec(l.getStatement(), split.yes()))));
+                }, out, parts.toArray(Tree[]::new));
                 frames.pop();
-                List<State> out = new ArrayList<>(split.no());
                 out.addAll(f.breaks());
                 return out;
             }
@@ -1933,6 +2300,16 @@ public final class Analysis {
                 return states;
             }
         }
+    }
+
+    /**
+     * The states after the body of the loop {@code f}: {@code end}, and those of each {@code continue}.
+     */
+    private static List<State> again(Frame f, List<State> end) {
+        List<State> out = new ArrayList<>(end);
+        out.addAll(f.continues());
+        f.continues().clear();
+        return out;
     }
 
     private static boolean isLoop(Tree t) {
@@ -1974,16 +2351,18 @@ public final class Analysis {
         for (State s : states) {
             for (Out o : eval(l.getExpression(), s)) {
                 State x = use(Kind.DEREFERENCE, l.getExpression(), l.getExpression(), o.s(), o.v());
-                if (x != null) in.add(havoc(x, l.getVariable(), l.getStatement()));
+                if (x != null) in.add(x);
             }
         }
-        in = limit(in);
         String name = l.getVariable().getName().toString();
         Frame f = new Frame(l);
         frames.push(f);
-        exec(l.getStatement(), in.stream().map(s -> s.put(name, iterated(l))).toList());
+        List<State> out = new ArrayList<>();
+        loop(limit(in), start -> {
+            out.addAll(start);
+            return again(f, exec(l.getStatement(), start.stream().map(s -> s.put(name, iterated(l))).toList()));
+        }, out, l.getVariable(), l.getStatement());
         frames.pop();
-        List<State> out = new ArrayList<>(in);
         out.addAll(f.breaks());
         return out;
     }
@@ -2105,23 +2484,24 @@ public final class Analysis {
             if (leaves[0]) throw new GiveUp();
             finallys.push(assignedIn(t.getFinallyBlock()));
         }
-        List<Tree> parts = new ArrayList<>(t.getResources());
-        parts.add(t.getBlock());
-        List<State> thrown = states.stream().map(s -> havoc(s, parts.toArray(Tree[]::new))).toList();
+        List<State> thrown = new ArrayList<>();
+        tries.push(thrown);
+        states.forEach(this::mayThrow);
         List<State> in = states;
         for (Tree r : t.getResources()) {
             in = r instanceof VariableTree v ? limit(declare(v, in)) : after(in, s -> eval((ExpressionTree) r, s));
         }
         List<State> out = new ArrayList<>(exec(t.getBlock(), in));
         if (!t.getResources().isEmpty()) out.replaceAll(s -> closed(t, forgetFields(s)));
+        List<State> caught = limit(thrown.stream().map(this::later).toList());
         for (CatchTree c : t.getCatches()) {
             String name = c.getParameter().getName().toString();
-            out.addAll(exec(c.getBlock(), thrown.stream().map(s -> forget(s, List.of(name)).put(name, val(Null.NON_NULL))).toList()));
-            parts.add(c.getBlock());
+            out.addAll(exec(c.getBlock(), caught.stream().map(s -> forget(s, List.of(name)).put(name, val(Null.NON_NULL))).toList()));
         }
+        tries.pop();
         if (t.getFinallyBlock() == null) return out;
         finallys.pop();
-        exec(t.getFinallyBlock(), states.stream().map(s -> havoc(s, parts.toArray(Tree[]::new))).toList());
+        exec(t.getFinallyBlock(), limit(thrown.stream().map(this::later).toList()));
         return exec(t.getFinallyBlock(), limit(out));
     }
 }
