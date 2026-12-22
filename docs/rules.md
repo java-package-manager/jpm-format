@@ -317,7 +317,7 @@ It also reports nullness annotations that are needless, with a fix that removes 
   method or parameter it comes from. Fields of records are not reported.
 
 A value may be `null` if an annotation says so, if a check of it (`if (x == null) log();`) lets it through, or if a contract
-says so. Values are followed through assignments, branches, `switch`, `try`, lambdas and calls.
+says so. Values are followed through assignments, branches, loops, `switch`, `try`, lambdas and calls.
 
 - **Annotations** of every library [NullnessAnnotations](#nullnessannotations) knows, on declarations and on types: the
   elements of an array (`@Nullable String[]`) and type arguments (`list.get(0)` of a `List<@Nullable String>`). JSR 305's
@@ -340,9 +340,13 @@ says so. Values are followed through assignments, branches, `switch`, `try`, lam
 
 Then `containsKey(key)`, `!queue.isEmpty()` or a null check on the way rules it out.
 
-Not reported, as not enough is known: variables that a loop or `try` assigns, inside and after it, and fields after a call that
-may change them. Two conditions that are written the same are taken to have the same outcome. Type arguments that do not fit
-each other (`List<@Nullable String>` for a `List<String>`) are not checked. Non-null fields that no constructor initializes
+A variable that is `null` before a loop is reported after it if some round may leave it `null` (`for (String s : all) if (s.isEmpty())
+found = s; found.trim();`), but not if it can only be `null` because the loop never ran.
+
+Not reported, as not enough is known: fields after a call that may change them. Two conditions that are written the same are
+taken to have the same outcome, and two integers that were compared (`if (a < b)`) are remembered. Type arguments that do not fit
+each other (`List<@Nullable String>` for a `List<String>`) are reported by
+[NullableProblems](inspections.md#nullableproblems). Non-null fields that no constructor initializes
 are reported by [NotNullFieldNotInitialized](inspections.md#notnullfieldnotinitialized).
 
 ### MissingContract
@@ -521,14 +525,14 @@ simpler form has a different static type.
 ### RedundantSuppression
 
 _Needs types._ A warning by default. A key of javac's lint categories in a `@SuppressWarnings` that suppresses
-nothing: `"unchecked"`, `"deprecation"`, `"removal"`, `"cast"`, `"fallthrough"` and `"serial"`. javac decides: for
+nothing: `"unchecked"`, `"deprecation"`, `"removal"`, `"cast"`, `"fallthrough"`, `"serial"` and `"rawtypes"`. javac decides: for
 each key, the file is compiled again with every use of the key turned off and only that category on (`-Xlint:cast`,
 say), and a suppression is reported when javac then reports no warning anywhere in the class, method, field or
 variable it annotates. A warning inside nested suppressions keeps all of them, so removing every suppression
 reported adds no warning. Nothing in a file is reported for a key when that is not certain: javac reports an error in
 it, a `@SuppressWarnings` value is not a string literal (such as a constant), or another rule of the run reads the key
-itself. `"rawtypes"` is left alone until it is clear how far IntelliJ's use of it goes beyond javac's, and so are
-IntelliJ's inspection names; a compiler other than javac (such as Eclipse's) may warn where javac does not. The fix
+itself. `"rawtypes"` is IntelliJ's key too, and IntelliJ reports raw types that javac does not, such as those in casts:
+it is kept wherever the declaration names a generic type without type arguments. IntelliJ's inspection names are left alone; a compiler other than javac (such as Eclipse's) may warn where javac does not. The fix
 removes the key, or the annotation, with its line, if it is its only key; it is offered, and applied only if the rule
 is in `linter.quickFix`.
 

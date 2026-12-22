@@ -4,13 +4,17 @@ import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.NewArrayTree;
+import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.TreeScanner;
 import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
@@ -19,27 +23,29 @@ import dev.jpm.format.api.TypeInfo;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 /**
  * A {@code @SuppressWarnings} key of javac's ({@code "unchecked"}, {@code "deprecation"}, {@code "removal"},
- * {@code "cast"}, {@code "fallthrough"}, {@code "serial"}) with no such warning to suppress. javac decides: for each key,
+ * {@code "cast"}, {@code "fallthrough"}, {@code "serial"}, {@code "rawtypes"}) with no such warning to suppress. javac decides: for each key,
  * the file is attributed again with every use of the key in its {@code @SuppressWarnings} turned into one that
  * suppresses nothing and only that lint category on, and a suppression is redundant when no warning javac then reports
  * is inside the declaration it annotates. A warning inside nested suppressions keeps all of them, so removing any
  * number of the ones reported adds no warning. Nothing is reported when that is not certain: javac reports an error
  * or a warning without a position, a {@code @SuppressWarnings} value is not a string literal, one has no place in the
  * source (javac copies a record component's annotations to the members it generates), or a rule of the run reads
- * the key itself. The fix removes the key, or the annotation if it is its only one.
+ * the key itself. {@code "rawtypes"} is also IntelliJ's key for raw types, and IntelliJ reports some that javac does not, such as
+ * those in casts: it is kept wherever a generic type is named without type arguments. The fix removes the key, or the annotation if it is its only one.
  */
 public final class RedundantSuppression implements Lint {
     /**
-     * javac's lint categories whose suppressions are judged: {@code "rawtypes"} waits until it is clear how far
-     * IntelliJ's own use of the key goes beyond javac's.
+     * javac's lint categories whose suppressions are judged.
      */
-    static final List<String> KEYS = List.of("unchecked", "deprecation", "removal", "cast", "fallthrough", "serial");
+    static final List<String> KEYS = List.of("unchecked", "deprecation", "removal", "cast", "fallthrough", "serial", "rawtypes");
 
     /**
      * One use of a key: the literal, the values of its annotation and the declaration the annotation is on.
@@ -87,12 +93,55 @@ public final class RedundantSuppression implements Lint {
         for (Use u : uses) {
             int start = start(ti, u.declaration()), end = end(ti, u.declaration());
             if (warnings.stream().anyMatch(w -> w >= start && w < end)) continue;
+            if (key.equals("rawtypes") && namesRawType(ti, u.declaration())) continue;
             ctx.report(
                     start(ti, u.literal()),
                     end(ti, u.literal()),
                     "Redundant suppression: javac reports no " + key + " warning here",
                     fix(ctx, ti, u, key));
         }
+    }
+
+    /**
+     * Whether a generic type is named without type arguments anywhere in {@code declaration}, other than to reach a static
+     * member or its class.
+     */
+    private static boolean namesRawType(TypeInfo ti, Tree declaration) {
+        boolean[] found = {false};
+        new TreeScanner<Void, Void>() {
+            private void name(Tree t) {
+                Element e = ti.elementOf(t);
+                if (e == null || e instanceof TypeElement type && generic(type.asType())) found[0] = true;
+            }
+
+            @Override
+            public Void visitIdentifier(IdentifierTree t, Void v) {
+                name(t);
+                return null;
+            }
+
+            @Override
+            public Void visitMemberSelect(MemberSelectTree t, Void v) {
+                name(t);
+                return qualifier(t.getExpression());
+            }
+
+            @Override
+            public Void visitParameterizedType(ParameterizedTypeTree t, Void v) {
+                if (t.getType() instanceof MemberSelectTree m) qualifier(m.getExpression());
+                return scan(t.getTypeArguments(), v);
+            }
+
+            private Void qualifier(Tree t) {
+                if (t instanceof IdentifierTree) return null;
+                return t instanceof MemberSelectTree m ? qualifier(m.getExpression()) : scan(t, null);
+            }
+        }.scan(declaration, null);
+        return found[0];
+    }
+
+    private static boolean generic(TypeMirror type) {
+        return type instanceof DeclaredType d && (!d.getTypeArguments().isEmpty() || generic(d.getEnclosingType()));
     }
 
     /**

@@ -344,7 +344,7 @@ class ContractsTest {
                             void f() { not(8); »not(7); }
                             void g() { new Use(0); »new Use(-1); }
                             void h(int n) { try { resolve(0); } catch (IllegalStateException e) {} int k = 0; k++; resolve(k); k = n; resolve(k); }
-                            void i() { int k = 0; for (int j = 0; j < 3; j++) { if (j > 0) resolve(k); k = j; } resolve(k); }
+                            void i() { int k = 0; for (int j = 0; j < 3; j++) { if (j > 0) resolve(k); k = j + 1; } resolve(k + 1); }
                             void j(int n) { resolve((byte) n); double d = 0; d = d / 2; resolve((int) d); }
                             private static void quit(int code) { if (code != 0) System.exit(code); }
                             private static void loop(int n) { if (n == 0) while (true) System.out.println(); }
@@ -470,11 +470,98 @@ class ContractsTest {
                     void a(int n) { if (n < 3) { if (»n > 5) {} if (n > 1) {} } if (n >= 3 && »n > 2) {} }
                     void b() { if (LEVEL > 2) {} if (DEBUG) {} final boolean on = true; if (on) {} }
                     void c(boolean b) { boolean ok = false; if (b) ok = true; if (ok) {} boolean no = false; if (»no) {} }
-                    void d() { for (int i = 0; i < 3; i++) { if (i >= 0) {} } int n = 0; while (n < 3) n++; if (»n < 3) {} }
+                    void d() { for (int i = 0; i < 3; i++) { if (»i >= 0) {} if (i > 0) {} } int n = 0; while (n < 3) n++; if (»n < 3) {} }
                     void e(List<String> l) { boolean first = true; for (String s : l) { if (first) {} first = false; } if (first) {} }
                     void f(char c, byte b) { if (»c >= 0) {} if (»b > 200) {} if (b > 100) {} }
                     void g(int n, int m) { if (n == m) {} if (n == 1 && m == 2 && »n == m) {} }
                     int count; void h() { count = 0; i(); if (count > 0) {} } void i() { count++; }
+                }""");
+    }
+
+    @Test
+    void numbersComparedWithEachOther() throws IOException {
+        marked("ConstantValue", "suspicious", """
+                class Use {
+                    void a(int n, int m) { if (n < m) { if (»m > n) {} if (»n == m) {} if (»n >= m) {} } else if (n > m) {} else if (»n == m) {} }
+                    void b(int n, int m) { if (n >= m) { if (n == m) {} if (m > 1) {} n++; if (n > m) {} } }
+                    void c(double x, double y) { if (!(x < y)) { if (x >= y) {} } }
+                    void d(int n) { int m = n; if (»m == n) {} m = other(); if (m == n) {} }
+                    void e(long n, int m) { if (n <= m && n != m) { if (»n < m) {} } }
+                    void f(Integer n, Integer m) { if (n == m) {} else if (n.equals(m)) {} if (n < m) {} else if (n >= m) {} }
+                    int size; void g(int n) { if (size < n) { if (size < n) {} } } int other() { return 1; }
+                }""".replace("else if (n >= m) {} }\n    int size", "else if (»n >= m) {} }\n    int size"));
+    }
+
+    @Test
+    void numbersThatAreCalculated() throws IOException {
+        marked("ConstantValue", "suspicious", """
+                class Use {
+                    void a(int n) { if (n > 0 && n < 10) { int k = n + 1; if (»k > 1) {} if (k == 2) {} if (»n * 2 > 18) {} if (n - 5 > 0) {} } }
+                    void b(int n) { int k = n + 1; if (k > n) {} int r = n % 4; if (»r > 3) {} if (r < 0) {} int m = n & 7; if (»m < 0) {} }
+                    void c(int n) { if (n > 5) { n++; if (n > 6) {} n = 3; n += 4; if (»n == 7) {} n--; if (»n == 7) {} } }
+                    void d() { byte b = 100; b += 100; if (b > 0) {} int k = Integer.MAX_VALUE; k++; if (k > 0) {} }
+                    void e(int[] all, List<String> l, String s) { if (»all.length < 0) {} if (»l.size() >= 0) {} if (»s.indexOf("a") < -1) {} if (s.length() > 0) {} }
+                    void f(int n) { int i = 0; int j = i++; if (»j == 0) {} if (»i == 1) {} int k = ++i; if (»k == 2) {} char c = 'a'; c++; if (»c == 'b') {} }
+                }""");
+    }
+
+    @Test
+    void variablesThatLoopsAssign() throws IOException {
+        assertEquals(List.of("'trim' of 'found' may produce 'NullPointerException': it is null on a path to here",
+                "'trim' of 'found' may produce 'NullPointerException': it is null on a path to here"), nullability("""
+                        class Use {
+                            void a(List<String> l) { String found = null; for (String s : l) if (s.isEmpty()) found = s; »found.trim(); }
+                            void l(java.io.File file, List<String> l) { for (String s : l) { java.io.File f = s.isEmpty() ? file : file.getParentFile(); if (f != null) f.exists(); } }
+                            void m() { String s = null; for (int i = 0; i < 3; i++) { try { s = Lib.orEmpty(""); break; } catch (RuntimeException e) { if (i == 2) throw e; } } s.trim(); }
+                            void k(List<String> l, int n) { String found = null; for (int i = 0; i < n; i++) if (i > 5) found = l.get(i); »found.trim(); }
+                            void b(List<String> l) { String last = null; for (String s : l) { if (last != null) last.trim(); last = s + "a"; } if (last != null) last.trim(); }
+                            void c(List<String> l) { String last = null; boolean first = true; for (String s : l) { if (!first) last.trim(); last = "a"; first = false; } }
+                            void d() { String s = null; int i = 0; while (i < 3) { if (i > 0) s.trim(); s = "a"; i++; } }
+                            void e(Iterator<String> i) { String s = null; do { s = "a"; } while (i.hasNext()); s.trim(); }
+                            void f() { String s = null; for (;;) { if (s != null) break; s = Lib.orEmpty(s); } s.trim(); }
+                            void g(int n) { String s = null; for (int i = 0; i < n; i++) { if (i == 5) continue; s = ""; } if (s != null) s.trim(); }
+                            void h(List<String> l) { if (l.isEmpty()) return; String last = null; for (String s : l) last = s; last.trim(); }
+                            void i(List<String> l) { String most = null; for (String s : l) if (most == null || s.length() > most.length()) most = s; most.trim(); }
+                            void j(java.io.File file) { for (java.io.File f = file; f != null; f = f.getParentFile()) if (f.exists()) return; file.exists(); }
+                        }"""));
+        marked("ConstantValue", "suspicious", """
+                class Use {
+                    void a(List<String> l) { String s = ""; for (String t : l) { s = s + t; if (»s == null) {} } if (»s != null) {} }
+                    void b(int n) { boolean done = false; while (n > 0) { n--; if (done) {} done = true; } if (done) {} }
+                    void c(List<String> l) { int n = 0; for (String s : l) { if (n == 0) {} n = 1; } if (n > 0) {} if (»n > 1) {} }
+                    void d() { for (int i = 0; i < 10; i++) for (int j = i; j < 10; j++) { if (»j < 0) {} } }
+                    void e() { int k = 0; while (true) { if (k == 1000) break; k++; } if (»k == 1000) {} }
+                    void f(List<String> l) { boolean a = false, b = false; for (String s : l) { if (s.isEmpty()) a = true; else if (a) b = true; if (a && b) {} } }
+                }""");
+    }
+
+    @Test
+    void variablesThatTryBlocksAssign() throws IOException {
+        nullability("""
+                class Use {
+                    void a() { java.io.StringReader r = null; try { r = new java.io.StringReader(""); r.read(); } catch (java.io.IOException e) { »r.close(); } finally { if (r != null) r.close(); } }
+                    void b() { java.io.StringReader r = null; try { r = new java.io.StringReader(""); } finally { »r.close(); } }
+                    void c() { String s = "a"; try { s = "b"; System.out.println(); } catch (RuntimeException e) { s.trim(); } }
+                    void d() { String s; try { s = "b"; System.out.println(); } catch (RuntimeException e) { s = null; } if (s != null) s.trim(); }
+                    void e() { String s = null; try { for (int i = 0; i < 2; i++) s = "a"; } catch (RuntimeException e) { if (s == null) return; } s.trim(); }
+                    void f() { String s = ""; Runnable r = () -> { String t = null; }; try { r.run(); } catch (RuntimeException e) { s.trim(); } }
+                }""");
+        marked("ConstantValue", "suspicious", """
+                class Use {
+                    void a() { boolean ok = false; try { System.out.println(); ok = true; } finally { if (!ok) {} } if (»ok) {} }
+                    void b() { int n = 0; try { n = 1; System.out.println(); n = 2; } catch (RuntimeException e) { if (n == 1) {} if (»n == 3) {} } }
+                    void c() { boolean ok = false; try { try { System.out.println(); } finally { ok = true; } } catch (RuntimeException e) { if (ok) {} } }
+                    void d() { String s = null; try { s = ""; } catch (RuntimeException e) { throw e; } if (»s == null) {} }
+                }""");
+    }
+
+    @Test
+    void equalsIsFalseForNull() throws IOException {
+        nullability("""
+                class Use {
+                    void a(@Nullable String s) { if ("a".equals(s)) s.trim(); if ("a".equalsIgnoreCase(s)) s.trim(); if (!"a".equals(s)) »s.trim(); }
+                    void b(@Nullable Object o, Use u) { if (u.equals(o)) o.hashCode(); if (Objects.equals(o, "")) o.hashCode(); }
+                    void c(@Nullable String s, String t) { if (t.equals(s) && s.isEmpty()) {} if (Objects.equals(s, t)) t.trim(); }
                 }""");
     }
 
@@ -735,6 +822,35 @@ class ContractsTest {
                                 public @Nullable »String a() { return null; } public void b(»@NotNull String s) {}
                                 public @NotNull String c() { return ""; } public void d(@Nullable String s) {}
                             }
+                        }"""));
+    }
+
+    @Test
+    void nullableTypeArgumentsWhereNoneMayBeNull() throws IOException {
+        assertEquals(List.of(
+                "The type argument 'String' of 'a' is @Nullable, but that of parameter 'l' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'a' is @Nullable, but that of parameter 'l' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'a' is @Nullable, but that of the result of 'give' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'maybe()' is @Nullable, but that of 'field' is not @Nullable in @NullMarked code",
+                "The type argument 'Integer' of 'm' is @Nullable, but that of 'x' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'a' is @Nullable, but that of parameter 'l' is annotated as @NonNull"), marked("NullableProblems", "correctness", """
+                        @org.jspecify.annotations.NullMarked
+                        class Use<T> {
+                            List<String> field = List.of();
+                            static class Strings<E> extends ArrayList<E> {}
+                            void take(List<String> l) {} void any(List<?> l) {} void also(List<@org.jspecify.annotations.Nullable String> l) {}
+                            void upTo(Collection<? extends CharSequence> l) {} void own(List<T> l) {} <E> void each(List<E> l) {} void nothing(List<Void> l) {}
+                            List<@org.jspecify.annotations.Nullable String> maybe() { return new ArrayList<>(); }
+                            void f(ArrayList<@org.jspecify.annotations.Nullable String> a, List<String> b, List<@org.jspecify.annotations.Nullable Void> n) {
+                                take(»a); take(b); any(a); also(a); also(b); upTo(»a); each(a); nothing(n);
+                            }
+                            List<String> give(List<@org.jspecify.annotations.Nullable String> a) { return »a; }
+                            void store() { field = »maybe(); var v = maybe(); List<@org.jspecify.annotations.Nullable String> w = maybe(); }
+                            void deep(Map<String, List<@org.jspecify.annotations.Nullable Integer>> m) { Map<String, List<Integer>> x = »m; }
+                        }
+                        class Unmarked {
+                            void take(List<String> l) {} void never(List<@org.jspecify.annotations.NonNull String> l) {}
+                            void f(List<@org.jspecify.annotations.Nullable String> a) { take(a); never(»a); }
                         }"""));
     }
 

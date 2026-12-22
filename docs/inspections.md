@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 165 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 175 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -134,6 +134,26 @@ An array converted to text by concatenation, `print`/`println`, `append` or `Str
 
 `BigDecimal.divide(x)` or `setScale(n)` without a rounding mode, which throws `ArithmeticException` when the result does not fit. **Needs types.**
 
+### EqualsBetweenInconvertibleTypes
+
+`a.equals(b)` or `Objects.equals(a, b)` where no object can be of both types, such as a `Long` and an `int`, so that they are never equal. Not reported: types with a common supertype that defines `equals`, such as two kinds of `List`, and the argument of `assertFalse`. **Needs types.**
+
+### SuspiciousMethodCalls
+
+A call such as `list.contains(o)` or `map.get(key)` with an object that cannot be in the collection, as its type and that of the elements or keys exclude each other: `longs.contains(1)` for a `List<Long>`. These methods take any `Object`, so that it compiles. The argument of `assertFalse` is not reported. **Needs types.**
+
+### ArrayObjectsEquals
+
+`Objects.equals(a, b)` on arrays, which compares identity, and `Arrays.equals` and `Arrays.hashCode` on arrays of arrays, which do so for the inner ones. The fix calls the method that looks at the elements. **Needs types.**
+
+### NewStringBufferWithCharArgument
+
+`new StringBuilder('(')` or `new StringBuffer(c)` with a `char`, which is taken as the initial capacity and not as text. The fix passes a string. **Needs types.**
+
+### ReflectionForUnavailableAnnotation
+
+`isAnnotationPresent(X.class)`, `getAnnotation(X.class)` and the like for an annotation without `@Retention(RetentionPolicy.RUNTIME)`, which reflection never finds. **Needs types.**
+
 ### MalformedFormatString
 
 A format string (`String.format`, `printf`, `formatted`) with an unknown conversion, or with more or fewer specifiers than arguments.
@@ -164,15 +184,27 @@ An `@Contract` (JetBrains' or Spring's) that cannot be right, or that the method
 
 ### NullableProblems
 
-Nullness annotations, of any library, that contradict each other or their type: a nullable and a non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and overrides one that never returns `null`, and a parameter that may not be `null` where the overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. **Needs types.**
+Nullness annotations, of any library, that contradict each other or their type: a nullable and a non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and overrides one that never returns `null`, and a parameter that may not be `null` where the overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. Also a `List<@Nullable T>` that is passed, returned or assigned where a `List<T>` without `null` is asked for, and other types with arguments. **Needs types.**
 
 ### UnsatisfiedRange
 
 A number outside the range that JetBrains' `@Range`, AndroidX's `@IntRange` or an annotation such as `@Positive` and `@NonNegative` allows: passed to a parameter, returned from a method, or assigned to a field or variable. It is a constant, or limited by the conditions on the way there (`if (n < 0) setSize(n)`). Also a parameter whose annotation allows a number for which the method always throws. Annotations of Bean Validation, which are checked at run time, do not count. **Needs types.**
 
+### MagicConstant
+
+A number or string written out where one of some constants is asked for: `calendar.get(2)` for `calendar.get(Calendar.MONTH)`, or one that is none of them (`Pattern.compile(regex, 1024)`). Which they are is known for parameters of the JDK, such as those of `Calendar`, `Pattern`, `java.sql` and Swing, and elsewhere from JetBrains' `@MagicConstant`. `0` and `-1` are fine where constants are combined. The fix writes the constant, if its class is imported. **Needs types.**
+
 ### PatternValidation
 
 A constant string that does not match the regular expression that JetBrains' `@Pattern` asks for, on the parameter, method, field or variable it goes to or on an annotation of it (`@Identifier`, or one of the project's own), or that is no regular expression where `@RegExp` asks for one. **Needs types.**
+
+### PatternNotApplicable
+
+JetBrains' `@Pattern`, or an annotation that has one, on something that is no `String`: nothing checks it there. **Needs types.**
+
+### PatternOverriddenByNonAnnotatedMethod
+
+A method without JetBrains' `@Pattern` that overrides one with it: what it returns is not checked against the pattern, neither here nor when it runs. **Needs types.**
 
 ### NotNullFieldNotInitialized
 
@@ -310,6 +342,14 @@ A `short` compared with a `char` with `==` or `!=`, which can differ for values 
 
 A compound assignment that narrows silently, `int i; i += 1.5;`: the result is cast back to the variable's type. **Needs types.**
 
+### NullArgumentToVariableArgMethod
+
+`null` as the only argument for a varargs parameter: the method gets `null` instead of an array with one `null`. Cast it to the type that is meant. Not reported: a parameter such as `char...`, where only the array can be `null`, and reflection (`getMethod(name, null)`), where `null` stands for none. **Needs types.**
+
+### ThreadWithDefaultRunMethod
+
+`new Thread()` without a `Runnable` and without overriding `run()`, which does nothing when it is started. **Needs types.**
+
 ### ReplaceAllDot
 
 `replaceAll(".", ...)`, `split(".")` and the like: the argument is a regular expression, in which `.` matches any character and `|` matches the empty string.
@@ -336,7 +376,7 @@ A call whose only effect is its result, thrown away: a method of an immutable cl
 
 ### ConstantValue
 
-A condition whose outcome is known. A null check of a local variable or parameter: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). With types, values are followed through branches, loops, fields and calls, by the contracts of the methods called; nullness annotations alone are not taken as proof, since a check may be there for callers that ignore them. Then also comparisons of integers (`n > 5` after `if (n < 3)`) and boolean variables, but not those of two constants, which may be settings. Reported only. Also suppressed by `ConstantConditions`.
+A condition whose outcome is known. A null check of a local variable or parameter: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). With types, values are followed through branches, loops, fields and calls, by the contracts of the methods called; nullness annotations alone are not taken as proof, since a check may be there for callers that ignore them. Then also comparisons of integers (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`) and boolean variables, but not those of two constants, which may be settings. Reported only. Also suppressed by `ConstantConditions`.
 
 ## complexity
 

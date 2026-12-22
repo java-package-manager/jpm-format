@@ -22,6 +22,7 @@ import dev.jpm.format.nullness.Limit;
 import dev.jpm.format.nullness.Null;
 import dev.jpm.format.nullness.NullAnnotations;
 import dev.jpm.format.nullness.Range;
+import dev.jpm.format.nullness.Written;
 
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
@@ -29,6 +30,7 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
@@ -47,7 +49,8 @@ final class Annotations {
     }
 
     static List<Inspection> all() {
-        return List.of(new Contract(), new NullableProblems(), new UnsatisfiedRange(), new PatternValidation(), new Uninitialized());
+        return List.of(new Contract(), new NullableProblems(), new UnsatisfiedRange(), new MagicConstant(), new PatternValidation(),
+                new PatternNotApplicable(), new PatternOverriddenByNonAnnotatedMethod(), new Uninitialized());
     }
 
     static final class Contract extends Inspection {
@@ -261,11 +264,29 @@ final class Annotations {
                     "Nullness annotations, of any library, that contradict each other or their type: a nullable and a"
                             + " non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and"
                             + " overrides one that never returns `null`, and a parameter that may not be `null` where the"
-                            + " overridden method's is `@Nullable`. Defaults such as `@NullMarked` count.");
+                            + " overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. Also a"
+                            + " `List<@Nullable T>` that is passed, returned or assigned where a `List<T>` without `null` is"
+                            + " asked for, and other types with arguments.");
         }
 
         @Override
         protected void run(Scan s) {
+            new Values(s) {
+                @Override
+                void value(ExpressionTree e, Element target, TypeMirror type) {
+                    if (target.getKind() == ElementKind.LOCAL_VARIABLE && !(getCurrentPath().getLeaf() instanceof VariableTree v && isTyped(v)))
+                        return;
+                    Written.Mismatch m = Written.mismatch(Written.of(s.types(), e), target);
+                    if (m == null) return;
+                    s.report(e, "The type argument '" + s.typeUtils().asElement(m.argument()).getSimpleName() + "' of '" + s.text(e)
+                            + "' is @Nullable, but that of " + describe(target) + " is " + m.why());
+                }
+
+                private boolean isTyped(VariableTree v) {
+                    return v.getType() != null && s.start(v.getType()) >= 0 && s.end(v.getType()) > s.start(v.getType())
+                            && !s.text(v.getType()).equals("var");
+                }
+            }.run();
             Set<Integer> reported = new HashSet<>();
             new Visitor(s) {
                 private void report(Tree at, String message) {
@@ -337,7 +358,7 @@ final class Annotations {
      * Calls {@link #value} for every expression whose value goes to something that can be annotated: a parameter, a
      * variable, a field or the result of a method.
      */
-    private abstract static class Values extends Inspection.Visitor {
+    abstract static class Values extends Inspection.Visitor {
         Values(Scan s) {
             super(s);
         }
@@ -518,7 +539,7 @@ final class Annotations {
         /**
          * The regular expression {@code a} asks for: that of a {@code @Pattern}, or of one on {@code a}'s own type; else null.
          */
-        private static String pattern(AnnotationMirror a, int depth) {
+        static String pattern(AnnotationMirror a, int depth) {
             String q = NullAnnotations.qualified(a);
             if (q.equals("org.intellij.lang.annotations.Pattern"))
                 return NullAnnotations.value(a, "value") instanceof String x ? x : null;
@@ -528,6 +549,81 @@ final class Annotations {
                 if (regex != null) return regex;
             }
             return null;
+        }
+    }
+
+    private static boolean isString(TypeMirror type) {
+        return type instanceof DeclaredType d && d.asElement().toString().equals("java.lang.String");
+    }
+
+    static final class PatternNotApplicable extends Inspection {
+        PatternNotApplicable() {
+            super("PatternNotApplicable", "correctness", Types.REQUIRED,
+                    "JetBrains' `@Pattern`, or an annotation that has one, on something that is no `String`: nothing checks it there.");
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Visitor(s) {
+                private void check(List<? extends AnnotationTree> trees, TypeMirror type) {
+                    if (type == null || type.getKind() == TypeKind.ERROR || isString(type)) return;
+                    Element e = trees.isEmpty() ? null : s.element(getCurrentPath());
+                    if (e == null) return;
+                    for (AnnotationMirror a : e.getAnnotationMirrors()) {
+                        if (PatternValidation.pattern(a, 0) == null) continue;
+                        for (AnnotationTree t : trees) {
+                            if (Scan.simpleName(t.getAnnotationType()).equals(NullAnnotations.name(a)))
+                                s.report(t, "@" + NullAnnotations.name(a) + " is only for a String");
+                        }
+                    }
+                }
+
+                @Override
+                public Void visitVariable(VariableTree x, Void v) {
+                    Element e = s.element(getCurrentPath());
+                    if (e != null) check(x.getModifiers().getAnnotations(), e.asType());
+                    return super.visitVariable(x, v);
+                }
+
+                @Override
+                public Void visitMethod(MethodTree m, Void v) {
+                    if (s.element(getCurrentPath()) instanceof ExecutableElement e && e.getKind() == ElementKind.METHOD)
+                        check(m.getModifiers().getAnnotations(), e.getReturnType());
+                    return super.visitMethod(m, v);
+                }
+            }.run();
+        }
+    }
+
+    static final class PatternOverriddenByNonAnnotatedMethod extends Inspection {
+        PatternOverriddenByNonAnnotatedMethod() {
+            super("PatternOverriddenByNonAnnotatedMethod", "correctness", Types.REQUIRED,
+                    "A method without JetBrains' `@Pattern` that overrides one with it: what it returns is not checked against the"
+                            + " pattern, neither here nor when it runs.");
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Visitor(s) {
+                private static String pattern(ExecutableElement m) {
+                    return m.getAnnotationMirrors().stream().map(a -> PatternValidation.pattern(a, 0)).filter(Objects::nonNull)
+                            .findFirst().orElse(null);
+                }
+
+                @Override
+                public Void visitMethod(MethodTree m, Void v) {
+                    if (s.element(getCurrentPath()) instanceof ExecutableElement e && isString(e.getReturnType()) && pattern(e) == null) {
+                        for (ExecutableElement o : Contracts.overridden(s.types(), e)) {
+                            String regex = pattern(o);
+                            if (regex == null) continue;
+                            s.report(m.getReturnType(), "Overrides '" + o.getEnclosingElement().getSimpleName() + "." + o.getSimpleName()
+                                    + "()', whose result has the pattern " + regex + ", but is not annotated with it");
+                            break;
+                        }
+                    }
+                    return super.visitMethod(m, v);
+                }
+            }.run();
         }
     }
 }

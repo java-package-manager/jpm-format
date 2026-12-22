@@ -460,8 +460,8 @@ final class Nullness {
                             + " a string concatenation). With types, values are followed through branches, loops, fields"
                             + " and calls, by the contracts of the methods called; nullness annotations alone are not taken as"
                             + " proof, since a check may be there for callers that ignore them. Then also comparisons of integers"
-                            + " (`n > 5` after `if (n < 3)`) and boolean variables, but not those of two constants, which may be"
-                            + " settings. Reported only. Also suppressed"
+                            + " (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`) and boolean variables, but"
+                            + " not those of two constants, which may be settings. Reported only. Also suppressed"
                             + " by `ConstantConditions`.");
         }
 

@@ -1,5 +1,7 @@
 package dev.jpm.format.nullness;
 
+import com.sun.source.tree.Tree;
+
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
 
@@ -72,6 +74,34 @@ public record Range(long from, long to) {
      */
     Range above(Range o) {
         return o.from == Long.MAX_VALUE ? null : and(new Range(o.from + 1, Long.MAX_VALUE));
+    }
+
+    /**
+     * What {@code kind}, an operator, gives for numbers in this and in {@code o}, as mathematics has it; null if that is not
+     * known or does not fit into a {@code long}.
+     */
+    Range with(Tree.Kind kind, Range o) {
+        try {
+            return switch (kind) {
+                case PLUS, PLUS_ASSIGNMENT -> new Range(Math.addExact(from, o.from), Math.addExact(to, o.to));
+                case MINUS, MINUS_ASSIGNMENT ->
+                        new Range(Math.subtractExact(from, o.to), Math.subtractExact(to, o.from));
+                case MULTIPLY, MULTIPLY_ASSIGNMENT -> {
+                    long a = Math.multiplyExact(from, o.from), b = Math.multiplyExact(from, o.to);
+                    long c = Math.multiplyExact(to, o.from), d = Math.multiplyExact(to, o.to);
+                    yield new Range(Math.min(Math.min(a, b), Math.min(c, d)), Math.max(Math.max(a, b), Math.max(c, d)));
+                }
+                case DIVIDE, DIVIDE_ASSIGNMENT ->
+                        !o.isOne() || o.from <= 0 ? null : new Range(from / o.from, to / o.from);
+                case REMAINDER, REMAINDER_ASSIGNMENT -> !o.isOne() || o.from <= 0 ? null
+                        : from >= 0 && to < o.from ? this : new Range(from < 0 ? 1 - o.from : 0, to > 0 ? o.from - 1 : 0);
+                case AND, AND_ASSIGNMENT -> from >= 0 && o.from >= 0 ? new Range(0, Math.min(to, o.to))
+                        : from >= 0 ? new Range(0, to) : o.from >= 0 ? new Range(0, o.to) : null;
+                default -> null;
+            };
+        } catch (ArithmeticException e) {
+            return null;
+        }
     }
 
     /**
