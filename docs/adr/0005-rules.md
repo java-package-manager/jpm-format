@@ -72,6 +72,12 @@ Status: accepted
   paths that they were joined: it is no longer known then which values go together.
 - A `catch` starts with what the variables were before the `try` and after each assignment in it, as any code may throw.
 - `equals` returns false for `null`, also where a class of the project overrides it: its documentation asks for that.
+- `EqualsBetweenInconvertibleTypes` and `SuspiciousMethodCalls` report only what is never equal by the types: two classes of
+  which neither extends the other, or a final class and an interface it does not implement. Types with a common supertype
+  that defines `equals` (two kinds of `List`) may be equal. What `assertFalse` is given is a test of just that, and left alone.
+- Left out of IntelliJ's list on purpose, as they are often not mistakes: `IterableUsedAsVararg` (`List.of(list)`),
+  `ThreadLocalSetWithNull` (`remove()` brings the initial value back) and arrays passed to varargs in
+  `NullArgumentToVariableArgMethod` (`printf(format, array)`).
 - `RedundantSuppression` judges `"rawtypes"` more carefully than javac does: IntelliJ's `RawUseOfParameterizedType` reads the
   same key and also reports raw types in casts, so any raw type that is written in the declaration keeps the suppression.
 - `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.

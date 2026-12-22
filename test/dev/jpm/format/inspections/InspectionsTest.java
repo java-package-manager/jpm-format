@@ -419,6 +419,59 @@ class InspectionsTest {
                     void h(@MagicConstant(flagsFromClass = A.class) int n) { h(0); h(X | Y); h(»8); h(»1); }
                     @MagicConstant(valuesFromClass = A.class) int i() { return »2; }
                 }""");
+        CASES.put("EqualsBetweenInconvertibleTypes", """
+                typed:import java.util.*;
+                class A<T extends Number> {
+                    enum E { X } interface I { } final class F { } class O { }
+                    boolean f(Long l, int i, long k, String s, E e, Object o, StringBuilder b) {
+                        return »l.equals(i) || l.equals(k) || »s.equals(e) || »s.equals(b) || s.equals(o) || »Objects.equals(l, s) || Objects.equals(l, k) || s.equals(null);
+                    }
+                    boolean g(I i, F f, O x, T t, String s, CharSequence c, int[] a, List<String> l) {
+                        return »f.equals(i) || x.equals(i) || »t.equals(s) || c.equals(s) || »s.equals(a) || »l.equals(s) || a.equals(l.toArray()) || equals(s);
+                    }
+                    boolean h(ArrayList<String> a, LinkedList<Integer> b, HashSet<String> c, Map<String, String> m) {
+                        return a.equals(b) || »a.equals(c) || c.equals(m.keySet()) || a.equals(m);
+                    }
+                    void assertFalse(boolean b) { }
+                    void test(Long l, String s) { assertFalse(l.equals(s)); }
+                }""");
+        CASES.put("SuspiciousMethodCalls", """
+                typed:import java.util.*;
+                class A {
+                    enum E { X }
+                    void f(List<Long> l, Set<E> set, Map<String, Integer> m, Collection<?> any, List raw, Object o, List<? extends Number> n) {
+                        l.contains(»1); l.contains(1L); l.remove(1); l.remove(»"a"); l.indexOf(o); set.contains(»"X"); set.contains(E.X);
+                        m.get(»1); m.get("a"); m.containsKey(»E.X); m.containsValue(»"a"); m.containsValue(1); m.remove(»'c'); m.getOrDefault(»2, 3);
+                        any.contains("a"); raw.contains("a"); n.contains(»"a"); n.contains(1); m.get(null); m.get(o); m.keySet().contains(»1);
+                    }
+                    void g(List<List<String>> l, Properties p, ArrayDeque<String> q) { l.contains(new ArrayList<String>()); l.contains(»""); p.get("a"); p.get(1); q.remove(»1); }
+                }""");
+        CASES.put("ArrayObjectsEquals", """
+                typed:import java.util.Arrays; import java.util.Objects;
+                class A { boolean f(int[] a, int[] b, int[][] c, int[][] d, Object o) {
+                    return »Objects.equals(a, b) || Objects.equals(a, o) || Arrays.equals(a, b) || »Arrays.equals(c, d) || »Objects.equals(c, d)
+                        || Arrays.hashCode(a) == »Arrays.hashCode(c) || Arrays.deepEquals(c, d);
+                } }""");
+        CASES.put("NewStringBufferWithCharArgument", """
+                typed:class A { void f(char c, int n) { new StringBuilder(»'('); new StringBuffer(»c); new StringBuilder(n); new StringBuilder("("); new StringBuilder((int) c); } }""");
+        CASES.put("NullArgumentToVariableArgMethod", """
+                typed:class A {
+                    A(String... s) { }
+                    static void f(Object... o) { } static void g(String s, String... o) { } static void c(char... c) { }
+                    void h() throws Exception { c(null); f(»null); f((Object) null); f(null, null); f(); g(null); g("", »null); new A(»null); A.class.getMethod("h", null); }
+                }""");
+        CASES.put("ReflectionForUnavailableAnnotation", """
+                typed:import java.lang.annotation.*;
+                class A {
+                    @interface None { } @Retention(RetentionPolicy.SOURCE) @interface Src { } @Retention(RetentionPolicy.RUNTIME) @interface Run { }
+                    boolean f(Class<?> c, java.lang.reflect.Method m) {
+                        return c.isAnnotationPresent(»None.class) || m.getAnnotation(»Src.class) != null || c.isAnnotationPresent(Run.class) || c.isAnnotationPresent(Deprecated.class);
+                    }
+                }""");
+        CASES.put("ThreadWithDefaultRunMethod", """
+                typed:class A { void f(Runnable r) { new »Thread().start(); new »Thread("a").start(); new Thread(r).start(); new Thread(r, "a").start();
+                    new Thread() { @Override public void run() { } }.start(); new »Thread() { }.start(); new B().start(); }
+                    static class B extends Thread { @Override public void run() { } } }""");
         CASES.put("OptionalGetWithoutIsPresent", """
                 typed:import java.util.Optional;
                 class A { String f(Optional<String> o) { return »o.get(); } String g(Optional<String> o) { return o.isPresent() ? o.get() : ""; } }""");
@@ -561,6 +614,19 @@ class InspectionsTest {
                 import java.util.Calendar;
                 class A { int f(Calendar c) { return c.get(2); } }
                 """));
+    }
+
+    @Test
+    void callsWithTheWrongArgumentAreFixed() {
+        for (String[] c : new String[][]{{"'\"'", "\"\\\"\""}, {"'\\''", "\"'\""}, {"'\\n'", "\"\\n\""}, {"c", "String.valueOf(c)"}}) {
+            String in = "class A { Object f(char c) { return new StringBuilder(%s); } }\n";
+            assertEquals(in.formatted(c[1]), fixed("NewStringBufferWithCharArgument", true, in.formatted(c[0])));
+        }
+        String in = "class A { boolean f(int[] a, int[][] b) { return %s; } }\n";
+        assertEquals(in.formatted("java.util.Arrays.equals(a, a)"),
+                fixed("ArrayObjectsEquals", true, in.formatted("java.util.Objects.equals(a, a)")));
+        assertEquals(in.formatted("java.util.Arrays.deepEquals(b, b)"),
+                fixed("ArrayObjectsEquals", true, in.formatted("java.util.Arrays.equals(b, b)")));
     }
 
     @Test

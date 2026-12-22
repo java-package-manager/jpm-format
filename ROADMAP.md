@@ -74,7 +74,8 @@ Each rule only reports what is certain, with a fix where one is mechanical.
       strings contain, indexes compared with the length of an array, and how two numbers compare after one of them changed.
 - [ ] **Project-wide rules in the language server**, and a cache for them: `WeakerAccess` and `UnusedDeclaration`
       attribute the whole project on every run.
-- [ ] parity with IntelliJ's inspections
+- [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there. Useful
+      next: `ReplaceAllNonRegex`, `Java8ListSort`, `SuspiciousToArrayCall`, `StringBufferReplaceableByString`, `RedundantCast`.
 
 ## Running
 

@@ -1423,6 +1423,51 @@
           ],
           "default": "warn"
         },
+        "EqualsBetweenInconvertibleTypes": {
+          "description": "`a.equals(b)` or `Objects.equals(a, b)` where no object can be of both types, such as a `Long` and an `int`, so that they are never equal. Not reported: types with a common supertype that defines `equals`, such as two kinds of `List`, and the argument of `assertFalse`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#equalsbetweeninconvertibletypes",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SuspiciousMethodCalls": {
+          "description": "A call such as `list.contains(o)` or `map.get(key)` with an object that cannot be in the collection, as its type and that of the elements or keys exclude each other: `longs.contains(1)` for a `List<Long>`. These methods take any `Object`, so that it compiles. The argument of `assertFalse` is not reported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspiciousmethodcalls",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ArrayObjectsEquals": {
+          "description": "`Objects.equals(a, b)` on arrays, which compares identity, and `Arrays.equals` and `Arrays.hashCode` on arrays of arrays, which do so for the inner ones. The fix calls the method that looks at the elements. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#arrayobjectsequals",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NewStringBufferWithCharArgument": {
+          "description": "`new StringBuilder('(')` or `new StringBuffer(c)` with a `char`, which is taken as the initial capacity and not as text. The fix passes a string. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#newstringbufferwithcharargument",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ReflectionForUnavailableAnnotation": {
+          "description": "`isAnnotationPresent(X.class)`, `getAnnotation(X.class)` and the like for an annotation without `@Retention(RetentionPolicy.RUNTIME)`, which reflection never finds. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#reflectionforunavailableannotation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "MalformedFormatString": {
           "description": "A format string (`String.format`, `printf`, `formatted`) with an unknown conversion, or with more or fewer specifiers than arguments. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#malformedformatstring",
           "allOf": [
@@ -2241,6 +2286,24 @@
         },
         "LossyConversionCompoundAssignment": {
           "description": "A compound assignment that narrows silently, `int i; i += 1.5;`: the result is cast back to the variable's type. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#lossyconversioncompoundassignment",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NullArgumentToVariableArgMethod": {
+          "description": "`null` as the only argument for a varargs parameter: the method gets `null` instead of an array with one `null`. Cast it to the type that is meant. Not reported: a parameter such as `char...`, where only the array can be `null`, and reflection (`getMethod(name, null)`), where `null` stands for none. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#nullargumenttovariableargmethod",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ThreadWithDefaultRunMethod": {
+          "description": "`new Thread()` without a `Runnable` and without overriding `run()`, which does nothing when it is started. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#threadwithdefaultrunmethod",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

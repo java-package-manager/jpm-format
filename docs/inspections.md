@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 168 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 175 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -133,6 +133,26 @@ An array converted to text by concatenation, `print`/`println`, `append` or `Str
 ### BigDecimalMethodWithoutRoundingCalled
 
 `BigDecimal.divide(x)` or `setScale(n)` without a rounding mode, which throws `ArithmeticException` when the result does not fit. **Needs types.**
+
+### EqualsBetweenInconvertibleTypes
+
+`a.equals(b)` or `Objects.equals(a, b)` where no object can be of both types, such as a `Long` and an `int`, so that they are never equal. Not reported: types with a common supertype that defines `equals`, such as two kinds of `List`, and the argument of `assertFalse`. **Needs types.**
+
+### SuspiciousMethodCalls
+
+A call such as `list.contains(o)` or `map.get(key)` with an object that cannot be in the collection, as its type and that of the elements or keys exclude each other: `longs.contains(1)` for a `List<Long>`. These methods take any `Object`, so that it compiles. The argument of `assertFalse` is not reported. **Needs types.**
+
+### ArrayObjectsEquals
+
+`Objects.equals(a, b)` on arrays, which compares identity, and `Arrays.equals` and `Arrays.hashCode` on arrays of arrays, which do so for the inner ones. The fix calls the method that looks at the elements. **Needs types.**
+
+### NewStringBufferWithCharArgument
+
+`new StringBuilder('(')` or `new StringBuffer(c)` with a `char`, which is taken as the initial capacity and not as text. The fix passes a string. **Needs types.**
+
+### ReflectionForUnavailableAnnotation
+
+`isAnnotationPresent(X.class)`, `getAnnotation(X.class)` and the like for an annotation without `@Retention(RetentionPolicy.RUNTIME)`, which reflection never finds. **Needs types.**
 
 ### MalformedFormatString
 
@@ -321,6 +341,14 @@ A `short` compared with a `char` with `==` or `!=`, which can differ for values 
 ### LossyConversionCompoundAssignment
 
 A compound assignment that narrows silently, `int i; i += 1.5;`: the result is cast back to the variable's type. **Needs types.**
+
+### NullArgumentToVariableArgMethod
+
+`null` as the only argument for a varargs parameter: the method gets `null` instead of an array with one `null`. Cast it to the type that is meant. Not reported: a parameter such as `char...`, where only the array can be `null`, and reflection (`getMethod(name, null)`), where `null` stands for none. **Needs types.**
+
+### ThreadWithDefaultRunMethod
+
+`new Thread()` without a `Runnable` and without overriding `run()`, which does nothing when it is started. **Needs types.**
 
 ### ReplaceAllDot
 
