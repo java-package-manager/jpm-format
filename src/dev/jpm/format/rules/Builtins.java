@@ -54,6 +54,7 @@ public final class Builtins {
         rules.add(new OnDemandImport());
         rules.add(new PointlessBooleanExpression());
         rules.add(new EmptyCatchBlock());
+        rules.add(new Deprecation());
         rules.add(new SameReturnValue());
         rules.add(new RedundantSuppression());
         rules.add(new UnusedLocalVariable());

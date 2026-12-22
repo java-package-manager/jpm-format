@@ -7,6 +7,11 @@ Status: accepted
 - `UnusedPrivateMember`: a record's components appear as private fields; they are its API, not unused
   state.
 - `UnnecessaryModifier`: local classes are not members.
+- `Deprecation`: what it reports is a subset of javac's `deprecation` and `removal` warnings, so `RedundantSuppression`,
+  which asks javac, never calls a suppression it needs redundant. It reads the two keys itself: as aliases they would
+  each suppress both kinds, and turn `RedundantSuppression` off for them. Like javac, it reports overriding a deprecated
+  method, abstract ones included. Unlike javac, it reports nothing in deprecated code, elements marked for removal
+  included.
 - `LicenseHeader`: in a file without a package, the other leading comments (such as a class's Javadoc)
   are kept.
 - `JavadocLayout`: when IntelliJ (2026.3) changes the Javadoc of a top-level type that has a `@formatter:off`
