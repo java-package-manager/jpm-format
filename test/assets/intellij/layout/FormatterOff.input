@@ -1,0 +1,22 @@
+class Fo {
+    /**
+     * Text.
+     *
+     * More.
+     * @param a  the a
+     */
+    void a() {
+        // @formatter:off
+        x( )
+           .y();
+        // @formatter:on
+    }
+    /**
+     * Text.
+     *
+     * More.
+     * @param a  the a
+     */
+    void b() {
+    }
+}

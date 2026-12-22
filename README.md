@@ -66,7 +66,8 @@ headers, try resources and record components line up as in IntelliJ. The Intelli
 - methods, nested classes and initializers get a blank line around them, also when they start with a comment;
 - empty methods, classes and blocks are written `{` and `}` on two lines; lambdas and anonymous classes keep `{}`;
 - Javadoc gets aligned `@param` descriptions, a blank line before the tags and `<p>` on empty lines;
-- comments stay as written: line comments are not wrapped, keep their spacing and stay at the first column.
+- comments stay as written: line comments are not wrapped, keep their spacing and stay at the first column; a block
+  comment whose lines do not start with `*`, such as commented-out code, keeps its lines as they are.
 
 `"java": {"style": "palantir"}` is Palantir Java Format's output as it is (2.103.0, from its own jar): it
 chooses the line breaks itself, wrapping at 120. Imports follow

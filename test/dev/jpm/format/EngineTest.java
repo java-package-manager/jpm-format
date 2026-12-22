@@ -1058,7 +1058,7 @@ class EngineTest {
         assertEquals(out, ws.engine.run("A.java", in, Engine.Mode.FORMAT).output());
         assertEquals(out, ws.engine.run("A.java", out, Engine.Mode.FORMAT).output());
         write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"complexity\": { \"UnnecessarySemicolon\": \"off\" } } } }");
-        assertTrue(open().engine.run("A.java", in, Engine.Mode.FORMAT).output().contains("int x; ;\n"), "off keeps them");
+        assertTrue(open().engine.run("A.java", in, Engine.Mode.FORMAT).output().contains("int x;\n    ;\n"), "off keeps them");
     }
 
     @Test

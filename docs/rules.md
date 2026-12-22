@@ -12,7 +12,7 @@ text. Lint rules only report.
 The layout of the code: indentation, line breaks, spacing. In the default `java.style: "intellij"` it is
 jpm-format's own layout engine (ADR 0006), which keeps the input's line breaks, as IntelliJ does ("Keep when
 reformatting: line breaks"): no line is joined, except that `{` moves up to the line it opens from, `else`,
-`catch`, `finally` and the `while` of a `do` move up after a `}`, and a switch rule's body moves up after its `->`
+`catch` and `finally` move up after a `}`, the `;` of a field, a variable or an enum's constants moves up to them, and a switch rule's body moves up after its `->`
 when it fits; statements get a line each, block contents and the `}` lines of their own, and the annotations of
 classes, methods, fields and modules go on their own lines, and the modifiers, keyword or type and name of a
 class, method or variable join one line (IntelliJ keeps a break between them, which formatted code never has); except a type-use nullness annotation IntelliJ knows
@@ -28,7 +28,14 @@ that moves. Method parameters and arguments are not wrapped, as in IntelliJ's de
 after the annotations of a method or constructor whose modifiers are only annotations goes on a line of its own,
 and the comments between them and the type are one indent further in unless a Javadoc comment comes first; after
 any other annotation of a method, the comment goes on a line of its own only when its line would end past
-`java.lineWidth`. On a field, a class or anything else it stays. A wrapped line is indented one continuation indent from the
+`java.lineWidth`. So does one after an annotation of a field or class, unless it comes after the last one and there are
+no modifiers, and one in a record's header. After a block comment on an annotation's line, the declaration stays on that
+line (`@Deprecated /* c */ int f;`). The type of a field without modifiers, or an enum constant, on the line after an
+annotation and its comment is one continuation indent in when the comment is a block comment or a comment comes before the
+annotations, and a parameter after an annotation's line lines up with the first parameter. The types of a `catch` wrap
+after a `|` when their line would end past `java.lineWidth`, and the components of a record pattern get lines of their
+own once one of them has one. A `{` after a `//` comment is on a line of its own, at the indent of what it opens. A `;`
+between members that ends nothing gets a line of its own, unless `UnnecessarySemicolon` removes it. A wrapped line is indented one continuation indent from the
 nearest enclosing statement, argument, chain or operand that starts a line, not from every expression it is in
 (`foo(bar(a,` then `b))` puts `b` one continuation in), a block from the line it starts on, an anonymous class's
 body from the line its `new` is on, and a closing `)` on
@@ -41,14 +48,15 @@ In a `case` group with a `:`, a block that is the group's first statement joins 
 after a comment), its contents one indent in from the label; a block on a line of its own and the statements from
 a block on are at the label's indent, as IntelliJ puts them.
 Comments stay as written: line comments are not wrapped and keep the text after their `//`, comments at the first
-column stay there ("Line comment at first column"), a comment after the statements of a `case` stays indented with
-them, and the other lines of a block comment move as far as its first.
+column stay there ("Line comment at first column"), and a comment after the statements of a `case` is indented like
+them, or like the label after a `break`, a `return` or a block. The lines of a block comment move as far as its first,
+but one with lines that do not start with a `*` stays where it is, unless it comes right before a member.
 
 `java.lineWidth` (20 to 1000) is where statement bodies move to the next line. Configure with
 `java.indentWidth` (1 to 16),
 `java.continuationIndentWidth` (1 to 32; twice `indentWidth` by default, as IntelliJ's 4 and 8) and
 `java.useTabs`. In the IntelliJ style a text block moves as a whole to one continuation indent in from the
-line it starts on, as in IntelliJ, which keeps its value; tabs never go into it. Turn the whole formatter off with
+line it starts on, as in IntelliJ, which keeps its value; tabs in its indentation become spaces. Turn the whole formatter off with
 `java.enabled: false`.
 
 `java.style` can also name another formatter: `"palantir[@<version>]"` (Palantir Java Format, 2.103.0 without a
@@ -84,7 +92,7 @@ IntelliJ's "Minimum blank lines": one blank line around methods, nested classes 
 required between fields, after the class header or before its end. The blank line goes before the member's
 comments (its Javadoc, a line comment); when it has a Javadoc, right before
 the Javadoc, as IntelliJ does not count other comments before it as the member's, also when the member is the
-class's first. Runs after `JavaFormat`; off with `java.style: "palantir"`.
+class's first, and for top-level types. Runs after `JavaFormat`; off with `java.style: "palantir"`.
 
 ### KeepBlankLines
 
@@ -100,18 +108,21 @@ IntelliJ's default Javadoc formatting:
   tags start in one column, after the longest name, and so do those of the `@throws` and `@exception` tags; their
   continuation lines start under the description
 - "Blank lines: after description": one blank line between the description and the first block tag, and none
-  between block tags ("after parameter descriptions" and "after return tag", off); one space after `@return`
-- "Do not wrap one line comments", off: `/** Text. */` becomes three lines
+  between block tags ("after parameter descriptions" and "after return tag", off); one space after a
+  tag's name. Markdown comments (`///`) get this blank line too, and are otherwise left as written
+- "Do not wrap one line comments", off: `/** Text. */` becomes three lines, and text on the line of the `/**` or of the
+  `*/` gets a line of its own; an empty comment is three lines too
 - "Indent continuation lines", off: continuation lines of the other block tags start under the tag
 - lines of the description and of block tags lose their indentation, as in IntelliJ: not inside `<pre>` or
   `{@snippet}`, and from a line that starts a `<table>`, `<ol>`, `<ul>`, `<div>` or `<dl>` on, the lines keep
   their indentation less the smallest one
-- "Generate `<p>` on empty lines": an empty line of the description that more text follows gets a `<p>`
+- "Generate `<p>` on empty lines": an empty line of the description, or of a block tag, that more text follows gets a
+  `<p>`, and a `<P>` alone on its line becomes one
 - a description written on the line after its `@param` or `@throws` name moves up to the tag
 - the parameter types of `{@link}`, `{@linkplain}` and `@see` references are separated by a comma and a space
 - block tags in IntelliJ's order: `@param`, `@return`, `@throws` (`@exception` becomes `@throws`), the other tags,
   `@see`, `@since`, `@deprecated`; tags of one kind keep their order and their continuation lines (not when a
-  `<pre>` is among the tags)
+  `<pre>` is among the tags; when its code is indented, the tags are not aligned either)
 
 Only the Javadoc IntelliJ formats is formatted: that of the package, the module, top-level types and the fields,
 methods and classes of the classes among them, not that of local or anonymous classes' members, initializers or
@@ -125,14 +136,14 @@ comment does not stop the rest of it from being formatted. Runs after `KeepBlank
 
 IntelliJ's "Add a space at line comment start", off by default: `//TODO` and `//$NON-NLS-1$` keep the text right
 after the slashes. The space before a comment that ends a line of code stays as
-written too (`case 'a':// fall through`, `int x;  // why`). Runs after `JavadocLayout`; off with
+written too (`case 'a':// fall through`, `int x;  // why`), with four spaces for a tab. Runs after `JavadocLayout`; off with
 `java.style: "palantir"`.
 
 ### ImportBlankLines
 
 The blank lines between imports, as IntelliJ's formatter sets them from its import layout (`imports.groups`):
 none between imports of one group, one between imports of different groups, in the order they are written
-(`ImportOrder` sorts them). Imports with a comment between them are left alone. Runs after `LineCommentSpacing`;
+(`ImportOrder` sorts them). Imports with a comment on a line between them are left alone. Runs after `LineCommentSpacing`;
 off with `java.style: "palantir"`.
 
 ### ImportOrder

@@ -1,0 +1,299 @@
+class Args {
+    void a() {
+        throw new E(String.format(
+            "a", b,
+            c),
+            d);
+        throw new E(String.format("a",
+            b),
+            d);
+        throw new E(String.format(
+            "a", b, c));
+        throw new E(String.format(
+            "a", b, c)
+        );
+        throw new E(String.format(
+            "a", b, c
+            )
+        );
+        throw new E(String.format("a",
+            b
+            ),
+            d);
+        throw E(format(
+            "a", b, c)
+        );
+        E(format(
+            "a", b, c)
+        );
+        E(format(
+            "a", b, c
+            )
+        );
+        E(format(
+            "a", b, c),
+            d);
+        E(format(
+            "a", b, c
+            ),
+            d);
+        E(String.format(
+            "a", b, c),
+            d);
+        E(new E(
+            "a", b, c),
+            d);
+        E(new E(
+            "a", b, c
+            ),
+            d);
+        E(new E("a",
+            c
+            ),
+            d);
+        E(new E("a",
+            c),
+            d);
+        E(x, format(
+            "a", b, c),
+            d);
+        E(x, format("a",
+            c),
+            d);
+        E(x, format(
+            "a", b, c
+            ),
+            d);
+        E(x, format(format(
+            "a", b, c
+            ), y),
+            d);
+        E(x, format(format(
+            "a", b, c), y),
+            d);
+        E(x, format(format("a",
+            c)),
+            d);
+        E(x, format(1, format("a",
+            c), 2),
+            d);
+        E(format(() -> {
+            x();
+            }),
+            d);
+        E(format(new int[] {
+            1
+            }),
+            d);
+        E(format(a ? b
+            : c),
+            d);
+        E(format(a
+            + c),
+            d);
+        E(a.b().format(
+            c),
+            d);
+        E(a.b(
+            x).format(
+            c),
+            d);
+        E(a.b(
+            x)
+            .format(
+            c),
+            d);
+        E(format(
+            c).a(),
+            d);
+        E(format(
+            c)[0],
+            d);
+        E((format(
+            c)),
+            d);
+        E((X) format(
+            c),
+            d);
+        E(!format(
+            c),
+            d);
+        E(format(
+            c) + 1,
+            d);
+        E(1 + format(
+            c),
+            d);
+        E(a.b(new B(
+            x,
+            f(
+                z
+            ))
+            )
+        );
+        foo().a(E(format(
+            c)))
+            .b();
+        foo().a(E(format(
+            c
+            )))
+            .b();
+        foo().a(E(
+            c
+            ))
+            .b();
+        foo().a(E(
+            c))
+            .b();
+        foo().a(new E(
+            c,
+            d))
+            .b();
+        foo().a(new E(
+            c,
+            f(
+                x)))
+            .b();
+        foo().a(x, E(
+            c))
+            .b();
+        foo().a(new C(), E(a,
+            c))
+            .b();
+        return s.a(
+            c, d)
+            .index;
+        return s.t.a(
+            c, d)
+            .index;
+        return a(
+            c, d)
+            .index;
+        return s.a(
+            c, d)
+            .index();
+        return s.a(
+            c, d
+            )
+            .index;
+        return s.a(c,
+            d)
+            .index;
+        return s.b().a(c,
+            d)
+            .index;
+        x = s.b(
+            c)
+            .index;
+        throw new P
+            (String.format("a",
+            d, e), 1);
+        throw new P
+            (1,
+            d, e);
+        throw new P
+            (
+            1,
+            d, e);
+        foo
+            (1,
+            d, e);
+    }
+    void w() {
+        new W(a.b(), c.d(),
+            e.f(), new W.B(g.h(),
+            new W.H(t, i)));
+        W(a.b(),
+            e.f(), W(g.h(),
+            W(t, i)));
+        W(a.b(),
+            W(g.h(),
+            W(t, i)));
+        W(a.b(), W(g.h(),
+            W(t, i)));
+        W(a.b(), c, W(g.h(),
+            W(t, i)), d);
+        x.t(e -> e instanceof P p
+            ? Math.max(0, p.w().g(p.i()
+            ? A
+            : B))
+            : 0)
+            .y();
+        x.t(p.g(p.i()
+            ? A
+            : B));
+        x.t(0, p.g(p.i()
+            ? A
+            : B), 3);
+        x = p.g(p.i()
+            ? A
+            : B);
+        x = a ? p.g(p.i()
+            ? A
+            : B) : c;
+        x = a
+            ? p.g(p.i()
+            ? A
+            : B)
+            : c;
+        x = a
+            ? p.g(p.i(),
+            b)
+            : c;
+        x = a
+            ? b
+            : p.g(
+            b, c);
+        x = a
+            ? b
+            : p.g(b,
+            c);
+        x = a
+            ? b
+            : g(
+            b, c);
+        x = a.b(
+            c, e == null ? null :
+            f(e), i)
+            .s();
+        x = b(
+            c, e == null ? null :
+            f(e), i);
+        x = b(
+            c, e == null ? null
+            : f(e), i);
+        x = b(
+            c, e +
+            f(e), i);
+        x = b(
+            e == null ? null :
+            f(e), i);
+        x = a &&
+            b && (c || d ||
+            e);
+        x = "a" + b() +
+            "c" +
+            "d" + e() +
+            "f";
+        return "a" + b() +
+            "c" +
+            "d" + e() +
+            "f";
+        boolean q = a.b == C.D
+            || a.c == C.D
+            || (a.c == D
+            && ((f = 1) == 'J'
+            || f == 'D'));
+        q = a
+            || (b
+            && c);
+        q = a
+            || (b
+            && (c
+            || d));
+        q = a
+            || (b
+            && ((c)
+            || d));
+    }
+}

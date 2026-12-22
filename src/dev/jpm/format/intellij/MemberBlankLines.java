@@ -19,7 +19,7 @@ import java.util.List;
  * IntelliJ's "Minimum blank lines": one blank line around methods, nested classes and initializer blocks, none
  * required around fields, after the class header or before its end. The blank line goes before the member's comments, which belong
  * to it; when it has a Javadoc, before the Javadoc, as other comments before that do not belong to it, also when
- * the member is the first.
+ * the member is the first, and for top-level types.
  */
 public final class MemberBlankLines implements IntelliJRule {
     public static final String ID = "MemberBlankLines";
@@ -35,6 +35,11 @@ public final class MemberBlankLines implements IntelliJRule {
         String nl = Source.newline(src);
         List<Fix.Edit> edits = new ArrayList<>();
         List<Comments.Comment> comments = Comments.scan(src);
+        for (Tree t : ctx.tree().getTypeDecls()) {
+            int doc = t instanceof ClassTree && ctx.start(t) >= 0 ? javadocLine(ctx, src, comments, t) : -1;
+            if (doc > 1 && afterComment(ctx, src, doc))
+                edits.add(new Fix.Edit(ctx.lineStart(doc), ctx.lineStart(doc), nl));
+        }
         new TreeScanner<Void, Void>() {
             @Override
             public Void visitClass(ClassTree c, Void v) {
@@ -57,7 +62,7 @@ public final class MemberBlankLines implements IntelliJRule {
                     if (!spaced(prev) && !spaced(next)) continue;
                     int doc = javadocLine(ctx, src, comments, next);
                     if (doc < 0 && blankBetween(ctx, src, prev, ctx.line(ctx.start(next)))) continue;
-                    int at = doc > 0 ? lineBefore(ctx, src, prev, doc) : insertionLine(ctx, src, prev, next);
+                    int at = doc > 0 ? lineBefore(ctx, src, prev, doc) : insertionLine(ctx, src, end(ctx, src, prev), next);
                     if (at > 0) edits.add(new Fix.Edit(ctx.lineStart(at), ctx.lineStart(at), nl));
                 }
                 return super.visitClass(c, v);
@@ -126,11 +131,21 @@ public final class MemberBlankLines implements IntelliJRule {
     }
 
     /**
-     * The line to put a blank line before: the first non-blank line after {@code prev} (the start of {@code next}
+     * The end of {@code prev}, with the {@code ;} of an enum's last constant when comments come before it.
+     */
+    static int end(Context ctx, String src, Tree prev) {
+        int end = ctx.end(prev);
+        if (!(prev instanceof VariableTree) || src.charAt(end - 1) == ';') return end;
+        int next = JavadocLayout.nextCode(src, end);
+        return next < src.length() && src.charAt(next) == ';' ? next + 1 : end;
+    }
+
+    /**
+     * The line to put a blank line before: the first non-blank line after {@code prevEnd} (the start of {@code next}
      * or of its comments), or -1 if a blank line is already there or both are on one line.
      */
-    static int insertionLine(Context ctx, String src, Tree prev, Tree next) {
-        int prevLine = ctx.line(ctx.end(prev) - 1);
+    static int insertionLine(Context ctx, String src, int prevEnd, Tree next) {
+        int prevLine = ctx.line(prevEnd - 1);
         int nextLine = ctx.line(ctx.start(next));
         int l = prevLine + 1;
         if (l > nextLine) return -1;

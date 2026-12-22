@@ -12,7 +12,7 @@ import java.util.List;
  * order; each one that had no space after {@code //} gets its text back.
  *
  * <p>IntelliJ also leaves the space before a comment that ends a line of code as it was ({@code case 'a':// fall
- * through}, {@code int x;  // why}), where the layout engine puts one space.
+ * through}, {@code int x;  // why}), with four spaces for a tab, where the layout engine puts one space.
  */
 public final class LineCommentSpacing implements IntelliJRule {
     public static final String ID = "LineCommentSpacing";
@@ -60,6 +60,7 @@ public final class LineCommentSpacing implements IntelliJRule {
             Comments.Comment was = before.get(i), now = after.get(i);
             if (now.text().startsWith("/**")) continue;
             String space = trailingSpace(input, was), current = trailingSpace(src, now);
+            if (space != null) space = space.replace("\t", "    ");
             if (space == null || current == null || space.equals(current)) continue;
             out.append(src, copied, now.start() - current.length()).append(space);
             copied = now.start();

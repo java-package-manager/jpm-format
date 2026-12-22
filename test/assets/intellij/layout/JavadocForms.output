@@ -1,0 +1,117 @@
+/**
+ *
+ */
+class Doc {
+    /**
+     *
+     */
+    int a;
+    /**
+     *
+     */
+    int b;
+    /**
+     *
+     */
+    int c;
+    /**
+     * Text.
+     *
+     */
+    int d;
+    /**
+     *
+     * Text.
+     */
+    int e;
+    /**
+     *
+     *
+     * Text.
+     * <p>
+     * More.
+     * <P>More.
+     * <BR>
+     * <UL>
+     * <LI>x
+     * </UL>
+     */
+    int f;
+    /**
+     *
+     */
+    int g;
+    /**
+     * Text.
+     *
+     * @see #a
+     * <p>
+     * new Auto.
+     * <p>
+     * more
+     */
+    int j;
+    /**
+     * Text.
+     *
+     * @return a
+     * <p>
+     * new Auto.
+     * @since 1
+     * <p>
+     * more
+     */
+    int k;
+    /**
+     * Text.
+     */
+    int m;
+    /**
+     * Text.
+     *
+     */
+    int n;
+    /**
+     * Text.
+     */
+    int o;
+    /**
+     * Text.
+     */
+    int p;
+    /**
+     * Text.
+     * More.
+     */
+    int q;
+    /**
+     * @param a the:
+     * <ul>
+     *   <li>x</li>
+     * </ul>
+     * @param bcd x
+     * <pre>
+     *    y
+     *   </pre>
+     * @return the:
+     * <ul>
+     *   <li>x</li>
+     * </ul>
+     */
+    int v;
+    /// Text.
+    ///
+    /// @param x y
+    int w;
+    /// Text.
+    ///
+    /// @param xyz y
+    /// @param x y
+    int x;
+    /// Text.
+    /// More.
+    ///
+    /// @throws A y
+    /// @return b
+    int y;
+}
