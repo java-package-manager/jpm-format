@@ -9,6 +9,7 @@ import dev.jpm.format.rules.ClassCanBeRecord;
 import dev.jpm.format.rules.LocalCanBeFinal;
 import dev.jpm.format.rules.MathClampMigration;
 import dev.jpm.format.rules.MissingSerialAnnotation;
+import dev.jpm.format.rules.MissingSinceTag;
 import dev.jpm.format.rules.NonJavadocComment;
 import dev.jpm.format.rules.NullnessAnnotations;
 import dev.jpm.format.rules.RedundantSuppression;
@@ -498,5 +499,160 @@ class LintRulesTest {
             assertEquals(todo.equals("warn") ? List.of(2, 3, 6) : List.of(),
                     found.stream().filter(f -> f.rule().equals("TodoComment")).map(Finding::line).toList());
         }
+    }
+
+    private static RuleTester missingSince() {
+        return RuleTester.of(new MissingSinceTag())
+                .config("{\"linter\": {\"rules\": {\"style\": {\"MissingSinceTag\": \"warn\"}}}}");
+    }
+
+    @Test
+    void javadocWithoutSinceOfEveryKindOfDeclaration() {
+        String in = """
+                /** A class.
+                 * @since 1.0 */
+                public class A {
+                    /** A field. */
+                    int x, y;
+                    /** Annotated. */
+                    @SuppressWarnings("z") private int z;
+                    /** A constructor. */
+                    A() {}
+                    /**
+                     * A method.
+                     *
+                     * @return one
+                     */
+                    int f() { return 1; }
+                    /** An enum. */
+                    enum E {
+                        /** A constant. */
+                        ONE,
+                        /** With a body. */
+                        TWO {}
+                    }
+                    /** A record. */
+                    record R(/** A component. */ int c) {
+                        /** A static field. */
+                        static int s;
+                        /** A compact constructor. */
+                        R {}
+                    }
+                    /** An interface. */
+                    interface I {}
+                    /** An annotation. */
+                    @interface N {
+                        /** An element. */
+                        int value();
+                    }
+                }
+                """;
+        assertEquals(List.of(), RuleTester.of(new MissingSinceTag()).findings(in), "off by default");
+        List<Finding> found = missingSince().check(in);
+        assertEquals(List.of("5:9 x", "7:40 z", "9:5 A", "15:9 f", "17:10 E", "19:9 ONE", "21:9 TWO", "24:12 R", "26:20 s",
+                        "28:9 R", "31:15 I", "33:16 N", "35:13 value"),
+                found.stream().map(f -> f.brief().replaceAll(" style/MissingSinceTag Javadoc of '(.*)' has no @since tag", " $1"))
+                        .toList());
+        assertTrue(found.stream().allMatch(f -> f.fix() == null), "the version is not known");
+    }
+
+    @Test
+    void javadocWithoutSinceOfPackagesAndModules() {
+        RuleTester info = missingSince().path("src/a/b/package-info.java");
+        assertEquals(List.of("3:9 style/MissingSinceTag Javadoc of 'a.b' has no @since tag"),
+                info.findings("/** Docs. */\n@Deprecated\npackage a.b;\n"));
+        assertEquals(List.of("2:9 style/MissingSinceTag Javadoc of 'a.b' has no @since tag"),
+                info.findings("/** Docs. */\npackage a.b;\n"));
+        assertEquals(List.of(), info.findings("/** @since 1.0 */\npackage a.b;\n"));
+        assertEquals(List.of(), info.findings("package a.b;\n"));
+        assertEquals(List.of(), missingSince().path("src/a/b/A.java").findings("/** License. */\npackage a.b;\nclass A {}\n"),
+                "Javadoc reads it only in package-info.java");
+
+        RuleTester module = missingSince().path("src/module-info.java");
+        assertEquals(List.of("2:8 style/MissingSinceTag Javadoc of 'a.b' has no @since tag"),
+                module.findings("/** Docs. */\nmodule a.b {}\n"));
+        assertEquals(List.of("2:13 style/MissingSinceTag Javadoc of 'a.b' has no @since tag"),
+                module.findings("/** Docs. */\nopen module a.b {}\n"));
+        assertEquals(List.of("3:13 style/MissingSinceTag Javadoc of 'a.b' has no @since tag"),
+                module.findings("/** Docs. */\n@Deprecated\nopen module a.b {}\n"));
+        assertEquals(List.of(), module.findings("/**\n * Docs.\n *\n * @since 1.0\n */\nopen module a.b {}\n"));
+        assertEquals(List.of(), module.findings("module a.b {}\n"));
+    }
+
+    @Test
+    void javadocThatNeedsNoSince() {
+        assertEquals(List.of(), missingSince().findings("""
+                /**
+                 * Has {@link #f()} and the tag.
+                 *
+                 * @author me
+                 * @since 1.0
+                 */
+                class A implements Runnable {
+                    int noJavadoc;
+                    /* a block comment */
+                    int block;
+                    // a line comment
+                    void line() {}
+                    /** Runs. */
+                    @Override
+                    public void run() {}
+                    /** {@inheritDoc} */
+                    public String toString() { return ""; }
+                    /**
+                     * {@inheritDoc}
+                     */
+                    public int hashCode() { return 1; }
+                    /** Between. @since 1 is prose here.
+                    @since 1.1 */
+                    void noAsterisks() {}
+                    /** An unclosed {@code tag.
+                     * @since 1.1 */
+                    void unclosed() {}
+                    /** @since 1.2 */ // why
+                    void commentBetween() {}
+                    /** An initializer. */
+                    { block = 1; }
+                    /** Suppressed. */
+                    @SuppressWarnings("MissingSinceTag")
+                    void suppressed() {}
+                    void body() {
+                        /** A local variable. */
+                        int local = 0;
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void sinceThatIsNotABlockTag() {
+        assertEquals(List.of("3:10 f", "7:10 g", "13:10 h", "19:10 i", "23:10 j", "25:10 k"), missingSince().findings("""
+                class A {
+                    /** Here @since 1.0 is prose. */
+                    void f() {}
+                    /**
+                     * Write {@code
+                     * @since 1.0} in Javadoc. */
+                    void g() {}
+                    /**
+                     * {@snippet :
+                     * class B { void b() {} }
+                     * @since 1.0
+                     * } */
+                    void h() {}
+                    /**
+                     * See the tag:
+                     * {@literal @since} and
+                     * @sinceForever 1
+                     */
+                    void i() {}
+                    /**
+                     * {@inheritDoc}
+                     * And more. */
+                    void j() {}
+                    /***/ /** Two. */
+                    void k() {}
+                }
+                """).stream().map(f -> f.replaceAll(" style/MissingSinceTag Javadoc of '(.*)' has no @since tag", " $1")).toList());
     }
 }

@@ -22,3 +22,6 @@ Status: accepted
   in any case), so both show the same comments, except that `$` counts as part of a word and that code, references and
   parameter names in Javadoc do not count. `NonJavadocComment` ignores the same comments even when `TodoComment` is off:
   its fix would delete a note about unfinished work.
+- `MissingSinceTag`: a member is reported although its class has `@since`: the tag says when the member was added,
+  which may be later. As in the other Javadoc rules, access does not matter. The Javadoc before `package` counts
+  only in `package-info.java`; elsewhere it is usually a license header.
