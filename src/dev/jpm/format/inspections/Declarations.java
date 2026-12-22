@@ -128,7 +128,7 @@ final class Declarations {
         UnnecessarySemicolon() {
             super("UnnecessarySemicolon", "complexity", Types.NONE,
                     "A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block,"
-                            + " or after the last resource of a `try`. The fix deletes it.");
+                            + " or after the last resource of a `try`. The fix deletes it, and `jpm format` applies it.");
         }
 
         @Override
@@ -152,7 +152,7 @@ final class Declarations {
             new Visitor(s) {
                 @Override
                 public Void visitClass(ClassTree c, Void v) {
-                    int open = bodyStart(c);
+                    int open = bodyStart(s, c, comments);
                     int close = s.end(c) - 1;
                     if (open >= 0 && close > open) {
                         int at = open + 1;
@@ -176,27 +176,6 @@ final class Declarations {
                         gap(s, at, close, comments);
                     }
                     return super.visitClass(c, v);
-                }
-
-                /**
-                 * The offset of the class body's {@code {}: after the name, and after a record's components.
-                 */
-                private int bodyStart(ClassTree c) {
-                    if (c.getSimpleName().isEmpty()) return src.indexOf('{', s.start(c));
-                    Matcher name = Pattern.compile("\\b" + Pattern.quote(c.getSimpleName().toString()) + "\\b")
-                            .matcher(src).region(Math.max(0, s.start(c)), src.length());
-                    int at = name.find() ? name.end() : s.start(c);
-                    if (c.getKind() == Tree.Kind.RECORD) {
-                        int depth = 0;
-                        for (int k = src.indexOf('(', at); k >= 0 && k < src.length(); k++) {
-                            if (src.charAt(k) == '(') depth++;
-                            else if (src.charAt(k) == ')' && --depth == 0) {
-                                at = k;
-                                break;
-                            }
-                        }
-                    }
-                    return src.indexOf('{', at);
                 }
 
                 @Override
@@ -234,14 +213,67 @@ final class Declarations {
             int from = s.start(v);
             if (from < 0) return false;
             if (!v.getModifiers().getAnnotations().isEmpty()) from = Math.max(from, s.end(v.getModifiers()));
-            int i = from;
-            while (i < src.length() && Character.isWhitespace(src.charAt(i))) i++;
+            int i = code(s, from);
             String name = v.getName().toString();
             if (!src.startsWith(name, i)) return false;
             i += name.length();
             if (i < src.length() && Character.isJavaIdentifierPart(src.charAt(i))) return false;
-            while (i < src.length() && Character.isWhitespace(src.charAt(i))) i++;
+            i = code(s, i);
             return i >= src.length() || ",;({}".indexOf(src.charAt(i)) >= 0;
+        }
+
+        /**
+         * The offset of the first code at or after {@code from}: whitespace and comments are skipped.
+         */
+        private static int code(Scan s, int from) {
+            String src = s.source();
+            int i = from;
+            for (Comments.Comment c : s.comments()) {
+                while (i < src.length() && Character.isWhitespace(src.charAt(i))) i++;
+                if (c.start() == i) i = c.end();
+            }
+            while (i < src.length() && Character.isWhitespace(src.charAt(i))) i++;
+            return i;
+        }
+
+        /**
+         * The offset of the class body's {@code {}: the first one outside parentheses, comments and literals, so not
+         * one in an annotation, a record's components or an enum constant's arguments.
+         */
+        private static int bodyStart(Scan s, ClassTree c, List<int[]> comments) {
+            String src = s.source();
+            int depth = 0;
+            for (int k = Math.max(0, s.start(c)); k < src.length(); k++) {
+                char ch = src.charAt(k);
+                if (!outside(k, comments)) continue;
+                if (src.startsWith("\"\"\"", k)) {
+                    k += 3;
+                    while (k < src.length() && !src.startsWith("\"\"\"", k)) k += src.charAt(k) == '\\' ? 2 : 1;
+                    k += 2;
+                } else if (ch == '"' || ch == '\'') {
+                    k++;
+                    while (k < src.length() && src.charAt(k) != ch) k += src.charAt(k) == '\\' ? 2 : 1;
+                } else if (ch == '(') {
+                    depth++;
+                } else if (ch == ')') {
+                    depth--;
+                } else if (ch == '{' && depth == 0) {
+                    return k;
+                }
+            }
+            return -1;
+        }
+
+        /**
+         * Deletes the {@code ;} at {@code k}, with the line it is alone on and the blank lines before it.
+         */
+        private static Fix delete(String src, int k) {
+            int from = k, to = k + 1;
+            while (from > 0 && Character.isWhitespace(src.charAt(from - 1))) from--;
+            while (to < src.length() && (src.charAt(to) == ' ' || src.charAt(to) == '\t')) to++;
+            boolean alone = src.substring(from, k).indexOf('\n') >= 0
+                    && (to == src.length() || src.charAt(to) == '\n' || src.charAt(to) == '\r');
+            return alone ? Fix.delete("Delete it", from, to) : Fix.delete("Delete it", k, k + 1);
         }
 
         private static boolean outside(int at, List<int[]> comments) {
@@ -256,7 +288,7 @@ final class Declarations {
             String src = s.source();
             for (int k = Math.max(0, from); k < to && k < src.length(); k++) {
                 if (src.charAt(k) == ';' && outside(k, comments)) {
-                    s.report(k, k + 1, "Unnecessary semicolon", Fix.delete("Delete it", k, k + 1));
+                    s.report(k, k + 1, "Unnecessary semicolon", delete(src, k));
                 }
             }
         }
@@ -269,7 +301,7 @@ final class Declarations {
             boolean first = true;
             for (int k = from; k < to; k++) {
                 if (src.charAt(k) == ';' && outside(k, comments)) {
-                    if (!first) s.report(k, k + 1, "Unnecessary semicolon", Fix.delete("Delete it", k, k + 1));
+                    if (!first) s.report(k, k + 1, "Unnecessary semicolon", delete(src, k));
                     first = false;
                 }
             }

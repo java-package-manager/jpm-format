@@ -170,6 +170,7 @@ public final class Engine {
      * the files of one call run one after another on the calling thread.
      */
     public List<Result> runAll(List<Map.Entry<String, String>> files, Mode mode) {
+        SpotlessSteps.prepare(config.root, config, files);
         List<Pending> pending = new ArrayList<>();
         for (Map.Entry<String, String> f : files) pending.add(prepare(f.getKey(), f.getValue(), mode));
         Map<String, Map<Path, String>> byKey = new HashMap<>();

@@ -1,0 +1,12 @@
+class TextBlocks {
+    static final String A = """
+            a
+            
+              b
+            """;
+    String b = f("""
+            tabs
+            	more
+            
+            end""", 1);
+}

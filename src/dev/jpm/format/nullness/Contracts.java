@@ -877,7 +877,7 @@ public final class Contracts {
                 && c.getMembers().stream().allMatch(t -> t instanceof MethodTree
                 || t instanceof ClassTree
                 || t instanceof VariableTree v && (v.getInitializer() == null
-                        || v.getInitializer() instanceof LiteralTree
-                        || v.getModifiers().getFlags().contains(Modifier.STATIC)));
+                || v.getInitializer() instanceof LiteralTree
+                || v.getModifiers().getFlags().contains(Modifier.STATIC)));
     }
 }

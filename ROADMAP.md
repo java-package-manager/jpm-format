@@ -10,17 +10,10 @@ What jpm-format does not do yet. jpm's own plan is in its
 Parity is measured against IntelliJ's own formatter on real projects (`checks/Parity.java`, see
 [CONTRIBUTING.md](CONTRIBUTING.md)); rules go in `src/dev/jpm/format/intellij/`.
 
-- [ ] "Unnecessary semicolon ';'" should automatically remove them
-- [ ] **Differences found in Paper** (92 lines in Paper's own 3,096 files, `paper-api` and `paper-server/src/main`):
-  - `};` after an anonymous class or enum body becomes `}`, a blank line and `;`: about 10 lines;
-  - indents, spacing and Javadoc shapes: about 80 lines.
-- [ ] **Differences found in Fidorial**: IntelliJ puts the blank lines of a text block at the block's indent (the
-      string is the same); it indents a nested annotation after `values =` at column 0; it re-indents call arguments
-      aligned after their `(` one continuation in.
-- [ ] **Annotations and comments IntelliJ treats differently**: `@Deprecated /* c */ int f;` keeps the field on the
-      annotation's line in IntelliJ (jpm-format breaks after the comment); a parameter after `@A // c` lines up with the
-      first parameter (jpm-format puts it one continuation further in); a field without modifiers after a Javadoc
-      comment and `@A // c` is one continuation indent in, in IntelliJ.
+- [ ] **Rare shapes that still differ** (about 10 lines in Paper, none in Fidorial): the labels of a `case` that would
+      end past the line width wrap in IntelliJ; an empty line at the start of a Javadoc description is sometimes
+      removed; `{@snippet lang="java" :` gets spaces around its `=`; a `for`'s second update on a line of its own is one
+      continuation indent in.
 - [ ] **IntelliJ's code style options.**
 - [ ] **A `#branch` of Palantir or google-java-format** as `formatter.style`; they build with Gradle and Maven,
       not jpm.
@@ -30,7 +23,7 @@ Parity is measured against IntelliJ's own formatter on real projects (`checks/Pa
 The goal: every file type that is common in a Java project is formatted by `jpm format` out of the box, chosen
 by its extension, with no `"files"` entry needed; `"files"` still overrides the defaults. Out of the box today:
 `.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt, a native binary jpm-format
-downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
+downloads, [ADR 0009](docs/adr/0009-native-formatters.md)), shell scripts (shfmt, another such binary) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
 for JavaScript, TypeScript, CSS, HTML and GraphQL, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
 YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
@@ -38,14 +31,10 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
       Candidates:
   - [Biome](https://biomejs.dev/internals/language-support): one binary for JavaScript, TypeScript, JSX, JSON,
     JSONC, CSS and GraphQL; HTML, Vue, Svelte and Astro still experimental.
-  - shfmt, clang-format, buf, gofmt, black, as Spotless has them.
+  - clang-format, gofmt, black, as Spotless has them.
 
   Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
   Java, which needs no binary per platform.
-
-- [ ] **One oxfmt run for many files**: today each file is one run of the binary on a copy
-      in a temporary folder (a few milliseconds each), as the standalone binary has no standard-input mode; formatting
-      a folder of copies at once would save the starts for projects with many Markdown or web files.
 
 - [ ] **Defaults by file type**:
 
@@ -55,9 +44,8 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`        | `ktfmt` (today)                                   |
   | SQL                               | Flyway and Liquibase migrations        | `dbeaverSql` (today)                              |
   | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates    | oxfmt in `"files"` (today); by default, to decide |
-  | Shell                             | `mvnw`, `gradlew`, scripts             | shfmt                                             |
   | Dockerfile                        | containers                             | dprint                                            |
-  | Protobuf, gRPC                    | `.proto`                               | buf or clang-format                               |
+  | Protobuf, gRPC                    | `.proto`                               | `buf` in `"files"` (today)                        |
   | GraphQL                           | schemas                                | oxfmt in `"files"` (today)                        |
 
 - [ ] **Prettier and ESLint** with their plugins, for projects that already use them; these need npm.

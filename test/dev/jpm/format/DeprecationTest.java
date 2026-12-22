@@ -32,7 +32,7 @@ class DeprecationTest {
     private Project project() throws IOException {
         write("p/Old.java", """
                 package p;
-
+                
                 @Deprecated
                 public class Old {
                     public static int count;
@@ -40,7 +40,7 @@ class DeprecationTest {
                 """);
         write("p/Api.java", """
                 package p;
-
+                
                 public class Api {
                     @Deprecated(since = "2") public int field;
                     @Deprecated public static final int CONSTANT = 1;

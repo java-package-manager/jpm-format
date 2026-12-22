@@ -1,12 +1,16 @@
 package dev.jpm.format;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,14 +19,14 @@ import java.util.stream.Stream;
 /**
  * The {@code oxfmt} step: <a href="https://oxc.rs/docs/guide/usage/formatter/">oxfmt</a>'s standalone binary, which
  * formats Markdown, JavaScript, TypeScript, CSS, HTML, GraphQL and more without Node (ADR 0009). The binary has no
- * standard input mode, so each file is written to a folder of its own, formatted there in place with a config
- * jpm-format writes, and read back.
+ * standard input mode, so files are written to a temporary folder, formatted there in place with a config
+ * jpm-format writes, and read back: many in one run ({@link #prepare}), or one alone.
  *
  * <p>jpm-format's defaults ({@link #DEFAULTS}) under the step's {@code "options"}: {@code embeddedLanguageFormatting}
  * is {@code "off"}, so code blocks and YAML front matter in Markdown stay as written. {@code "config"} names an oxfmt
  * config file in the project to use instead.
  */
-final class Oxfmt {
+final class Oxfmt implements SpotlessSteps.Batch {
     static final String VERSION = "0.82.0";
 
     /**
@@ -54,7 +58,21 @@ final class Oxfmt {
 
     private static final Pattern POSITION = Pattern.compile("\\[[^\\]\\n]*:(\\d+):(\\d+)]");
 
-    private Oxfmt() {
+    private final Supplier<Path> binary;
+    private final Path configFile;
+    private final String json;
+    private final Map<File, Formatted> formatted = new ConcurrentHashMap<>();
+
+    /**
+     * What {@link #prepare} made of a file's text.
+     */
+    private record Formatted(String text, String output) {
+    }
+
+    private Oxfmt(Supplier<Path> binary, Path configFile, String json) {
+        this.binary = binary;
+        this.configFile = configFile;
+        this.json = json;
     }
 
     /**
@@ -80,24 +98,59 @@ final class Oxfmt {
             if (options instanceof Map<?, ?> m) m.forEach((k, v) -> merged.put(String.valueOf(k), v));
             json = Json.write(merged);
         }
-        Path own = configFile;
-        return (text, file) -> format(binary.get(), own, json, text, file.getName());
+        return new Oxfmt(binary, configFile, json);
+    }
+
+    @Override
+    public String format(String text, File file) throws IOException, InterruptedException {
+        Formatted f = formatted.remove(file);
+        if (f != null && f.text().equals(text)) return f.output();
+        Path at = Path.of("file", file.getName());
+        return run(Map.of(at, text), file.getName()).get(at);
     }
 
     /**
-     * Formats {@code text} as a file named {@code name}, with the config file {@code configFile} or else the config
-     * {@code json}.
+     * Formats several files in one run of oxfmt, for {@link #format} to take. When the run fails, as for a file oxfmt
+     * cannot parse, or oxfmt cannot be had, nothing is kept, and each file gets a run and an error of its own.
      */
-    static String format(Path binary, Path configFile, String json, String text, String name)
-            throws IOException, InterruptedException {
+    @Override
+    public void prepare(Map<File, String> files) {
+        Map<File, Path> at = new LinkedHashMap<>();
+        Map<Path, String> texts = new LinkedHashMap<>();
+        files.forEach((file, text) -> {
+            Path p = Path.of(String.valueOf(at.size()), file.getName());
+            at.put(file, p);
+            texts.put(p, text);
+        });
+        try {
+            Map<Path, String> out = run(texts, "several files");
+            at.forEach((file, p) -> formatted.put(file, new Formatted(files.get(file), out.get(p))));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | RuntimeException ignored) {
+        }
+    }
+
+    /**
+     * Formats {@code texts}, each written to its path in a temporary folder, and gives what oxfmt made of them.
+     * {@code name} is what an error calls them.
+     */
+    private Map<Path, String> run(Map<Path, String> texts, String name) throws IOException, InterruptedException {
+        Path program = binary.get();
         Path dir = Files.createTempDirectory("jpm-format-oxfmt-");
         try {
-            Path work = Files.createDirectory(dir.resolve("file"));
-            Path file = work.resolve(name);
-            Files.writeString(file, text, StandardCharsets.UTF_8);
+            Path work = Files.createDirectory(dir.resolve("work"));
+            for (Map.Entry<Path, String> t : texts.entrySet()) {
+                Path file = work.resolve(t.getKey());
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, t.getValue(), StandardCharsets.UTF_8);
+            }
             Path config = configFile != null ? configFile : Files.writeString(dir.resolve("oxfmtrc.json"), json);
             Path ignore = Files.writeString(dir.resolve("ignore"), "");
-            Process p = new ProcessBuilder(binary.toString(), "--config=" + config, "--ignore-path=" + ignore, "--threads=1", name)
+            List<String> command = new ArrayList<>(
+                    List.of(program.toString(), "--config=" + config, "--ignore-path=" + ignore, "--threads=1"));
+            for (Path file : texts.keySet()) command.add(file.toString());
+            Process p = new ProcessBuilder(command)
                     .directory(work.toFile())
                     .redirectErrorStream(true)
                     .start();
@@ -105,7 +158,10 @@ final class Oxfmt {
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             int code = p.waitFor();
             if (code != 0) throw failure(name, out.strip());
-            return Files.readString(file, StandardCharsets.UTF_8);
+            Map<Path, String> formatted = new LinkedHashMap<>();
+            for (Path file : texts.keySet())
+                formatted.put(file, Files.readString(work.resolve(file), StandardCharsets.UTF_8));
+            return formatted;
         } finally {
             try (Stream<Path> walk = Files.walk(dir)) {
                 for (Path f : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(f);

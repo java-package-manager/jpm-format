@@ -15,8 +15,8 @@ import java.util.Set;
  * whitespace between tokens. Line breaks stay where the code has them, except where IntelliJ always breaks or joins
  * lines: one statement or member per line, block contents on lines of their own, declaration annotations on lines
  * of their own (not a type-use nullness annotation IntelliJ knows, right before the type on its line),
- * {@code {} at the end of the line it opens from, and {@code } else}, {@code } catch},
- * {@code } finally} and {@code } while}. An {@code else} after a statement without braces starts a line, and so does
+ * {@code {} at the end of the line it opens from, and {@code } else}, {@code } catch}
+ * and {@code } finally}. An {@code else} after a statement without braces starts a line, and so does
  * a {@code for} body without braces that spans several lines.
  *
  * <p>Indents follow IntelliJ's model: a block's contents are one indent in from the line its statement starts on,
@@ -78,6 +78,8 @@ public final class Layout {
         boolean wrapsItems;
         boolean closeOnOwnLine;
         boolean onOpenerLine = true;
+        boolean fixed;
+        boolean itemStartsLine;
     }
 
     private static final class Run {
@@ -150,7 +152,7 @@ public final class Layout {
                 }
                 Tokens.Token prev = toks.get(i - 1);
                 int n = Math.min(newlines(prev.end(), toks.get(i).start()), maxBlank + 1);
-                if (syn.breakBefore[i] && n == 0 && !leadingComment(i - 1)) n = 1;
+                if (syn.breakBefore[i] && n == 0) n = 1;
                 if (syn.blankBefore[i]) n = Math.max(n, 2);
                 Tokens.Token t = toks.get(i);
                 if (t.op("}") && syn.match[i] >= 0 && syn.brace[syn.match[i]] != Syntax.ARRAY
@@ -158,7 +160,7 @@ public final class Layout {
                     n = Math.max(n, 1);
                 }
                 if (prev.kind() == Tokens.Kind.LINE_COMMENT) n = Math.max(n, 1);
-                else if (!prev.comment() && join(i)) n = 0;
+                else if ((!prev.comment() || t.op("{") && !leadingComment(i - 1)) && join(i)) n = 0;
                 lines[i] = n;
             }
             for (int i = 1; i < toks.size(); i++) {
@@ -206,7 +208,8 @@ public final class Layout {
          * is wrapped after its {@code (}.
          */
         private boolean wrapsHere(int i, Frame f) {
-            if (f.kind != PAREN || !f.expectItem || !syn.wrapIfLong[f.opener]) return false;
+            if (f.kind != PAREN || !syn.wrapIfLong[f.opener]) return false;
+            if ((syn.flags[f.opener] & Syntax.UNION) != 0 ? !toks.get(i - 1).op("|") : !f.expectItem) return false;
             if (syn.patternWrap[f.opener] && lines[f.opener + 1] == 0) return false;
             Tokens.Token t = toks.get(i);
             if (t.comment() || t.op(")") || !componentStart(f.opener, i)) return false;
@@ -220,9 +223,17 @@ public final class Layout {
                 boolean typeArgs = syn.role[k] != Syntax.BIN;
                 if (x.op("(") || x.op("[") || x.op("{") || x.op("<") && typeArgs) depth++;
                 else if (x.op(")") || x.op("]") || x.op("}") || x.op(">") && typeArgs) depth--;
-                if (depth == 0 && x.op(",") && k < close) break;
+                if (depth == 0 && (x.op(",") || x.op("|")) && k < close) break;
             }
             return column + w > width;
+        }
+
+        /**
+         * Whether a line starts inside the parentheses opened at {@code open}.
+         */
+        private boolean breaks(int open) {
+            for (int k = open + 1; k <= syn.match[open]; k++) if (lines[k] > 0) return true;
+            return false;
         }
 
         /**
@@ -310,7 +321,7 @@ public final class Layout {
                         && !(t.word("if") && toks.get(before(i)).word("else"));
                 if (body || syn.joinIfFits[i] && !t.op("{")) lines[i] = 1;
             }
-            if (!outside && i > 0 && lines[i] == 0 && syn.patternWrap[i - 1] && !t.op(")") && !patternFits(i)) {
+            if (!outside && i > 0 && syn.patternWrap[i - 1] && !t.op(")") && (breaks(i - 1) || lines[i] == 0 && !patternFits(i))) {
                 lines[i] = 1;
                 if (syn.match[i - 1] > i) lines[syn.match[i - 1]] = 1;
             }
@@ -326,9 +337,10 @@ public final class Layout {
                     out.append("\n".repeat(lines[i]));
                     line += lines[i];
                 }
-                out.append(" ".repeat(Math.max(0, ind)));
-                current = Math.max(0, ind);
-                column = current;
+                String kept = t.comment() && (syn.flags[i] & Syntax.MEMBER_COMMENT) == 0 ? keptIndent(t) : null;
+                out.append(kept != null ? kept : " ".repeat(Math.max(0, ind)));
+                column = kept != null ? kept.length() : Math.max(0, ind);
+                current = (syn.flags[i] & Syntax.CONTINUED) == 0 ? column : f.itemIndent;
             } else if (!outside) {
                 int sp = space(i);
                 out.append(" ".repeat(sp));
@@ -349,10 +361,13 @@ public final class Layout {
                 write(t);
             }
             if (t.comment()) return;
-            if (itemStart(i, f)) f.itemIndent = current;
+            if (itemStart(i, f)) {
+                f.itemIndent = current;
+                f.itemStartsLine = lines[i] > 0;
+            }
             if (f.kind == PAREN || f.kind == BRACKET || f.kind == ARRAY) {
                 f.expectItem = t.op(",") || (f.kind == PAREN && t.op(";"));
-                if (t.op(",") && i + 1 < toks.size() && lines[i + 1] > 0) f.onOpenerLine = false;
+                if (f.expectItem && i + 1 < toks.size() && lines[i + 1] > 0) f.onOpenerLine = false;
             }
             if (t.kind() == Tokens.Kind.OP) {
                 switch (t.text()) {
@@ -361,13 +376,16 @@ public final class Layout {
                         Frame p = new Frame();
                         p.kind = t.is("(") ? PAREN : BRACKET;
                         p.base = t.is("(") ? parenBase(i, f) : current;
+                        p.fixed = (syn.flags[i] & Syntax.FIXED_ARGUMENTS) != 0;
                         p.shiftItems = t.is("(") && wrappedChain(i);
-                        p.shifted = p.shiftItems || f.kind == PAREN && f.shifted && p.base == f.base
-                                && tokenLine[i] == tokenLine[f.opener];
+                        boolean sameLine = f.kind == PAREN && tokenLine[i] == tokenLine[f.opener];
+                        p.shifted = p.shiftItems || sameLine && (f.shifted && p.base == f.base
+                                || frameShift(f, i) && p.base == f.base + continuation);
                         if (p.shiftItems) p.base += continuation;
                         p.wrapsItems = t.is("(") && itemsWrap(i);
                         p.closeOnOwnLine = t.is("(") && syn.match[i] > 0 && lines[syn.match[i]] > 0;
                         p.opener = i;
+                        p.onOpenerLine = i + 1 >= toks.size() || lines[i + 1] == 0;
                         p.align = syn.align[i] ? PENDING : -1;
                         p.itemIndent = current;
                         p.expectItem = true;
@@ -395,10 +413,13 @@ public final class Layout {
         }
 
         private int parenBase(int i, Frame f) {
+            if (lines[i] > 0 && (syn.flags[i] & (Syntax.CALL | Syntax.FIXED_ARGUMENTS)) != 0) return current;
             int dot = chainDot(i);
             if (dot >= 0) return lineIndent[dot];
+            if (f.kind == PAREN && f.fixed && !f.itemStartsLine) return f.base;
             int call = -1;
             int binary = -1;
+            int item = -1;
             boolean inside = true;
             for (int n = syn.inner[i]; n >= 0; n = syn.nodeParent[n]) {
                 int st = syn.nodeStart[n];
@@ -406,11 +427,12 @@ public final class Layout {
                 if (call < 0) call = st;
                 if (inside && st <= f.opener) {
                     inside = false;
-                    if (binary >= 0) return lineIndent[binary];
-                    if (f.opener >= 0 && tokenLine[call] != tokenLine[f.opener]) return lineIndent[call];
-                    if (f.kind == PAREN && f.opener >= 0) return f.base + (frameShift(f) ? continuation : 0);
+                    if (f.opener >= 0 && item >= 0 && tokenLine[item] != tokenLine[f.opener]) return lineIndent[item];
+                    if (binary >= 0 && f.kind != PAREN) return lineIndent[binary];
+                    if (f.kind == PAREN && f.opener >= 0) return f.base + (frameShift(f, i) ? continuation : 0);
                 }
                 if (st == 0 || lines[st] > 0) return lineIndent[binary >= 0 ? binary : st];
+                item = st;
                 if (syn.nodeBinary[n]) binary = st;
             }
             if (binary >= 0) return lineIndent[binary];
@@ -441,12 +463,17 @@ public final class Layout {
         }
 
         private boolean continuationShift(Frame f) {
-            return f != null && f.kind == PAREN && f.wrapsItems && f.onOpenerLine && f.align < 0 && !f.shiftItems;
+            return f != null && f.kind == PAREN && f.wrapsItems && f.onOpenerLine && f.align < 0 && !f.shiftItems
+                    && !f.fixed;
         }
 
-        private boolean frameShift(Frame f) {
-            return f != null && f.kind == PAREN && (f.wrapsItems || f.closeOnOwnLine) && f.onOpenerLine && f.align < 0
-                    && !f.shiftItems;
+        /**
+         * Whether what token {@code i} opens on the line of the {@code (} of {@code f} is indented from the arguments:
+         * when a later argument starts a line, or when both {@code f}'s {@code )} and its own closing start one.
+         */
+        private boolean frameShift(Frame f, int i) {
+            return f != null && f.kind == PAREN && f.onOpenerLine && f.align < 0 && !f.shiftItems && !f.fixed
+                    && (f.wrapsItems || f.closeOnOwnLine && syn.match[i] > 0 && lines[syn.match[i]] > 0);
         }
 
         private boolean wrappedChain(int i) {
@@ -456,7 +483,10 @@ public final class Layout {
             if (dot < 0 || !toks.get(dot).op(".") || syn.match[i] < 0) return false;
             int next = syn.match[i] + 1;
             while (next < toks.size() && toks.get(next).comment()) next++;
-            return next < toks.size() && toks.get(next).op(".") && lines[next] > 0;
+            if (next >= toks.size() || !toks.get(next).op(".") || lines[next] == 0) return false;
+            while (next < toks.size() && !toks.get(next).op("(") && (toks.get(next).op(".")
+                    || toks.get(next).kind() == Tokens.Kind.WORD || toks.get(next).comment())) next++;
+            return next < toks.size() && (toks.get(next).op("(") || toks.get(next).op("<"));
         }
 
         private int chainDot(int i) {
@@ -497,16 +527,30 @@ public final class Layout {
             boolean expression = b == Syntax.LAMBDA || b == Syntax.ANONYMOUS || b == Syntax.SWITCH_EXPRESSION
                     || b == Syntax.ARRAY || f.kind == PAREN || f.kind == BRACKET || f.kind == ARRAY;
             n.base = expression ? current : f.itemIndent;
-            if (expression && frameShift(f) && tokenLine[i] == tokenLine[f.opener]) n.base = f.base + continuation;
+            if (expression && frameShift(f, i) && tokenLine[i] == tokenLine[f.opener]) n.base = f.base + continuation;
             if (expression && f.kind == PAREN && f.shifted && tokenLine[i] == tokenLine[f.opener]) n.base = f.base;
             if (b == Syntax.ANONYMOUS) {
                 int k = newOf(i);
                 if (k >= 0) n.base = lineIndent[k];
             }
+            if (expression && f.kind == PAREN && f.fixed && !f.itemStartsLine && !startsInside(i, f)) n.base = f.base;
             n.itemIndent = n.base + indent;
             n.expectItem = true;
             n.opener = i;
             frames.push(n);
+        }
+
+        /**
+         * Whether the line of token {@code i} is a continuation line of the item of {@code f} it is in.
+         */
+        private boolean startsInside(int i, Frame f) {
+            for (int k = i; k > f.opener; k--) if (lines[k] > 0) return !itemOnLine(k, f);
+            return false;
+        }
+
+        private boolean itemOnLine(int k, Frame f) {
+            int p = before(k);
+            return p == f.opener || toks.get(p).op(",");
         }
 
         private int newOf(int brace) {
@@ -551,16 +595,32 @@ public final class Layout {
                 int j = i + 1;
                 while (j < toks.size() && toks.get(j).comment()) j++;
                 if (j >= toks.size()) return child(f);
-                if (closes(toks.get(j), f)) return child(f);
-                if (syn.annotationComment[i] == Syntax.SHIFTED) return indentFor(j) + indent;
-                if (f.kind == SWITCH && syn.start[j] == Syntax.CASE && prevCode >= 0 && !toks.get(prevCode).op("{")
-                        && (syn.role[prevCode] == Syntax.CASE_COLON
-                        || originalColumn(t.start()) > originalColumn(toks.get(j).start()))) {
-                    return f.base + 2 * indent;
+                if (closes(toks.get(j), f)) {
+                    if (caseComment(f)) return f.base + 2 * indent;
+                    int k = f.kind == PAREN ? before(f.opener) : -1;
+                    if (k >= 0 && (toks.get(k).word("if") || toks.get(k).word("while"))) return f.base + indent;
+                    return child(f);
                 }
+                if (toks.get(j).op("{") && (syn.brace[j] == Syntax.CLASS || syn.brace[j] == Syntax.ENUM)) {
+                    return f.itemIndent + continuation;
+                }
+                if (syn.annotationComment[i] == Syntax.SHIFTED) return indentFor(j) + indent;
+                if (caseComment(f) && syn.start[j] == Syntax.CASE) return f.base + 2 * indent;
                 return indentFor(j);
             }
             if (closes(t, f)) return f.base;
+            if (t.op("{") && syn.start[i] == 0 && syn.brace[i] != Syntax.ARRAY && toks.get(i - 1).comment()) {
+                int k = syn.brace[i] == Syntax.ANONYMOUS ? newOf(i) : -1;
+                if (k >= 0) return lineIndent[k];
+                return f.kind == ROOT || f.kind == BLOCK || f.kind == SWITCH ? f.itemIndent : lineIndent[prevCode];
+            }
+            if ((syn.flags[i] & Syntax.STATEMENT_END) != 0) return f.itemIndent;
+            if ((syn.flags[i] & Syntax.CONTINUED) != 0) return f.itemIndent + continuation;
+            if ((syn.flags[i] & Syntax.PARAMETER) != 0 && f.kind == PAREN) {
+                return f.align >= 0 ? f.align : f.base + continuation;
+            }
+            if (t.op("@") && f.kind == PAREN && prevCode >= 0 && toks.get(prevCode).op("="))
+                return lineIndent[prevCode];
             int o = syn.owner[i];
             if (o >= 0 && prevCode >= 0 && toks.get(prevCode).op("->")) return lineIndent[o] + continuation;
             if (o >= 0 && syn.start[i] == Syntax.LABELED) return lineIndent[o] + continuation;
@@ -586,10 +646,25 @@ public final class Layout {
                     }
                     int a = lineStartingAncestor(i, f.opener);
                     if (a >= 0) yield lineIndent[a] + continuation;
-                    yield f.align >= 0 ? f.align + continuation
-                            : f.base + continuation + (continuationShift(f) ? continuation : 0);
+                    if (f.align >= 0 && (syn.flags[f.opener] & Syntax.HEADER) != 0) {
+                        boolean value = toks.get(prevCode).op("=");
+                        if (value && toks.get(f.opener - 1).word("for")) yield f.align;
+                        if (!value && f.onOpenerLine && (syn.flags[f.opener] & Syntax.EXPRESSION_HEADER) == 0)
+                            yield f.base + continuation;
+                    }
+                    if (f.align >= 0) yield f.align + continuation;
+                    if (f.fixed) yield f.base + continuation;
+                    yield f.base + continuation + (continuationShift(f) || !f.onOpenerLine ? continuation : 0);
                 }
             };
+        }
+
+        /**
+         * Whether a comment at the end of a {@code case} group belongs to its statements: after the label, or after a
+         * statement that lets the code go on ({@link Syntax#CASE_END}).
+         */
+        private boolean caseComment(Frame f) {
+            return f.kind == SWITCH && prevCode > f.opener && (syn.flags[prevCode] & Syntax.CASE_END) == 0;
         }
 
         private int child(Frame f) {
@@ -615,6 +690,23 @@ public final class Layout {
             out.setLength(k);
         }
 
+        /**
+         * The indent as written of a comment of several lines that do not all start with a {@code *}, which IntelliJ
+         * leaves as it is, or null for any other comment. Only right before a member it moves with the member.
+         */
+        private String keptIndent(Tokens.Token t) {
+            if (!asWritten(t)) return null;
+            int k = t.start();
+            while (k > 0 && text.charAt(k - 1) != '\n') k--;
+            String indent = text.substring(k, t.start());
+            return indent.isBlank() ? indent : null;
+        }
+
+        private static boolean asWritten(Tokens.Token t) {
+            return t.kind() == Tokens.Kind.BLOCK_COMMENT && !t.text().startsWith("/**")
+                    && t.text().lines().skip(1).anyMatch(l -> !l.isBlank() && !l.stripLeading().startsWith("*"));
+        }
+
         private void write(Tokens.Token t) {
             String s = t.text();
             if (s.indexOf('\n') < 0) {
@@ -624,7 +716,17 @@ public final class Layout {
             }
             String[] parts = s.replace("\r", "").split("\n", -1);
             StringBuilder b = new StringBuilder(parts[0].stripTrailing());
-            if (t.kind() == Tokens.Kind.TEXT_BLOCK) {
+            if (asWritten(t)) {
+                int by = column - originalColumn(t.start());
+                b = new StringBuilder(parts[0]);
+                for (int k = 1; k < parts.length; k++) {
+                    int lead = parts[k].length() - parts[k].stripLeading().length();
+                    b.append('\n');
+                    if (by == 0) b.append(parts[k]);
+                    else if (!parts[k].isBlank())
+                        b.append(" ".repeat(Math.max(0, lead + by))).append(parts[k].stripLeading());
+                }
+            } else if (t.kind() == Tokens.Kind.TEXT_BLOCK) {
                 textBlock(parts, b);
             } else {
                 int start = column;
@@ -658,27 +760,19 @@ public final class Layout {
             for (int k = 1; k < parts.length; k++) {
                 String p = parts[k];
                 if (p.isBlank() && k < parts.length - 1) continue;
-                int lead = p.length() - p.stripLeading().length();
-                if (p.substring(0, lead).indexOf('\t') >= 0) min = -1;
-                if (min >= 0) min = Math.min(min, lead);
+                min = Math.min(min, p.length() - p.stripLeading().length());
             }
             Frame f = frames.peek();
-            int from = continuationShift(f) && line == tokenLine[f.opener] ? f.base + continuation : current;
-            int delta = min < 0 ? 0 : from + continuation - min;
+            int from = current;
+            if (f.kind == PAREN && line == tokenLine[f.opener]) {
+                if (continuationShift(f)) from = f.base + continuation;
+                else if (f.shifted) from = f.base;
+            }
+            String base = " ".repeat(from + continuation);
             for (int k = 1; k < parts.length; k++) {
                 String p = parts[k];
-                b.append('\n');
-                if (p.isBlank() && k < parts.length - 1) {
-                    if (!p.isEmpty())
-                        b.append(min < 0 || p.indexOf('\t') >= 0 ? p : " ".repeat(Math.max(0, p.length() + delta)));
-                    continue;
-                }
-                if (min < 0) {
-                    b.append(p);
-                } else {
-                    int lead = p.length() - p.stripLeading().length();
-                    b.append(" ".repeat(lead + delta)).append(p.stripLeading());
-                }
+                b.append('\n').append(base);
+                if (!p.isBlank() || k == parts.length - 1) b.append(p.substring(min));
             }
         }
 
@@ -688,6 +782,7 @@ public final class Layout {
             int original = toks.get(i).start() - prev.end();
             if (b.comment()) return original;
             if (prev.comment()) {
+                if (newlines(prev.end(), b.start()) > 0) return 1;
                 if (prev.kind() != Tokens.Kind.LINE_COMMENT
                         && !(b.kind() == Tokens.Kind.OP && spaced(b.text(), folded(i, syn.role[i])))) {
                     return original;

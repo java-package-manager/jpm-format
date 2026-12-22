@@ -58,6 +58,9 @@
     "yaml": {
       "$ref": "#/definitions/yaml"
     },
+    "shell": {
+      "$ref": "#/definitions/shell"
+    },
     "imports": {
       "$ref": "#/definitions/imports"
     },
@@ -313,6 +316,35 @@
         "useTabs": {
           "description": "Indent with tabs",
           "type": "boolean"
+        }
+      }
+    },
+    "shell": {
+      "description": "Shell scripts (.sh, .bash), formatted by shfmt",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        },
+        "binaryNextLine": {
+          "description": "Operators like && and | start a continued line instead of ending the line before it",
+          "type": "boolean",
+          "default": false
+        },
+        "caseIndent": {
+          "description": "The patterns of a case are indented",
+          "type": "boolean",
+          "default": false
+        },
+        "spaceRedirects": {
+          "description": "A space after redirect operators: > file",
+          "type": "boolean",
+          "default": false
         }
       }
     },
@@ -1769,7 +1801,7 @@
           "default": "warn"
         },
         "UnnecessarySemicolon": {
-          "description": "A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block, or after the last resource of a `try`. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarysemicolon",
+          "description": "A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block, or after the last resource of a `try`. The fix deletes it, and `jpm format` applies it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarysemicolon",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2644,6 +2676,7 @@
             "jacksonYaml",
             "dbeaverSql",
             "oxfmt",
+            "buf",
             "gherkinUtils",
             "greclipse",
             "sortPom",
@@ -2655,7 +2688,8 @@
             "json",
             "xml",
             "toml",
-            "yaml"
+            "yaml",
+            "shell"
           ]
         },
         {
@@ -2686,6 +2720,9 @@
         },
         {
           "$ref": "#/definitions/step.oxfmt"
+        },
+        {
+          "$ref": "#/definitions/step.buf"
         },
         {
           "$ref": "#/definitions/step.gherkinUtils"
@@ -2722,6 +2759,9 @@
         },
         {
           "$ref": "#/definitions/step.yaml"
+        },
+        {
+          "$ref": "#/definitions/step.shell"
         }
       ]
     },
@@ -2867,6 +2907,19 @@
         "options": {
           "description": "oxfmt options (https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html) on top of jpm-format's {\"embeddedLanguageFormatting\": \"off\"}, such as {\"proseWrap\": \"always\", \"printWidth\": 120}",
           "type": "object"
+        }
+      }
+    },
+    "step.buf": {
+      "description": "Protobuf files with buf format, with buf's binary (about 50 MB), which jpm-format downloads",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "buf"
         }
       }
     },
@@ -3171,6 +3224,45 @@
         }
       }
     },
+    "step.shell": {
+      "description": "Shell scripts with shfmt's binary, which jpm-format downloads, with the shell section's settings as its options",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "shell"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16 (0 for tabs)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 2
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        },
+        "binaryNextLine": {
+          "description": "Operators like && and | start a continued line instead of ending the line before it",
+          "type": "boolean",
+          "default": false
+        },
+        "caseIndent": {
+          "description": "The patterns of a case are indented",
+          "type": "boolean",
+          "default": false
+        },
+        "spaceRedirects": {
+          "description": "A space after redirect operators: > file",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "step.yaml": {
       "description": "YAML with oxfmt, with the yaml section's settings as its options",
       "type": "object",
@@ -3231,6 +3323,9 @@
         },
         "yaml": {
           "$ref": "#/definitions/yaml"
+        },
+        "shell": {
+          "$ref": "#/definitions/shell"
         },
         "imports": {
           "$ref": "#/definitions/imports"

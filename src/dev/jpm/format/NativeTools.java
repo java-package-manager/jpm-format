@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
@@ -33,7 +35,8 @@ import java.util.zip.ZipInputStream;
  */
 final class NativeTools {
     /**
-     * One platform's release file: its name, the SHA-256 of the file as downloaded, and the binary's path inside it.
+     * One platform's release file: its name, the SHA-256 of the file as downloaded, and the binary's path inside it, or
+     * the file's own name when the file is the binary.
      */
     record Asset(String archive, String sha256, String binary) {
     }
@@ -188,6 +191,24 @@ final class NativeTools {
         }
     }
 
+    private static final Pattern POSITION = Pattern.compile(":(\\d+):(\\d+): ?(.+)");
+
+    /**
+     * What {@code tool} prints for the file {@code name}, started by {@code p}. When it fails, the first position it
+     * names ({@code file:line:column: message}) is a syntax error there.
+     */
+    static String output(String tool, ProcessBuilder p, String name) throws IOException, InterruptedException {
+        Process process = p.redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        if (process.waitFor() == 0) return out;
+        Matcher m = POSITION.matcher(out);
+        if (m.find()) {
+            throw new SpotlessSteps.SyntaxError(m.group(3).strip(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+        }
+        throw new FormatException(tool + " failed on " + name + ": " + (out.isBlank() ? "no output" : out.strip()));
+    }
+
     private static String describe(Exception e) {
         if (e instanceof FileSystemException f)
             return "cannot write " + f.getFile() + (f.getReason() == null ? "" : " (" + f.getReason() + ")");
@@ -213,10 +234,15 @@ final class NativeTools {
     }
 
     /**
-     * Copies the entry {@code name} of a {@code .zip} or {@code .tar.gz} file to {@code to}.
+     * Copies the entry {@code name} of a {@code .zip} or {@code .tar.gz} file, or the file itself if that is its name,
+     * to {@code to}.
      */
     static void extract(Path archive, String name, Path to) throws IOException {
         String file = archive.getFileName().toString();
+        if (file.equals(name)) {
+            Files.copy(archive, to, StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }
         try (InputStream in = Files.newInputStream(archive)) {
             if (file.endsWith(".zip")) {
                 try (ZipInputStream zip = new ZipInputStream(in)) {

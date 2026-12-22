@@ -1,0 +1,104 @@
+class Cat {
+    void f() {
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDDDDD e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDD | E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDD | E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDD | E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDD | E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDD |
+                 E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDDD |
+                 E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDDDD |
+                 E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDDDDD |
+                 E e) {
+            g();
+        }
+        try {
+            f();
+        } catch (Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccc | DDDDDDDDDDDDDDDDDD |
+                 E e) {
+            g();
+        }
+    }
+}
