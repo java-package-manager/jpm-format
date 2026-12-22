@@ -175,11 +175,11 @@ line.
 | `WeakerAccess`                       | style       | lint, types, off        | Members whose uses are all in their class or package, project-wide                                       |
 | `NullnessAnnotations`                | style       | lint, warn              | Nullness annotations of another library than the project's (JSpecify by default)                         |
 | `DeprecatedWithoutJavadoc`           | style       | lint, warn              | `@Deprecated` without a `@deprecated` Javadoc tag, and the other way round                               |
-| `MissingSinceTag`                    | style       | lint, off by default    | Javadoc without an `@since` tag                                                                          |
+| `MissingSinceTag`                    | style       | lint                    | Exported Javadoc without `@since`                                                                        |
 | `ClassCanBeRecord`                   | style       | lint, warn              | Final classes that only hold data and can be records                                                     |
-| `MissingSerialAnnotation`            | style       | lint, off by default    | Serialization members without `@Serial`                                                                  |
+| `MissingSerialAnnotation`            | style       | lint                    | Serialization members without `@Serial`                                                                  |
 | `Nullability`                        | correctness | lint, needs types, warn | Values that may be `null` where `null` fails or is not allowed, and needless nullness annotations        |
-| `MissingContract`                    | style       | lint, types, off        | Methods whose body shows a contract that `@Contract` could tell their callers                            |
+| `MissingContract`                    | style       | lint, types             | Methods whose body shows a contract that `@Contract` could tell their callers                            |
 | `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |
 | `UnusedLocalVariable`                | correctness | lint                    | Unused local variables                                                                                   |
 | `UnusedParameter`                    | correctness | lint                    | Unused parameters of private methods and constructors                                                    |

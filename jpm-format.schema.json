@@ -716,13 +716,13 @@
           "default": "warn"
         },
         "MissingSinceTag": {
-          "description": "Javadoc without an `@since` tag https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#missingsincetag",
+          "description": "Exported Javadoc without `@since` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#missingsincetag",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
             }
           ],
-          "default": "off"
+          "default": "warn"
         },
         "ClassCanBeRecord": {
           "description": "Final classes that only hold data and can be records https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#classcanberecord",
@@ -740,7 +740,7 @@
               "$ref": "#/definitions/rule"
             }
           ],
-          "default": "off"
+          "default": "warn"
         },
         "NullnessAnnotations": {
           "description": "Nullness annotations of another library than the project's (JSpecify by default) https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#nullnessannotations",
@@ -758,7 +758,7 @@
               "$ref": "#/definitions/rule"
             }
           ],
-          "default": "off"
+          "default": "warn"
         },
         "WeakerAccess": {
           "description": "Members whose uses are all in their class or package, project-wide https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#weakeraccess",

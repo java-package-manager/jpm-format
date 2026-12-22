@@ -4,6 +4,7 @@ import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Lint;
@@ -24,8 +25,8 @@ import java.util.stream.Collectors;
 
 /**
  * Methods whose body shows a contract that callers without the source cannot see: the fix writes it as JetBrains'
- * {@code @Contract}. Only where that is on the classpath, for methods that are not private and cannot be overridden. Off
- * by default. Needs types.
+ * {@code @Contract}. Only where that is on the class or module path, unless with {@code --all}, for methods that are not
+ * private and cannot be overridden. Needs types.
  */
 public final class MissingContract implements Lint {
     public static final String ID = "MissingContract";
@@ -43,7 +44,7 @@ public final class MissingContract implements Lint {
 
     @Override
     public Severity severity() {
-        return Severity.OFF;
+        return Severity.WARN;
     }
 
     @Override
@@ -59,7 +60,9 @@ public final class MissingContract implements Lint {
     @Override
     public void check(Context ctx) {
         TypeInfo ti = ctx.types().orElse(null);
-        if (ti == null || ti.elements().getTypeElement(CONTRACT) == null) return;
+        if (ti == null) return;
+        boolean writable = ti.elements().getTypeElement(CONTRACT) != null;
+        if (!writable && !((FileContext) ctx).everywhere()) return;
         Contracts contracts = Contracts.of(ti);
         var at = ti.trees().getSourcePositions();
         new TreePathScanner<Void, Void>() {
@@ -91,7 +94,7 @@ public final class MissingContract implements Lint {
                         start,
                         end,
                         "The contract '" + text + "' can be written as @Contract, so that callers know it",
-                        fix(start, annotation));
+                        writable ? fix(start, annotation) : null);
             }
 
             private Fix fix(int start, String annotation) {

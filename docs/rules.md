@@ -216,11 +216,15 @@ only if the rule is in `linter.quickFix`.
 
 ### MissingSinceTag
 
-Off by default. Javadoc without an `@since` block tag, which says in which version something was added. Turn it on
-with `"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`, and leave out tests with `overrides`.
+A warning by default, for what a module exports. Javadoc without an `@since` block tag, which says in which version
+something was added.
 
-- Counted: the Javadoc of types, methods, constructors, fields and enum constants, whatever their access, of a module,
-  and of the package in `package-info.java`. A member is reported also when its class has the tag.
+- Where: what other modules can use, that is the `public` and `protected` declarations in the packages that the
+  `module-info.java` exports to everyone. Tests are left alone. In code without a `module-info.java` the rule reports nothing,
+  unless the config turns it on (`"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`): then everything counts
+  there, as it does everywhere with `--all`.
+- Counted: the Javadoc of types, methods, constructors, fields and enum constants, of a module, and of the package in
+  `package-info.java`. A member is reported also when its class has the tag.
 - Left alone: declarations without Javadoc, methods with `@Override`, Javadoc that is only `{@inheritDoc}`, record
   components (`@param` documents them), a comment before `package` in any other file (Javadoc does not read it), and
   Markdown doc comments (`///`).
@@ -243,9 +247,8 @@ and the `x()` accessors the record has itself, and keeping the rest; it is not o
 
 A member of a serializable class that serialization calls by its name, without `@java.io.Serial`:
 `serialVersionUID`, `serialPersistentFields`, `writeObject`, `readObject`, `readObjectNoData`, `writeReplace` and
-`readResolve`, with the signatures serialization looks for. The annotation lets javac check them. Off by default, as
-is IntelliJ's inspection of the same name, since `@Serial` needs Java 14; turn it on with
-`"linter": { "rules": { "style": { "MissingSerialAnnotation": "warn" } } }`. A class is serializable if, with types,
+`readResolve`, with the signatures serialization looks for. The annotation lets javac check them. A warning
+by default, except in modules for a Java version before 14, which has no `@Serial`. A class is serializable if, with types,
 it is a `Serializable`; without, if it names `Serializable` or `Externalizable` after `implements`. Enums and
 records are left alone. The fix adds `@Serial` and its import.
 
@@ -322,12 +325,12 @@ are reported by [NotNullFieldNotInitialized](inspections.md#notnullfieldnotiniti
 
 ### MissingContract
 
-_Needs types._ Off by default. A method whose body shows a contract that its callers cannot see if they do not have the
+_Needs types._ A warning by default, where JetBrains' annotations are on the class or module path. A method whose body
+shows a contract that its callers cannot see if they do not have the
 source, as those of a library: the fix writes it as JetBrains' `@Contract`, such as
-`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it. Turn it on with
-`"linter": { "rules": { "style": { "MissingContract": "warn" } } }`. Only methods and constructors that are not private and
-cannot be overridden, and that have no `@Contract` themselves, are looked at, and only if `org.jetbrains.annotations.Contract`
-is on the classpath. What nullness annotations say already is left out. The numbers for which a method throws cannot be
+`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it. Only methods and constructors that are not private and
+cannot be overridden, and that have no `@Contract` themselves, are looked at. With `--all`, it also reports them where
+`org.jetbrains.annotations.Contract` is not on the class or module path, without a fix. What nullness annotations say already is left out. The numbers for which a method throws cannot be
 written as a contract.
 
 ### LocalCanBeFinal

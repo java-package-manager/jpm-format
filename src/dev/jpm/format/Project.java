@@ -58,9 +58,16 @@ public final class Project {
     /**
      * A module: its folder, the folders its sources live in, its compile classpath, the {@code "javacArgs"} jpm
      * compiles it with (the workspace root's, then its own), and for a named module ({@code module-info.java}) which of
-     * the classpath goes on the module path, as jpm reports them; {@code split} is null when jpm reports none.
+     * the classpath goes on the module path, as jpm reports them; {@code split} is null when jpm reports none. {@code release}
+     * is the Java version it is compiled for, or null if that is not known.
      */
-    public record Module(Path dir, List<Path> sourceDirs, List<Path> classpath, List<String> javacArgs, Split split) {
+    public record Module(
+            Path dir,
+            List<Path> sourceDirs,
+            List<Path> classpath,
+            List<String> javacArgs,
+            Split split,
+            Integer release) {
         public Module {
             javacArgs = List.copyOf(javacArgs);
         }
@@ -77,6 +84,13 @@ public final class Project {
          */
         public Module(Path dir, List<Path> sourceDirs, List<Path> classpath, List<String> javacArgs) {
             this(dir, sourceDirs, classpath, javacArgs, null);
+        }
+
+        /**
+         * A module without a known Java version.
+         */
+        public Module(Path dir, List<Path> sourceDirs, List<Path> classpath, List<String> javacArgs, Split split) {
+            this(dir, sourceDirs, classpath, javacArgs, split, null);
         }
     }
 
@@ -224,7 +238,7 @@ public final class Project {
             }
             ModuleSplit ms = m.modulePath() != null ? m.modulePath() : c.modulePath();
             Split split = ms == null ? null : new Split(ms.name(), ms.modulePath());
-            mods.add(new Module(m.dir(), srcs, cp, m.javacArgs(), split));
+            mods.add(new Module(m.dir(), srcs, cp, m.javacArgs(), split, m.jdk() == null ? null : m.jdk().release()));
         }
         if (mods.isEmpty()) return untyped(root, "jpm reported no modules");
         return new Project(root, mods, null);
@@ -295,7 +309,7 @@ public final class Project {
         StringBuilder sb = new StringBuilder();
         Map<Path, String> stamps = new HashMap<>();
         for (Module m : modules) {
-            sb.append(m.dir()).append('\n');
+            sb.append(m.dir()).append('\n').append(m.release()).append('\n');
             for (String a : m.javacArgs()) sb.append(a).append('\0');
             sb.append('\n');
             for (Path p : m.classpath()) {

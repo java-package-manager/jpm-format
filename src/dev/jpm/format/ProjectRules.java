@@ -402,8 +402,8 @@ final class ProjectRules {
         for (Element e = te; e instanceof TypeElement; e = e.getEnclosingElement())
             if (!e.getModifiers().contains(Modifier.PUBLIC) && !e.getModifiers().contains(Modifier.PROTECTED))
                 return false;
-        ModuleElement module = ti.elements().getModuleOf(te);
-        if (module == null || module.isUnnamed()) return false;
+        ModuleElement module = ModuleApi.of(ti);
+        if (module == null) return false;
         PackageElement pkg = ti.elements().getPackageOf(te);
         return module.isOpen()
                 || module.getDirectives().stream().anyMatch(d -> d instanceof ModuleElement.ExportsDirective e
