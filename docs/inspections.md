@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 165 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 168 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -164,15 +164,27 @@ An `@Contract` (JetBrains' or Spring's) that cannot be right, or that the method
 
 ### NullableProblems
 
-Nullness annotations, of any library, that contradict each other or their type: a nullable and a non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and overrides one that never returns `null`, and a parameter that may not be `null` where the overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. **Needs types.**
+Nullness annotations, of any library, that contradict each other or their type: a nullable and a non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and overrides one that never returns `null`, and a parameter that may not be `null` where the overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. Also a `List<@Nullable T>` that is passed, returned or assigned where a `List<T>` without `null` is asked for, and other types with arguments. **Needs types.**
 
 ### UnsatisfiedRange
 
 A number outside the range that JetBrains' `@Range`, AndroidX's `@IntRange` or an annotation such as `@Positive` and `@NonNegative` allows: passed to a parameter, returned from a method, or assigned to a field or variable. It is a constant, or limited by the conditions on the way there (`if (n < 0) setSize(n)`). Also a parameter whose annotation allows a number for which the method always throws. Annotations of Bean Validation, which are checked at run time, do not count. **Needs types.**
 
+### MagicConstant
+
+A number or string written out where one of some constants is asked for: `calendar.get(2)` for `calendar.get(Calendar.MONTH)`, or one that is none of them (`Pattern.compile(regex, 1024)`). Which they are is known for parameters of the JDK, such as those of `Calendar`, `Pattern`, `java.sql` and Swing, and elsewhere from JetBrains' `@MagicConstant`. `0` and `-1` are fine where constants are combined. The fix writes the constant, if its class is imported. **Needs types.**
+
 ### PatternValidation
 
 A constant string that does not match the regular expression that JetBrains' `@Pattern` asks for, on the parameter, method, field or variable it goes to or on an annotation of it (`@Identifier`, or one of the project's own), or that is no regular expression where `@RegExp` asks for one. **Needs types.**
+
+### PatternNotApplicable
+
+JetBrains' `@Pattern`, or an annotation that has one, on something that is no `String`: nothing checks it there. **Needs types.**
+
+### PatternOverriddenByNonAnnotatedMethod
+
+A method without JetBrains' `@Pattern` that overrides one with it: what it returns is not checked against the pattern, neither here nor when it runs. **Needs types.**
 
 ### NotNullFieldNotInitialized
 

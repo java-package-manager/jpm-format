@@ -1487,7 +1487,7 @@
           "default": "warn"
         },
         "NullableProblems": {
-          "description": "Nullness annotations, of any library, that contradict each other or their type: a nullable and a non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and overrides one that never returns `null`, and a parameter that may not be `null` where the overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#nullableproblems",
+          "description": "Nullness annotations, of any library, that contradict each other or their type: a nullable and a non-null one on the same declaration, one on a primitive type, a method that is `@Nullable` and overrides one that never returns `null`, and a parameter that may not be `null` where the overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. Also a `List<@Nullable T>` that is passed, returned or assigned where a `List<T>` without `null` is asked for, and other types with arguments. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#nullableproblems",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -1504,8 +1504,35 @@
           ],
           "default": "warn"
         },
+        "MagicConstant": {
+          "description": "A number or string written out where one of some constants is asked for: `calendar.get(2)` for `calendar.get(Calendar.MONTH)`, or one that is none of them (`Pattern.compile(regex, 1024)`). Which they are is known for parameters of the JDK, such as those of `Calendar`, `Pattern`, `java.sql` and Swing, and elsewhere from JetBrains' `@MagicConstant`. `0` and `-1` are fine where constants are combined. The fix writes the constant, if its class is imported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#magicconstant",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "PatternValidation": {
           "description": "A constant string that does not match the regular expression that JetBrains' `@Pattern` asks for, on the parameter, method, field or variable it goes to or on an annotation of it (`@Identifier`, or one of the project's own), or that is no regular expression where `@RegExp` asks for one. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#patternvalidation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "PatternNotApplicable": {
+          "description": "JetBrains' `@Pattern`, or an annotation that has one, on something that is no `String`: nothing checks it there. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#patternnotapplicable",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "PatternOverriddenByNonAnnotatedMethod": {
+          "description": "A method without JetBrains' `@Pattern` that overrides one with it: what it returns is not checked against the pattern, neither here nor when it runs. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#patternoverriddenbynonannotatedmethod",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

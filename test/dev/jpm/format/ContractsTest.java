@@ -739,6 +739,35 @@ class ContractsTest {
     }
 
     @Test
+    void nullableTypeArgumentsWhereNoneMayBeNull() throws IOException {
+        assertEquals(List.of(
+                "The type argument 'String' of 'a' is @Nullable, but that of parameter 'l' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'a' is @Nullable, but that of parameter 'l' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'a' is @Nullable, but that of the result of 'give' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'maybe()' is @Nullable, but that of 'field' is not @Nullable in @NullMarked code",
+                "The type argument 'Integer' of 'm' is @Nullable, but that of 'x' is not @Nullable in @NullMarked code",
+                "The type argument 'String' of 'a' is @Nullable, but that of parameter 'l' is annotated as @NonNull"), marked("NullableProblems", "correctness", """
+                        @org.jspecify.annotations.NullMarked
+                        class Use<T> {
+                            List<String> field = List.of();
+                            static class Strings<E> extends ArrayList<E> {}
+                            void take(List<String> l) {} void any(List<?> l) {} void also(List<@org.jspecify.annotations.Nullable String> l) {}
+                            void upTo(Collection<? extends CharSequence> l) {} void own(List<T> l) {} <E> void each(List<E> l) {} void nothing(List<Void> l) {}
+                            List<@org.jspecify.annotations.Nullable String> maybe() { return new ArrayList<>(); }
+                            void f(ArrayList<@org.jspecify.annotations.Nullable String> a, List<String> b, List<@org.jspecify.annotations.Nullable Void> n) {
+                                take(»a); take(b); any(a); also(a); also(b); upTo(»a); each(a); nothing(n);
+                            }
+                            List<String> give(List<@org.jspecify.annotations.Nullable String> a) { return »a; }
+                            void store() { field = »maybe(); var v = maybe(); List<@org.jspecify.annotations.Nullable String> w = maybe(); }
+                            void deep(Map<String, List<@org.jspecify.annotations.Nullable Integer>> m) { Map<String, List<Integer>> x = »m; }
+                        }
+                        class Unmarked {
+                            void take(List<String> l) {} void never(List<@org.jspecify.annotations.NonNull String> l) {}
+                            void f(List<@org.jspecify.annotations.Nullable String> a) { take(a); never(»a); }
+                        }"""));
+    }
+
+    @Test
     void rangesAndPatterns() throws IOException {
         assertEquals(List.of(
                 "The value 11 is outside the range of parameter 'n', 0 to 10",

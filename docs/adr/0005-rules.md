@@ -56,6 +56,14 @@ Status: accepted
   constants and conditions that are written the same, it cannot see that two conditions exclude each other. Where nothing is known of a value, it says nothing: an unannotated argument does not make the
   result of `getOrDefault(key, value)` nullable, nor does a comparison with a variable that may be null. If a type
   inherits a method as both `@Nullable` and `@NotNull`, which of them javac picks is chance, so neither counts.
+- IntelliJ's `NotNullParameterReceivesNull` has no rule of its own: it marks the parameter that some call passes `null` to, in
+  the editor only. `DataFlowIssue` reports the call, as IntelliJ does outside the editor.
+- `MagicConstant` compares by value: javac folds constants, so a variable of the project's own with the value of an allowed
+  constant is fine, and so is a number that a compiled `@MagicConstant` lists. What the JDK's parameters take is a table; methods
+  that return such constants are not in it.
+- A `List<@Nullable T>` that goes where a `List<T>` is asked for is reported by `NullableProblems`, as in IntelliJ, and only if
+  something says that the `T` there is not null: an annotation, or `@NullMarked` and the like. Type variables may stand for a
+  nullable type, so they do not count.
 - `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.
 - A call that always fails by its contract is not reported in a `try` with a `catch` or in an assertion that expects an
   exception: there the failure is the point.

@@ -74,9 +74,6 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 - [ ] **More of IntelliJ's data flow**: null and boolean values are followed through branches and calls. Not followed:
       variables assigned in loops and `try` blocks, fields after a call that may change them, arithmetic, two numbers compared
       with each other, and strings.
-- [ ] **More of IntelliJ's annotation inspections**: `NotNullParameterReceivesNull`,
-      `MagicConstant`, `PatternNotApplicable` and `PatternOverriddenByNonAnnotatedMethod`; and a `List<@Nullable T>`
-      passed as a `List<T>`.
 - [ ] **Project-wide rules in the language server**, and a cache for them: `WeakerAccess` and `UnusedDeclaration`
       attribute the whole project on every run.
 - [ ] parity with IntelliJ's inspections

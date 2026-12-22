@@ -384,6 +384,41 @@ class InspectionsTest {
                 typed:package org.intellij.lang.annotations;
                 @interface Pattern { String value(); }
                 class A { void f(@Pattern("[a-z]+") String s) { f("a"); f(»"1"); } }""");
+        CASES.put("PatternNotApplicable", """
+                typed:package org.intellij.lang.annotations;
+                @interface Pattern { String value(); }
+                @Pattern("[a-z]+") @interface Lower {}
+                class A { @Pattern("a") String s; »@Pattern("a") int n; void f(»@Lower Object o, @Lower String t) {} »@Lower char g() { return 'a'; } }""");
+        CASES.put("PatternOverriddenByNonAnnotatedMethod", """
+                typed:package org.intellij.lang.annotations;
+                @interface Pattern { String value(); }
+                interface I { @Pattern("[a-z]+") String id(); String name(); }
+                class A implements I { public »String id() { return "a"; } public String name() { return "1"; } }
+                class B implements I { public @Pattern("[a-c]+") String id() { return "a"; } public String name() { return "1"; } }""");
+        CASES.put("MagicConstant", """
+                typed:import java.util.Calendar; import java.util.GregorianCalendar; import java.util.regex.Pattern;
+                class A {
+                    static final int FIELD = Calendar.YEAR, OTHER = 99;
+                    void f(Calendar c, GregorianCalendar g, int n) {
+                        c.get(Calendar.MONTH); c.get(»2); c.get(»99); c.get(n); c.get(FIELD); c.get(»OTHER); c.get(»Calendar.JANUARY);
+                        g.add(»2, 1); new GregorianCalendar(2020, n > 1 ? »0 : Calendar.MAY, 1); c.set(2020, Calendar.MAY, 1);
+                    }
+                    void g(int n) {
+                        Pattern.compile("a", 0); Pattern.compile("a", Pattern.DOTALL | »2); Pattern.compile("a", »1024 * 1024);
+                        Pattern.compile("a", Pattern.DOTALL | n); Pattern.compile("a", »10);
+                    }
+                }""");
+        MORE_CASES.put("MagicConstant/annotation", """
+                typed:package org.intellij.lang.annotations;
+                @interface MagicConstant { long[] intValues() default {}; String[] stringValues() default {}; long[] flags() default {};
+                    Class<?> valuesFromClass() default void.class; Class<?> flagsFromClass() default void.class; }
+                class A {
+                    public static final int X = 1, Y = 2; public static final String S = "s";
+                    void f(@MagicConstant(intValues = {X, Y}) int n) { f(X); f(»1); f(»3); f(n); f(n + 1); }
+                    void g(@MagicConstant(stringValues = "a") String s) { g("a"); g(»"b"); }
+                    void h(@MagicConstant(flagsFromClass = A.class) int n) { h(0); h(X | Y); h(»8); h(»1); }
+                    @MagicConstant(valuesFromClass = A.class) int i() { return »2; }
+                }""");
         CASES.put("OptionalGetWithoutIsPresent", """
                 typed:import java.util.Optional;
                 class A { String f(Optional<String> o) { return »o.get(); } String g(Optional<String> o) { return o.isPresent() ? o.get() : ""; } }""");
@@ -515,6 +550,17 @@ class InspectionsTest {
         if (typed) t = t.withTypes();
         Finding f = t.check(source).stream().filter(x -> x.rule().equals(id)).findFirst().orElseThrow();
         return f.fix().apply(source);
+    }
+
+    @Test
+    void magicNumbersBecomeTheConstant() {
+        assertEquals("""
+                import java.util.Calendar;
+                class A { int f(Calendar c) { return c.get(Calendar.MONTH); } }
+                """, fixed("MagicConstant", true, """
+                import java.util.Calendar;
+                class A { int f(Calendar c) { return c.get(2); } }
+                """));
     }
 
     @Test

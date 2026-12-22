@@ -72,7 +72,7 @@ public final class Constants {
     /**
      * {@code value}, a {@link Long} if it is an integer or a character; null if it is no string either.
      */
-    static Object plain(Object value) {
+    public static Object plain(Object value) {
         return switch (value) {
             case Character c -> (long) c;
             case Integer n -> n.longValue();

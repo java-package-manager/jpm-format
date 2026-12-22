@@ -66,7 +66,6 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
-import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
@@ -1714,38 +1713,12 @@ public final class Analysis {
         if (d.value() == Null.MAYBE && receiver != null && type(receiver) instanceof DeclaredType on
                 && contracts.neverNullElsewhere(on, e)) return unknown();
         if (d.value() == Null.UNKNOWN && !d.explicit() && e.getReturnType().getKind() == TypeKind.TYPEVAR && receiver != null) {
-            Declared arg = NullAnnotations.ofType(resultType(receiver, e));
+            Declared arg = NullAnnotations.ofType(Written.result(ti, receiver, e));
             if (arg.value() == Null.MAYBE) {
                 return new Val(++ids, Null.MAYBE, null, null, "the type argument of '" + receiver + "' is " + arg.why());
             }
         }
         return val(e, d);
-    }
-
-    /**
-     * The type {@code e} returns for {@code receiver}, with the annotations of its type arguments, or null.
-     */
-    private TypeMirror resultType(ExpressionTree receiver, ExecutableElement e) {
-        TypeMirror on = annotatedType(receiver);
-        if (!(on instanceof DeclaredType d) || d.getTypeArguments().isEmpty()) return null;
-        try {
-            return ti.types().asMemberOf(d, e) instanceof ExecutableType t ? t.getReturnType() : null;
-        } catch (IllegalArgumentException x) {
-            return null;
-        }
-    }
-
-    /**
-     * The type {@code expression} was declared with, as javac's types of expressions have no annotations; or null.
-     */
-    private TypeMirror annotatedType(ExpressionTree expression) {
-        ExpressionTree e = strip(expression);
-        if (e instanceof MethodInvocationTree m && element(m) instanceof ExecutableElement x) {
-            TypeMirror on = m.getMethodSelect() instanceof MemberSelectTree s && isValue(s.getExpression())
-                    ? resultType(s.getExpression(), x) : null;
-            return on != null ? on : x.getReturnType();
-        }
-        return (e instanceof IdentifierTree || e instanceof MemberSelectTree) && element(e) instanceof VariableElement v ? v.asType() : null;
     }
 
     /**
@@ -2029,11 +2002,11 @@ public final class Analysis {
             return elementOf(element(from));
         }
         TypeElement iterable = ti.elements().getTypeElement("java.lang.Iterable");
-        if (iterable == null || annotatedType(from) == null || annotatedType(from).getKind() != TypeKind.DECLARED)
-            return unknown();
+        TypeMirror type = Written.of(ti, from);
+        if (iterable == null || type == null || type.getKind() != TypeKind.DECLARED) return unknown();
         for (ExecutableElement e : ElementFilter.methodsIn(iterable.getEnclosedElements())) {
             if (!e.getSimpleName().contentEquals("iterator")) continue;
-            if (resultType(from, e) instanceof DeclaredType d && !d.getTypeArguments().isEmpty()) {
+            if (Written.result(ti, from, e) instanceof DeclaredType d && !d.getTypeArguments().isEmpty()) {
                 Declared arg = NullAnnotations.ofType(d.getTypeArguments().getFirst());
                 if (arg.value() == Null.MAYBE)
                     return new Val(++ids, Null.MAYBE, null, null, "the type argument of '" + from + "' is " + arg.why());
