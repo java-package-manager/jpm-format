@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -384,26 +385,42 @@ public final class Main {
     /**
      * The files split into the units that run in parallel. Files that javac attributes alike ({@link Project#batchKey})
      * stay together, in chunks of equal size, so each javac task reads the classpath and enters the sources the files
-     * share once per chunk instead of once per file; files without types run one by one. A chunk holds up to
+     * share once per chunk instead of once per file. Files one run of a tool formats together ({@link SpotlessSteps#batch})
+     * are grouped too, and other files run one by one. A chunk holds up to
      * {@link #MAX_CHUNK} files, and fewer when that gives every one of the {@code threads} a chunk, down to
      * {@link #MIN_CHUNK}.
      */
     static List<List<Path>> chunks(Workspace ws, List<Path> files, int threads) {
         Map<String, List<Path>> groups = new LinkedHashMap<>();
+        Map<SpotlessSteps.Step, List<Path>> batches = new LinkedHashMap<>();
         List<List<Path>> out = new ArrayList<>();
         for (Path f : files) {
             String key = ws.project.typed() ? ws.project.batchKey(f) : null;
-            if (key == null) out.add(List.of(f));
+            SpotlessSteps.Step batch = key != null || f.toString().endsWith(".java") ? null
+                    : SpotlessSteps.batch(ws.config.steps(Config.rel(ws.root, f)));
+            if (batch != null) batches.computeIfAbsent(batch, k -> new ArrayList<>()).add(f);
+            else if (key == null) out.add(List.of(f));
             else groups.computeIfAbsent(key, k -> new ArrayList<>()).add(f);
         }
         int typed = groups.values().stream().mapToInt(List::size).sum();
-        int size = Math.clamp((typed + threads - 1) / Math.max(1, threads), MIN_CHUNK, MAX_CHUNK);
-        for (List<Path> g : groups.values()) {
+        int batched = batches.values().stream().mapToInt(List::size).sum();
+        split(groups.values(), Math.clamp((typed + threads - 1) / Math.max(1, threads), MIN_CHUNK, MAX_CHUNK), out);
+        split(batches.values(), Math.clamp((batched + threads - 1) / Math.max(1, threads), MIN_BATCH, MAX_BATCH), out);
+        return out;
+    }
+
+    private static void split(Collection<List<Path>> groups, int size, List<List<Path>> out) {
+        for (List<Path> g : groups) {
             int parts = (g.size() + size - 1) / size;
             for (int k = 0; k < parts; k++) out.add(g.subList(g.size() * k / parts, g.size() * (k + 1) / parts));
         }
-        return out;
     }
+
+    /**
+     * The fewest and the most files a step that formats many at once ({@link SpotlessSteps.Batch}) gets in one run. More
+     * would not save much, and their names must fit on one command line.
+     */
+    static final int MIN_BATCH = 8, MAX_BATCH = 128;
 
     /**
      * The most files attributed in one javac task. On a project of 1,664 files on 20 threads, chunks of 64 took 12.7 s

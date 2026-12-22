@@ -39,10 +39,6 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
   Java, which needs no binary per platform.
 
-- [ ] **One oxfmt run for many files**: today each file is one run of the binary on a copy
-      in a temporary folder (a few milliseconds each), as the standalone binary has no standard-input mode; formatting
-      a folder of copies at once would save the starts for projects with many Markdown or web files.
-
 - [ ] **Defaults by file type**:
 
   | Files                             | Where they come from in a Java project | Candidate                                         |

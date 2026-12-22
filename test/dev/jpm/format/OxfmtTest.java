@@ -45,7 +45,7 @@ class OxfmtTest {
     }
 
     /**
-     * An oxfmt that upper-cases the file it is given, keeps the config it was given in {@code config.json}, and
+     * An oxfmt that upper-cases the files it is given, writes how many they were to {@code runs}, keeps the config it was given in {@code config.json}, and
      * fails as oxfmt does on a file that contains {@code SYNTAX}.
      */
     private void fakeOxfmt() throws IOException {
@@ -54,14 +54,22 @@ class OxfmtTest {
         Path bin = Files.createDirectories(dir.resolve("tools/oxfmt/" + Oxfmt.VERSION + "-linux-x64")).resolve("oxfmt");
         Files.writeString(bin, """
                 #!/bin/sh
-                for a; do f=$a; done
                 cp "${1#--config=}" '%s'
-                if grep -q SYNTAX "$f"; then
-                  printf '  x Unexpected token\\n   ,-[%%s:2:3]\\n' "$f"
-                  exit 2
-                fi
-                tr a-z A-Z < "$f" > "$f.out" && mv "$f.out" "$f"
-                """.formatted(dir.resolve("config.json")));
+                code=0
+                n=0
+                for f; do
+                  case $f in --*) continue;; esac
+                  n=$((n + 1))
+                  if grep -q SYNTAX "$f"; then
+                    printf '  x Unexpected token\\n   ,-[%%s:2:3]\\n' "$f"
+                    code=2
+                  else
+                    tr a-z A-Z < "$f" > "$f.out" && mv "$f.out" "$f"
+                  fi
+                done
+                echo $n >> '%s'
+                exit $code
+                """.formatted(dir.resolve("config.json"), dir.resolve("runs")));
         assertTrue(bin.toFile().setExecutable(true));
     }
 
@@ -131,6 +139,37 @@ class OxfmtTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void manyFilesAreFormattedInOneRunAndOneByOneWhenThatFails() throws IOException {
+        fakeOxfmt();
+        List<Map.Entry<String, String>> files = List.of(Map.entry("README.md", "# a\r\n"), Map.entry("docs/README.md", "# b\n"),
+                Map.entry("a.yml", "c: 1\n"), Map.entry("d.properties", "e=1\n"));
+        assertEquals(List.of("# A\r\n", "# B\n", "C: 1\n", "e=1\n"),
+                open().engine.runAll(files, Engine.Mode.FORMAT).stream().map(Engine.Result::output).toList());
+        assertEquals("2\n1\n", Files.readString(dir.resolve("runs")), "both README.md in one run, the YAML file in its own");
+
+        Files.delete(dir.resolve("runs"));
+        List<Engine.Result> results = open().engine.runAll(
+                List.of(Map.entry("a.md", "a\n"), Map.entry("b.md", "b\nSYNTAX\n"), Map.entry("c.md", "c\n")), Engine.Mode.FORMAT);
+        assertEquals(List.of("A\n", "b\nSYNTAX\n", "C\n"), results.stream().map(Engine.Result::output).toList());
+        assertEquals(List.of(false, true, false), results.stream().map(Engine.Result::syntaxError).toList());
+        assertEquals("3\n1\n1\n1\n", Files.readString(dir.resolve("runs")));
+        assertEquals(List.of(), warnings);
+    }
+
+    @Test
+    void filesOxfmtFormatsAlikeAreInOneChunk() throws IOException {
+        List<Path> files = new ArrayList<>();
+        for (int i = 0; i < 20; i++) files.add(Files.writeString(dir.resolve("a" + i + ".md"), "a\n"));
+        files.add(Files.writeString(dir.resolve("a.yml"), "a: 1\n"));
+        files.add(Files.writeString(dir.resolve("a.properties"), "a=1\n"));
+        files.add(Files.writeString(dir.resolve("A.java"), "class A {}\n"));
+        List<List<Path>> chunks = Main.chunks(open(), files, 4);
+        assertEquals(List.of(1, 1, 1, 6, 7, 7), chunks.stream().map(List::size).sorted().toList());
+        assertEquals(files.size(), chunks.stream().flatMap(List::stream).distinct().count());
+    }
+
+    @Test
     void withoutOxfmtMarkdownIsLeftAsItIsWithOneWarning() {
         NativeTools.home = dir.resolve("tools");
         NativeTools.platform = null;
@@ -142,6 +181,8 @@ class OxfmtTest {
         Engine.Result fmt = ws.engine.run("docs/b.md", text, Engine.Mode.FORMAT);
         assertEquals(text, fmt.output());
         assertTrue(fmt.partial());
+        ws.engine.runAll(List.of(Map.entry("a.md", text), Map.entry("b.md", text)), Engine.Mode.FORMAT)
+                .forEach(r -> assertEquals(text, r.output()));
         assertEquals(1, warnings.size(), warnings.toString());
         assertTrue(warnings.getFirst().startsWith("oxfmt is not available, so files it formats are left as they are: oxfmt "
                 + Oxfmt.VERSION + " has no binary for "), warnings.getFirst());

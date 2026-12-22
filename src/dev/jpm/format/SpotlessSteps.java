@@ -134,6 +134,45 @@ final class SpotlessSteps {
     }
 
     /**
+     * A step that formats many files at once faster than one by one: {@link #prepare} takes files it will be asked to
+     * format next.
+     */
+    interface Batch extends Fn {
+        void prepare(Map<File, String> files);
+    }
+
+    /**
+     * The steps that run oxfmt, the only {@link Batch}.
+     */
+    private static final Set<String> BATCHED = Set.of("oxfmt", "yaml", "toml");
+
+    /**
+     * What the files whose first step formats many at once share ({@link Batch}), or null for other files.
+     */
+    static Step batch(List<Step> steps) {
+        return steps.isEmpty() || !BATCHED.contains(steps.getFirst().name()) ? null : steps.getFirst();
+    }
+
+    /**
+     * Has the first step of these files format those that share it in one run, before {@link #run} is called for each.
+     */
+    static void prepare(Path root, Config config, List<Map.Entry<String, String>> files) {
+        Map<Step, Map<File, String>> groups = new LinkedHashMap<>();
+        for (Map.Entry<String, String> f : files) {
+            Step step = f.getKey().endsWith(".java") ? null : batch(config.steps(f.getKey()));
+            if (step != null) groups.computeIfAbsent(step, s -> new LinkedHashMap<>())
+                    .put(root.resolve(f.getKey()).toAbsolutePath().toFile(), f.getValue().replace("\r\n", "\n"));
+        }
+        groups.forEach((step, group) -> {
+            if (group.size() > 1 && made(root, step) instanceof Batch b) b.prepare(group);
+        });
+    }
+
+    private static Fn made(Path root, Step s) {
+        return MADE.computeIfAbsent(root + "\n" + s, k -> factory.apply(root, s));
+    }
+
+    /**
      * A file a step cannot parse, at a 1-based line and column; the file is left as it is and reported as a syntax
      * error.
      */
@@ -283,7 +322,7 @@ final class SpotlessSteps {
         boolean partial = false;
         List<String> ran = new ArrayList<>();
         for (Step s : steps) {
-            Fn fn = MADE.computeIfAbsent(root + "\n" + s, k -> factory.apply(root, s));
+            Fn fn = made(root, s);
             try {
                 String next = fn.format(cur, file);
                 if (next != null) cur = next;

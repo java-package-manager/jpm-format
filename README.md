@@ -467,8 +467,8 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   (`jpm build --bundle --native` writes both) on the JDK above
   ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
 - Native formatters (oxfmt, for Markdown) are binaries jpm-format downloads from the tool's release, pinned by
-  version and SHA-256 and cached outside the project; each file is formatted by one run of the binary on a copy of it
-  in a temporary folder ([ADR 0009](docs/adr/0009-native-formatters.md)).
+  version and SHA-256 and cached outside the project; oxfmt formats copies of the files in a temporary folder,
+  many in one run ([ADR 0009](docs/adr/0009-native-formatters.md)).
 
 ## Status
 

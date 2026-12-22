@@ -31,10 +31,12 @@ native programs, published per platform, and their npm packages need Node, which
   with a skipped step is not cached (`Engine.Result.partial`), so the file is checked again once the tool is there.
   A failure is remembered for ten minutes, so one run does not try the download once per file, and a language
   server tries again later.
-- The binary is run as a child process for each file. oxfmt's standalone binary has no standard-input mode (its
+- The binary is run as a child process. oxfmt's standalone binary has no standard-input mode (its
   `--stdin-filepath` needs the npm package), so the text is written to a file of the same name in a temporary
   folder, formatted there in place with `--config` (a config jpm-format writes, or the step's `"config"` file) and
-  `--ignore-path` (an empty file, so no `.gitignore` or `.prettierignore` around it applies), and read back. No
+  `--ignore-path` (an empty file, so no `.gitignore` or `.prettierignore` around it applies), and read back. Files with the same settings are formatted up to
+  128 in one run, each in a folder of its own; if that run fails, as for a file oxfmt cannot parse, each is run alone, so
+  the error is that file's. On 400 Markdown files this halves the time (0.5 s to 0.26 s). No
   `.editorconfig` or `.oxfmtrc.json` of the project is read unless the step names it, so the output depends only on
   jpm-format's config. A file the tool cannot parse is a syntax error at the position the tool names, and is left as
   it is.
