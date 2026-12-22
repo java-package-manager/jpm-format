@@ -22,7 +22,8 @@ class IntelliJRulesTest {
                 new KeepBlankLines(),
                 new JavadocLayout(),
                 new LineCommentSpacing(),
-                new ImportBlankLines());
+                new ImportBlankLines())
+                .config("{\"java\": {\"style\": \"intellij\"}}");
     }
 
     @Test
@@ -35,104 +36,109 @@ class IntelliJRulesTest {
         }
         in.append("}\n");
         out.append("}\n");
-        String formatted = assertTimeout(Duration.ofSeconds(5), () -> RuleTester.of(new MemberBlankLines()).format(in.toString()));
+        String formatted =
+                assertTimeout(Duration.ofSeconds(5), () -> RuleTester.of(new MemberBlankLines()).format(in.toString()));
         assertEquals(out.toString(), formatted);
     }
 
     @Test
     void javadocTagsAreInIntelliJsOrder() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * Method.
-                     *
-                     * @since 1
-                     * @see Object
-                     * @deprecated old
-                     *             reason
-                     * @exception IllegalStateException ise
-                     * @author me
-                     * @return r
-                     * @param b the b
-                     * @param a the a
-                     */
-                    int m(int a, int b) {
-                        return 0;
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Method.
-                     *
-                     * @param b the b
-                     * @param a the a
-                     * @return r
-                     * @throws IllegalStateException ise
-                     * @author me
-                     * @see Object
-                     * @since 1
-                     * @deprecated old
-                     * reason
-                     */
-                    int m(int a, int b) {
-                        return 0;
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Method.
+                             *
+                             * @since 1
+                             * @see Object
+                             * @deprecated old
+                             *             reason
+                             * @exception IllegalStateException ise
+                             * @author me
+                             * @return r
+                             * @param b the b
+                             * @param a the a
+                             */
+                            int m(int a, int b) {
+                                return 0;
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Method.
+                             *
+                             * @param b the b
+                             * @param a the a
+                             * @return r
+                             * @throws IllegalStateException ise
+                             * @author me
+                             * @see Object
+                             * @since 1
+                             * @deprecated old
+                             * reason
+                             */
+                            int m(int a, int b) {
+                                return 0;
+                            }
+                        }
+                        """);
     }
 
     @Test
     void javadocLinesLoseTheirIndentOutsidePreAndLists() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * Text.
-                     *  more text
-                     * <pre>
-                     *   kept
-                     *  </pre>
-                     *  after
-                     * <blockquote>
-                     *    quoted
-                     * </blockquote>
-                     *  <ul>
-                     *    <li>item
-                     *  </ul>
-                     *  last
-                     *
-                     * @return r
-                     *   more r
-                     */
-                    int f() {
-                        return 0;
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Text.
-                     * more text
-                     * <pre>
-                     *   kept
-                     *  </pre>
-                     * after
-                     * <blockquote>
-                     * quoted
-                     * </blockquote>
-                     * <ul>
-                     *   <li>item
-                     * </ul>
-                     * last
-                     *
-                     * @return r
-                     * more r
-                     */
-                    int f() {
-                        return 0;
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Text.
+                             *  more text
+                             * <pre>
+                             *   kept
+                             *  </pre>
+                             *  after
+                             * <blockquote>
+                             *    quoted
+                             * </blockquote>
+                             *  <ul>
+                             *    <li>item
+                             *  </ul>
+                             *  last
+                             *
+                             * @return r
+                             *   more r
+                             */
+                            int f() {
+                                return 0;
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Text.
+                             * more text
+                             * <pre>
+                             *   kept
+                             *  </pre>
+                             * after
+                             * <blockquote>
+                             * quoted
+                             * </blockquote>
+                             * <ul>
+                             *   <li>item
+                             * </ul>
+                             * last
+                             *
+                             * @return r
+                             * more r
+                             */
+                            int f() {
+                                return 0;
+                            }
+                        }
+                        """);
     }
 
     @Test
@@ -161,46 +167,48 @@ class IntelliJRulesTest {
 
     @Test
     void aDeclarationsModifiersTypeAndNameAreJoined() {
-        intellij().assertFormats("""
-                public
-                record
-                R(int a)
-                        implements Runnable {
-                    public static
-                    final class Two {
-                    }
+        intellij().assertFormats(
+                """
+                        public
+                        record
+                        R(int a)
+                                implements Runnable {
+                            public static
+                            final class Two {
+                            }
 
-                    static final int A = 1,
-                            B = 2;
+                            static final int A = 1,
+                                    B = 2;
 
-                    void
-                    run() {
-                        final var
-                                x = 1;
-                    }
+                            void
+                            run() {
+                                final var
+                                        x = 1;
+                            }
 
-                    R {
-                        if (a < 0) throw new IllegalArgumentException();
-                    }
-                }
-                """, """
-                public record R(int a)
-                        implements Runnable {
-                    public static final class Two {
-                    }
+                            R {
+                                if (a < 0) throw new IllegalArgumentException();
+                            }
+                        }
+                        """,
+                """
+                        public record R(int a)
+                                implements Runnable {
+                            public static final class Two {
+                            }
 
-                    static final int A = 1,
-                            B = 2;
+                            static final int A = 1,
+                                    B = 2;
 
-                    void run() {
-                        final var x = 1;
-                    }
+                            void run() {
+                                final var x = 1;
+                            }
 
-                    R {
-                        if (a < 0) throw new IllegalArgumentException();
-                    }
-                }
-                """);
+                            R {
+                                if (a < 0) throw new IllegalArgumentException();
+                            }
+                        }
+                        """);
     }
 
     @Test
@@ -234,201 +242,213 @@ class IntelliJRulesTest {
 
     @Test
     void javadocTagsIndentedOrAfterPreWithAttributesAndLinesWithoutASpace() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     *Text.
-                     *
-                     * <pre class="code">
-                     * x
-                     *
-                     * y
-                     * </pre>
-                     *
-                     * @param a  the a
-                     *  @since 1
-                     */
-                    void f(int a) {
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Text.
-                     *
-                     * <pre class="code">
-                     * x
-                     *
-                     * y
-                     * </pre>
-                     *
-                     * @param a the a
-                     * @since 1
-                     */
-                    void f(int a) {
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             *Text.
+                             *
+                             * <pre class="code">
+                             * x
+                             *
+                             * y
+                             * </pre>
+                             *
+                             * @param a  the a
+                             *  @since 1
+                             */
+                            void f(int a) {
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Text.
+                             *
+                             * <pre class="code">
+                             * x
+                             *
+                             * y
+                             * </pre>
+                             *
+                             * @param a the a
+                             * @since 1
+                             */
+                            void f(int a) {
+                            }
+                        }
+                        """);
     }
 
     @Test
     void oneBlankLineBeforeJavadocTags() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * Text.
-                     *
-                     *
-                     * @since 1
-                     */
-                    void f() {
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Text.
-                     *
-                     * @since 1
-                     */
-                    void f() {
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Text.
+                             *
+                             *
+                             * @since 1
+                             */
+                            void f() {
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Text.
+                             *
+                             * @since 1
+                             */
+                            void f() {
+                            }
+                        }
+                        """);
     }
 
     @Test
     void blankLinesBetweenImportsFollowTheImportLayout() {
-        intellij().assertFormats("""
-                import a.A;
+        intellij().assertFormats(
+                """
+                        import a.A;
 
-                import a.B;
-                import java.util.List;
+                        import a.B;
+                        import java.util.List;
 
 
-                import javax.X;
-                import org.Y;
-                import static a.A.f;
-                import java.util.Map;
+                        import javax.X;
+                        import org.Y;
+                        import static a.A.f;
+                        import java.util.Map;
 
-                class A {
-                }
-                """, """
-                import a.A;
-                import a.B;
+                        class A {
+                        }
+                        """,
+                """
+                        import a.A;
+                        import a.B;
 
-                import java.util.List;
-                import javax.X;
+                        import java.util.List;
+                        import javax.X;
 
-                import org.Y;
+                        import org.Y;
 
-                import static a.A.f;
+                        import static a.A.f;
 
-                import java.util.Map;
+                        import java.util.Map;
 
-                class A {
-                }
-                """);
+                        class A {
+                        }
+                        """);
     }
 
     @Test
     void importsWithACommentAfterThemGetTheirBlankLinesToo() {
-        intellij().assertFormats("""
-                import a.A; // why
+        intellij().assertFormats(
+                """
+                        import a.A; // why
 
-                import a.B;
-                import java.util.List; // why
-                import org.Y;
-                // Section
-                import org.Z;
+                        import a.B;
+                        import java.util.List; // why
+                        import org.Y;
+                        // Section
+                        import org.Z;
 
-                class A {
-                }
-                """, """
-                import a.A; // why
-                import a.B;
+                        class A {
+                        }
+                        """,
+                """
+                        import a.A; // why
+                        import a.B;
 
-                import java.util.List; // why
+                        import java.util.List; // why
 
-                import org.Y;
-                // Section
-                import org.Z;
+                        import org.Y;
+                        // Section
+                        import org.Z;
 
-                class A {
-                }
-                """);
+                        class A {
+                        }
+                        """);
     }
 
     @Test
     void codeInPreAndInMarkdownKeepsItsIndentation() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * @param a the first
-                     * @param bcd as in
-                     * <pre>
-                     * if (x)
-                     *     y();
-                     * </pre>
-                     */
-                    int a;
-                    /// Text.
-                    /// ```
-                    /// @A
-                    /// ```
-                    /// @param x y
-                    int b;
-                    //// Not Markdown.
-                    //// @param x y
-                    int c;
-                }
-                """, """
-                class A {
-                    /**
-                     * @param a the first
-                     * @param bcd as in
-                     * <pre>
-                     * if (x)
-                     *     y();
-                     * </pre>
-                     */
-                    int a;
-                    /// Text.
-                    /// ```
-                    /// @A
-                    /// ```
-                    ///
-                    /// @param x y
-                    int b;
-                    //// Not Markdown.
-                    //// @param x y
-                    int c;
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * @param a the first
+                             * @param bcd as in
+                             * <pre>
+                             * if (x)
+                             *     y();
+                             * </pre>
+                             */
+                            int a;
+                            /// Text.
+                            /// ```
+                            /// @A
+                            /// ```
+                            /// @param x y
+                            int b;
+                            //// Not Markdown.
+                            //// @param x y
+                            int c;
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * @param a the first
+                             * @param bcd as in
+                             * <pre>
+                             * if (x)
+                             *     y();
+                             * </pre>
+                             */
+                            int a;
+                            /// Text.
+                            /// ```
+                            /// @A
+                            /// ```
+                            ///
+                            /// @param x y
+                            int b;
+                            //// Not Markdown.
+                            //// @param x y
+                            int c;
+                        }
+                        """);
     }
 
     @Test
     void aFirstMethodsJavadocAfterACommentGetsABlankLine() {
-        intellij().assertFormats("""
-                class A {
-                    // Section
-                    /**
-                     * Doc.
-                     */
-                    void m() {
-                    }
-                }
-                """, """
-                class A {
-                    // Section
+        intellij().assertFormats(
+                """
+                        class A {
+                            // Section
+                            /**
+                             * Doc.
+                             */
+                            void m() {
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            // Section
 
-                    /**
-                     * Doc.
-                     */
-                    void m() {
-                    }
-                }
-                """);
+                            /**
+                             * Doc.
+                             */
+                            void m() {
+                            }
+                        }
+                        """);
     }
 
     @Test
@@ -460,55 +480,59 @@ class IntelliJRulesTest {
 
     @Test
     void parametersAlignAfterACommentOnTheLineOfTheParenthesis() {
-        intellij().assertFormats("""
-                class A {
-                    void register( // why
-                        int a,
-                        int b
-                    ) {
-                    }
-                }
-                """, """
-                class A {
-                    void register( // why
-                                   int a,
-                                   int b
-                    ) {
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            void register( // why
+                                int a,
+                                int b
+                            ) {
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            void register( // why
+                                           int a,
+                                           int b
+                            ) {
+                            }
+                        }
+                        """);
     }
 
     @Test
     void blankLinesAreKeptUpToTwo() {
-        intellij().assertFormats("""
-                class A {
-                    void f() {
-                        int x = 1;
+        intellij().assertFormats(
+                """
+                        class A {
+                            void f() {
+                                int x = 1;
 
 
 
-                        int y = 2;
+                                int y = 2;
 
-                    }
-
-
-                    int c;
-                }
-                """, """
-                class A {
-                    void f() {
-                        int x = 1;
+                            }
 
 
-                        int y = 2;
+                            int c;
+                        }
+                        """,
+                """
+                        class A {
+                            void f() {
+                                int x = 1;
 
-                    }
+
+                                int y = 2;
+
+                            }
 
 
-                    int c;
-                }
-                """);
+                            int c;
+                        }
+                        """);
     }
 
     @Test
@@ -516,10 +540,14 @@ class IntelliJRulesTest {
         String in = "class A {\n    int a;\n\n\n\n\n    int b;\n}\n";
         assertEquals(
                 "class A {\n    int a;\n\n    int b;\n}\n",
-                intellij().config("{\"java\": {\"maxBlankLines\": 1}}").format(in));
+                intellij()
+                        .config("{\"java\": {\"style\": \"intellij\", \"maxBlankLines\": 1}}")
+                        .format(in));
         assertEquals(
                 "class A {\n    int a;\n\n\n\n    int b;\n}\n",
-                intellij().config("{\"java\": {\"maxBlankLines\": 3}}").format(in));
+                intellij()
+                        .config("{\"java\": {\"style\": \"intellij\", \"maxBlankLines\": 3}}")
+                        .format(in));
     }
 
     /**
@@ -530,67 +558,69 @@ class IntelliJRulesTest {
      */
     @Test
     void declarationsAndCommentsLikeIntelliJ() {
-        intellij().assertFormats("""
-                class G {
-                    private final static int A = 1;
-                    private int b;
+        intellij().assertFormats(
+                """
+                        class G {
+                            private final static int A = 1;
+                            private int b;
 
-                    // Constructor
-                    /**
-                     * Docs.
-                     */
-                    G() {
-                    }
+                            // Constructor
+                            /**
+                             * Docs.
+                             */
+                            G() {
+                            }
 
-                    void m(Object in, int c) throws java.io.IOException,
-                            IllegalStateException {
-                        @SuppressWarnings("unchecked")
-                        final String s = (String) in;
-                        switch (c) {
-                            case 1:
+                            void m(Object in, int c) throws java.io.IOException,
+                                    IllegalStateException {
+                                @SuppressWarnings("unchecked")
+                                final String s = (String) in;
+                                switch (c) {
+                                    case 1:
+                                        s.length();
+                                        // falls through
+                                    case 2:
+                                        break;
+                                }
+                                        /*
+                                         * A block comment
+                                         *   indented
+                                         */
                                 s.length();
-                                // falls through
-                            case 2:
-                                break;
+                            }
                         }
+                        """,
+                """
+                        class G {
+                            private final static int A = 1;
+                            private int b;
+
+                            // Constructor
+
+                            /**
+                             * Docs.
+                             */
+                            G() {
+                            }
+
+                            void m(Object in, int c) throws java.io.IOException,
+                                    IllegalStateException {
+                                @SuppressWarnings("unchecked") final String s = (String) in;
+                                switch (c) {
+                                    case 1:
+                                        s.length();
+                                        // falls through
+                                    case 2:
+                                        break;
+                                }
                                 /*
                                  * A block comment
                                  *   indented
                                  */
-                        s.length();
-                    }
-                }
-                """, """
-                class G {
-                    private final static int A = 1;
-                    private int b;
-
-                    // Constructor
-
-                    /**
-                     * Docs.
-                     */
-                    G() {
-                    }
-
-                    void m(Object in, int c) throws java.io.IOException,
-                            IllegalStateException {
-                        @SuppressWarnings("unchecked") final String s = (String) in;
-                        switch (c) {
-                            case 1:
                                 s.length();
-                                // falls through
-                            case 2:
-                                break;
+                            }
                         }
-                        /*
-                         * A block comment
-                         *   indented
-                         */
-                        s.length();
-                    }
-                }
-                """);
+                        """);
     }
 
     @Test
@@ -605,81 +635,83 @@ class IntelliJRulesTest {
      */
     @Test
     void wrappedLinesAreIndentedFromTheLineTheyContinue() {
-        intellij().assertFormats("""
-                class C {
-                void m() {
-                foo(bar(a,
-                b));
-                foo(
-                a, bar(b,
-                c));
-                foo(x -> {
-                body();
-                });
-                foo(a,
-                x -> {
-                body();
-                });
-                a.b()
-                .c(d,
-                e);
-                int x = a +
-                b;
-                String s = cond
-                ? a
-                : b;
-                foo(a, new Runnable() {
-                public void run() {
-                }
-                });
-                }
-                public <V> C(final Map<String, V> valueMap, final String prefix,
-                final char escape) {
-                }
-                public <V> C(
-                final Map<String, V> valueMap, final String prefix,
-                final char escape) {
-                }
-                }
-                """, """
-                class C {
-                    void m() {
+        intellij().assertFormats(
+                """
+                        class C {
+                        void m() {
                         foo(bar(a,
-                                b));
+                        b));
                         foo(
-                                a, bar(b,
-                                        c));
+                        a, bar(b,
+                        c));
                         foo(x -> {
-                            body();
+                        body();
                         });
                         foo(a,
-                                x -> {
+                        x -> {
+                        body();
+                        });
+                        a.b()
+                        .c(d,
+                        e);
+                        int x = a +
+                        b;
+                        String s = cond
+                        ? a
+                        : b;
+                        foo(a, new Runnable() {
+                        public void run() {
+                        }
+                        });
+                        }
+                        public <V> C(final Map<String, V> valueMap, final String prefix,
+                        final char escape) {
+                        }
+                        public <V> C(
+                        final Map<String, V> valueMap, final String prefix,
+                        final char escape) {
+                        }
+                        }
+                        """,
+                """
+                        class C {
+                            void m() {
+                                foo(bar(a,
+                                        b));
+                                foo(
+                                        a, bar(b,
+                                                c));
+                                foo(x -> {
                                     body();
                                 });
-                        a.b()
-                                .c(d,
-                                        e);
-                        int x = a +
-                                b;
-                        String s = cond
-                                ? a
-                                : b;
-                        foo(a, new Runnable() {
-                            public void run() {
+                                foo(a,
+                                        x -> {
+                                            body();
+                                        });
+                                a.b()
+                                        .c(d,
+                                                e);
+                                int x = a +
+                                        b;
+                                String s = cond
+                                        ? a
+                                        : b;
+                                foo(a, new Runnable() {
+                                    public void run() {
+                                    }
+                                });
                             }
-                        });
-                    }
 
-                    public <V> C(final Map<String, V> valueMap, final String prefix,
-                                 final char escape) {
-                    }
+                            public <V> C(final Map<String, V> valueMap, final String prefix,
+                                         final char escape) {
+                            }
 
-                    public <V> C(
-                            final Map<String, V> valueMap, final String prefix,
-                            final char escape) {
-                    }
-                }
-                """);
+                            public <V> C(
+                                    final Map<String, V> valueMap, final String prefix,
+                                    final char escape) {
+                            }
+                        }
+                        """);
     }
 
     /**
@@ -688,99 +720,101 @@ class IntelliJRulesTest {
      */
     @Test
     void lineBreaksAreKeptLikeIntelliJ() {
-        intellij().assertFormats("""
-                class D
-                extends Object
-                implements Runnable {
-                @Override public void run() {}
-                @Nullable private String s;
-                @Deprecated
-                private String t;
-                void m() throws
-                Exception {
-                int x = f(1,
-
-                2);
-                a(); b();
-                int[] q = {1, 2,};
-                int[] r = new int[] {1, 2};
-                enum E { A, B; int y; }
-                if (x) foo();
-                Runnable l = () -> {
-                };
-                foo(a
-                );
-                int y =
-                5;
-                String s = "a"
-                + "b";
-                z = a.
-                b();
-                @SuppressWarnings("x") final int w = 1;
-                for (int i = 0;
-                i < 10;
-                i++) {
-                }
-                try (A a = new A();
-                B b = new B()) {
-                }
-                }
-                void n()
-                throws Exception {
-                }
-                }
-                """, """
-                class D
+        intellij().assertFormats(
+                """
+                        class D
                         extends Object
                         implements Runnable {
-                    @Override
-                    public void run() {
-                    }
-
-                    @Nullable
-                    private String s;
-                    @Deprecated
-                    private String t;
-
-                    void m() throws
-                            Exception {
+                        @Override public void run() {}
+                        @Nullable private String s;
+                        @Deprecated
+                        private String t;
+                        void m() throws
+                        Exception {
                         int x = f(1,
 
-                                2);
-                        a();
-                        b();
+                        2);
+                        a(); b();
                         int[] q = {1, 2,};
-                        int[] r = new int[]{1, 2};
-                        enum E {
-                            A, B;
-                            int y;
-                        }
+                        int[] r = new int[] {1, 2};
+                        enum E { A, B; int y; }
                         if (x) foo();
                         Runnable l = () -> {
                         };
                         foo(a
                         );
                         int y =
-                                5;
+                        5;
                         String s = "a"
-                                + "b";
+                        + "b";
                         z = a.
-                                b();
+                        b();
                         @SuppressWarnings("x") final int w = 1;
                         for (int i = 0;
-                             i < 10;
-                             i++) {
+                        i < 10;
+                        i++) {
                         }
                         try (A a = new A();
-                             B b = new B()) {
+                        B b = new B()) {
                         }
-                    }
+                        }
+                        void n()
+                        throws Exception {
+                        }
+                        }
+                        """,
+                """
+                        class D
+                                extends Object
+                                implements Runnable {
+                            @Override
+                            public void run() {
+                            }
 
-                    void n()
-                            throws Exception {
-                    }
-                }
-                """);
+                            @Nullable
+                            private String s;
+                            @Deprecated
+                            private String t;
+
+                            void m() throws
+                                    Exception {
+                                int x = f(1,
+
+                                        2);
+                                a();
+                                b();
+                                int[] q = {1, 2,};
+                                int[] r = new int[]{1, 2};
+                                enum E {
+                                    A, B;
+                                    int y;
+                                }
+                                if (x) foo();
+                                Runnable l = () -> {
+                                };
+                                foo(a
+                                );
+                                int y =
+                                        5;
+                                String s = "a"
+                                        + "b";
+                                z = a.
+                                        b();
+                                @SuppressWarnings("x") final int w = 1;
+                                for (int i = 0;
+                                     i < 10;
+                                     i++) {
+                                }
+                                try (A a = new A();
+                                     B b = new B()) {
+                                }
+                            }
+
+                            void n()
+                                    throws Exception {
+                            }
+                        }
+                        """);
     }
 
     /**
@@ -789,172 +823,178 @@ class IntelliJRulesTest {
      */
     @Test
     void commentsAndChainsLikeIntelliJ() {
-        intellij().assertFormats("""
-                class F {
-                private static final String[][] X = {
-                {"a", "b"}, // c
-                {"d", "e"},
-                };
-                int y;  // two spaces
-                void m() {
-                //        commented(out);
-                if (a) {
-                x();
-                } else // comment
-                if (b) {
-                y();
-                }
-                switch (c) {
-                case 1:// fall
-                z();
-                // fall through
-                case 2:
-                break;
-                }
-                Object o = new Builder()
-                .with(a,
-                b)
-                .build(
-                );
-                // a very long comment that goes past the right margin of one hundred and twenty columns, which IntelliJ leaves alone
-                long v = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + ccccc;
-                }
-                }
-                """, """
-                class F {
-                    private static final String[][] X = {
-                            {"a", "b"}, // c
-                            {"d", "e"},
-                    };
-                    int y;  // two spaces
-
-                    void m() {
-                //        commented(out);
+        intellij().assertFormats(
+                """
+                        class F {
+                        private static final String[][] X = {
+                        {"a", "b"}, // c
+                        {"d", "e"},
+                        };
+                        int y;  // two spaces
+                        void m() {
+                        //        commented(out);
                         if (a) {
-                            x();
+                        x();
                         } else // comment
-                            if (b) {
-                                y();
-                            }
+                        if (b) {
+                        y();
+                        }
                         switch (c) {
-                            case 1:// fall
-                                z();
-                // fall through
-                            case 2:
-                                break;
+                        case 1:// fall
+                        z();
+                        // fall through
+                        case 2:
+                        break;
                         }
                         Object o = new Builder()
-                                .with(a,
-                                        b)
-                                .build(
-                                );
-                // a very long comment that goes past the right margin of one hundred and twenty columns, which IntelliJ leaves alone
+                        .with(a,
+                        b)
+                        .build(
+                        );
+                        // a very long comment that goes past the right margin of one hundred and twenty columns, which IntelliJ leaves alone
                         long v = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + ccccc;
-                    }
-                }
-                """);
+                        }
+                        }
+                        """,
+                """
+                        class F {
+                            private static final String[][] X = {
+                                    {"a", "b"}, // c
+                                    {"d", "e"},
+                            };
+                            int y;  // two spaces
+
+                            void m() {
+                        //        commented(out);
+                                if (a) {
+                                    x();
+                                } else // comment
+                                    if (b) {
+                                        y();
+                                    }
+                                switch (c) {
+                                    case 1:// fall
+                                        z();
+                        // fall through
+                                    case 2:
+                                        break;
+                                }
+                                Object o = new Builder()
+                                        .with(a,
+                                                b)
+                                        .build(
+                                        );
+                        // a very long comment that goes past the right margin of one hundred and twenty columns, which IntelliJ leaves alone
+                                long v = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + ccccc;
+                            }
+                        }
+                        """);
     }
 
     @Test
     void blankLinesAroundMembersComeBeforeTheirComments() {
-        intellij().assertFormats("""
-                class A {
-                    int a;
-                    int b;
-                    void f() {}
-                    /** Docs. */
-                    @Deprecated
-                    void g() {}
-                    // a comment
-                    class Inner {}
-                    static {}
-                    enum E { X, Y; void m() {} }
-                    record R(int x, int y) { R {} }
-                }
-                """, """
-                class A {
-                    int a;
-                    int b;
-
-                    void f() {
-                    }
-
-                    /**
-                     * Docs.
-                     */
-                    @Deprecated
-                    void g() {
-                    }
-
-                    // a comment
-                    class Inner {
-                    }
-
-                    static {
-                    }
-
-                    enum E {
-                        X, Y;
-
-                        void m() {
+        intellij().assertFormats(
+                """
+                        class A {
+                            int a;
+                            int b;
+                            void f() {}
+                            /** Docs. */
+                            @Deprecated
+                            void g() {}
+                            // a comment
+                            class Inner {}
+                            static {}
+                            enum E { X, Y; void m() {} }
+                            record R(int x, int y) { R {} }
                         }
-                    }
+                        """,
+                """
+                        class A {
+                            int a;
+                            int b;
 
-                    record R(int x, int y) {
-                        R {
+                            void f() {
+                            }
+
+                            /**
+                             * Docs.
+                             */
+                            @Deprecated
+                            void g() {
+                            }
+
+                            // a comment
+                            class Inner {
+                            }
+
+                            static {
+                            }
+
+                            enum E {
+                                X, Y;
+
+                                void m() {
+                                }
+                            }
+
+                            record R(int x, int y) {
+                                R {
+                                }
+                            }
                         }
-                    }
-                }
-                """);
+                        """);
     }
 
     @Test
     void emptyBodiesGoOnTwoLinesExceptArrayInitializers() {
-        intellij().assertFormats("""
-                class A {
-                    A() {}
-                    void f(boolean b) {
-                        if (b) {} else {}
-                        for (;;) {}
-                        while (b) {}
-                        try {} catch (Exception e) {} finally {}
-                        synchronized (this) {}
-                        Runnable r = () -> {};
-                        Object o = new Object() {};
-                        int[] none = {};
-                    }
-                    interface I {}
-                }
-                """, """
-                class A {
-                    A() {
-                    }
+        intellij().assertFormats(
+                """
+                        class A {
+                            A() {}
+                            void f(boolean b) {
+                                if (b) {} else {}
+                                for (;;) {}
+                                while (b) {}
+                                try {} catch (Exception e) {} finally {}
+                                synchronized (this) {}
+                                Runnable r = () -> {};
+                                Object o = new Object() {};
+                                int[] none = {};
+                            }
+                            interface I {}
+                        }
+                        """,
+                """
+                        class A {
+                            A() {
+                            }
 
-                    void f(boolean b) {
-                        if (b) {
-                        } else {
-                        }
-                        for (; ; ) {
-                        }
-                        while (b) {
-                        }
-                        try {
-                        } catch (Exception e) {
-                        } finally {
-                        }
-                        synchronized (this) {
-                        }
-                        Runnable r = () -> {
-                        };
-                        Object o = new Object() {
-                        };
-                        int[] none = {};
-                    }
+                            void f(boolean b) {
+                                if (b) {
+                                } else {
+                                }
+                                for (; ; ) {
+                                }
+                                while (b) {
+                                }
+                                try {
+                                } catch (Exception e) {
+                                } finally {
+                                }
+                                synchronized (this) {
+                                }
+                                Runnable r = () -> {
+                                };
+                                Object o = new Object() {
+                                };
+                                int[] none = {};
+                            }
 
-                    interface I {
-                    }
-                }
-                """);
+                            interface I {
+                            }
+                        }
+                        """);
     }
 
     @Test
@@ -965,194 +1005,206 @@ class IntelliJRulesTest {
 
     @Test
     void theirOutputPassesCheck() {
-        RuleTester all = RuleTester.withBuiltins();
+        RuleTester all = RuleTester.withBuiltins().config("{\"java\": {\"style\": \"intellij\"}}");
         String formatted = all.format("class A { void f() {}\n\n\n    /** D. */ void g() {} }");
         assertEquals(List.of(), all.findings(formatted));
     }
 
     @Test
     void javadocWithPreInItsTagsIsFormattedToo() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * Adds.
-                     * @param a  the first
-                     * @param bb  the second, as in
-                     * <pre>
-                     * add(1,  2)
-                     * </pre>
-                     */
-                    void f(int a, int bb) {
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Adds.
-                     *
-                     * @param a  the first
-                     * @param bb the second, as in
-                     *           <pre>
-                     *           add(1,  2)
-                     *           </pre>
-                     */
-                    void f(int a, int bb) {
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             * @param a  the first
+                             * @param bb  the second, as in
+                             * <pre>
+                             * add(1,  2)
+                             * </pre>
+                             */
+                            void f(int a, int bb) {
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             *
+                             * @param a  the first
+                             * @param bb the second, as in
+                             *           <pre>
+                             *           add(1,  2)
+                             *           </pre>
+                             */
+                            void f(int a, int bb) {
+                            }
+                        }
+                        """);
     }
 
     @Test
     void javadocBlockTagsHaveNoBlankLinesBetweenThem() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * Adds.
-                     *
-                     * @param a the first
-                     *
-                     * @return   the sum
-                     *
-                     *
-                     * @since 1.0
-                     */
-                    int add(int a) {
-                        return a;
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Adds.
-                     *
-                     * @param a the first
-                     * @return the sum
-                     * @since 1.0
-                     */
-                    int add(int a) {
-                        return a;
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             *
+                             * @param a the first
+                             *
+                             * @return   the sum
+                             *
+                             *
+                             * @since 1.0
+                             */
+                            int add(int a) {
+                                return a;
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             *
+                             * @param a the first
+                             * @return the sum
+                             * @since 1.0
+                             */
+                            int add(int a) {
+                                return a;
+                            }
+                        }
+                        """);
     }
 
     @Test
     void javadocTagDescriptionsAlignAndATagListFollowsABlankLine() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * Adds.
-                     * @param a  the first
-                     * @param total the sum, which goes on
-                     *   to the next line
-                     * @return the result, also
-                     *     continued
-                     * @throws IllegalArgumentException if a is negative
-                     * @throws NullPointerException
-                     *     if total is null
-                     */
-                    int add(int a, Integer total) {
-                        return a + total;
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Adds.
-                     *
-                     * @param a     the first
-                     * @param total the sum, which goes on
-                     *              to the next line
-                     * @return the result, also
-                     * continued
-                     * @throws IllegalArgumentException if a is negative
-                     * @throws NullPointerException     if total is null
-                     */
-                    int add(int a, Integer total) {
-                        return a + total;
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             * @param a  the first
+                             * @param total the sum, which goes on
+                             *   to the next line
+                             * @return the result, also
+                             *     continued
+                             * @throws IllegalArgumentException if a is negative
+                             * @throws NullPointerException
+                             *     if total is null
+                             */
+                            int add(int a, Integer total) {
+                                return a + total;
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             *
+                             * @param a     the first
+                             * @param total the sum, which goes on
+                             *              to the next line
+                             * @return the result, also
+                             * continued
+                             * @throws IllegalArgumentException if a is negative
+                             * @throws NullPointerException     if total is null
+                             */
+                            int add(int a, Integer total) {
+                                return a + total;
+                            }
+                        }
+                        """);
     }
 
     @Test
     void oneLineJavadocTakesThreeLinesAndParagraphsGetP() {
-        intellij().assertFormats("""
-                class A {
-                    /** The count. */
-                    int count;
+        intellij().assertFormats(
+                """
+                        class A {
+                            /** The count. */
+                            int count;
 
-                    /**
-                     * First paragraph.
-                     *
-                     * Second paragraph.
-                     *
-                     * <ul><li>a list stays</li></ul>
-                     */
-                    void f() {
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * The count.
-                     */
-                    int count;
+                            /**
+                             * First paragraph.
+                             *
+                             * Second paragraph.
+                             *
+                             * <ul><li>a list stays</li></ul>
+                             */
+                            void f() {
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * The count.
+                             */
+                            int count;
 
-                    /**
-                     * First paragraph.
-                     * <p>
-                     * Second paragraph.
-                     *
-                     * <ul><li>a list stays</li></ul>
-                     */
-                    void f() {
-                    }
-                }
-                """);
+                            /**
+                             * First paragraph.
+                             * <p>
+                             * Second paragraph.
+                             *
+                             * <ul><li>a list stays</li></ul>
+                             */
+                            void f() {
+                            }
+                        }
+                        """);
     }
 
     @Test
     void referencesGetASpaceAfterEachComma() {
-        intellij().assertFormats("""
-                class A {
-                    /**
-                     * Like {@link String#format(String,Object...)} and {@linkplain #f(int,int) f}.
-                     *
-                     * @see #f(int,int)
-                     */
-                    void f(int a, int b) {
-                    }
-                }
-                """, """
-                class A {
-                    /**
-                     * Like {@link String#format(String, Object...)} and {@linkplain #f(int, int) f}.
-                     *
-                     * @see #f(int, int)
-                     */
-                    void f(int a, int b) {
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Like {@link String#format(String,Object...)} and {@linkplain #f(int,int) f}.
+                             *
+                             * @see #f(int,int)
+                             */
+                            void f(int a, int b) {
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Like {@link String#format(String, Object...)} and {@linkplain #f(int, int) f}.
+                             *
+                             * @see #f(int, int)
+                             */
+                            void f(int a, int b) {
+                            }
+                        }
+                        """);
     }
 
     @Test
     void lineCommentsKeepTheirTextRightAfterTheSlashes() {
-        intellij().assertFormats("""
-                class A {
-                    //TODO later
-                    int a = 1; //$NON-NLS-1$
-                    // already spaced
-                    int b;
-                }
-                """, """
-                class A {
-                    //TODO later
-                    int a = 1; //$NON-NLS-1$
-                    // already spaced
-                    int b;
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            //TODO later
+                            int a = 1; //$NON-NLS-1$
+                            // already spaced
+                            int b;
+                        }
+                        """,
+                """
+                        class A {
+                            //TODO later
+                            int a = 1; //$NON-NLS-1$
+                            // already spaced
+                            int b;
+                        }
+                        """);
     }
 }

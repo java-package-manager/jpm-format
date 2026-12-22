@@ -23,15 +23,20 @@ final class Buf {
             VERSION,
             "https://github.com/bufbuild/buf/releases/download/v" + VERSION + "/",
             Map.of(
-                    "linux-x64", asset("Linux-x86_64", "a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8"),
-                    "linux-arm64", asset("Linux-aarch64", "fdb1d5ab6aedbc5b87974e6266ac45c34335fc68675682809871185d0df8ed49"),
-                    "macos-x64", asset("Darwin-x86_64", "53ebb24b13a1d9073c1b0880d4becf506409188d5a7292c1b093c5fc51e2c4a6"),
-                    "macos-arm64", asset("Darwin-arm64", "e911a56bc976944429e4435e754a7bcd2431354e797be622eeed891611f2664c"),
-                    "windows-x64", asset("Windows-x86_64.exe", "afa9d3ec29d0cfe48b6e93470b77391fe2416c24ed6428a39840fe55f1361a74"),
-                    "windows-arm64", asset("Windows-arm64.exe", "69fdda804a9d1cd350a40aaa7e5a946ccc8f0745057e10b22c2fcdb72909982b")));
+                    "linux-x64",
+                    asset("Linux-x86_64", "a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8"),
+                    "linux-arm64",
+                    asset("Linux-aarch64", "fdb1d5ab6aedbc5b87974e6266ac45c34335fc68675682809871185d0df8ed49"),
+                    "macos-x64",
+                    asset("Darwin-x86_64", "53ebb24b13a1d9073c1b0880d4becf506409188d5a7292c1b093c5fc51e2c4a6"),
+                    "macos-arm64",
+                    asset("Darwin-arm64", "e911a56bc976944429e4435e754a7bcd2431354e797be622eeed891611f2664c"),
+                    "windows-x64",
+                    asset("Windows-x86_64.exe", "afa9d3ec29d0cfe48b6e93470b77391fe2416c24ed6428a39840fe55f1361a74"),
+                    "windows-arm64",
+                    asset("Windows-arm64.exe", "69fdda804a9d1cd350a40aaa7e5a946ccc8f0745057e10b22c2fcdb72909982b")));
 
-    private Buf() {
-    }
+    private Buf() {}
 
     private static NativeTools.Asset asset(String platform, String sha256) {
         return new NativeTools.Asset("buf-" + platform, sha256, "buf-" + platform);
@@ -49,7 +54,8 @@ final class Buf {
         Path file = dir.resolve(name);
         try {
             Files.writeString(file, text, StandardCharsets.UTF_8);
-            return NativeTools.output("buf", new ProcessBuilder(binary.toString(), "format", name).directory(dir.toFile()), name);
+            return NativeTools.output(
+                    "buf", new ProcessBuilder(binary.toString(), "format", name).directory(dir.toFile()), name);
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(dir);

@@ -13,14 +13,14 @@ import java.util.List;
  * start and lets tests run under any test launcher.
  */
 public final class Exports {
-    static final List<String> PACKAGES = List.of("api", "code", "file", "main", "parser", "tree", "util").stream()
+    static final List<String> PACKAGES = List.of("api", "code", "file", "main", "parser", "tree", "util")
+            .stream()
             .map(p -> "com.sun.tools.javac." + p)
             .toList();
 
     private static volatile boolean open;
 
-    private Exports() {
-    }
+    private Exports() {}
 
     /**
      * True if javac's internals are exported to unnamed modules.
@@ -30,7 +30,8 @@ public final class Exports {
         Module javac = ModuleLayer.boot().findModule("jdk.compiler").orElse(null);
         if (javac == null) return false;
         Module me = Exports.class.getModule();
-        for (String p : PACKAGES) if (!javac.isExported(p, me)) return false;
+        for (String p : PACKAGES)
+            if (!javac.isExported(p, me)) return false;
         return open = true;
     }
 
@@ -47,10 +48,10 @@ public final class Exports {
             Object unsafe = f.get(null);
             Field impl = MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP");
             Object base = unsafeClass.getMethod("staticFieldBase", Field.class).invoke(unsafe, impl);
-            long offset = (long)
-                    unsafeClass.getMethod("staticFieldOffset", Field.class).invoke(unsafe, impl);
-            MethodHandles.Lookup lookup = (MethodHandles.Lookup)
-                    unsafeClass.getMethod("getObject", Object.class, long.class).invoke(unsafe, base, offset);
+            long offset = (long) unsafeClass.getMethod("staticFieldOffset", Field.class).invoke(unsafe, impl);
+            MethodHandles.Lookup lookup =
+                    (MethodHandles.Lookup) unsafeClass.getMethod("getObject", Object.class, long.class)
+                            .invoke(unsafe, base, offset);
             MethodHandle add = lookup.findVirtual(
                     Module.class, "implAddExportsToAllUnnamed", MethodType.methodType(void.class, String.class));
             Module javac = ModuleLayer.boot().findModule("jdk.compiler").orElseThrow();

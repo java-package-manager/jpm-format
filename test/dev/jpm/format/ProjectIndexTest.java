@@ -114,7 +114,8 @@ class ProjectIndexTest {
             all = walk.filter(Files::isRegularFile).map(f -> Config.rel(dir, f)).sorted().toList();
         }
         Map<String, List<String>> out = new HashMap<>();
-        engine().projectFindings(all, Engine.Mode.CHECK, index, open)
+        engine()
+                .projectFindings(all, Engine.Mode.CHECK, index, open)
                 .forEach((rel, fs) -> out.put(rel, fs.stream().map(Finding::brief).toList()));
         return out;
     }
@@ -153,19 +154,29 @@ class ProjectIndexTest {
     void aRunAttributesOnlyWhatAChangeReaches() throws IOException {
         ProjectIndex index = new ProjectIndex();
         Map<String, List<String>> first = check(index, "Shape.java", "Color.java", "User.java", "Alone.java");
-        assertEquals(List.of(
-                "4:16 correctness/UnusedDeclaration Method 'sides()' is never used",
-                "12:17 correctness/UnusedDeclaration Method 'unused()' is never used"), first.get("src/a/Shape.java"));
-        assertEquals(List.of("4:16 correctness/UnusedDeclaration Method 'red()' is never used"), first.get("src/a/Color.java"));
+        assertEquals(
+                List.of(
+                        "4:16 correctness/UnusedDeclaration Method 'sides()' is never used",
+                        "12:17 correctness/UnusedDeclaration Method 'unused()' is never used"),
+                first.get("src/a/Shape.java"));
+        assertEquals(
+                List.of("4:16 correctness/UnusedDeclaration Method 'red()' is never used"),
+                first.get("src/a/Color.java"));
         assertEquals(first, check(index));
 
         replace("src/a/Shape.java", "return 3;", "return new Color().red(this);");
-        assertNull(check(index, "Shape.java").get("src/a/Color.java").stream().filter(f -> f.contains("Unused")).findFirst().orElse(null));
+        assertNull(check(index, "Shape.java")
+                .get("src/a/Color.java")
+                .stream()
+                .filter(f -> f.contains("Unused"))
+                .findFirst()
+                .orElse(null));
         replace("src/a/Shape.java", "return new Color().red(this);", "return 3;");
         assertEquals(first, check(index, "Shape.java"));
 
         replace("src/a/Color.java", "red(String s)", "red(StringBuilder s)");
-        assertEquals(List.of("8:16 correctness/UnusedDeclaration Method 'red()' is never used"),
+        assertEquals(
+                List.of("8:16 correctness/UnusedDeclaration Method 'red()' is never used"),
                 check(index, "Shape.java", "Color.java", "User.java").get("src/a/Color.java"));
     }
 
@@ -174,17 +185,22 @@ class ProjectIndexTest {
         ProjectIndex index = new ProjectIndex();
         check(index, "Shape.java", "Color.java", "User.java", "Alone.java");
         write("src/a/String.java", "package a;\n\npublic class String {\n}\n");
-        assertEquals(List.of("8:16 correctness/UnusedDeclaration Method 'red()' is never used"),
+        assertEquals(
+                List.of("8:16 correctness/UnusedDeclaration Method 'red()' is never used"),
                 check(index, "Shape.java", "Color.java", "User.java", "String.java").get("src/a/Color.java"),
                 "red(String) now takes another type, so red(Object) is called");
         Files.delete(dir.resolve("src/a/String.java"));
-        assertEquals(List.of("4:16 correctness/UnusedDeclaration Method 'red()' is never used"),
+        assertEquals(
+                List.of("4:16 correctness/UnusedDeclaration Method 'red()' is never used"),
                 check(index, "Shape.java", "Color.java", "User.java").get("src/a/Color.java"));
         assertNull(index.get("src/a/String.java"));
         Files.delete(dir.resolve("src/b/User.java"));
-        assertEquals(List.of("4:16 correctness/UnusedDeclaration Method 'sides()' is never used",
-                "8:18 correctness/UnusedDeclaration Method 'color()' is never used",
-                "12:17 correctness/UnusedDeclaration Method 'unused()' is never used"), check(index).get("src/a/Shape.java"));
+        assertEquals(
+                List.of(
+                        "4:16 correctness/UnusedDeclaration Method 'sides()' is never used",
+                        "8:18 correctness/UnusedDeclaration Method 'color()' is never used",
+                        "12:17 correctness/UnusedDeclaration Method 'unused()' is never used"),
+                check(index).get("src/a/Shape.java"));
     }
 
     @Test
@@ -193,8 +209,10 @@ class ProjectIndexTest {
         Map<String, List<String>> first = found(index, Map.of());
         replace("src/b/Alone.java", "return g();", "return missing();");
         assertEquals(Map.of(), found(index, Map.of()));
-        assertEquals(List.of("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in"
-                + " src/b/Alone.java, or could not read them"), warnings);
+        assertEquals(
+                List.of("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in"
+                        + " src/b/Alone.java, or could not read them"),
+                warnings);
         assertEquals(Map.of(), check(index));
         write("src/b/Broken.java", "package b;\n\nclass Broken {\n");
         assertEquals(Map.of(), found(index, Map.of()));
@@ -214,24 +232,45 @@ class ProjectIndexTest {
      */
     @Test
     void theClasspathCountsAndTypesThatOnlyItNames() throws IOException {
-        compile("c/Lib.java", "package c;\n\npublic class Lib {\n    public static a.Color color() {\n        return null;\n    }\n}\n");
-        write("src/b/Through.java", "package b;\n\nclass Through {\n    int h() {\n        return c.Lib.color().red(1);\n    }\n}\n");
+        compile(
+                "c/Lib.java",
+                "package c;\n\npublic class Lib {\n    public static a.Color color() {\n        return null;\n    "
+                        + "}\n}\n");
+        write(
+                "src/b/Through.java",
+                "package b;\n\nclass Through {\n    int h() {\n        return c.Lib.color().red(1);\n    }\n}\n");
         ProjectIndex index = new ProjectIndex();
-        assertNull(check(index, "Shape.java", "Color.java", "User.java", "Alone.java", "Through.java").get("src/a/Color.java"));
+        assertNull(check(index, "Shape.java", "Color.java", "User.java", "Alone.java", "Through.java")
+                .get("src/a/Color.java"));
         replace("src/a/Color.java", "red(String s)", "red(int s)");
         assertNull(check(index, "Shape.java", "Color.java", "User.java", "Through.java").get("src/a/Color.java"));
-        compile("c/Lib.java", "package c;\n\npublic class Lib {\n    public static Lib color() {\n        return null;\n    }\n\n"
-                + "    public int red(int i) {\n        return i;\n    }\n}\n");
-        assertEquals(List.of("8:16 correctness/UnusedDeclaration Method 'red()' is never used"),
-                check(index, "Shape.java", "Color.java", "User.java", "Alone.java", "Through.java").get("src/a/Color.java"));
+        compile(
+                "c/Lib.java",
+                "package c;\n\npublic class Lib {\n    public static Lib color() {\n        return null;\n    }\n\n"
+                        + "    public int red(int i) {\n        return i;\n    }\n}\n");
+        assertEquals(
+                List.of("8:16 correctness/UnusedDeclaration Method 'red()' is never used"),
+                check(index, "Shape.java", "Color.java", "User.java", "Alone.java", "Through.java")
+                        .get("src/a/Color.java"));
     }
 
     private void compile(String rel, String text) throws IOException {
         write("lib-src/" + rel, text);
-        assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, "-implicit:none", "-d", lib.toString(),
-                "-sourcepath", dir.resolve("src").toString(), dir.resolve("lib-src/" + rel).toString()));
+        assertEquals(
+                0,
+                ToolProvider.getSystemJavaCompiler().run(
+                        null,
+                        null,
+                        null,
+                        "-implicit:none",
+                        "-d",
+                        lib.toString(),
+                        "-sourcepath",
+                        dir.resolve("src").toString(),
+                        dir.resolve("lib-src/" + rel).toString()));
         Path compiled = lib.resolve(rel.replace(".java", ".class"));
-        Files.setLastModifiedTime(compiled, FileTime.fromMillis(Files.getLastModifiedTime(compiled).toMillis() + text.length()));
+        Files.setLastModifiedTime(
+                compiled, FileTime.fromMillis(Files.getLastModifiedTime(compiled).toMillis() + text.length()));
     }
 
     @Test
@@ -240,7 +279,9 @@ class ProjectIndexTest {
         Map<String, List<String>> onDisk = found(index, Map.of());
         String open = Files.readString(dir.resolve("src/a/Color.java")).replace("red(String s)", "green(String s)");
         Map<String, List<String>> edited = found(index, Map.of(dir.resolve("src/a/Color.java"), open));
-        assertEquals(List.of("8:16 correctness/UnusedDeclaration Method 'green()' is never used"), edited.get("src/a/Color.java"));
+        assertEquals(
+                List.of("8:16 correctness/UnusedDeclaration Method 'green()' is never used"),
+                edited.get("src/a/Color.java"));
         assertEquals(onDisk, found(index, Map.of()));
     }
 
@@ -249,14 +290,18 @@ class ProjectIndexTest {
         ProjectIndex index = ProjectIndex.open(dir);
         replace("src/a/Shape.java", "return 3;", "return helper();\n    }\n\n    int helper() {\n        return 1;");
         Map<String, List<String>> first = found(index, Map.of());
-        assertTrue(first.get("src/a/Shape.java").contains("8:9 style/WeakerAccess Method 'helper()' can be private"), first.toString());
+        assertTrue(
+                first.get("src/a/Shape.java").contains("8:9 style/WeakerAccess Method 'helper()' can be private"),
+                first.toString());
         index.save();
         ProjectIndex again = ProjectIndex.open(dir);
         for (String rel : files()) assertEquals(index.get(rel), again.get(rel));
         assertEquals(first, check(again));
 
         write("jpm-format.jsonc", BOTH.replace("\"UnusedDeclaration\": \"warn\"", "\"UnusedDeclaration\": \"off\""));
-        assertEquals(List.of("8:9 style/WeakerAccess Method 'helper()' can be private"), check(again).get("src/a/Shape.java"));
+        assertEquals(
+                List.of("8:9 style/WeakerAccess Method 'helper()' can be private"),
+                check(again).get("src/a/Shape.java"));
 
         Path file = dir.resolve(".cache/format/project.bin");
         byte[] bytes = Files.readAllBytes(file);
@@ -278,19 +323,36 @@ class ProjectIndexTest {
     @Test
     void resultsDependOnWhatAFileCallsButNotOnOverridableBodies() {
         Map<String, String> before = new HashMap<>(Map.of(
-                "A.java", "final class A { static String name(boolean b) { return B.name(); } }",
-                "B.java", "class B { static String name() { return \"x\"; } int size() { return 1; } }",
-                "C.java", "class C { int f() { return A.name(true).length(); } }",
-                "D.java", "class D { }"));
+                "A.java",
+                "final class A { static String name(boolean b) { return B.name(); } }",
+                "B.java",
+                "class B { static String name() { return \"x\"; } int size() { return 1; } }",
+                "C.java",
+                "class C { int f() { return A.name(true).length(); } }",
+                "D.java",
+                "class D { }"));
         assertEquals(Set.of(), changed(before, "D.java", "class D {  }"));
         assertEquals(Set.of("D.java"), changed(before, "D.java", "class D { int x; }"));
         assertEquals(Set.of(), changed(before, "B.java", before.get("B.java").replace("return 1", "return 2")));
-        assertEquals(Set.of("A.java", "B.java", "C.java"), changed(before, "B.java", before.get("B.java").replace("\"x\"", "null")));
-        assertEquals(Set.of("B.java", "C.java", "A.java"), changed(before, "B.java", before.get("B.java").replace("int size", "long size")));
-        assertEquals(before.keySet(), changed(before, "B.java", "class B { static String name() {"), "a file that does not parse may hold anything");
-        assertEquals(Set.of("A.java", "B.java", "C.java", "D.java"), new ProjectIndex().uses(before, "other").entrySet().stream()
-                .filter(e -> !e.getValue().equals(new ProjectIndex().uses(before, "").get(e.getKey()))).map(Map.Entry::getKey)
-                .collect(Collectors.toSet()));
+        assertEquals(
+                Set.of("A.java", "B.java", "C.java"),
+                changed(before, "B.java", before.get("B.java").replace("\"x\"", "null")));
+        assertEquals(
+                Set.of("B.java", "C.java", "A.java"),
+                changed(before, "B.java", before.get("B.java").replace("int size", "long size")));
+        assertEquals(
+                before.keySet(),
+                changed(before, "B.java", "class B { static String name() {"),
+                "a file that does not parse may hold anything");
+        assertEquals(
+                Set.of("A.java", "B.java", "C.java", "D.java"),
+                new ProjectIndex()
+                        .uses(before, "other")
+                        .entrySet()
+                        .stream()
+                        .filter(e -> !e.getValue().equals(new ProjectIndex().uses(before, "").get(e.getKey())))
+                        .map(Map.Entry::getKey)
+                        .collect(Collectors.toSet()));
     }
 
     private static Set<String> changed(Map<String, String> before, String file, String text) {
@@ -302,5 +364,44 @@ class ProjectIndexTest {
             if (!v.equals(old.get(k))) out.add(k);
         });
         return out;
+    }
+
+    @Test
+    void aNameMeansOnlyTypesOfPackagesTheFileNames() {
+        String user = "package b;\nclass User { Shape s; }\n";
+        Map<String, String> texts = new HashMap<>(Map.of(
+                "a/Shape.java",
+                "package a;\npublic class Shape { Color c; }\n",
+                "a/Color.java",
+                "package a;\npublic class Color { }\n",
+                "b/Shape.java",
+                "package b;\nclass Shape { }\n",
+                "b/User.java",
+                user));
+        Map<String, String> changed = new HashMap<>(texts);
+        changed.put("a/Color.java", "package a;\npublic class Color { int x; }\n");
+        assertTrue(same(texts, changed), "b.Shape is another type");
+        for (String now : List.of(
+                "import a.*;\n",
+                "import a.Shape;\n",
+                "import static a.Shape.f;\n",
+                "import module m;\n",
+                "/** {@link a . Shape} */",
+                "/** {@link a./**/Shape} */",
+                "import \\u0061.Shape;\n")) {
+            for (var t : List.of(texts, changed)) t.put("b/User.java", user.replace("class User", now + "class User"));
+            assertTrue(!same(texts, changed), now);
+        }
+        changed.put("b/User.java", user);
+        texts.put("b/User.java", user);
+        texts.put("a/Color.java", "class Shape {");
+        assertTrue(!same(texts, changed), "a file that does not parse can declare anything");
+    }
+
+    private static boolean same(Map<String, String> a, Map<String, String> b) {
+        return new ProjectIndex()
+                .uses(a, "")
+                .get("b/User.java")
+                .equals(new ProjectIndex().uses(b, "").get("b/User.java"));
     }
 }

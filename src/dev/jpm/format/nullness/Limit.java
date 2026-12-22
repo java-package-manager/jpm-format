@@ -48,7 +48,8 @@ public record Limit(Range range, String annotation) {
      * In words: {@code at least 1}.
      */
     public String describe() {
-        return range.from() == Long.MIN_VALUE ? "at most " + range.to()
+        return range.from() == Long.MIN_VALUE
+                ? "at most " + range.to()
                 : range.to() == Long.MAX_VALUE ? "at least " + range.from() : range.from() + " to " + range.to();
     }
 }

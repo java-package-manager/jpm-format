@@ -84,9 +84,15 @@ class NativeToolsTest {
     }
 
     private NativeTools.Tool tool(String baseUrl, byte[] tarGz, byte[] zip) {
-        return new NativeTools.Tool("fmt", "1.2.3", baseUrl, Map.of(
-                "linux-x64", new NativeTools.Asset("fmt-linux.tar.gz", Hashing.sha256(tarGz), "fmt-linux"),
-                "windows-x64", new NativeTools.Asset("fmt-windows.zip", Hashing.sha256(zip), "fmt-windows.exe")));
+        return new NativeTools.Tool(
+                "fmt",
+                "1.2.3",
+                baseUrl,
+                Map.of(
+                        "linux-x64",
+                        new NativeTools.Asset("fmt-linux.tar.gz", Hashing.sha256(tarGz), "fmt-linux"),
+                        "windows-x64",
+                        new NativeTools.Asset("fmt-windows.zip", Hashing.sha256(zip), "fmt-windows.exe")));
     }
 
     @Test
@@ -135,8 +141,11 @@ class NativeToolsTest {
         Files.write(release.resolve("fmt-linux.tar.gz"), tarGz("fmt-linux", "evil".getBytes(StandardCharsets.UTF_8)));
         NativeTools.Tool tool = tool(release.toUri().toString(), tgz, new byte[0]);
         Path home = dir.resolve("home");
-        NativeTools.Unavailable e = assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, home, "linux-x64"));
-        assertTrue(e.getMessage().contains("not the " + Hashing.sha256(tgz) + " jpm-format pins for fmt 1.2.3"), e.getMessage());
+        NativeTools.Unavailable e =
+                assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, home, "linux-x64"));
+        assertTrue(
+                e.getMessage().contains("not the " + Hashing.sha256(tgz) + " jpm-format pins for fmt 1.2.3"),
+                e.getMessage());
         assertFalse(Files.exists(home.resolve("fmt/1.2.3-linux-x64/fmt")));
         try (var files = Files.list(home.resolve("fmt/1.2.3-linux-x64"))) {
             assertEquals(0, files.count(), "nothing of the download is left");
@@ -146,10 +155,14 @@ class NativeToolsTest {
     @Test
     void aPlatformWithoutABinaryAndAMissingFileAreUnavailable() throws IOException {
         NativeTools.Tool tool = tool(dir.resolve("none").toUri().toString(), new byte[0], new byte[0]);
-        NativeTools.Unavailable none = assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, dir, null));
-        assertTrue(none.getMessage().contains("fmt 1.2.3 has no binary for ") && none.getMessage().endsWith("(only for linux-x64, windows-x64)"),
+        NativeTools.Unavailable none =
+                assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, dir, null));
+        assertTrue(
+                none.getMessage().contains("fmt 1.2.3 has no binary for ")
+                        && none.getMessage().endsWith("(only for linux-x64, windows-x64)"),
                 none.getMessage());
-        NativeTools.Unavailable missing = assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, dir, "linux-x64"));
+        NativeTools.Unavailable missing =
+                assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, dir, "linux-x64"));
         assertTrue(missing.getMessage().startsWith("could not download fmt 1.2.3 from "), missing.getMessage());
     }
 
@@ -192,7 +205,8 @@ class NativeToolsTest {
 
     @Test
     void oxfmtPinsABinaryForEveryCommonPlatform() {
-        assertEquals(Set.of("linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "windows-x64", "windows-arm64"),
+        assertEquals(
+                Set.of("linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "windows-x64", "windows-arm64"),
                 Oxfmt.TOOL.assets().keySet());
         for (NativeTools.Asset a : Oxfmt.TOOL.assets().values()) {
             assertTrue(a.sha256().matches("[0-9a-f]{64}"), a.toString());

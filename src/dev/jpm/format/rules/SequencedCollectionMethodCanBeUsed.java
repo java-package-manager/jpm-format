@@ -86,7 +86,8 @@ public final class SequencedCollectionMethodCanBeUsed implements Lint {
                             int start = (int) pos.getStartPosition(ti.tree(), call);
                             int end = (int) pos.getEndPosition(ti.tree(), call);
                             int receiverEnd = (int) pos.getEndPosition(ti.tree(), receiver);
-                            String after = name + which + "(" + (add ? text.apply(call.getArguments().get(1)) : "") + ")";
+                            String after =
+                                    name + which + "(" + (add ? text.apply(call.getArguments().get(1)) : "") + ")";
                             String before = ctx.source().substring(start, end);
                             ctx.report(
                                     start,
@@ -128,7 +129,8 @@ public final class SequencedCollectionMethodCanBeUsed implements Lint {
                     && b.getKind() == Tree.Kind.MINUS
                     && unparen(b.getRightOperand()) instanceof LiteralTree n
                     && n.getValue() instanceof Integer i
-                    && i == fromEnd)) return null;
+                    && i == fromEnd))
+                return null;
             size = unparen(b.getLeftOperand());
         }
         boolean last = size instanceof MethodInvocationTree call

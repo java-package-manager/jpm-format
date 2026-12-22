@@ -49,8 +49,7 @@ import java.util.Set;
  * outcome is known.
  */
 final class Nullness {
-    private Nullness() {
-    }
+    private Nullness() {}
 
     static List<Inspection> all() {
         return List.of(new DataFlowIssue(), new ConstantValue(), new OptionalGetWithoutIsPresent());
@@ -61,7 +60,8 @@ final class Nullness {
      */
     static String nullTest(ExpressionTree e, Tree.Kind op) {
         if (!(Scan.strip(e) instanceof BinaryTree b) || b.getKind() != op) return null;
-        ExpressionTree other = Scan.isNull(b.getRightOperand()) ? b.getLeftOperand()
+        ExpressionTree other = Scan.isNull(b.getRightOperand())
+                ? b.getLeftOperand()
                 : Scan.isNull(b.getLeftOperand()) ? b.getRightOperand() : null;
         return other != null && Scan.strip(other) instanceof IdentifierTree id ? id.getName().toString() : null;
     }
@@ -75,7 +75,8 @@ final class Nullness {
         ExpressionTree c = Scan.strip(cond);
         String x = nullTest(c, value ? Tree.Kind.EQUAL_TO : Tree.Kind.NOT_EQUAL_TO);
         if (x != null) out.add(x);
-        if (c instanceof BinaryTree b && b.getKind() == (value ? Tree.Kind.CONDITIONAL_AND : Tree.Kind.CONDITIONAL_OR)) {
+        if (c instanceof BinaryTree b
+                && b.getKind() == (value ? Tree.Kind.CONDITIONAL_AND : Tree.Kind.CONDITIONAL_OR)) {
             out.addAll(nullWhen(b.getLeftOperand(), value));
             out.addAll(nullWhen(b.getRightOperand(), value));
         }
@@ -89,10 +90,12 @@ final class Nullness {
     static boolean local(Scan s, TreePath at, IdentifierTree id) {
         if (s.typed()) {
             Element e = s.element(new TreePath(at, id));
-            return e != null && switch (e.getKind()) {
-                case LOCAL_VARIABLE, PARAMETER, EXCEPTION_PARAMETER, RESOURCE_VARIABLE, BINDING_VARIABLE -> true;
-                default -> false;
-            };
+            return e != null
+                    && switch (e.getKind()) {
+                        case LOCAL_VARIABLE, PARAMETER, EXCEPTION_PARAMETER, RESOURCE_VARIABLE, BINDING_VARIABLE ->
+                                true;
+                        default -> false;
+                    };
         }
         for (TreePath p = at; p != null; p = p.getParentPath()) {
             if (p.getLeaf() instanceof MethodTree m) return Migrations.declared(m).contains(id.getName().toString());
@@ -242,19 +245,26 @@ final class Nullness {
 
     static final class DataFlowIssue extends Inspection {
         DataFlowIssue() {
-            super("DataFlowIssue", "correctness", Types.OPTIONAL,
+            super(
+                    "DataFlowIssue",
+                    "correctness",
+                    Types.OPTIONAL,
                     "Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local"
                             + " variable or parameter dereferenced where a test has just found it `null` (`if (x =="
                             + " null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns"
                             + " it. With types, also `null` passed to a parameter, or returned from a method, that is"
                             + " annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not"
                             + " `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then"
-                            + " followed through branches, loops, fields and calls, so that what is `null` on every path is"
-                            + " found too, as are calls that always fail by the callee's contract: an `@Contract`, or what"
+                            + " followed through branches, loops, fields and calls, so that what is `null` on every "
+                            + "path is"
+                            + " found too, as are calls that always fail by the callee's contract: an `@Contract`, or "
+                            + "what"
                             + " the body of a method that cannot be overridden shows: `null -> fail`, or"
                             + " numbers for which it throws (`resolve(0)`, if it starts with `if (i <= 0) throw …`),"
-                            + " alone or compared with each other. The same for the JDK: `\"x\".repeat(-1)`, `List.of(null)`,"
-                            + " changing `List.of(…)` or the result of `toList()`, `get()` of an `Optional` and `getFirst()` of a"
+                            + " alone or compared with each other. The same for the JDK: `\"x\".repeat(-1)`, "
+                            + "`List.of(null)`,"
+                            + " changing `List.of(…)` or the result of `toList()`, `get()` of an `Optional` and "
+                            + "`getFirst()` of a"
                             + " collection that is empty here, and reading from what was closed. Also suppressed by"
                             + " `ConstantConditions`, its old name.");
         }
@@ -315,9 +325,13 @@ final class Nullness {
                 public Void visitReturn(ReturnTree r, Void v) {
                     if (r.getExpression() != null && Scan.isNull(r.getExpression())) {
                         TreePath p = getCurrentPath();
-                        while (p != null && !(p.getLeaf() instanceof MethodTree) && !(p.getLeaf() instanceof LambdaExpressionTree))
+                        while (p != null
+                                && !(p.getLeaf() instanceof MethodTree)
+                                && !(p.getLeaf() instanceof LambdaExpressionTree))
                             p = p.getParentPath();
-                        if (p != null && p.getLeaf() instanceof MethodTree && s.element(p) instanceof ExecutableElement e) {
+                        if (p != null
+                                && p.getLeaf() instanceof MethodTree
+                                && s.element(p) instanceof ExecutableElement e) {
                             String why = nonNull(e);
                             if (why != null)
                                 report(r.getExpression(), "'null' is returned by a method whose return type is " + why);
@@ -334,8 +348,9 @@ final class Nullness {
                         VariableElement p = params.get(k);
                         String why = nonNull(p);
                         if (why != null) {
-                            report(args.get(k), "Passing 'null' argument to parameter '" + p.getSimpleName() + "' "
-                                    + why);
+                            report(
+                                    args.get(k),
+                                    "Passing 'null' argument to parameter '" + p.getSimpleName() + "' " + why);
                         }
                     }
                 }
@@ -376,17 +391,23 @@ final class Nullness {
             for (Analysis a : Bodies.of(s.types(), Analysis.Mode.CERTAIN)) {
                 for (Analysis.Event e : a.events()) {
                     if (e.kind() != Analysis.Kind.CALL && (silent(e.kind()) || !e.alwaysNull())) continue;
-                    Tree at = e.kind() == Analysis.Kind.DEREFERENCE || e.kind() == Analysis.Kind.CALL ? e.tree() : e.operand();
+                    Tree at = e.kind() == Analysis.Kind.DEREFERENCE || e.kind() == Analysis.Kind.CALL
+                            ? e.tree()
+                            : e.operand();
                     String message = switch (e.kind()) {
                         case DEREFERENCE -> npe(s, e.tree());
                         case UNBOXING -> "Unboxing of '" + s.text(at) + "' will produce 'NullPointerException'";
-                        case ARGUMENT ->
-                                nonNull(e.target()) == null ? null : "Passing a value that is always null to parameter '"
-                                        + e.target().getSimpleName() + "' " + nonNull(e.target());
-                        case RETURN -> nonNull(e.target()) == null ? null
+                        case ARGUMENT -> nonNull(e.target()) == null
+                                ? null
+                                : "Passing a value that is always null to parameter '" + e.target().getSimpleName()
+                                        + "' " + nonNull(e.target());
+                        case RETURN -> nonNull(e.target()) == null
+                                ? null
                                 : "Always null, but returned by a method whose return type is " + nonNull(e.target());
-                        case ASSIGNMENT -> nonNull(e.target()) == null ? null
-                                : "Always null, but assigned to '" + e.target().getSimpleName() + "', which is " + nonNull(e.target());
+                        case ASSIGNMENT -> nonNull(e.target()) == null
+                                ? null
+                                : "Always null, but assigned to '" + e.target().getSimpleName()
+                                        + "', which is " + nonNull(e.target());
                         case CALL -> fails(s, e, reported);
                         case TEST, OPTIONAL, NUMBER -> null;
                     };
@@ -403,14 +424,18 @@ final class Nullness {
         private static String fails(Scan s, Analysis.Event e, Set<List<Integer>> reported) {
             if (!e.always(true)) return null;
             String why = e.values().getFirst().why();
-            List<? extends ExpressionTree> args = e.tree() instanceof MethodInvocationTree m ? m.getArguments()
+            List<? extends ExpressionTree> args = e.tree() instanceof MethodInvocationTree m
+                    ? m.getArguments()
                     : ((NewClassTree) e.tree()).getArguments();
             for (ExpressionTree a : args)
                 if (why == null && Scan.bool(a) != null || reported.contains(List.of(s.start(a), s.end(a))))
                     return null;
             Element owner = e.target().getEnclosingElement();
-            String name = e.target().getKind() == ElementKind.CONSTRUCTOR ? "new " + owner.getSimpleName() : e.target().getSimpleName().toString();
-            return "The call to '" + name + "' always fails" + (why == null ? ", according to its method contract" : ": " + why);
+            String name = e.target().getKind() == ElementKind.CONSTRUCTOR
+                    ? "new " + owner.getSimpleName()
+                    : e.target().getSimpleName().toString();
+            return "The call to '" + name
+                    + "' always fails" + (why == null ? ", according to its method contract" : ": " + why);
         }
     }
 
@@ -431,9 +456,14 @@ final class Nullness {
 
     static final class OptionalGetWithoutIsPresent extends Inspection {
         OptionalGetWithoutIsPresent() {
-            super("OptionalGetWithoutIsPresent", "correctness", Types.REQUIRED,
-                    "`get()` of an `Optional` (or `getAsInt()` and the like) that no `isPresent()` or `isEmpty()` on the way there"
-                            + " checked, so it may throw. `orElseThrow()` says so and is not reported, nor is `get()` on the"
+            super(
+                    "OptionalGetWithoutIsPresent",
+                    "correctness",
+                    Types.REQUIRED,
+                    "`get()` of an `Optional` (or `getAsInt()` and the like) that no `isPresent()` or `isEmpty()` on "
+                            + "the way there"
+                            + " checked, so it may throw. `orElseThrow()` says so and is not reported, nor is `get()` "
+                            + "on the"
                             + " parameter of a lambda, as in `filter(o -> o.isPresent()).map(o -> o.get())`.");
         }
 
@@ -444,7 +474,9 @@ final class Nullness {
                     if (e.kind() != Analysis.Kind.OPTIONAL || e.values().stream().allMatch(v -> v.bool() == null))
                         continue;
                     if (Bodies.expectedToThrow(s.root(), e.tree())) continue;
-                    s.report(e.tree(), "'" + e.target().getSimpleName() + "()' without a check that the Optional has a value");
+                    s.report(
+                            e.tree(),
+                            "'" + e.target().getSimpleName() + "()' without a check that the Optional has a value");
                 }
             }
         }
@@ -452,15 +484,23 @@ final class Nullness {
 
     static final class ConstantValue extends Inspection {
         ConstantValue() {
-            super("ConstantValue", "suspicious", Types.OPTIONAL,
-                    "A condition whose outcome is known. A null check of a local variable or parameter: the variable was"
+            super(
+                    "ConstantValue",
+                    "suspicious",
+                    Types.OPTIONAL,
+                    "A condition whose outcome is known. A null check of a local variable or parameter: the variable "
+                            + "was"
                             + " dereferenced by an earlier statement of the same block, which would have thrown had it"
                             + " been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never"
                             + " assigned after an initializer that cannot be `null` (`new`, a string or array literal,"
-                            + " a string concatenation). With types, values are followed through branches, loops, fields"
-                            + " and calls, by the contracts of the methods called; nullness annotations alone are not taken as"
-                            + " proof, since a check may be there for callers that ignore them. Then also comparisons of integers"
-                            + " (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`) and boolean variables, but"
+                            + " a string concatenation). With types, values are followed through branches, loops, "
+                            + "fields"
+                            + " and calls, by the contracts of the methods called; nullness annotations alone are not "
+                            + "taken as"
+                            + " proof, since a check may be there for callers that ignore them. Then also comparisons "
+                            + "of integers"
+                            + " (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`) and "
+                            + "boolean variables, but"
                             + " not those of two constants, which may be settings. Reported only. Also suppressed"
                             + " by `ConstantConditions`.");
         }
@@ -492,12 +532,15 @@ final class Nullness {
                             }
                         }
                         known.removeIf(x -> Migrations.assigns(t, x));
-                        ExpressionTree e = t instanceof ExpressionStatementTree es ? es.getExpression()
+                        ExpressionTree e = t instanceof ExpressionStatementTree es
+                                ? es.getExpression()
                                 : t instanceof VariableTree var ? var.getInitializer() : null;
                         if (e == null) continue;
                         for (String x : names(e)) {
                             IdentifierTree id = identifier(e, x);
-                            if (deref(s, e, x) != null && !Migrations.assigns(e, x) && local(s, new TreePath(getCurrentPath(), t), id))
+                            if (deref(s, e, x) != null
+                                    && !Migrations.assigns(e, x)
+                                    && local(s, new TreePath(getCurrentPath(), t), id))
                                 known.add(x);
                         }
                     }
@@ -552,23 +595,28 @@ final class Nullness {
          */
         private static ExpressionTree first(ExpressionTree c) {
             ExpressionTree e = Scan.strip(c);
-            while (e instanceof BinaryTree b && (b.getKind() == Tree.Kind.CONDITIONAL_AND || b.getKind() == Tree.Kind.CONDITIONAL_OR))
+            while (e instanceof BinaryTree b
+                    && (b.getKind() == Tree.Kind.CONDITIONAL_AND || b.getKind() == Tree.Kind.CONDITIONAL_OR))
                 e = Scan.strip(b.getLeftOperand());
             return e;
         }
 
         private static boolean nonNullValue(ExpressionTree init) {
             ExpressionTree e = init == null ? null : Scan.strip(init);
-            return e instanceof NewClassTree || e instanceof NewArrayTree
+            return e instanceof NewClassTree
+                    || e instanceof NewArrayTree
                     || e instanceof LiteralTree l && l.getKind() == Tree.Kind.STRING_LITERAL
-                    || e instanceof BinaryTree b && b.getKind() == Tree.Kind.PLUS
-                    && (string(b.getLeftOperand()) || string(b.getRightOperand()));
+                    || e instanceof BinaryTree b
+                            && b.getKind() == Tree.Kind.PLUS
+                            && (string(b.getLeftOperand()) || string(b.getRightOperand()));
         }
 
         private static boolean string(ExpressionTree e) {
             ExpressionTree x = Scan.strip(e);
             return x instanceof LiteralTree l && l.getKind() == Tree.Kind.STRING_LITERAL
-                    || x instanceof BinaryTree b && b.getKind() == Tree.Kind.PLUS && (string(b.getLeftOperand()) || string(b.getRightOperand()));
+                    || x instanceof BinaryTree b
+                            && b.getKind() == Tree.Kind.PLUS
+                            && (string(b.getLeftOperand()) || string(b.getRightOperand()));
         }
 
         /**

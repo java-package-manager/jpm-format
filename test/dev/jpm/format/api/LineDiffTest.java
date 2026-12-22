@@ -31,7 +31,8 @@ class LineDiffTest {
             b.append("    int field").append(k % 50).append(" = ").append(k).append(";\n");
             if (k % 7 == 0) b.append("int field").append(k % 50).append(" = ").append(k).append(";\n");
         }
-        List<LineDiff.Hunk> hunks = assertTimeout(Duration.ofSeconds(2), () -> LineDiff.hunks(a.toString(), b.toString()));
+        List<LineDiff.Hunk> hunks =
+                assertTimeout(Duration.ofSeconds(2), () -> LineDiff.hunks(a.toString(), b.toString()));
         StringBuilder applied = new StringBuilder(a);
         for (LineDiff.Hunk h : hunks.reversed()) applied.replace(h.start(), h.end(), h.replacement());
         assertEquals(b.toString(), applied.toString());

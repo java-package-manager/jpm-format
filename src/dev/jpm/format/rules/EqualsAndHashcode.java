@@ -34,11 +34,15 @@ public final class EqualsAndHashcode implements Lint {
         new TreeScanner<Void, Void>() {
             @Override
             public Void visitClass(ClassTree c, Void v) {
-                if (c.getKind() == Tree.Kind.CLASS || c.getKind() == Tree.Kind.ENUM || c.getKind() == Tree.Kind.RECORD) {
+                if (c.getKind() == Tree.Kind.CLASS
+                        || c.getKind() == Tree.Kind.ENUM
+                        || c.getKind() == Tree.Kind.RECORD) {
                     MethodTree equals = null, hashCode = null;
                     for (Tree m : c.getMembers()) {
-                        if (!(m instanceof MethodTree mt) || mt.getBody() == null
-                                || mt.getModifiers().getFlags().contains(Modifier.STATIC)) continue;
+                        if (!(m instanceof MethodTree mt)
+                                || mt.getBody() == null
+                                || mt.getModifiers().getFlags().contains(Modifier.STATIC))
+                            continue;
                         if (isEquals(mt)) equals = mt;
                         if (mt.getName().contentEquals("hashCode") && mt.getParameters().isEmpty()) hashCode = mt;
                     }

@@ -38,8 +38,7 @@ final class CustomRules {
     static final String SERVICE = "META-INF/services/" + RuleSet.class.getName();
     private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
 
-    private CustomRules() {
-    }
+    private CustomRules() {}
 
     /**
      * The rule sources in {@code rules/}, sorted.
@@ -49,8 +48,7 @@ final class CustomRules {
         if (!Files.isDirectory(dir)) return List.of();
         try (Stream<Path> s = Files.walk(dir)) {
             return s.filter(p -> p.toString().endsWith(".java") && Files.isRegularFile(p))
-                    .filter(p ->
-                            !dir.relativize(p).toString().replace('\\', '/').startsWith("test/"))
+                    .filter(p -> !dir.relativize(p).toString().replace('\\', '/').startsWith("test/"))
                     .sorted()
                     .toList();
         } catch (IOException e) {
@@ -69,8 +67,7 @@ final class CustomRules {
                 if (Files.isRegularFile(p) && p.toString().endsWith(".jar")) {
                     try (JarFile jf = new JarFile(p.toFile())) {
                         if (jf.getEntry(SERVICE) != null) out.add(p);
-                    } catch (IOException ignored) {
-                    }
+                    } catch (IOException ignored) {}
                 } else if (Files.isRegularFile(p.resolve(SERVICE))) {
                     out.add(p);
                 }
@@ -94,13 +91,13 @@ final class CustomRules {
         List<Path> jars = ruleSetJars(project);
         if (!jars.isEmpty()) {
             List<URL> urls = new ArrayList<>();
-            for (Project.Module m : project.modules) for (Path p : m.classpath()) urls.add(url(p));
+            for (Project.Module m : project.modules)
+                for (Path p : m.classpath()) urls.add(url(p));
             for (Path j : jars) {
                 hash.append(j).append('@');
                 try {
                     hash.append(Files.getLastModifiedTime(j).toMillis());
-                } catch (IOException ignored) {
-                }
+                } catch (IOException ignored) {}
             }
             ClassLoader cl = new URLClassLoader(urls.toArray(URL[]::new), CustomRules.class.getClassLoader());
             for (RuleSet rs : ServiceLoader.load(RuleSet.class, cl)) {
@@ -121,7 +118,7 @@ final class CustomRules {
         String h = Hashing.sha256(hash.toString());
         Path out = root.resolve(".cache").resolve("format").resolve("rules").resolve(h.substring(0, 16));
         if (!Files.isDirectory(out)) compile(srcs, out);
-        ClassLoader cl = new URLClassLoader(new URL[]{url(out)}, CustomRules.class.getClassLoader());
+        ClassLoader cl = new URLClassLoader(new URL[] {url(out)}, CustomRules.class.getClassLoader());
         for (Path p : srcs) {
             String name = className(p);
             Class<?> c;
@@ -168,16 +165,15 @@ final class CustomRules {
 
     private static void compile(List<Path> srcs, Path out) {
         try {
-            Path tmp = Files.createDirectories(out.resolveSibling(
-                    out.getFileName() + ".tmp" + ProcessHandle.current().pid()));
+            Path tmp = Files.createDirectories(
+                    out.resolveSibling(out.getFileName() + ".tmp" + ProcessHandle.current().pid()));
             DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
             try (StandardJavaFileManager fm =
-                         Source.JAVAC.getStandardFileManager(diags, Locale.ROOT, StandardCharsets.UTF_8)) {
+                    Source.JAVAC.getStandardFileManager(diags, Locale.ROOT, StandardCharsets.UTF_8)) {
                 List<String> opts = List.of(
                         "-proc:none", "-d", tmp.toString(), "-cp", apiClasspath(), "-encoding", "UTF-8", "-Xlint:none");
-                boolean ok = Source.JAVAC
-                        .getTask(null, fm, diags, opts, null, fm.getJavaFileObjectsFromPaths(srcs))
-                        .call();
+                boolean ok =
+                        Source.JAVAC.getTask(null, fm, diags, opts, null, fm.getJavaFileObjectsFromPaths(srcs)).call();
                 if (!ok) {
                     StringBuilder sb = new StringBuilder("Could not compile the custom rules:");
                     for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
@@ -187,7 +183,7 @@ final class CustomRules {
                                         d.getSource() == null
                                                 ? ""
                                                 : Path.of(d.getSource().toUri()).getFileName() + ":" + d.getLineNumber()
-                                                + ": ")
+                                                        + ": ")
                                 .append(d.getMessage(Locale.ROOT));
                     }
                     throw new FormatException(sb.toString());
@@ -211,8 +207,7 @@ final class CustomRules {
         try {
             var src = Lint.class.getProtectionDomain().getCodeSource();
             if (src != null) cp.add(Path.of(src.getLocation().toURI()).toString());
-        } catch (URISyntaxException | RuntimeException ignored) {
-        }
+        } catch (URISyntaxException | RuntimeException ignored) {}
         String jvm = System.getProperty("java.class.path");
         if (jvm != null && !jvm.isBlank()) cp.add(jvm);
         return String.join(File.pathSeparator, cp);

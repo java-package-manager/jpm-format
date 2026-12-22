@@ -52,8 +52,7 @@ public final class JsonFormat {
         }
     }
 
-    private JsonFormat() {
-    }
+    private JsonFormat() {}
 
     public static String format(String text, int indent, int maxBlankLines) {
         return format(text, indent, maxBlankLines, Integer.MAX_VALUE);
@@ -98,7 +97,8 @@ public final class JsonFormat {
             boolean firstOnItsLine = count(text.substring(tokens.get(o).end(), first.start()), '\n') == 0;
             boolean broken = count(text.substring(tokens.get(i).end(), tokens.get(i + 1).start()), '\n') > 0
                     || count(text.substring(tokens.get(i - 1).end(), tokens.get(i).start()), '\n') > 0;
-            boolean lastOnItsLine = count(text.substring(tokens.get(close[o] - 1).end(), tokens.get(close[o]).start()), '\n') == 0;
+            boolean lastOnItsLine =
+                    count(text.substring(tokens.get(close[o] - 1).end(), tokens.get(close[o]).start()), '\n') == 0;
             if (tokens.get(o).is('{') && firstOnItsLine && lastOnItsLine && broken) chopped[o] = true;
         }
         int[] lineOf = new int[n];
@@ -116,7 +116,8 @@ public final class JsonFormat {
                 if (best[row] < 0 || depth[c] < depth[best[row]]) best[row] = c;
             }
             boolean[] chosen = new boolean[n];
-            for (int c : best) if (c >= 0) chosen[c] = true;
+            for (int c : best)
+                if (c >= 0) chosen[c] = true;
             boolean changed = false;
             for (int c : best) {
                 if (c < 0 || chopped[c]) continue;
@@ -153,8 +154,15 @@ public final class JsonFormat {
         return at == 0 ? text : out.append(text, at, text.length()).toString();
     }
 
-    private static String keep(String text, List<Token> tokens, int[] close, int[] owner, boolean[] chopped,
-                               int[] lineOf, int indent, int maxBlankLines) {
+    private static String keep(
+            String text,
+            List<Token> tokens,
+            int[] close,
+            int[] owner,
+            boolean[] chopped,
+            int[] lineOf,
+            int indent,
+            int maxBlankLines) {
         StringBuilder out = new StringBuilder(text.length());
         Deque<Integer> bases = new ArrayDeque<>();
         int line = 0;
@@ -169,11 +177,17 @@ public final class JsonFormat {
             if (prev != null && prev.kind() == Kind.LINE_COMMENT) newlines = Math.max(newlines, 1);
             boolean trailing = t.comment() && newlines == 0;
             if (pending && !trailing) newlines = Math.max(newlines, 1);
-            if (prev != null && prev.opens() && !t.closes() && !trailing
-                    && count(text.substring(tokens.get(close[i - 1] - 1).end(), tokens.get(close[i - 1]).start()), '\n') > 0) {
+            if (prev != null
+                    && prev.opens()
+                    && !t.closes()
+                    && !trailing
+                    && count(text.substring(tokens.get(close[i - 1] - 1).end(), tokens.get(close[i - 1]).start()), '\n')
+                            > 0) {
                 newlines = Math.max(newlines, 1);
             }
-            if (t.closes() && owner[i] >= 0 && close[owner[i]] != owner[i] + 1
+            if (t.closes()
+                    && owner[i] >= 0
+                    && close[owner[i]] != owner[i] + 1
                     && (chopped[owner[i]] || lineOf[owner[i] + 1] != lineOf[owner[i]])) {
                 newlines = Math.max(newlines, 1);
             }
@@ -194,7 +208,8 @@ public final class JsonFormat {
             }
             lineOf[i] = row;
             int column = out.length() - lineStart;
-            String written = t.kind() == Kind.BLOCK_COMMENT ? shift(t.text(), column - column(text, t.start())) : t.text();
+            String written =
+                    t.kind() == Kind.BLOCK_COMMENT ? shift(t.text(), column - column(text, t.start())) : t.text();
             out.append(written);
             int nl = written.lastIndexOf('\n');
             if (nl >= 0) lineStart = out.length() - written.length() + nl + 1;
@@ -232,7 +247,8 @@ public final class JsonFormat {
             if (tokens.get(i).opens()) open.push(i);
             else if (tokens.get(i).closes()) close[open.pop()] = i;
         }
-        for (int i = 0; i < n; i++) if (tokens.get(i).opens()) inline[i] = inlineLength(tokens, i, close[i]);
+        for (int i = 0; i < n; i++)
+            if (tokens.get(i).opens()) inline[i] = inlineLength(tokens, i, close[i]);
         StringBuilder out = new StringBuilder(text.length());
         Deque<int[]> frames = new ArrayDeque<>();
         int line = 0;
@@ -249,8 +265,7 @@ public final class JsonFormat {
                 line = 0;
             } else if (t.comment() && sameLine && prev.kind() != Kind.LINE_COMMENT) {
                 out.append(' ');
-            } else if (prev.kind() == Kind.LINE_COMMENT || t.comment() || closing && expanded
-                    || expanded && element) {
+            } else if (prev.kind() == Kind.LINE_COMMENT || t.comment() || closing && expanded || expanded && element) {
                 line = f == null ? 0 : closing ? f[0] : f[0] + indent;
                 strip(out);
                 out.append('\n');
@@ -267,7 +282,7 @@ public final class JsonFormat {
                 int column = out.length() - lineStart - 1;
                 boolean empty = close[i] == i + 1;
                 boolean fits = !pretty && inline[i] >= 0 && column + inline[i] <= width;
-                frames.push(new int[]{line, empty || fits ? 0 : 1, t.is('{') ? 1 : 0});
+                frames.push(new int[] {line, empty || fits ? 0 : 1, t.is('{') ? 1 : 0});
                 element = !empty && !fits;
             } else if (t.closes() && f != null) {
                 frames.pop();
@@ -338,7 +353,8 @@ public final class JsonFormat {
         List<Token> tokens = lex(text);
         List<int[]> out = new ArrayList<>();
         if (tokens == null || !balanced(tokens)) return out;
-        for (Token t : tokens) if (t.comment()) out.add(new int[]{t.start(), t.end()});
+        for (Token t : tokens)
+            if (t.comment()) out.add(new int[] {t.start(), t.end()});
         return out;
     }
 
@@ -362,7 +378,9 @@ public final class JsonFormat {
             } else if (t.closes()) {
                 isObject.pop();
                 objects.pop();
-            } else if (t.kind() == Kind.STRING && !isObject.isEmpty() && isObject.peek()
+            } else if (t.kind() == Kind.STRING
+                    && !isObject.isEmpty()
+                    && isObject.peek()
                     && (prev != null && (prev.is('{') || prev.is(',')))) {
                 int next = i + 1;
                 while (next < tokens.size() && tokens.get(next).comment()) next++;
@@ -409,8 +427,11 @@ public final class JsonFormat {
                 i++;
                 kind = Kind.PUNCT;
             } else {
-                while (i < n && !Character.isWhitespace(s.charAt(i)) && "{}[]:,\"'".indexOf(s.charAt(i)) < 0
-                        && !s.startsWith("//", i) && !s.startsWith("/*", i)) {
+                while (i < n
+                        && !Character.isWhitespace(s.charAt(i))
+                        && "{}[]:,\"'".indexOf(s.charAt(i)) < 0
+                        && !s.startsWith("//", i)
+                        && !s.startsWith("/*", i)) {
                     i++;
                 }
                 kind = Kind.WORD;
@@ -449,7 +470,8 @@ public final class JsonFormat {
 
     private static int count(String s, char c) {
         int n = 0;
-        for (int k = 0; k < s.length(); k++) if (s.charAt(k) == c) n++;
+        for (int k = 0; k < s.length(); k++)
+            if (s.charAt(k) == c) n++;
         return n;
     }
 

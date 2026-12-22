@@ -70,14 +70,12 @@ class Lsp {
     /**
      * What the project-wide rules found in an open file when its text was {@code text}.
      */
-    private record Placed(String text, List<Finding> findings) {
-    }
+    private record Placed(String text, List<Finding> findings) {}
 
     /**
      * What the project-wide rules found in the open files, by path, when these had the {@code texts}, by URI.
      */
-    private record Judged(Workspace ws, Map<String, String> texts, Map<String, List<Finding>> found) {
-    }
+    private record Judged(Workspace ws, Map<String, String> texts, Map<String, List<Finding>> found) {}
 
     /**
      * The method of the message with which a finished run of the project-wide rules ({@link Judged}) joins the inbox.
@@ -214,9 +212,7 @@ class Lsp {
         switch (method) {
             case "initialize" -> {
                 Object uri = p.get("rootUri");
-                root = uri instanceof String s
-                        ? Path.of(URI.create(s))
-                        : Path.of("").toAbsolutePath();
+                root = uri instanceof String s ? Path.of(URI.create(s)) : Path.of("").toAbsolutePath();
                 root = Project.findRoot(root);
                 reload();
                 resolvesEdits = resolvesEdits(p);
@@ -420,7 +416,8 @@ class Lsp {
             while (end > start && Character.isWhitespace(text.charAt(end - 1))) end--;
             int from = start;
             if (p.column() != null && p.column() > 1) from = Math.min(end, start + p.column() - 1);
-            else while (from < end && Character.isWhitespace(text.charAt(from))) from++;
+            else
+                while (from < end && Character.isWhitespace(text.charAt(from))) from++;
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("range", range(src, from, end));
             d.put("severity", "warning".equals(p.severity()) ? 2 : 1);
@@ -508,7 +505,8 @@ class Lsp {
         j.texts().forEach((uri, text) -> {
             String now = docs.get(uri);
             if (now == null) return;
-            Placed before = projectWide.get(uri), after = moved(new Placed(text, j.found().getOrDefault(rel(uri), List.of())), now);
+            Placed before = projectWide.get(uri),
+                    after = moved(new Placed(text, j.found().getOrDefault(rel(uri), List.of())), now);
             if (after.findings().isEmpty()) projectWide.remove(uri);
             else projectWide.put(uri, after);
             List<Finding> shown = before == null ? List.of() : before.findings();
@@ -542,11 +540,27 @@ class Lsp {
             if (to < same) {
                 out.add(f);
             } else if (from > old.length() - tail) {
-                Fix fix = f.fix() == null ? null : new Fix(f.fix().description(), edits.stream()
-                        .map(e -> new Fix.Edit(e.start() + delta, e.end() + delta, e.replacement())).toList());
+                Fix fix = f.fix() == null
+                        ? null
+                        : new Fix(
+                                f.fix().description(),
+                                edits.stream()
+                                        .map(e -> new Fix.Edit(e.start() + delta, e.end() + delta, e.replacement()))
+                                        .toList());
                 int start = f.start() + delta, end = f.end() + delta;
-                out.add(new Finding(f.rule(), f.category(), f.severity(), f.path(), start, end, src.line(start), src.column(start),
-                        src.line(end), src.column(end), f.message(), fix));
+                out.add(new Finding(
+                        f.rule(),
+                        f.category(),
+                        f.severity(),
+                        f.path(),
+                        start,
+                        end,
+                        src.line(start),
+                        src.column(start),
+                        src.line(end),
+                        src.column(end),
+                        f.message(),
+                        fix));
             }
         }
         return new Placed(text, out);
@@ -733,7 +747,6 @@ class Lsp {
             out.write(("Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             out.write(body);
             out.flush();
-        } catch (IOException ignored) {
-        }
+        } catch (IOException ignored) {}
     }
 }

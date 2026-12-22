@@ -45,13 +45,13 @@ public final class RedundantSuppression implements Lint {
     /**
      * javac's lint categories whose suppressions are judged.
      */
-    static final List<String> KEYS = List.of("unchecked", "deprecation", "removal", "cast", "fallthrough", "serial", "rawtypes");
+    static final List<String> KEYS =
+            List.of("unchecked", "deprecation", "removal", "cast", "fallthrough", "serial", "rawtypes");
 
     /**
      * One use of a key: the literal, the values of its annotation and the declaration the annotation is on.
      */
-    private record Use(AnnotationTree annotation, List<ExpressionTree> values, LiteralTree literal, Tree declaration) {
-    }
+    private record Use(AnnotationTree annotation, List<ExpressionTree> values, LiteralTree literal, Tree declaration) {}
 
     @Override
     public String id() {
@@ -176,10 +176,12 @@ public final class RedundantSuppression implements Lint {
                     if (!s.equals(key)) continue;
                     boolean declared = parent instanceof ModifiersTree
                             && (declaration instanceof ClassTree
-                            || declaration instanceof MethodTree
-                            || declaration instanceof VariableTree);
+                                    || declaration instanceof MethodTree
+                                    || declaration instanceof VariableTree);
                     int from = start(ti, l), to = end(ti, l);
-                    boolean written = from >= 0 && to > from && to <= ctx.source().length()
+                    boolean written = from >= 0
+                            && to > from
+                            && to <= ctx.source().length()
                             && ctx.source().substring(from, to).equals("\"" + key + "\"");
                     if (!declared || !written) {
                         unsure[0] = true;

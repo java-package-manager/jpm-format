@@ -46,6 +46,5 @@ public final class UnusedDeclaration implements Lint {
     }
 
     @Override
-    public void check(Context ctx) {
-    }
+    public void check(Context ctx) {}
 }

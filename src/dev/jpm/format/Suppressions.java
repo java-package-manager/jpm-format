@@ -78,8 +78,7 @@ final class Suppressions {
     /**
      * A problem with a suppression comment itself.
      */
-    record Problem(int start, int end, String rule, String message) {
-    }
+    record Problem(int start, int end, String rule, String message) {}
 
     private final List<Entry> entries = new ArrayList<>();
     final List<Problem> problems = new ArrayList<>();
@@ -108,7 +107,8 @@ final class Suppressions {
                     if (n.isBlank()) continue;
                     int at = src.text.indexOf(n.strip(), from);
                     if (at < 0 || at >= c.end()) at = c.start();
-                    entries.add(new Entry(c, n.strip(), c.end(), el[1], false).at(at, Math.min(c.end(), at + n.strip().length())));
+                    entries.add(new Entry(c, n.strip(), c.end(), el[1], false)
+                            .at(at, Math.min(c.end(), at + n.strip().length())));
                     from = at + n.strip().length();
                 }
                 continue;
@@ -116,7 +116,7 @@ final class Suppressions {
             if (!b.startsWith("jpm-ignore")) continue;
             String rest = b.substring("jpm-ignore".length());
             String kind = "";
-            for (String k : new String[]{"-all", "-start", "-end"}) {
+            for (String k : new String[] {"-all", "-start", "-end"}) {
                 if (rest.startsWith(k)) {
                     kind = k;
                     rest = rest.substring(k.length());
@@ -248,8 +248,9 @@ final class Suppressions {
                                 : List.of(val);
                         for (ExpressionTree x : vals) {
                             if (x instanceof LiteralTree lt && lt.getValue() instanceof String s) {
-                                entries.add(new Entry(null, s, javadocStart(src, src.start(owner)), src.end(owner), false)
-                                        .at(src.start(lt), src.end(lt)));
+                                entries.add(
+                                        new Entry(null, s, javadocStart(src, src.start(owner)), src.end(owner), false)
+                                                .at(src.start(lt), src.end(lt)));
                             }
                         }
                     }
@@ -264,7 +265,10 @@ final class Suppressions {
      */
     private static int javadocStart(Source src, int start) {
         for (Comments.Comment c : src.comments()) {
-            if (c.end() <= start && !c.line() && c.text().startsWith("/**") && Comments.blank(src.text, c.end(), start))
+            if (c.end() <= start
+                    && !c.line()
+                    && c.text().startsWith("/**")
+                    && Comments.blank(src.text, c.end(), start))
                 return c.start();
         }
         return start;
@@ -309,7 +313,8 @@ final class Suppressions {
             if (e.jpm || e.used) continue;
             Lint r = registry.rules.get(e.target);
             if (r == null || !registry.ownName(r) || !ran.test("lint/" + r.category() + "/" + r.id())) continue;
-            out.add(new Problem(e.keyStart, e.keyEnd, UNUSED, "Unused suppression: " + r.id() + " reports nothing here"));
+            out.add(new Problem(
+                    e.keyStart, e.keyEnd, UNUSED, "Unused suppression: " + r.id() + " reports nothing here"));
         }
         for (Entry e : entries) {
             if (!e.jpm || e.used || e.comment == null) continue;

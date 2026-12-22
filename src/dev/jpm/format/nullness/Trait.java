@@ -38,18 +38,57 @@ public enum Trait {
 
     private static final Pattern UTIL = Pattern.compile("java\\.util\\.\\w+");
     private static final Set<String> CHANGES = Set.of(
-            "add", "addAll", "remove", "removeIf", "removeAll", "retainAll", "clear", "put", "putAll", "putIfAbsent", "compute",
-            "computeIfAbsent", "computeIfPresent", "merge", "set", "replace", "replaceAll", "sort", "addFirst", "addLast",
-            "removeFirst", "removeLast");
+            "add",
+            "addAll",
+            "remove",
+            "removeIf",
+            "removeAll",
+            "retainAll",
+            "clear",
+            "put",
+            "putAll",
+            "putIfAbsent",
+            "compute",
+            "computeIfAbsent",
+            "computeIfPresent",
+            "merge",
+            "set",
+            "replace",
+            "replaceAll",
+            "sort",
+            "addFirst",
+            "addLast",
+            "removeFirst",
+            "removeLast");
     private static final Set<String> NEEDS_ELEMENT = Set.of(
-            "getFirst", "getLast", "removeFirst", "removeLast", "next", "element", "first", "last", "firstKey", "lastKey", "pop");
+            "getFirst",
+            "getLast",
+            "removeFirst",
+            "removeLast",
+            "next",
+            "element",
+            "first",
+            "last",
+            "firstKey",
+            "lastKey",
+            "pop");
     private static final Set<String> EMPTY_ONES = Set.of("emptyList", "emptySet", "emptyMap");
     private static final Set<String> GETS = Set.of("get", "getAsInt", "getAsLong", "getAsDouble");
     private static final Set<String> CLOSABLE = Set.of(
-            "java.io.BufferedReader", "java.io.FileReader", "java.io.InputStreamReader", "java.io.FileInputStream",
-            "java.io.FileOutputStream", "java.io.BufferedWriter", "java.io.FileWriter", "java.io.OutputStreamWriter",
-            "java.io.RandomAccessFile", "java.util.Scanner", "java.util.zip.ZipFile", "java.util.jar.JarFile");
-    private static final Pattern USES = Pattern.compile("read\\w*|write\\w*|append|newLine|ready|skip|seek|next\\w*|hasNext\\w*|getEntry|entries");
+            "java.io.BufferedReader",
+            "java.io.FileReader",
+            "java.io.InputStreamReader",
+            "java.io.FileInputStream",
+            "java.io.FileOutputStream",
+            "java.io.BufferedWriter",
+            "java.io.FileWriter",
+            "java.io.OutputStreamWriter",
+            "java.io.RandomAccessFile",
+            "java.util.Scanner",
+            "java.util.zip.ZipFile",
+            "java.util.jar.JarFile");
+    private static final Pattern USES =
+            Pattern.compile("read\\w*|write\\w*|append|newLine|ready|skip|seek|next\\w*|hasNext\\w*|getEntry|entries");
 
     private static String owner(ExecutableElement e) {
         return e.getEnclosingElement().toString();
@@ -67,10 +106,12 @@ public enum Trait {
         String owner = owner(e);
         return switch (e.getSimpleName().toString()) {
             case "isPresent" -> !isOptional(owner) ? null : outcome ? PRESENT : ABSENT;
-            case "isEmpty" ->
-                    isOptional(owner) ? outcome ? ABSENT : PRESENT : outcome && UTIL.matcher(owner).matches() ? EMPTY : null;
-            case "hasNext" ->
-                    !outcome && (owner.equals("java.util.Iterator") || owner.equals("java.util.ListIterator")) ? EMPTY : null;
+            case "isEmpty" -> isOptional(owner)
+                    ? outcome ? ABSENT : PRESENT
+                    : outcome && UTIL.matcher(owner).matches() ? EMPTY : null;
+            case "hasNext" -> !outcome && (owner.equals("java.util.Iterator") || owner.equals("java.util.ListIterator"))
+                    ? EMPTY
+                    : null;
             default -> null;
         };
     }
@@ -87,15 +128,17 @@ public enum Trait {
                 case "copyOf", "ofEntries" -> Set.of(UNMODIFIABLE);
                 default -> Set.of();
             };
-            case "java.util.Collections" -> name.startsWith("unmodifiable") ? Set.of(UNMODIFIABLE)
-                    : EMPTY_ONES.contains(name) ? Set.of(FIXED_SIZE, EMPTY)
+            case "java.util.Collections" -> name.startsWith("unmodifiable")
+                    ? Set.of(UNMODIFIABLE)
+                    : EMPTY_ONES.contains(name)
+                    ? Set.of(FIXED_SIZE, EMPTY)
                     : name.startsWith("singleton") ? Set.of(FIXED_SIZE) : Set.of();
             case "java.util.Arrays" -> name.equals("asList") ? Set.of(FIXED_SIZE) : Set.of();
             case "java.util.stream.Stream" -> name.equals("toList") ? Set.of(UNMODIFIABLE) : Set.of();
             case "java.util.Optional", "java.util.OptionalInt", "java.util.OptionalLong", "java.util.OptionalDouble" ->
                     name.equals("of") ? Set.of(PRESENT) : name.equals("empty") ? Set.of(ABSENT) : Set.of();
-            case "java.util.ArrayList", "java.util.LinkedList", "java.util.ArrayDeque", "java.util.HashSet", "java.util.LinkedHashSet",
-                 "java.util.TreeSet", "java.util.PriorityQueue", "java.util.TreeMap" ->
+            case "java.util.ArrayList", "java.util.LinkedList", "java.util.ArrayDeque", "java.util.HashSet",
+                    "java.util.LinkedHashSet", "java.util.TreeSet", "java.util.PriorityQueue", "java.util.TreeMap" ->
                     name.equals("<init>") && none ? Set.of(EMPTY) : Set.of();
             default -> Set.of();
         };
@@ -113,27 +156,36 @@ public enum Trait {
         if (!UTIL.matcher(owner).matches() || isOptional(owner)) return null;
         if (traits.contains(EMPTY)) {
             boolean isIterator = owner.endsWith("Iterator");
-            boolean needs = params == 0 && (NEEDS_ELEMENT.contains(name) || name.equals("remove") && !isIterator
-                    || name.equals("peek") && owner.equals("java.util.Stack"))
+            boolean needs = params == 0
+                    && (NEEDS_ELEMENT.contains(name)
+                            || name.equals("remove") && !isIterator
+                            || name.equals("peek") && owner.equals("java.util.Stack"))
                     || params == 1 && name.equals("get") && owner.endsWith("List");
             if (needs) return isIterator ? "the iterator has no more elements" : "the collection is empty";
         }
         if (traits.contains(UNMODIFIABLE) && CHANGES.contains(name)) return "the collection is unmodifiable";
-        return traits.contains(FIXED_SIZE) && (name.equals("add") || name.equals("put")) ? "nothing can be added to the collection" : null;
+        return traits.contains(FIXED_SIZE) && (name.equals("add") || name.equals("put"))
+                ? "nothing can be added to the collection"
+                : null;
     }
 
     /**
      * True if {@link #failure} may give a reason for {@code e}.
      */
     static boolean matters(ExecutableElement e) {
-        return failure(e, Set.of(ABSENT, CLOSED)) != null || failure(e, Set.of(EMPTY)) != null || failure(e, Set.of(UNMODIFIABLE)) != null;
+        return failure(e, Set.of(ABSENT, CLOSED)) != null
+                || failure(e, Set.of(EMPTY)) != null
+                || failure(e, Set.of(UNMODIFIABLE)) != null;
     }
 
     /**
      * True if {@code e} is a method of an {@code Optional} that throws if there is no value.
      */
     private static boolean takesValue(ExecutableElement e) {
-        return gets(e) || isOptional(owner(e)) && e.getParameters().isEmpty() && e.getSimpleName().contentEquals("orElseThrow");
+        return gets(e)
+                || isOptional(owner(e))
+                        && e.getParameters().isEmpty()
+                        && e.getSimpleName().contentEquals("orElseThrow");
     }
 
     /**

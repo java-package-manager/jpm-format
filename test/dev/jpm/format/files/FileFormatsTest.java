@@ -30,37 +30,39 @@ class FileFormatsTest {
 
     @Test
     void propertiesLikeIntelliJ() {
-        properties("""
-                # comment
-                  ! bang comment
-                key=value
-                key2 = value with spaces  \s
-                  indented.key   =   v
-                colon2 : v
-                a    b c
-                key
-                  x\t=\ty
-                escaped\\ key=v
-                multi=line one \\
-                      line two \\
-                  line three
-                key.with.equals=a=b
-                """, """
-                # comment
-                ! bang comment
-                key=value
-                key2=value with spaces  \s
-                indented.key=v
-                colon2:v
-                a b c
-                key
-                x=y
-                escaped\\ key=v
-                multi=line one \\
-                      line two \\
-                  line three
-                key.with.equals=a=b
-                """);
+        properties(
+                """
+                        # comment
+                          ! bang comment
+                        key=value
+                        key2 = value with spaces  \s
+                          indented.key   =   v
+                        colon2 : v
+                        a    b c
+                        key
+                          x\t=\ty
+                        escaped\\ key=v
+                        multi=line one \\
+                              line two \\
+                          line three
+                        key.with.equals=a=b
+                        """,
+                """
+                        # comment
+                        ! bang comment
+                        key=value
+                        key2=value with spaces  \s
+                        indented.key=v
+                        colon2:v
+                        a b c
+                        key
+                        x=y
+                        escaped\\ key=v
+                        multi=line one \\
+                              line two \\
+                          line three
+                        key.with.equals=a=b
+                        """);
     }
 
     @Test
@@ -72,256 +74,274 @@ class FileFormatsTest {
 
     @Test
     void jsonKeepsItsLineBreaks() {
-        json("""
-                {"a":1,"b":[1,2,{"c":null}],
-                "d" : {  },
-                    "e": [],
-                "f":"x"  ,"g": { "h": true}, "i": [ "j"], "k": {"l": 1 }
-                }
-                """, """
-                {
-                  "a": 1, "b": [1, 2, { "c": null }],
-                  "d": {},
-                  "e": [],
-                  "f": "x", "g": { "h": true }, "i": ["j"], "k": { "l": 1 }
-                }
-                """);
+        json(
+                """
+                        {"a":1,"b":[1,2,{"c":null}],
+                        "d" : {  },
+                            "e": [],
+                        "f":"x"  ,"g": { "h": true}, "i": [ "j"], "k": {"l": 1 }
+                        }
+                        """,
+                """
+                        {
+                          "a": 1, "b": [1, 2, { "c": null }],
+                          "d": {},
+                          "e": [],
+                          "f": "x", "g": { "h": true }, "i": ["j"], "k": { "l": 1 }
+                        }
+                        """);
     }
 
     @Test
     void jsonClosesOnALineOfItsOwnWhatOpensWithALineBreak() {
-        json("""
-                {
-                  "a": {
-                    "b": 1 },
-                  "c": [
-                    1, 2], "d": {"e":
-                    1},
-                  "f": { "g": 1, "h": [2
-                  ]
-                  }
-                }
-                """, """
-                {
-                  "a": {
-                    "b": 1
-                  },
-                  "c": [
-                    1, 2
-                  ], "d": { "e":
-                    1 },
-                  "f": {
-                    "g": 1, "h": [
-                      2
-                    ]
-                  }
-                }
-                """);
+        json(
+                """
+                        {
+                          "a": {
+                            "b": 1 },
+                          "c": [
+                            1, 2], "d": {"e":
+                            1},
+                          "f": { "g": 1, "h": [2
+                          ]
+                          }
+                        }
+                        """,
+                """
+                        {
+                          "a": {
+                            "b": 1
+                          },
+                          "c": [
+                            1, 2
+                          ], "d": { "e":
+                            1 },
+                          "f": {
+                            "g": 1, "h": [
+                              2
+                            ]
+                          }
+                        }
+                        """);
     }
 
     @Test
     void jsonIndentsFromTheLineABracketOpensOn() {
-        json("""
-                [{
-                "a": [
-                1,
-                    2
-                ],
-                "b": {"c":
-                {"d": 1}}
-                }]
-                """, """
-                [{
-                  "a": [
-                    1,
-                    2
-                  ],
-                  "b": {
-                    "c": { "d": 1 }
-                  }
-                }]
-                """);
+        json(
+                """
+                        [{
+                        "a": [
+                        1,
+                            2
+                        ],
+                        "b": {"c":
+                        {"d": 1}}
+                        }]
+                        """,
+                """
+                        [{
+                          "a": [
+                            1,
+                            2
+                          ],
+                          "b": {
+                            "c": { "d": 1 }
+                          }
+                        }]
+                        """);
     }
 
     @Test
     void jsonPutsEveryEntryOfAnObjectBrokenBetweenEntriesOnALineOfItsOwn() {
-        json("""
-                {
-                  "files": [
-                    { "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"],
-                      "steps": [] },
-                    { "a": 1, "b": 2 }
-                  ],
-                  "list": ["a", "b",
-                    "c"]
-                }
-                """, """
-                {
-                  "files": [
-                    {
-                      "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"],
-                      "steps": []
-                    },
-                    { "a": 1, "b": 2 }
-                  ],
-                  "list": ["a", "b",
-                    "c"]
-                }
-                """);
+        json(
+                """
+                        {
+                          "files": [
+                            { "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"],
+                              "steps": [] },
+                            { "a": 1, "b": 2 }
+                          ],
+                          "list": ["a", "b",
+                            "c"]
+                        }
+                        """,
+                """
+                        {
+                          "files": [
+                            {
+                              "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"],
+                              "steps": []
+                            },
+                            { "a": 1, "b": 2 }
+                          ],
+                          "list": ["a", "b",
+                            "c"]
+                        }
+                        """);
     }
 
     @Test
     void jsonMovesALineBreakAfterAKeyToBeforeIt() {
-        json("""
-                {
-                  "linter": { "rules": { "style":
-                    { "NonJavadocComment": "error" } } },
-                  "a": 1, "b":
-                    [1, 2],
-                  "c": // comment
-                    { "d": 1 },
-                  "e":
-                    "a long string on a line of its own"
-                }
-                """, """
-                {
-                  "linter": { "rules": {
-                    "style": { "NonJavadocComment": "error" }
-                  } },
-                  "a": 1,
-                  "b": [1, 2],
-                  "c": // comment
-                  { "d": 1 },
-                  "e":
-                  "a long string on a line of its own"
-                }
-                """);
+        json(
+                """
+                        {
+                          "linter": { "rules": { "style":
+                            { "NonJavadocComment": "error" } } },
+                          "a": 1, "b":
+                            [1, 2],
+                          "c": // comment
+                            { "d": 1 },
+                          "e":
+                            "a long string on a line of its own"
+                        }
+                        """,
+                """
+                        {
+                          "linter": { "rules": {
+                            "style": { "NonJavadocComment": "error" }
+                          } },
+                          "a": 1,
+                          "b": [1, 2],
+                          "c": // comment
+                          { "d": 1 },
+                          "e":
+                          "a long string on a line of its own"
+                        }
+                        """);
     }
 
     @Test
     void jsoncCommentsStayWhereTheyAre() {
-        json("""
-                // leading comment
-                {
-                    "a": 1, // trailing
-                  /* block */ "b": [1,
-                      2],
+        json(
+                """
+                        // leading comment
+                        {
+                            "a": 1, // trailing
+                          /* block */ "b": [1,
+                              2],
 
 
 
-                  "s": "with \\"quote\\" and // not comment"
-                }
-                """, """
-                // leading comment
-                {
-                  "a": 1, // trailing
-                  /* block */ "b": [1,
-                    2],
+                          "s": "with \\"quote\\" and // not comment"
+                        }
+                        """,
+                """
+                        // leading comment
+                        {
+                          "a": 1, // trailing
+                          /* block */ "b": [1,
+                            2],
 
 
-                  "s": "with \\"quote\\" and // not comment"
-                }
-                """);
+                          "s": "with \\"quote\\" and // not comment"
+                        }
+                        """);
     }
 
     @Test
     void jsonThatDoesNotLexIsLeftAlone() {
-        for (String bad : new String[]{"{\"a\": [1, 2}\n", "{\"a\": \"open\n", "/* open\n"}) {
+        for (String bad : new String[] {"{\"a\": [1, 2}\n", "{\"a\": \"open\n", "/* open\n"}) {
             assertEquals(bad, JsonFormat.format(bad, 2, 2));
         }
     }
 
     @Test
     void xmlLikeIntelliJ() {
-        xml("""
-                <?xml version="1.0"?>
-                <project>
-                <a   x="1"  y = "2" >text</a>
-                  <b>
-                <c/>
-                      <d attr="1"
-                other="2">
-                </d>
-                <!-- comment -->
-
-
-
-                <e><f>v</f></e>
-                  </b>
-                </project>
-                """, """
-                <?xml version="1.0"?>
-                <project>
-                    <a x="1" y="2">text</a>
-                    <b>
+        xml(
+                """
+                        <?xml version="1.0"?>
+                        <project>
+                        <a   x="1"  y = "2" >text</a>
+                          <b>
                         <c/>
-                        <d attr="1"
-                           other="2">
+                              <d attr="1"
+                        other="2">
                         </d>
                         <!-- comment -->
 
 
-                        <e>
-                            <f>v</f>
-                        </e>
-                    </b>
-                </project>
-                """);
+
+                        <e><f>v</f></e>
+                          </b>
+                        </project>
+                        """,
+                """
+                        <?xml version="1.0"?>
+                        <project>
+                            <a x="1" y="2">text</a>
+                            <b>
+                                <c/>
+                                <d attr="1"
+                                   other="2">
+                                </d>
+                                <!-- comment -->
+
+
+                                <e>
+                                    <f>v</f>
+                                </e>
+                            </b>
+                        </project>
+                        """);
     }
 
     @Test
     void xmlNeverChangesText() {
-        xml("""
-                <root>
-                <p>Some <b>bold</b> text
-                   continues here.</p>
-                <script><![CDATA[
-                  if (a < b) { x(); }
-                ]]></script>
-                <pre xml:space="preserve">  keep   this  </pre>
-                <empty>  </empty>
-                <url>https://example.com/a/very/long/url/that/IntelliJ/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
-                </root>
-                """, """
-                <root>
-                    <p>Some <b>bold</b> text
-                   continues here.</p>
-                    <script><![CDATA[
-                  if (a < b) { x(); }
-                ]]></script>
-                    <pre xml:space="preserve">  keep   this  </pre>
-                    <empty>  </empty>
-                    <url>https://example.com/a/very/long/url/that/IntelliJ/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
-                </root>
-                """);
+        xml(
+                """
+                        <root>
+                        <p>Some <b>bold</b> text
+                           continues here.</p>
+                        <script><![CDATA[
+                          if (a < b) { x(); }
+                        ]]></script>
+                        <pre xml:space="preserve">  keep   this  </pre>
+                        <empty>  </empty>
+                        <url>https://example.com/a/very/long/url/that/IntelliJ/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
+                        </root>
+                        """,
+                """
+                        <root>
+                            <p>Some <b>bold</b> text
+                           continues here.</p>
+                            <script><![CDATA[
+                          if (a < b) { x(); }
+                        ]]></script>
+                            <pre xml:space="preserve">  keep   this  </pre>
+                            <empty>  </empty>
+                            <url>https://example.com/a/very/long/url/that/IntelliJ/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
+                        </root>
+                        """);
     }
 
     @Test
     void xmlCommentsMoveWithTheirElement() {
-        xml("""
-                <a>
-                  <b> <!-- trailing -->
-                    <c/><!-- right after -->
-                  </b>
-                  <!-- one
-                  \t   two
-                       three -->
-                </a>
-                """, """
-                <a>
-                    <b> <!-- trailing -->
-                        <c/><!-- right after -->
-                    </b>
-                    <!-- one
-                         two
-                         three -->
-                </a>
-                """);
+        xml(
+                """
+                        <a>
+                          <b> <!-- trailing -->
+                            <c/><!-- right after -->
+                          </b>
+                          <!-- one
+                          \t   two
+                               three -->
+                        </a>
+                        """,
+                """
+                        <a>
+                            <b> <!-- trailing -->
+                                <c/><!-- right after -->
+                            </b>
+                            <!-- one
+                                 two
+                                 three -->
+                        </a>
+                        """);
     }
 
     @Test
     void xmlThatDoesNotParseIsLeftAlone() {
-        for (String bad : new String[]{"<a><b></a>\n", "<a>\n", "text <a/>\n", "<a x=\"1></a>\n"}) {
+        for (String bad : new String[] {"<a><b></a>\n", "<a>\n", "text <a/>\n", "<a x=\"1></a>\n"}) {
             assertEquals(bad, XmlFormat.format(bad, 4, 2));
         }
     }
@@ -397,8 +417,11 @@ class FileFormatsTest {
     void jsonSplitsALargeFileInFewPasses() {
         StringBuilder in = new StringBuilder("[\n");
         for (int k = 0; k < 5000; k++) {
-            in.append("  {\"id\": ").append(k).append(", \"values\": [\"aaaaaaaaaaaaaaaa\", \"bbbbbbbbbbbbbbbb\"],")
-                    .append(" \"more\": [\"cccccccccccccccc\", \"dddddddddddddddd\"]}").append(k < 4999 ? ",\n" : "\n");
+            in.append("  {\"id\": ")
+                    .append(k)
+                    .append(", \"values\": [\"aaaaaaaaaaaaaaaa\", \"bbbbbbbbbbbbbbbb\"],")
+                    .append(" \"more\": [\"cccccccccccccccc\", \"dddddddddddddddd\"]}")
+                    .append(k < 4999 ? ",\n" : "\n");
         }
         in.append("]\n");
         String out = assertTimeout(Duration.ofSeconds(10), () -> JsonFormat.format(in.toString(), "keep", 2, 2, 80));
@@ -423,11 +446,13 @@ class FileFormatsTest {
         StringBuilder in = new StringBuilder("[");
         for (int k = 0; k < 20000; k++) {
             if (k > 0) in.append(',');
-            in.append("{\"id\":\"minecraft:block_").append(k).append("\",\"hardness\":0.5,\"solid\":false,")
+            in.append("{\"id\":\"minecraft:block_")
+                    .append(k)
+                    .append("\",\"hardness\":0.5,\"solid\":false,")
                     .append("\"tags\":[\"a\",\"b\"]}");
         }
         in.append("]");
-        for (String style : new String[]{"keep", "compact", "pretty"}) {
+        for (String style : new String[] {"keep", "compact", "pretty"}) {
             String out = assertTimeout(Duration.ofSeconds(5), () -> JsonFormat.format(in.toString(), style, 2, 2, 100));
             assertTrue(out.lines().count() > 20000, style);
         }
@@ -438,9 +463,11 @@ class FileFormatsTest {
         String wrapped = PropertiesFormat.format("k = one two three four five six\n", 2, 20, 4, null);
         assertEquals("k=one two three \\\n    four five six\n", wrapped);
         assertEquals(wrapped, PropertiesFormat.format(wrapped, 2, 20, 4, null), "idempotent");
-        assertEquals("a=Gr\\u00FC\\u00DFe\n# K\\u00F6ln\n",
+        assertEquals(
+                "a=Gr\\u00FC\\u00DFe\n# K\\u00F6ln\n",
                 PropertiesFormat.format("a=Grüße\n# Köln\n", 2, 0, 4, "ISO-8859-1"));
-        assertEquals("a=Grüße \\u0041 \\\\u00FC 😀\n",
+        assertEquals(
+                "a=Grüße \\u0041 \\\\u00FC 😀\n",
                 PropertiesFormat.format("a=Gr\\u00fc\\u00DFe \\u0041 \\\\u00FC \\uD83D\\uDE00\n", 2, 0, 4, "UTF-8"));
     }
 }

@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
 
 /**
  * A Java formatter picked by name in {@code java.style}: {@code palantir[@<version>]} (Palantir Java Format,
- * {@value #PALANTIR} by default),
+ * {@value #PALANTIR} by default), {@code open-java-format[@<version>]} (its fork),
  * {@code google-java-format[@<version>]}, or {@code eclipse[@<version>]} (Eclipse JDT, through Spotless's step, with
  * the profile in {@code java.eclipseConfig}). jpm resolves the jars ({@code dependencies/resolve}, protocol
  * 1.2), and they run in a class loader of their own, so their Guava never meets jpm-format's. Palantir and
@@ -52,8 +52,7 @@ public final class ExternalFormatter {
      * A style name, the Maven key jpm resolves, the version asked for, the project whose jpm resolves it, and for
      * {@code eclipse} the profile to format with (null for Eclipse's defaults).
      */
-    public record Spec(String name, String key, String version, Path root, Path config) {
-    }
+    public record Spec(String name, String key, String version, Path root, Path config) {}
 
     static final String SPOTLESS = "4.12.0";
 
@@ -68,20 +67,24 @@ public final class ExternalFormatter {
      */
     static volatile BiFunction<Spec, String, String> stub;
     private static final Map<String, String> KEYS = Map.of(
-            "palantir", "com.palantir.javaformat:palantir-java-format",
-            "google-java-format", "com.google.googlejavaformat:google-java-format",
-            "eclipse", "com.diffplug.spotless:spotless-lib-extra");
+            "palantir",
+            "com.palantir.javaformat:palantir-java-format",
+            "open-java-format",
+            "dev.openjavaformat:open-java-format",
+            "google-java-format",
+            "com.google.googlejavaformat:google-java-format",
+            "eclipse",
+            "com.diffplug.spotless:spotless-lib-extra");
     private static final Map<String, Object> FORMATTERS = new ConcurrentHashMap<>();
 
-    private ExternalFormatter() {
-    }
+    private ExternalFormatter() {}
 
     /**
-     * The formatter a {@code java.style} value names, or null for the built-in {@code intellij}. {@code config} is
+     * The formatter a {@code java.style} value names, or null for the built-in {@code jpm} and {@code intellij}. {@code config} is
      * {@code java.eclipseConfig}, resolved against the project.
      */
     public static Spec parse(String style, Path root, Path config) {
-        if (style.equals("intellij")) {
+        if (Config.BUILT_IN_STYLES.contains(style)) {
             if (config != null) throw new FormatException("java.eclipseConfig needs java.style \"eclipse\"");
             return null;
         }
@@ -95,9 +98,11 @@ public final class ExternalFormatter {
         String version = at < 0 ? name.equals("palantir") ? PALANTIR : "latest" : style.substring(at + 1);
         String key = KEYS.get(name);
         if (key == null || version.isBlank()) {
-            throw new FormatException("java.style must be \"intellij\" (the default), \"palantir[@<version>]\","
-                    + " \"google-java-format[@<version>]\", \"eclipse[@<version>]\", the URL of a jar, or a Git repository such as"
-                    + " \"github:author/formatter[@<version>|#<branch>]\", not \"" + style + "\"");
+            throw new FormatException(
+                    "java.style must be \"jpm\" (the default), \"intellij\", \"palantir[@<version>]\","
+                            + " \"open-java-format[@<version>]\", \"google-java-format[@<version>]\", "
+                            + "\"eclipse[@<version>]\", the URL of a jar, or a Git repository such as"
+                            + " \"github:author/formatter[@<version>|#<branch>]\", not \"" + style + "\"");
         }
         if (config != null && !name.equals("eclipse")) {
             throw new FormatException("java.eclipseConfig needs java.style \"eclipse\"");
@@ -135,7 +140,8 @@ public final class ExternalFormatter {
         String source = ctx.source(), path = ctx.path();
         var s = stub;
         if (s != null) return s.apply(spec, source);
-        Object f = FORMATTERS.computeIfAbsent(spec.name() + "@" + spec.key() + "@" + spec.version() + "@" + spec.config(), k -> create(spec));
+        Object f = FORMATTERS.computeIfAbsent(
+                spec.name() + "@" + spec.key() + "@" + spec.version() + "@" + spec.config(), k -> create(spec));
         if (f instanceof RuleSetFormatters rs) return rs.format(ctx);
         try {
             if (spec.name().equals("eclipse")) {
@@ -159,17 +165,20 @@ public final class ExternalFormatter {
 
     private static Object create(Spec spec) {
         if (spec.name().equals("jar") || spec.name().equals("git")) {
-            List<Path> jars = spec.name().equals("jar") ? List.of(download(spec)) : resolve(spec.root(), Map.of(spec.key(), spec.version()));
+            List<Path> jars = spec.name().equals("jar")
+                    ? List.of(download(spec))
+                    : resolve(spec.root(), Map.of(spec.key(), spec.version()));
             return any(spec, jars);
         }
         String version = spec.name().equals("eclipse") ? SPOTLESS : spec.version();
         ClassLoader loader = loader(resolve(spec.root(), Map.of(spec.key(), version)));
         try {
             return switch (spec.name()) {
-                case "palantir" -> palantir(loader);
+                case "palantir", "open-java-format" -> palantir(loader);
                 case "eclipse" -> eclipse(loader, spec);
-                default ->
-                        loader.loadClass("com.google.googlejavaformat.java.Formatter").getConstructor().newInstance();
+                default -> loader.loadClass("com.google.googlejavaformat.java.Formatter")
+                        .getConstructor()
+                        .newInstance();
             };
         } catch (InvocationTargetException e) {
             throw new FormatException("could not start " + spec.name() + ": " + e.getCause(), e.getCause());
@@ -186,14 +195,15 @@ public final class ExternalFormatter {
         String format(FileContext ctx) {
             String cur = ctx.source();
             for (dev.jpm.format.api.Formatter f : formatters) {
-                cur = f.format(new FileContext(new Source(ctx.path(), cur), f, Severity.ERROR, ctx.settings(), null,
-                        new ArrayList<>()));
+                cur = f.format(new FileContext(
+                        new Source(ctx.path(), cur), f, Severity.ERROR, ctx.settings(), null, new ArrayList<>()));
             }
             return cur;
         }
     }
 
-    private static final List<String> KNOWN = List.of("com.palantir.javaformat.java.Formatter", "com.google.googlejavaformat.java.Formatter");
+    private static final List<String> KNOWN =
+            List.of("com.palantir.javaformat.java.Formatter", "com.google.googlejavaformat.java.Formatter");
 
     /**
      * The formatter in jars from a URL or a Git repository: Palantir's or google-java-format's (a fork or a build of
@@ -212,7 +222,8 @@ public final class ExternalFormatter {
                 return name.contains("palantir") ? palantir(isolated) : c.getConstructor().newInstance();
             }
         } catch (InvocationTargetException e) {
-            throw new FormatException("could not start the formatter of " + spec.key() + ": " + e.getCause(), e.getCause());
+            throw new FormatException(
+                    "could not start the formatter of " + spec.key() + ": " + e.getCause(), e.getCause());
         } catch (ReflectiveOperationException | LinkageError e) {
             throw new FormatException("could not start the formatter of " + spec.key() + ": " + e, e);
         }
@@ -225,15 +236,18 @@ public final class ExternalFormatter {
             try {
                 rs.register(rules);
             } catch (RuntimeException | LinkageError e) {
-                throw new FormatException(spec.key() + ": " + rs.getClass().getName() + " could not register its rules: " + e, e);
+                throw new FormatException(
+                        spec.key() + ": " + rs.getClass().getName() + " could not register its rules: " + e, e);
             }
         }
         List<dev.jpm.format.api.Formatter> formatters = new ArrayList<>();
         for (Lint l : rules.all())
             if (l instanceof dev.jpm.format.api.Formatter f) formatters.add(f);
         if (formatters.isEmpty()) {
-            throw new FormatException(spec.key() + " has no formatter: its jars need Palantir's or google-java-format's Formatter class,"
-                    + " or a jpm-format RuleSet with a Formatter, listed in META-INF/services/dev.jpm.format.api.RuleSet");
+            throw new FormatException(spec.key()
+                    + " has no formatter: its jars need Palantir's or google-java-format's Formatter class,"
+                    + " or a jpm-format RuleSet with a Formatter, listed in "
+                    + "META-INF/services/dev.jpm.format.api.RuleSet");
         }
         return new RuleSetFormatters(List.copyOf(formatters));
     }
@@ -244,7 +258,11 @@ public final class ExternalFormatter {
      */
     private static Path download(Spec spec) {
         String url = spec.key();
-        Path target = spec.root().resolve(".cache").resolve("format").resolve("formatters").resolve(Hashing.sha256(url).substring(0, 32) + ".jar");
+        Path target = spec.root()
+                .resolve(".cache")
+                .resolve("format")
+                .resolve("formatters")
+                .resolve(Hashing.sha256(url).substring(0, 32) + ".jar");
         try {
             if (!Files.isRegularFile(target)) {
                 Files.createDirectories(target.getParent());
@@ -252,12 +270,16 @@ public final class ExternalFormatter {
                 if (url.startsWith("file:")) {
                     Files.copy(Path.of(URI.create(url)), part, StandardCopyOption.REPLACE_EXISTING);
                 } else {
-                    HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
-                    HttpResponse<Path> r = http.send(HttpRequest.newBuilder(URI.create(url))
-                            .header("User-Agent", "jpm-format").build(), HttpResponse.BodyHandlers.ofFile(part));
+                    HttpClient http = HttpClient.newBuilder()
+                            .followRedirects(HttpClient.Redirect.NORMAL)
+                            .build();
+                    HttpResponse<Path> r = http.send(
+                            HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "jpm-format").build(),
+                            HttpResponse.BodyHandlers.ofFile(part));
                     if (r.statusCode() != 200) {
                         Files.deleteIfExists(part);
-                        throw new FormatException("could not download the formatter " + url + ": HTTP " + r.statusCode());
+                        throw new FormatException(
+                                "could not download the formatter " + url + ": HTTP " + r.statusCode());
                     }
                 }
                 Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
@@ -266,7 +288,8 @@ public final class ExternalFormatter {
                 String actual = Hashing.sha256(Files.readAllBytes(target));
                 if (!actual.equals(spec.version())) {
                     Files.deleteIfExists(target);
-                    throw new FormatException("the formatter " + url + " has SHA-256 " + actual + ", not the " + spec.version() + " java.style names");
+                    throw new FormatException("the formatter " + url + " has SHA-256 " + actual
+                            + ", not the " + spec.version() + " java.style names");
                 }
             }
             return target;
@@ -327,7 +350,7 @@ public final class ExternalFormatter {
         } catch (ClassNotFoundException e) {
             throw new FormatException("Spotless has no Provisioner: " + e, e);
         }
-        return Proxy.newProxyInstance(loader, new Class<?>[]{provisionerType}, (proxy, method, args) -> {
+        return Proxy.newProxyInstance(loader, new Class<?>[] {provisionerType}, (proxy, method, args) -> {
             if (method.getName().equals("provisionWithTransitives")) {
                 boolean transitives = (Boolean) args[0];
                 Collection<?> coordinates = args[1] instanceof Collection<?> c ? c : List.of((Object[]) args[1]);
@@ -347,8 +370,8 @@ public final class ExternalFormatter {
      * API it logs with but does not depend on), resolved by jpm once per project.
      */
     static ClassLoader spotless(Path root) {
-        return SPOTLESS_LOADERS.computeIfAbsent(root, r -> loader(resolve(r, Map.of("com.diffplug.spotless:spotless-lib", SPOTLESS,
-                "org.slf4j:slf4j-api", "^2.0"))));
+        return SPOTLESS_LOADERS.computeIfAbsent(root, r -> loader(
+                resolve(r, Map.of("com.diffplug.spotless:spotless-lib", SPOTLESS, "org.slf4j:slf4j-api", "^2.0"))));
     }
 
     private static final Map<Path, ClassLoader> SPOTLESS_EXTRA_LOADERS = new ConcurrentHashMap<>();
@@ -357,11 +380,12 @@ public final class ExternalFormatter {
      * The same with {@code spotless-lib-extra}, whose Eclipse-based steps download Eclipse: only those steps use it.
      */
     static ClassLoader spotlessExtra(Path root) {
-        return SPOTLESS_EXTRA_LOADERS.computeIfAbsent(root, r -> loader(resolve(r, Map.of("com.diffplug.spotless:spotless-lib-extra", SPOTLESS,
-                "org.slf4j:slf4j-api", "^2.0"))));
+        return SPOTLESS_EXTRA_LOADERS.computeIfAbsent(root, r -> loader(resolve(
+                r, Map.of("com.diffplug.spotless:spotless-lib-extra", SPOTLESS, "org.slf4j:slf4j-api", "^2.0"))));
     }
 
-    private static void call(Object target, String name, Class<?> type, Object arg) throws ReflectiveOperationException {
+    private static void call(Object target, String name, Class<?> type, Object arg)
+            throws ReflectiveOperationException {
         Method m = target.getClass().getMethod(name, type);
         m.setAccessible(true);
         m.invoke(target, arg);
@@ -411,12 +435,15 @@ public final class ExternalFormatter {
             params.put("dependencies", dependencies);
             Map<String, Object> r = client.call("dependencies/resolve", params);
             List<Path> out = new ArrayList<>();
-            if (r.get("classpath") instanceof List<?> l) for (Object o : l) out.add(Path.of(String.valueOf(o)));
+            if (r.get("classpath") instanceof List<?> l)
+                for (Object o : l) out.add(Path.of(String.valueOf(o)));
             if (out.isEmpty()) throw new FormatException("jpm resolved no jars for " + dependencies);
             return out;
         } catch (JpmNotInstalled e) {
-            throw new FormatException("a java.style that names a formatter release needs jpm to download it, and "
-                    + jpm + " could not run", e);
+            throw new FormatException(
+                    "a java.style that names a formatter release needs jpm to download it, and " + jpm
+                            + " could not run",
+                    e);
         } catch (JpmError e) {
             throw new FormatException("jpm could not resolve " + dependencies + ": " + e.getMessage(), e);
         }

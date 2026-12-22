@@ -132,7 +132,8 @@ public final class LocalCanBeFinal implements Lint {
                     if (var.getInitializer() != null) {
                         candidate(var, scope, "Variable");
                     } else if (!var.getModifiers().getFlags().contains(Modifier.FINAL)
-                            && assignedIn.computeIfAbsent(scope, LocalCanBeFinal::assigned).contains(var.getName().toString())) {
+                            && assignedIn.computeIfAbsent(scope, LocalCanBeFinal::assigned)
+                                    .contains(var.getName().toString())) {
                         later.add(var);
                     }
                 }
@@ -168,7 +169,11 @@ public final class LocalCanBeFinal implements Lint {
                 for (VariableTree v : left) {
                     int at = nameAt(ctx, v);
                     if (at >= 0)
-                        ctx.report(at, at + v.getName().length(), "Variable '" + v.getName() + "' can be final", fix(ctx, v));
+                        ctx.report(
+                                at,
+                                at + v.getName().length(),
+                                "Variable '" + v.getName() + "' can be final",
+                                fix(ctx, v));
                 }
                 return;
             }
@@ -207,10 +212,9 @@ public final class LocalCanBeFinal implements Lint {
             @Override
             public Void visitUnary(UnaryTree u, Void v) {
                 switch (u.getKind()) {
-                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT ->
-                            add(u.getExpression());
-                    default -> {
-                    }
+                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> add(
+                            u.getExpression());
+                    default -> {}
                 }
                 return super.visitUnary(u, v);
             }

@@ -3,10 +3,7 @@
   "$schema": "jpm-format.schema.json",
   // decisions go into docs/adr and explanations into Javadoc (ADR 0001)
   "linter": {
-    "quickFix": {
-      "style": ["SequencedCollectionMethodCanBeUsed", "MissingOverrideAnnotation", "FullyQualifiedNameCanBeImported"],
-      "complexity": ["RedundantSuppression"]
-    },
+    "quickFix": { "style": ["SequencedCollectionMethodCanBeUsed"] },
     "rules": {
       // its bounds cross here (an empty file has no lines), where Math.clamp would throw
       "style": { "NonJavadocComment": "error", "MathClampMigration": "off" }

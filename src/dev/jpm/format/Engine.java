@@ -56,8 +56,8 @@ public final class Engine {
      * What happened to one file; {@code partial} if a formatter was skipped because its native tool could not be had,
      * so the result is not cached.
      */
-    public record Result(String path, String original, String output, List<Finding> findings, boolean syntaxError,
-                         boolean partial) {
+    public record Result(
+            String path, String original, String output, List<Finding> findings, boolean syntaxError, boolean partial) {
         public Result(String path, String original, String output, List<Finding> findings, boolean syntaxError) {
             this(path, original, output, findings, syntaxError, false);
         }
@@ -95,8 +95,7 @@ public final class Engine {
     /**
      * The rules that run on a file at their levels, formatters in order.
      */
-    private record Active(Lint rule, Severity level) {
-    }
+    private record Active(Lint rule, Severity level) {}
 
     /**
      * The level {@code r} runs at for a file in {@code mode}, with {@link #all}.
@@ -193,11 +192,13 @@ public final class Engine {
             Path abs = project.root.resolve(p.cur().path).toAbsolutePath().normalize();
             String key = project.typed() ? project.batchKey(abs) : null;
             Map<Path, String> batch = key == null ? null : byKey.get(key);
-            Supplier<TypeInfo> types = single == null ? null : () -> {
-                if (batch == null || batch.size() < 2) return single.get();
-                TypeInfo t = attributed.computeIfAbsent(key, k -> project.attributeAll(batch)).get(abs);
-                return t != null ? t : single.get();
-            };
+            Supplier<TypeInfo> types = single == null
+                    ? null
+                    : () -> {
+                        if (batch == null || batch.size() < 2) return single.get();
+                        TypeInfo t = attributed.computeIfAbsent(key, k -> project.attributeAll(batch)).get(abs);
+                        return t != null ? t : single.get();
+                    };
             Result result = finish(p, types);
             out.add(mode == Mode.FORMAT ? quickFix(result) : result);
         }
@@ -255,14 +256,24 @@ public final class Engine {
     private Result steps(String rel, String text, List<SpotlessSteps.Step> steps, Mode mode) {
         Config.Settings settings = config.settings(rel);
         Lint comma = registry.rules.get(TrailingComma.ID);
-        boolean removeCommas = mode == Mode.FORMAT && comma != null && TrailingComma.applies(rel)
-                && level(settings, comma, mode) != Severity.OFF && (all || settings.quickFix(TrailingComma.ID));
-        Result formatted = SpotlessSteps.run(config.root, steps, rel, removeCommas ? TrailingComma.remove(text) : text, mode, warn);
+        boolean removeCommas = mode == Mode.FORMAT
+                && comma != null
+                && TrailingComma.applies(rel)
+                && level(settings, comma, mode) != Severity.OFF
+                && (all || settings.quickFix(TrailingComma.ID));
+        Result formatted = SpotlessSteps.run(
+                config.root, steps, rel, removeCommas ? TrailingComma.remove(text) : text, mode, warn);
         String linted = mode == Mode.FORMAT ? formatted.output() : text;
         List<Finding> findings = new ArrayList<>(formatted.findings());
         if (!formatted.syntaxError()) findings.addAll(fileLints(rel, linted, settings, mode));
         findings.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
-        return new Result(rel, text, mode == Mode.FORMAT ? formatted.output() : text, findings, formatted.syntaxError(), formatted.partial());
+        return new Result(
+                rel,
+                text,
+                mode == Mode.FORMAT ? formatted.output() : text,
+                findings,
+                formatted.syntaxError(),
+                formatted.partial());
     }
 
     /**
@@ -292,13 +303,25 @@ public final class Engine {
             for (TrailingComma.Problem p : problems) {
                 int[] start = SpotlessSteps.position(text, p.offset());
                 int[] end = SpotlessSteps.position(text, p.offset() + p.length());
-                out.add(new Finding(id, rule.category(), p.severity(), rel, p.offset(), p.offset() + p.length(),
-                        start[0], start[1], end[0], end[1], p.message(), p.fix()));
+                out.add(new Finding(
+                        id,
+                        rule.category(),
+                        p.severity(),
+                        rel,
+                        p.offset(),
+                        p.offset() + p.length(),
+                        start[0],
+                        start[1],
+                        end[0],
+                        end[1],
+                        p.message(),
+                        p.fix()));
             }
         }
         if (ran.isEmpty()) return out;
         String lower = rel.toLowerCase(Locale.ROOT);
-        List<Comments.Comment> comments = lower.endsWith(".json") || lower.endsWith(".jsonc") ? Comments.scan(text)
+        List<Comments.Comment> comments = lower.endsWith(".json") || lower.endsWith(".jsonc")
+                ? Comments.scan(text)
                 : Comments.lineComments(text, lower.endsWith(".properties") ? "#!" : "#");
         return suppress(Source.plain(rel, text, comments), settings, ran, out);
     }
@@ -364,8 +387,7 @@ public final class Engine {
     /**
      * The result of running every formatter in order, and the last one that changed the text.
      */
-    private record Pipeline(Source out, Formatter lastChange) {
-    }
+    private record Pipeline(Source out, Formatter lastChange) {}
 
     private Pipeline pipeline(Source src, Config.Settings settings, List<Active> rules, List<Finding> findings) {
         Source cur = src;
@@ -381,8 +403,8 @@ public final class Engine {
                 findings.add(internal(
                         cur,
                         Registry.RULE_CRASH,
-                        f.id() + " produced code that does not parse ("
-                                + next.errors().getFirst().message() + "); its changes were dropped"));
+                        f.id() + " produced code that does not parse (" + next.errors().getFirst().message()
+                                + "); its changes were dropped"));
                 continue;
             }
             cur = next;
@@ -415,17 +437,17 @@ public final class Engine {
             String want = d.fix().apply(src.text);
             List<Finding> exact = new ArrayList<>();
             List<Fix.Edit> together = new ArrayList<>();
-            for (Finding f : here) if (f.fix() != null) together.addAll(f.fix().edits());
-            if (!together.isEmpty()
-                    && disjoint(together)
-                    && Fix.apply(src.text, together).equals(want)) {
+            for (Finding f : here)
+                if (f.fix() != null) together.addAll(f.fix().edits());
+            if (!together.isEmpty() && disjoint(together) && Fix.apply(src.text, together).equals(want)) {
                 exact.addAll(here.stream().filter(f -> f.fix() != null).toList());
             } else {
                 for (Finding f : here)
                     if (f.fix() != null && f.fix().apply(src.text).equals(want)) exact.add(f);
             }
             if (!exact.isEmpty()) {
-                for (Finding f : exact) if (!out.contains(f)) out.add(f);
+                for (Finding f : exact)
+                    if (!out.contains(f)) out.add(f);
                 continue;
             }
             Finding by = here.isEmpty() ? d : here.getFirst();
@@ -481,7 +503,7 @@ public final class Engine {
         Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
         Severity w = weaker == null ? Severity.OFF : level(settings, weaker, mode);
         Severity u = unused == null ? Severity.OFF : level(settings, unused, mode);
-        return w == Severity.OFF && u == Severity.OFF ? null : new Severity[]{w, u};
+        return w == Severity.OFF && u == Severity.OFF ? null : new Severity[] {w, u};
     }
 
     /**
@@ -499,7 +521,8 @@ public final class Engine {
      * parallel; when javac reports an error in any of them, or cannot attribute one, nothing is reported, as a use
      * may be missing. A change to {@code private} is checked with javac in its file. Fixes are offered, never applied.
      */
-    Map<String, List<Finding>> projectFindings(List<String> report, Mode mode, ProjectIndex index, Map<Path, String> open) {
+    Map<String, List<Finding>> projectFindings(
+            List<String> report, Mode mode, ProjectIndex index, Map<Path, String> open) {
         Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
         Map<String, Severity[]> levels = new HashMap<>();
         for (String rel : report) {
@@ -526,8 +549,10 @@ public final class Engine {
             batches.put(rel, batch);
         }
         StringBuilder modules = new StringBuilder(classpath);
-        sources.entrySet().stream().filter(e -> e.getKey().endsWith("module-info.java"))
-                .sorted(Map.Entry.comparingByKey()).forEach(e -> modules.append('\n').append(e.getKey()).append('\n').append(e.getValue()));
+        sources.entrySet().stream()
+                .filter(e -> e.getKey().endsWith("module-info.java"))
+                .sorted(Map.Entry.comparingByKey())
+                .forEach(e -> modules.append('\n').append(e.getKey()).append('\n').append(e.getValue()));
         String shared = Hashing.sha256(modules.toString());
         ProjectIndex.Keys keys = index.keys(texts, rel -> shared + "\n" + batches.get(rel));
         if (keys == null) return unjudged(null);
@@ -535,16 +560,23 @@ public final class Engine {
         Map<String, List<String>> todo = new LinkedHashMap<>();
         for (String rel : texts.keySet().parallelStream().filter(r -> !keys.holds(r)).toList())
             todo.computeIfAbsent(batches.get(rel), k -> new ArrayList<>()).add(rel);
-        int size = Math.clamp(todo.values().stream().mapToInt(List::size).sum() / Runtime.getRuntime().availableProcessors(), MIN_BATCH, MAX_BATCH);
+        int size = Math.clamp(
+                todo.values().stream().mapToInt(List::size).sum() / Runtime.getRuntime().availableProcessors(),
+                MIN_BATCH,
+                MAX_BATCH);
         List<List<String>> chunks = new ArrayList<>();
         for (List<String> g : todo.values())
             for (int k = 0; k < g.size(); k += size) chunks.add(g.subList(k, Math.min(g.size(), k + size)));
         Map<String, ProjectIndex.Entry> fresh = new ConcurrentHashMap<>();
-        boolean attributed = chunks.parallelStream().allMatch(c -> attributeFacts(snapshot, keys, c, files, texts, fresh));
+        boolean attributed =
+                chunks.parallelStream().allMatch(c -> attributeFacts(snapshot, keys, c, files, texts, fresh));
         if (!attributed) return unjudged(null);
-        boolean unchanged = files.values().stream().allMatch(Files::isRegularFile) && classpath.equals(project.classpathKey());
+        boolean unchanged =
+                files.values().stream().allMatch(Files::isRegularFile) && classpath.equals(project.classpathKey());
         ProjectIndex known = unchanged ? index : new ProjectIndex();
-        if (!unchanged) for (String rel : texts.keySet()) if (!fresh.containsKey(rel)) known.put(rel, index.get(rel));
+        if (!unchanged)
+            for (String rel : texts.keySet())
+                if (!fresh.containsKey(rel)) known.put(rel, index.get(rel));
         fresh.forEach(known::put);
         List<ProjectRules.Facts> facts = new ArrayList<>();
         for (String rel : texts.keySet()) {
@@ -570,15 +602,32 @@ public final class Engine {
                 Finding f;
                 if (v.unused()) {
                     if (lv[1] == Severity.OFF) continue;
-                    Fix fix = d.removable() ? new Fix("Delete " + d.name(), List.of(deletion(text, d.from(), d.to()))) : null;
-                    f = FileContext.finding(src, UnusedDeclaration.ID, unused.category(), lv[1], d.start(), d.end(),
-                            what + " is never used", fix);
+                    Fix fix = d.removable()
+                            ? new Fix("Delete " + d.name(), List.of(deletion(text, d.from(), d.to())))
+                            : null;
+                    f = FileContext.finding(
+                            src,
+                            UnusedDeclaration.ID,
+                            unused.category(),
+                            lv[1],
+                            d.start(),
+                            d.end(),
+                            what + " is never used",
+                            fix);
                 } else {
-                    if (lv[0] == Severity.OFF || v.access() == ProjectRules.Access.PRIVATE && !compiles.contains(d.key()))
+                    if (lv[0] == Severity.OFF
+                            || v.access() == ProjectRules.Access.PRIVATE && !compiles.contains(d.key()))
                         continue;
                     String to = v.access() == ProjectRules.Access.PRIVATE ? "private" : "package-private";
-                    f = FileContext.finding(src, WeakerAccess.ID, weaker.category(), lv[0], d.start(), d.end(),
-                            what + " can be " + to, new Fix("Make " + d.name() + " " + to, ProjectRules.access(text, d, v.access())));
+                    f = FileContext.finding(
+                            src,
+                            WeakerAccess.ID,
+                            weaker.category(),
+                            lv[0],
+                            d.start(),
+                            d.end(),
+                            what + " can be " + to,
+                            new Fix("Make " + d.name() + " " + to, ProjectRules.access(text, d, v.access())));
                 }
                 if (!sup.suppressed(f, registry.rules.get(f.rule()))) found.add(f);
             }
@@ -622,9 +671,12 @@ public final class Engine {
             for (Path dir : m.sourceDirs()) {
                 if (!Files.isDirectory(dir)) continue;
                 try (var walk = Files.walk(dir)) {
-                    walk.filter(f -> f.toString().endsWith(".java") && Files.isRegularFile(f)).forEach(f -> out.add(f.toAbsolutePath().normalize()));
+                    walk.filter(f -> f.toString().endsWith(".java") && Files.isRegularFile(f))
+                            .forEach(f -> out.add(f.toAbsolutePath().normalize()));
                 } catch (IOException | UncheckedIOException e) {
-                    warn.accept("project-wide rules skipped, and results of files that did not change may be out of date: could not list " + dir + ": " + e.getMessage());
+                    warn.accept(
+                            "project-wide rules skipped, and results of files that did not change may be out of date: "
+                                    + "could not list " + dir + ": " + e.getMessage());
                     return null;
                 }
             }
@@ -636,8 +688,13 @@ public final class Engine {
      * Attributes the files {@code rels} together and puts what the project-wide rules need to know of them into
      * {@code out}; false if that is not possible.
      */
-    private boolean attributeFacts(Project snapshot, ProjectIndex.Keys keys, List<String> rels, Map<String, Path> files,
-                                   Map<String, String> texts, Map<String, ProjectIndex.Entry> out) {
+    private boolean attributeFacts(
+            Project snapshot,
+            ProjectIndex.Keys keys,
+            List<String> rels,
+            Map<String, Path> files,
+            Map<String, String> texts,
+            Map<String, ProjectIndex.Entry> out) {
         Map<Path, String> in = new LinkedHashMap<>();
         for (String rel : rels) in.put(files.get(rel), texts.get(rel));
         Project.Attributed a = snapshot.attributeWithErrors(in);
@@ -645,7 +702,9 @@ public final class Engine {
         for (String rel : rels) {
             TypeInfo ti = a.types().get(files.get(rel));
             Set<String> seen = ProjectRules.seen(ti);
-            ProjectRules.Facts facts = a.errors().contains(files.get(rel)) ? null : ProjectRules.facts(ti, rel, texts.get(rel), keys.types());
+            ProjectRules.Facts facts = a.errors().contains(files.get(rel))
+                    ? null
+                    : ProjectRules.facts(ti, rel, texts.get(rel), keys.types());
             out.put(rel, new ProjectIndex.Entry(keys.key(rel, seen), seen, facts, null, null));
         }
         return true;
@@ -658,7 +717,8 @@ public final class Engine {
     private Map<String, List<Finding>> unjudged(Path file) {
         if (warnedProject.compareAndSet(false, true)) {
             warn.accept("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in "
-                    + (file == null ? "the project's sources" : Config.rel(config.root, file)) + ", or could not read them");
+                    + (file == null ? "the project's sources" : Config.rel(config.root, file))
+                    + ", or could not read them");
         }
         return Map.of();
     }
@@ -667,9 +727,11 @@ public final class Engine {
      * The keys of the members that {@code verdicts} make {@code private} and with which the file still compiles:
      * all of them if it compiles with all, else each that does on its own (at most 16). {@code index} keeps the answer.
      */
-    private Set<String> privateCompiles(Project snapshot, ProjectIndex index, String rel, String text, List<ProjectRules.Verdict> verdicts) {
+    private Set<String> privateCompiles(
+            Project snapshot, ProjectIndex index, String rel, String text, List<ProjectRules.Verdict> verdicts) {
         List<ProjectRules.Verdict> todo = verdicts.stream()
-                .filter(v -> !v.unused() && v.access() == ProjectRules.Access.PRIVATE).toList();
+                .filter(v -> !v.unused() && v.access() == ProjectRules.Access.PRIVATE)
+                .toList();
         if (todo.isEmpty()) return Set.of();
         Set<String> asked = todo.stream().map(v -> v.decl().key()).collect(Collectors.toSet());
         ProjectIndex.Entry entry = index.get(rel);
@@ -823,7 +885,8 @@ public final class Engine {
         return new FileContext.Javac() {
             @Override
             public List<Long> warnings(String text, String lint) {
-                for (Lint r : registry.rules.all()) if (r.id().equals(lint) || r.aliases().contains(lint)) return null;
+                for (Lint r : registry.rules.all())
+                    if (r.id().equals(lint) || r.aliases().contains(lint)) return null;
                 return project.warnings(file, text, lint);
             }
 
@@ -875,7 +938,8 @@ public final class Engine {
             if (!sup.suppressed(f, registry.rules.get(f.rule()))) out.add(f);
         }
         Set<String> ran = new TreeSet<>();
-        for (Active a : rules) if (!Builtins.PROJECT.contains(a.rule().id())) ran.add(a.rule().id());
+        for (Active a : rules)
+            if (!Builtins.PROJECT.contains(a.rule().id())) ran.add(a.rule().id());
         List<Suppressions.Problem> problems = new ArrayList<>(sup.problems);
         Lint unusedRule = registry.rules.get(Suppressions.UNUSED);
         if (settings.level(unusedRule, true) != Severity.OFF) {

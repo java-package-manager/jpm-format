@@ -19,8 +19,7 @@ public interface Reporter {
     /**
      * Totals of a run.
      */
-    record Summary(int files, int changed, boolean check, long millis) {
-    }
+    record Summary(int files, int changed, boolean check, long millis) {}
 
     void report(List<Engine.Result> results, Summary summary, Registry registry, PrintStream out);
 
@@ -118,8 +117,8 @@ public interface Reporter {
                 Source src = new Source(r.path(), r.output());
                 for (Finding f : r.findings()) {
                     String sev = f.severity() == Severity.ERROR ? c("31;1", "error") : c("33;1", "warn");
-                    out.println(c("1", f.path() + ":" + f.line() + ":" + f.column()) + " " + sev + " "
-                            + c("2", f.category() + "/" + f.rule()));
+                    out.println(c("1", f.path() + ":" + f.line() + ":" + f.column()) + " " + sev
+                            + " " + c("2", f.category() + "/" + f.rule()));
                     out.println("  " + f.message());
                     frame(src, f, out);
                     out.println();
@@ -131,12 +130,7 @@ public interface Reporter {
             if (f.start() == 0 && f.end() == 0 && f.category().equals("internal")) return;
             boolean formatting = f.fix() != null && "Format".equals(f.fix().description());
             int first = f.line(),
-                    last =
-                            Math.max(
-                                    first,
-                                    f.end() > f.start() && src.text.length() >= f.end()
-                                            ? src.line(Math.max(f.start(), f.end() - 1))
-                                            : first);
+                    last = Math.max(first, f.end() > f.start() && src.text.length() >= f.end() ? src.line(Math.max(f.start(), f.end() - 1)) : first);
             int shown = 0;
             for (int l = first; l <= last && shown < 6; l++, shown++) {
                 String text = lineText(src, l);
@@ -150,8 +144,7 @@ public interface Reporter {
                 if (n > 6) out.println(c("2", "      | ..."));
             } else if (first == last) {
                 int col = f.column();
-                int len = Math.max(
-                        1, Math.min(f.end() - f.start(), lineText(src, first).length() - col + 1));
+                int len = Math.max(1, Math.min(f.end() - f.start(), lineText(src, first).length() - col + 1));
                 out.println(c("2", "      | ") + " ".repeat(Math.max(0, col - 1)) + c("31", "^".repeat(len)));
             }
         }
@@ -175,16 +168,8 @@ public interface Reporter {
             Map<String, Object> s = new LinkedHashMap<>();
             s.put("files", summary.files());
             s.put(summary.check() ? "unformatted" : "formatted", summary.changed());
-            s.put(
-                    "errors",
-                    all(results).stream()
-                            .filter(f -> f.severity() == Severity.ERROR)
-                            .count());
-            s.put(
-                    "warnings",
-                    all(results).stream()
-                            .filter(f -> f.severity() == Severity.WARN)
-                            .count());
+            s.put("errors", all(results).stream().filter(f -> f.severity() == Severity.ERROR).count());
+            s.put("warnings", all(results).stream().filter(f -> f.severity() == Severity.WARN).count());
             s.put("millis", summary.millis());
             root.put("summary", s);
             out.println(Json.pretty(root));
@@ -252,10 +237,10 @@ public interface Reporter {
         @Override
         public void report(List<Engine.Result> results, Summary summary, Registry registry, PrintStream out) {
             for (Finding f : all(results)) {
-                out.println("::" + (f.severity() == Severity.ERROR ? "error" : "warning")
-                        + " file=" + prop(f.path()) + ",line=" + f.line() + ",col=" + f.column()
-                        + ",endLine=" + f.endLine() + ",endColumn=" + f.endColumn()
-                        + ",title=" + prop(f.qualifiedRule()) + "::" + data(f.message()));
+                out.println("::" + (f.severity() == Severity.ERROR ? "error" : "warning") + " file=" + prop(f.path())
+                        + ",line=" + f.line() + ",col=" + f.column() + ",endLine=" + f.endLine()
+                        + ",endColumn=" + f.endColumn() + ",title=" + prop(f.qualifiedRule()) + "::"
+                        + data(f.message()));
             }
         }
 

@@ -16,3 +16,5 @@ have no comments (see [0001](0001-decisions-live-in-adrs.md)).
 | [0009](0009-native-formatters.md)                            | Native formatters jpm-format downloads itself; oxfmt formats Markdown           |
 | [0010](0010-only-the-files-asked-for-are-attributed.md)      | Only the files asked for are attributed, not every file they use                |
 | [0011](0011-what-project-wide-rules-keep.md)                 | What project-wide rules keep between runs, and when it still holds              |
+| [0012](0012-a-style-of-its-own.md)                           | A style of its own is the default                                               |
+| [0013](0013-editorconfig.md)                                 | `.editorconfig` applies where the config says nothing                           |

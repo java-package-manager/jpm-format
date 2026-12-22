@@ -84,8 +84,10 @@ final class NeedlessNullness {
                 Element e = element(getCurrentPath());
                 if (e != null) {
                     declared(e, e.asType(), t.getModifiers().getAnnotations(), t.getType());
-                    if (e.getKind() == ElementKind.FIELD && e.getModifiers().contains(Modifier.FINAL)
-                            && e.getEnclosingElement().getKind() != ElementKind.RECORD) candidate(e, t);
+                    if (e.getKind() == ElementKind.FIELD
+                            && e.getModifiers().contains(Modifier.FINAL)
+                            && e.getEnclosingElement().getKind() != ElementKind.RECORD)
+                        candidate(e, t);
                     if (e.getKind() == ElementKind.FIELD && t.getInitializer() != null)
                         assignments.computeIfAbsent(e, k -> new ArrayList<>()).add(t);
                 }
@@ -96,7 +98,11 @@ final class NeedlessNullness {
             public Void visitMethod(MethodTree t, Void v) {
                 Element e = element(getCurrentPath());
                 if (e != null && e.getKind() == ElementKind.METHOD)
-                    declared(e, ((ExecutableElement) e).getReturnType(), t.getModifiers().getAnnotations(), t.getReturnType());
+                    declared(
+                            e,
+                            ((ExecutableElement) e).getReturnType(),
+                            t.getModifiers().getAnnotations(),
+                            t.getReturnType());
                 return super.visitMethod(t, v);
             }
 
@@ -115,7 +121,9 @@ final class NeedlessNullness {
             public Void visitAnnotatedType(AnnotatedTypeTree t, Void v) {
                 Tree in = getCurrentPath().getParentPath().getLeaf();
                 boolean part = in instanceof ParameterizedTypeTree p && p.getTypeArguments().contains(t)
-                        || in instanceof WildcardTree || in instanceof ArrayTypeTree || in instanceof TypeParameterTree;
+                        || in instanceof WildcardTree
+                        || in instanceof ArrayTypeTree
+                        || in instanceof TypeParameterTree;
                 Element type = element(new TreePath(getCurrentPath(), t.getUnderlyingType()));
                 if (part && (type == null || type.getKind() != ElementKind.TYPE_PARAMETER)) {
                     String marked = NullAnnotations.marked(around(getCurrentPath()));
@@ -147,7 +155,10 @@ final class NeedlessNullness {
             }
 
             private void redundant(AnnotationTree a, TypeElement type, String where) {
-                report(a, "@" + type.getSimpleName() + " is redundant: everything that is not @Nullable is non-null in " + where);
+                report(
+                        a,
+                        "@" + type.getSimpleName()
+                                + " is redundant: everything that is not @Nullable is non-null in " + where);
             }
 
             private void declared(Element e, TypeMirror type, List<? extends AnnotationTree> modifiers, Tree tree) {
@@ -189,8 +200,10 @@ final class NeedlessNullness {
         Set<Tree> proven = new HashSet<>();
         for (Analysis a : Bodies.of(ti, Analysis.Mode.INFER)) {
             for (Analysis.Event e : a.events()) {
-                if (e.kind() == Analysis.Kind.ASSIGNMENT && nullable.containsKey(e.target())
-                        && e.values().stream().allMatch(v -> v.n() == Null.NON_NULL || v.n() == Null.UNKNOWN && isNonNullParameter(e.operand(), v)))
+                if (e.kind() == Analysis.Kind.ASSIGNMENT
+                        && nullable.containsKey(e.target())
+                        && e.values().stream().allMatch(v -> v.n() == Null.NON_NULL
+                                || v.n() == Null.UNKNOWN && isNonNullParameter(e.operand(), v)))
                     proven.add(e.tree());
             }
         }
@@ -206,8 +219,11 @@ final class NeedlessNullness {
     private boolean isNonNullParameter(ExpressionTree e, Analysis.Val v) {
         ExpressionTree x = e;
         while (x instanceof ParenthesizedTree p) x = p.getExpression();
-        return v.origin() != null && v.origin().startsWith("param") && x instanceof IdentifierTree
-                && element(new TreePath(new TreePath(ti.tree()), x)) instanceof Element p && p.getKind() == ElementKind.PARAMETER
+        return v.origin() != null
+                && v.origin().startsWith("param")
+                && x instanceof IdentifierTree
+                && element(new TreePath(new TreePath(ti.tree()), x)) instanceof Element p
+                && p.getKind() == ElementKind.PARAMETER
                 && NullAnnotations.of(p).value() == Null.NON_NULL;
     }
 }

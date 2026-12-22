@@ -19,8 +19,7 @@ import java.util.regex.Pattern;
  * {@code .gitignore} over a higher one, and nothing in an ignored folder is included again.
  */
 final class GitIgnore {
-    private record Rule(Pattern pattern, boolean negated, boolean dirOnly) {
-    }
+    private record Rule(Pattern pattern, boolean negated, boolean dirOnly) {}
 
     private final Path top;
     private final Path root;
@@ -115,8 +114,11 @@ final class GitIgnore {
         int n = g.length();
         for (int i = 0; i < n; i++) {
             char c = g.charAt(i);
-            if (c == '*' && i + 1 < n && g.charAt(i + 1) == '*'
-                    && (i == 0 || g.charAt(i - 1) == '/') && (i + 2 == n || g.charAt(i + 2) == '/')) {
+            if (c == '*'
+                    && i + 1 < n
+                    && g.charAt(i + 1) == '*'
+                    && (i == 0 || g.charAt(i - 1) == '/')
+                    && (i + 2 == n || g.charAt(i + 2) == '/')) {
                 if (i + 2 == n) {
                     sb.append(".*");
                 } else {

@@ -10,9 +10,9 @@ import dev.jpm.format.intellij.Layout;
 import java.util.List;
 
 /**
- * The layout of the code: indentation, line breaks and spacing. In the default IntelliJ style the engine is
- * jpm-format's own ({@link Layout}, ADR 0006): IntelliJ's default Java code style, with the input's line breaks kept
- * where IntelliJ keeps them. The other styles ({@code palantir}, {@code google-java-format}, {@code eclipse} and
+ * The layout of the code: indentation, line breaks and spacing. The engine of the built-in styles
+ * is jpm-format's own ({@link Layout}, ADR 0006): {@code jpm}, the default, chooses the line breaks (ADR 0012), and
+ * {@code intellij} keeps the input's where IntelliJ does. The other styles ({@code palantir}, {@code google-java-format}, {@code eclipse} and
  * formatters from a jar or a Git repository) run the formatter itself ({@link ExternalFormatter}).
  */
 public final class JavaFormat implements Formatter {

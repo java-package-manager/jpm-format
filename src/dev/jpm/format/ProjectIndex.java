@@ -42,11 +42,20 @@ final class ProjectIndex {
      * text without the bodies of methods and initializers, the names of its top-level types, and every name in its
      * declarations. {@code contracts} and {@code called} are the same hash and names with the bodies of the methods that
      * nothing can override, as {@link dev.jpm.format.nullness.Contracts} reads what these do for their callers.
+     * {@code pack} is its package and {@code qualified} what {@link #qualified} gives for it: a name means a top-level type
+     * of another package only if the file imports that package, a type of it, or writes the package's name before it.
      */
-    record Outline(String text, String declarations, Set<String> types, Set<String> names, String contracts,
-                   Set<String> called) {
+    record Outline(
+            String text,
+            String declarations,
+            Set<String> types,
+            Set<String> names,
+            String contracts,
+            Set<String> called,
+            String pack,
+            Set<String> qualified) {
         private Outline withContracts() {
-            return new Outline(text, contracts, types, called, contracts, called);
+            return new Outline(text, contracts, types, called, contracts, called, pack, qualified);
         }
     }
 
@@ -55,10 +64,9 @@ final class ProjectIndex {
      * not; {@code facts} is null if javac reported an error in it. Of the members {@code asked}, the file compiles with
      * those in {@code compiles} made {@code private}; both are null until that has been asked.
      */
-    record Entry(String key, Set<String> seen, ProjectRules.Facts facts, Set<String> asked, Set<String> compiles) {
-    }
+    record Entry(String key, Set<String> seen, ProjectRules.Facts facts, Set<String> asked, Set<String> compiles) {}
 
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 3;
 
     private final Path file;
     private final Map<String, Outline> outlines = new ConcurrentHashMap<>();
@@ -130,7 +138,7 @@ final class ProjectIndex {
                 } else {
                     Set<String> names = new HashSet<>();
                     names(e.getValue(), names::add);
-                    o = new Outline(hash, hash, names, names, hash, names);
+                    o = new Outline(hash, hash, names, names, hash, names, ANY, Set.of(ANY));
                 }
             }
             all.put(e.getKey(), o.withContracts());
@@ -143,11 +151,14 @@ final class ProjectIndex {
 
     /**
      * What a file's facts depend on: how javac is run, the file's text, and the declarations of the files it reaches. A
-     * file reaches those that declare a top-level type with a name that is in its text, or that javac met in it, and
-     * from there those named in their declarations, and so on. A type javac looks at is either named on that way, or
+     * file reaches those that declare a top-level type with a name that is in its text and that it can mean, or that javac
+     * met in it, and from there those named in their declarations, and so on. A type javac looks at is either named on that way, or
      * comes from a class file. As it goes by names alone, a new file whose type hides another is reached, too.
      */
     final class Keys {
+        private final BitSet everything = new BitSet();
+        private final BitSet unparsed = new BitSet();
+        private final Map<String, BitSet> byPackage = new HashMap<>();
         private final List<String> files;
         private final Map<String, String> texts;
         private final Function<String, String> base;
@@ -164,7 +175,15 @@ final class ProjectIndex {
             for (int i = 0; i < files.size(); i++)
                 for (String t : outlines.get(files.get(i)).types()) byName.computeIfAbsent(t, k -> new BitSet()).set(i);
             for (int i = 0; i < files.size(); i++) {
-                BitSet direct = named(outlines.get(files.get(i)).names());
+                Outline o = outlines.get(files.get(i));
+                everything.set(i);
+                byPackage.computeIfAbsent(o.pack(), k -> new BitSet()).set(i);
+                if (o.pack().equals(ANY)) unparsed.set(i);
+            }
+            for (int i = 0; i < files.size(); i++) {
+                Outline o = outlines.get(files.get(i));
+                BitSet direct = named(o.names());
+                direct.and(visible(o));
                 direct.set(i);
                 reach.add(direct);
             }
@@ -180,7 +199,21 @@ final class ProjectIndex {
 
         private BitSet named(Collection<String> names) {
             BitSet out = new BitSet();
-            for (String n : names) if (byName.get(n) instanceof BitSet b) out.or(b);
+            for (String n : names)
+                if (byName.get(n) instanceof BitSet b) out.or(b);
+            return out;
+        }
+
+        /**
+         * The files whose top-level types a name in the file {@code o} can mean.
+         */
+        private BitSet visible(Outline o) {
+            if (o.qualified().contains(ANY)) return everything;
+            BitSet out = new BitSet();
+            if (byPackage.get(o.pack()) instanceof BitSet own) out.or(own);
+            for (String q : o.qualified())
+                if (byPackage.get(q) instanceof BitSet b) out.or(b);
+            out.or(unparsed);
             return out;
         }
 
@@ -195,7 +228,8 @@ final class ProjectIndex {
          * The key of {@code rel}, in which javac met the types {@code seen}.
          */
         String key(String rel, Set<String> seen) {
-            return Hashing.sha256(base.apply(rel) + "\n" + rel + "\n" + outlines.get(rel).text() + "\n" + reached(rel, seen));
+            return Hashing.sha256(
+                    base.apply(rel) + "\n" + rel + "\n" + outlines.get(rel).text() + "\n" + reached(rel, seen));
         }
 
         private String uses(String rel) {
@@ -204,10 +238,12 @@ final class ProjectIndex {
 
         private String reached(String rel, Set<String> seen) {
             String text = texts.get(rel);
-            BitSet first = named(seen);
+            BitSet first = new BitSet();
             names(text, n -> {
                 if (byName.get(n) instanceof BitSet b) first.or(b);
             });
+            first.and(visible(outlines.get(rel)));
+            first.or(named(seen));
             BitSet all = new BitSet();
             for (int k = first.nextSetBit(0); k >= 0; k = first.nextSetBit(k + 1)) all.or(reach.get(k));
             return digests.computeIfAbsent(all, this::digest);
@@ -215,7 +251,10 @@ final class ProjectIndex {
 
         private String digest(BitSet reached) {
             StringBuilder sb = new StringBuilder();
-            reached.stream().forEach(k -> sb.append(files.get(k)).append('\0').append(outlines.get(files.get(k)).declarations()).append('\n'));
+            reached.stream().forEach(k -> sb.append(files.get(k))
+                    .append('\0')
+                    .append(outlines.get(files.get(k)).declarations())
+                    .append('\n'));
             return Hashing.sha256(sb.toString());
         }
 
@@ -235,12 +274,22 @@ final class ProjectIndex {
         Source src = new Source(rel, text);
         if (!src.errors().isEmpty()) return null;
         Set<String> types = new HashSet<>();
-        for (Tree t : src.tree().getTypeDecls()) if (t instanceof ClassTree c) types.add(c.getSimpleName().toString());
+        for (Tree t : src.tree().getTypeDecls())
+            if (t instanceof ClassTree c) types.add(c.getSimpleName().toString());
         String declarations = without(src, text, false), contracts = without(src, text, true);
         Set<String> names = new HashSet<>(), called = new HashSet<>();
         names(declarations, names::add);
         names(contracts, called::add);
-        return new Outline(hash, hash(declarations), types, names, hash(contracts), called);
+        var pack = src.tree().getPackageName();
+        return new Outline(
+                hash,
+                hash(declarations),
+                types,
+                names,
+                hash(contracts),
+                called,
+                pack == null ? "" : pack.toString(),
+                qualified(text));
     }
 
     private static String hash(String declarations) {
@@ -277,9 +326,13 @@ final class ProjectIndex {
 
             private boolean isFixed(MethodTree m) {
                 Set<Modifier> mods = m.getModifiers().getFlags();
-                return m.getReturnType() == null || mods.contains(Modifier.STATIC) || mods.contains(Modifier.PRIVATE)
-                        || mods.contains(Modifier.FINAL) || in.getModifiers().getFlags().contains(Modifier.FINAL)
-                        || in.getKind() == Tree.Kind.RECORD || in.getKind() == Tree.Kind.ENUM;
+                return m.getReturnType() == null
+                        || mods.contains(Modifier.STATIC)
+                        || mods.contains(Modifier.PRIVATE)
+                        || mods.contains(Modifier.FINAL)
+                        || in.getModifiers().getFlags().contains(Modifier.FINAL)
+                        || in.getKind() == Tree.Kind.RECORD
+                        || in.getKind() == Tree.Kind.ENUM;
             }
 
             private void leaveOut(BlockTree b) {
@@ -293,6 +346,76 @@ final class ProjectIndex {
     }
 
     /**
+     * In {@link Outline#qualified()} for a file whose names can mean the types of any package: one with a module import, a
+     * comment in a dotted name, or one that does not parse, whose package has this name, too.
+     */
+    private static final String ANY = "*";
+
+    /**
+     * Every part of a dotted name in {@code text} up to one of its dots, which may be the name of a package: {@code a} and
+     * {@code a.b} for {@code a.b.C}. The file's own package statement does not count.
+     */
+    static Set<String> qualified(String text) {
+        String s = text.contains("\\u") ? unescaped(text) : text;
+        Set<String> out = new HashSet<>();
+        String before = "";
+        int i = 0;
+        while (i < s.length()) {
+            if (!Character.isJavaIdentifierStart(s.charAt(i)) && !Character.isSurrogate(s.charAt(i))) {
+                i++;
+                continue;
+            }
+            StringBuilder name = new StringBuilder();
+            List<String> parts = new ArrayList<>();
+            while (true) {
+                int start = i;
+                while (i < s.length()
+                        && (Character.isJavaIdentifierPart(s.charAt(i)) || Character.isSurrogate(s.charAt(i))))
+                    i++;
+                name.append(s, start, i);
+                int dot = blank(s, i);
+                if (comment(s, dot)) return Set.of(ANY);
+                if (dot >= s.length() || s.charAt(dot) != '.') break;
+                parts.add(name.toString());
+                i = blank(s, dot + 1);
+                if (comment(s, i)) return Set.of(ANY);
+                name.append('.');
+                if (i >= s.length()
+                        || !Character.isJavaIdentifierStart(s.charAt(i)) && !Character.isSurrogate(s.charAt(i)))
+                    break;
+            }
+            if (before.equals("import") && name.toString().equals("module")) out.add(ANY);
+            if (!before.equals("package")) out.addAll(parts);
+            before = name.toString();
+        }
+        return out;
+    }
+
+    private static int blank(String s, int i) {
+        int k = i;
+        while (k < s.length() && Character.isWhitespace(s.charAt(k))) k++;
+        return k;
+    }
+
+    /**
+     * Whether a comment starts at {@code i} that a {@code .} or the rest of a dotted name follows.
+     */
+    private static boolean comment(String s, int i) {
+        int k = i;
+        while (s.startsWith("//", k) || s.startsWith("/*", k)) {
+            boolean line = s.charAt(k + 1) == '/';
+            int end = s.indexOf(line ? "\n" : "*/", k + 2);
+            if (end < 0) return false;
+            k = blank(s, end + (line ? 1 : 2));
+        }
+        if (k == i || k >= s.length()) return false;
+        int before = i - 1;
+        while (before >= 0 && Character.isWhitespace(s.charAt(before))) before--;
+        return s.charAt(k) == '.'
+                || before >= 0 && s.charAt(before) == '.' && Character.isJavaIdentifierStart(s.charAt(k));
+    }
+
+    /**
      * Gives {@code out} every name and word in {@code text}, those in strings and comments too.
      */
     static void names(CharSequence text, Consumer<String> out) {
@@ -301,7 +424,8 @@ final class ProjectIndex {
         for (int i = 0; i < s.length(); i++) {
             if (!Character.isJavaIdentifierStart(s.charAt(i)) && !Character.isSurrogate(s.charAt(i))) continue;
             int start = i;
-            while (i < s.length() && (Character.isJavaIdentifierPart(s.charAt(i)) || Character.isSurrogate(s.charAt(i))))
+            while (i < s.length()
+                    && (Character.isJavaIdentifierPart(s.charAt(i)) || Character.isSurrogate(s.charAt(i))))
                 i++;
             out.accept(s.substring(start, i));
         }
@@ -339,8 +463,7 @@ final class ProjectIndex {
                 write(out);
             }
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException ignored) {
-        }
+        } catch (IOException ignored) {}
     }
 
     /**
@@ -363,6 +486,8 @@ final class ProjectIndex {
             w.strings(o.names());
             w.string(o.contracts());
             w.strings(o.called());
+            w.string(o.pack());
+            w.strings(o.qualified());
         }
         w.out.writeInt(entries.size());
         for (Map.Entry<String, Entry> e : new TreeMap<>(entries).entrySet()) {
@@ -388,7 +513,17 @@ final class ProjectIndex {
                 pool.add(new String(in.readNBytes(in.readInt()), StandardCharsets.UTF_8));
             Reader r = new Reader(in, pool);
             for (int n = in.readInt(); n > 0; n--)
-                outlines.put(r.string(), new Outline(r.string(), r.string(), r.strings(), r.strings(), r.string(), r.strings()));
+                outlines.put(
+                        r.string(),
+                        new Outline(
+                                r.string(),
+                                r.string(),
+                                r.strings(),
+                                r.strings(),
+                                r.string(),
+                                r.strings(),
+                                r.string(),
+                                r.strings()));
             for (int n = in.readInt(); n > 0; n--) entries.put(r.string(), r.entry());
         } catch (IOException | RuntimeException e) {
             outlines.clear();
@@ -431,7 +566,7 @@ final class ProjectIndex {
                 for (String s : List.of(d.key(), d.rel(), d.name(), d.topLevel(), d.pkg())) string(s);
                 out.writeBoolean(d.method());
                 out.writeByte(d.access().ordinal());
-                for (int i : new int[]{d.start(), d.end(), d.from(), d.to(), d.modifiers()}) out.writeInt(i);
+                for (int i : new int[] {d.start(), d.end(), d.from(), d.to(), d.modifiers()}) out.writeInt(i);
                 out.writeBoolean(d.removable());
             }
             out.writeInt(f.uses().size());
@@ -471,8 +606,20 @@ final class ProjectIndex {
                 String key = string(), rel = string(), name = string(), topLevel = string(), pkg = string();
                 boolean method = in.readBoolean();
                 ProjectRules.Access access = ProjectRules.Access.values()[in.readByte()];
-                decls.add(new ProjectRules.Decl(key, rel, name, method, access, topLevel, pkg, in.readInt(), in.readInt(),
-                        in.readInt(), in.readInt(), in.readInt(), in.readBoolean()));
+                decls.add(new ProjectRules.Decl(
+                        key,
+                        rel,
+                        name,
+                        method,
+                        access,
+                        topLevel,
+                        pkg,
+                        in.readInt(),
+                        in.readInt(),
+                        in.readInt(),
+                        in.readInt(),
+                        in.readInt(),
+                        in.readBoolean()));
             }
             Set<ProjectRules.Use> uses = new HashSet<>();
             for (int n = in.readInt(); n > 0; n--) uses.add(new ProjectRules.Use(string(), string(), string()));

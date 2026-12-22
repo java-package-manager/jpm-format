@@ -19,8 +19,7 @@ import javax.lang.model.type.TypeMirror;
  * The values of constant expressions: literals, constant variables, signs, and sums, differences and products.
  */
 public final class Constants {
-    private Constants() {
-    }
+    private Constants() {}
 
     /**
      * The value of {@code expression} in {@code ti}'s file, a {@link Long} for integers and characters or a {@link String};
@@ -50,7 +49,9 @@ public final class Constants {
                         default -> null;
                     };
                 }
-                yield b.getKind() == Tree.Kind.PLUS && x instanceof String && y instanceof String ? x + (String) y : null;
+                yield b.getKind() == Tree.Kind.PLUS && x instanceof String && y instanceof String
+                        ? x + (String) y
+                        : null;
             }
             default -> null;
         };

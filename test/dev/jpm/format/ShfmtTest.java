@@ -46,18 +46,33 @@ class ShfmtTest {
     }
 
     @Test
-    void shellScriptsAreNotFormattedByDefault() {
-        for (String f : new String[]{"run.sh", "bin/run.bash"}) {
-            assertEquals(List.of(), SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList());
+    void shellScriptsAreFormattedByDefault() {
+        for (String f : new String[] {"run.sh", "bin/run.bash"}) {
+            assertEquals(
+                    List.of("shell"),
+                    SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList());
         }
     }
 
     @Test
     void theSettingsAreShfmtsFlags() {
         assertEquals(List.of("--indent=2"), SpotlessSteps.shfmtFlags(new SpotlessSteps.Step("shell", null, Map.of())));
-        assertEquals(List.of("--indent=0", "--binary-next-line", "--case-indent", "--space-redirects"),
-                SpotlessSteps.shfmtFlags(new SpotlessSteps.Step("shell", null, Map.of("indent", 4, "useTabs", true,
-                        "binaryNextLine", true, "caseIndent", true, "spaceRedirects", true))));
+        assertEquals(
+                List.of("--indent=0", "--binary-next-line", "--case-indent", "--space-redirects"),
+                SpotlessSteps.shfmtFlags(new SpotlessSteps.Step(
+                        "shell",
+                        null,
+                        Map.of(
+                                "indent",
+                                4,
+                                "useTabs",
+                                true,
+                                "binaryNextLine",
+                                true,
+                                "caseIndent",
+                                true,
+                                "spaceRedirects",
+                                true))));
     }
 
     @Test
@@ -75,7 +90,9 @@ class ShfmtTest {
                 { "default": { "indentWidth": 4 }, "shell": { "caseIndent": true }, "files": [{ "include": ["**/*.sh"], "steps": ["shell"] }] }
                 """);
         Workspace ws = open();
-        assertEquals("--indent=4 --case-indent --filename=a.sh -: x\r\n", ws.engine.run("bin/a.sh", "x\r\n", Engine.Mode.FORMAT).output());
+        assertEquals(
+                "--indent=4 --case-indent --filename=a.sh -: x\r\n",
+                ws.engine.run("bin/a.sh", "x\r\n", Engine.Mode.FORMAT).output());
         Engine.Result r = ws.engine.run("a.sh", "x\n  SYNTAX\n", Engine.Mode.FORMAT);
         assertTrue(r.syntaxError());
         assertEquals("shell: not a statement", r.findings().getFirst().message());
@@ -90,13 +107,18 @@ class ShfmtTest {
         Engine.Result r = open().engine.run("a.sh", "if a; then\nb\nfi\n", Engine.Mode.FORMAT);
         assertEquals("if a; then\nb\nfi\n", r.output());
         assertTrue(r.partial());
-        assertTrue(warnings.getFirst().startsWith("shell is not available, so files it formats are left as they are: shfmt "
-                + Shfmt.VERSION + " has no binary for "), warnings.toString());
+        assertTrue(
+                warnings.getFirst().startsWith(
+                        "shell is not available, so files it formats are left as they are: shfmt " + Shfmt.VERSION
+                                + " has no binary for "),
+                warnings.toString());
     }
 
     @Test
     void shfmtPinsItsBinaries() {
-        assertEquals(Set.of("linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "windows-x64"), Shfmt.TOOL.assets().keySet());
+        assertEquals(
+                Set.of("linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "windows-x64"),
+                Shfmt.TOOL.assets().keySet());
         for (NativeTools.Asset a : Shfmt.TOOL.assets().values()) {
             assertTrue(a.sha256().matches("[0-9a-f]{64}"), a.toString());
             assertEquals(a.archive(), a.binary());
@@ -106,23 +128,25 @@ class ShfmtTest {
     @Test
     @Tag("live")
     @EnabledIfEnvironmentVariable(named = "JPM_FORMAT_LIVE", matches = "1")
-    void theRealShfmtReadsNoEditorConfig() throws IOException {
+    void theRealShfmtGetsTheEditorConfigsIndentFromJpmFormat() throws IOException {
         NativeTools.home = dir.resolve("tools");
-        Files.writeString(dir.resolve(".editorconfig"), "root = true\n[*]\nindent_style = space\nindent_size = 7\n");
-        String out = open().engine.run("a.sh", """
-                #!/bin/bash
-                if a ; then
-                x=(1   2)
-                    cat >out <<EOF
-                  kept
-                EOF
-                fi
-                """, Engine.Mode.FORMAT).output();
+        Files.writeString(dir.resolve(".editorconfig"), "root = true\n[*]\nindent_style = space\nindent_size = 3\n");
+        String out = open()
+                .engine.run("a.sh", """
+                        #!/bin/bash
+                        if a ; then
+                        x=(1   2)
+                            cat >out <<EOF
+                          kept
+                        EOF
+                        fi
+                        """, Engine.Mode.FORMAT)
+                .output();
         assertEquals("""
                 #!/bin/bash
                 if a; then
-                  x=(1 2)
-                  cat >out <<EOF
+                   x=(1 2)
+                   cat >out <<EOF
                   kept
                 EOF
                 fi
@@ -164,7 +188,9 @@ class ShfmtTest {
     void theRealBufFormatsProtobuf() throws IOException {
         NativeTools.home = dir.resolve("tools");
         Files.writeString(dir.resolve("jpm-format.jsonc"), PROTO);
-        String out = open().engine.run("a.proto", "syntax=\"proto3\";\nmessage A{ string b=1; // c\n}\n", Engine.Mode.FORMAT).output();
+        String out = open()
+                .engine.run("a.proto", "syntax=\"proto3\";\nmessage A{ string b=1; // c\n}\n", Engine.Mode.FORMAT)
+                .output();
         assertEquals("syntax = \"proto3\";\n\nmessage A {\n  string b = 1; // c\n}\n", out);
         Engine.Result bad = open().engine.run("b.proto", "syntax=\"proto3\";\nmessage {\n", Engine.Mode.FORMAT);
         assertTrue(bad.syntaxError());

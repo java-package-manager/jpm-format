@@ -41,15 +41,24 @@ final class Uninitialized extends Inspection {
      */
     private static final Pattern FILLED = Pattern.compile(
             "Entity|Embeddable|MappedSuperclass|Document|Data|Value|Builder|\\w*Constructor|\\w*Properties|\\w*Config\\w*");
-    private static final Set<String> SAYS_NOTHING = Set.of("Override", "SuppressWarnings", "Deprecated", "Contract", "ApiStatus");
+    private static final Set<String> SAYS_NOTHING =
+            Set.of("Override", "SuppressWarnings", "Deprecated", "Contract", "ApiStatus");
 
     Uninitialized() {
-        super("NotNullFieldNotInitialized", "correctness", Types.REQUIRED,
-                "A field that is non-null, by an annotation or a default such as `@NullMarked`, and that a constructor leaves"
-                        + " `null`: neither its initializer, an initializer block, the constructor nor a method these call"
-                        + " assigns it. Not reported: static fields; fields with another annotation, which a framework may set"
-                        + " (`@Inject`, `@Mock`); those that a method assigns which is called from outside, as it overrides"
-                        + " one (`onEnable()`) or has an annotation (`@BeforeEach`); and constructors that pass `this` on.");
+        super(
+                "NotNullFieldNotInitialized",
+                "correctness",
+                Types.REQUIRED,
+                "A field that is non-null, by an annotation or a default such as `@NullMarked`, and that a constructor "
+                        + "leaves"
+                        + " `null`: neither its initializer, an initializer block, the constructor nor a method these "
+                        + "call"
+                        + " assigns it. Not reported: static fields; fields with another annotation, which a framework "
+                        + "may set"
+                        + " (`@Inject`, `@Mock`); those that a method assigns which is called from outside, as it "
+                        + "overrides"
+                        + " one (`onEnable()`) or has an annotation (`@BeforeEach`); and constructors that pass `this` "
+                        + "on.");
     }
 
     @Override
@@ -57,15 +66,18 @@ final class Uninitialized extends Inspection {
         new Visitor(s) {
             @Override
             public Void visitClass(ClassTree c, Void v) {
-                if ((c.getKind() == Tree.Kind.CLASS || c.getKind() == Tree.Kind.ENUM) && s.element(getCurrentPath()) instanceof Element e
-                        && e.getAnnotationMirrors().stream().noneMatch(a -> FILLED.matcher(NullAnnotations.name(a)).matches()))
+                if ((c.getKind() == Tree.Kind.CLASS || c.getKind() == Tree.Kind.ENUM)
+                        && s.element(getCurrentPath()) instanceof Element e
+                        && e.getAnnotationMirrors().stream()
+                                .noneMatch(a -> FILLED.matcher(NullAnnotations.name(a)).matches()))
                     fields(c);
                 return super.visitClass(c, v);
             }
 
             private void fields(ClassTree c) {
                 Map<Element, VariableTree> fields = new HashMap<>();
-                for (Tree t : c.getMembers()) if (t instanceof VariableTree x && isOpen(x)) fields.put(s.element(x), x);
+                for (Tree t : c.getMembers())
+                    if (t instanceof VariableTree x && isOpen(x)) fields.put(s.element(x), x);
                 if (fields.isEmpty()) return;
                 Map<Element, MethodTree> methods = new HashMap<>();
                 List<Tree> always = new ArrayList<>();
@@ -73,7 +85,9 @@ final class Uninitialized extends Inspection {
                 for (Tree t : c.getMembers()) {
                     if (t instanceof BlockTree b && !b.isStatic()) always.add(b);
                     if (t instanceof VariableTree x && x.getInitializer() != null) always.add(x.getInitializer());
-                    if (!(t instanceof MethodTree m) || m.getBody() == null || !(s.element(m) instanceof ExecutableElement e))
+                    if (!(t instanceof MethodTree m)
+                            || m.getBody() == null
+                            || !(s.element(m) instanceof ExecutableElement e))
                         continue;
                     if (e.getKind() == ElementKind.CONSTRUCTOR) {
                         if (!delegates(m)) constructors.add(m);
@@ -87,9 +101,14 @@ final class Uninitialized extends Inspection {
                         List<Tree> code = new ArrayList<>(always);
                         code.add(m.getBody());
                         if (mayAssign(code, f.getKey(), methods)) continue;
-                        s.report(f.getValue(), "'" + f.getValue().getName() + "' is " + NullAnnotations.of(f.getKey()).why() + ", but "
-                                + (s.start(m) < 0 || s.start(m) == s.start(c) || m.getParameters().isEmpty() && constructors.size() == 1
-                                ? "is never initialized" : "a constructor does not initialize it"));
+                        s.report(
+                                f.getValue(),
+                                "'" + f.getValue().getName() + "' is " + NullAnnotations.of(f.getKey()).why() + ", but "
+                                        + (s.start(m) < 0
+                                                || s.start(m) == s.start(c)
+                                                || m.getParameters().isEmpty() && constructors.size() == 1
+                                                ? "is never initialized"
+                                                : "a constructor does not initialize it"));
                         break;
                     }
                 }
@@ -100,11 +119,15 @@ final class Uninitialized extends Inspection {
              */
             private boolean isOpen(VariableTree t) {
                 Element e = s.element(t);
-                if (t.getInitializer() != null || e == null || e.getKind() != ElementKind.FIELD
-                        || e.getModifiers().contains(Modifier.FINAL) || e.getModifiers().contains(Modifier.STATIC))
+                if (t.getInitializer() != null
+                        || e == null
+                        || e.getKind() != ElementKind.FIELD
+                        || e.getModifiers().contains(Modifier.FINAL)
+                        || e.getModifiers().contains(Modifier.STATIC))
                     return false;
                 for (AnnotationTree a : t.getModifiers().getAnnotations())
-                    if (!NullAnnotations.isNullness(s.element(a.getAnnotationType())) && !SAYS_NOTHING.contains(Scan.simpleName(a.getAnnotationType())))
+                    if (!NullAnnotations.isNullness(s.element(a.getAnnotationType()))
+                            && !SAYS_NOTHING.contains(Scan.simpleName(a.getAnnotationType())))
                         return false;
                 return NullAnnotations.of(e).value() == Null.NON_NULL;
             }
@@ -121,7 +144,8 @@ final class Uninitialized extends Inspection {
                 new TreeScanner<Void, Void>() {
                     @Override
                     public Void visitMethodInvocation(MethodInvocationTree t, Void v) {
-                        found[0] |= t.getMethodSelect() instanceof IdentifierTree i && i.getName().contentEquals("this");
+                        found[0] |=
+                                t.getMethodSelect() instanceof IdentifierTree i && i.getName().contentEquals("this");
                         return super.visitMethodInvocation(t, v);
                     }
                 }.scan(m.getBody(), null);

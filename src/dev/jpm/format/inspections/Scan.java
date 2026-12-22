@@ -127,7 +127,8 @@ public final class Scan {
      */
     public boolean hasComment(Tree t) {
         int s = start(t), e = end(t);
-        for (Comments.Comment c : comments()) if (c.start() >= s && c.end() <= e) return true;
+        for (Comments.Comment c : comments())
+            if (c.start() >= s && c.end() <= e) return true;
         return false;
     }
 
@@ -175,8 +176,7 @@ public final class Scan {
      */
     public boolean isA(TypeMirror m, String qualifiedName) {
         if (m instanceof UnionType u) {
-            return !u.getAlternatives().isEmpty()
-                    && u.getAlternatives().stream().allMatch(a -> isA(a, qualifiedName));
+            return !u.getAlternatives().isEmpty() && u.getAlternatives().stream().allMatch(a -> isA(a, qualifiedName));
         }
         if (types == null || m == null || m.getKind() != TypeKind.DECLARED && m.getKind() != TypeKind.TYPEVAR) {
             return false;
@@ -258,7 +258,8 @@ public final class Scan {
             Long v = integer(u.getExpression());
             return v == null ? null : -v;
         }
-        if (e instanceof LiteralTree l && l.getValue() instanceof Number n
+        if (e instanceof LiteralTree l
+                && l.getValue() instanceof Number n
                 && (l.getKind() == Tree.Kind.INT_LITERAL || l.getKind() == Tree.Kind.LONG_LITERAL)) {
             return n.longValue();
         }

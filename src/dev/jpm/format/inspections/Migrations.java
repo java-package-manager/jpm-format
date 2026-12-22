@@ -72,8 +72,7 @@ final class Migrations {
      */
     static final int SINGLE_CHECKS = 16;
 
-    private Migrations() {
-    }
+    private Migrations() {}
 
     static List<Inspection> all() {
         return List.of(
@@ -90,8 +89,7 @@ final class Migrations {
      * One change to check with javac: {@code node} becomes {@code replacement}, which must have the type
      * {@code type} (its {@code toString()}).
      */
-    record Change(Tree node, String replacement, String type, Tree report, String message, String description) {
-    }
+    record Change(Tree node, String replacement, String type, Tree report, String message, String description) {}
 
     /**
      * The changes javac confirms: the file with them has no errors, each replacement has the type it should, and a
@@ -210,7 +208,8 @@ final class Migrations {
         String src = s.source();
         while ((i = src.indexOf(name, i)) >= 0 && i < to) {
             boolean before = i == 0 || !Character.isJavaIdentifierPart(src.charAt(i - 1));
-            boolean after = i + name.length() >= src.length() || !Character.isJavaIdentifierPart(src.charAt(i + name.length()));
+            boolean after =
+                    i + name.length() >= src.length() || !Character.isJavaIdentifierPart(src.charAt(i + name.length()));
             if (before && after) return i;
             i += name.length();
         }
@@ -238,10 +237,9 @@ final class Migrations {
             @Override
             public Void visitUnary(UnaryTree u, Void v) {
                 switch (u.getKind()) {
-                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT ->
-                            check(u.getExpression());
-                    default -> {
-                    }
+                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> check(
+                            u.getExpression());
+                    default -> {}
                 }
                 return super.visitUnary(u, v);
             }
@@ -290,7 +288,9 @@ final class Migrations {
         for (TreePath p = path; p != null; p = p.getParentPath()) {
             Tree t = p.getLeaf();
             if (t instanceof MethodTree || t instanceof ClassTree) return t;
-            if (t instanceof BlockTree && p.getParentPath() != null && p.getParentPath().getLeaf() instanceof ClassTree)
+            if (t instanceof BlockTree
+                    && p.getParentPath() != null
+                    && p.getParentPath().getLeaf() instanceof ClassTree)
                 return t;
         }
         return path.getCompilationUnit();
@@ -298,7 +298,10 @@ final class Migrations {
 
     static final class PatternVariableCanBeUsed extends Inspection {
         PatternVariableCanBeUsed() {
-            super("PatternVariableCanBeUsed", "style", Types.NONE,
+            super(
+                    "PatternVariableCanBeUsed",
+                    "style",
+                    Types.NONE,
                     "`if (o instanceof String) { String s = (String) o; ... }`, where `s` can be a pattern variable:"
                             + " `if (o instanceof String s)`. Only when `o` is a name that the `if` never assigns, the"
                             + " cast is to the same type as the test, and no other variable in the method has the name."
@@ -338,7 +341,8 @@ final class Migrations {
                         String name = var.getName().toString();
                         Tree body = enclosingBody(getCurrentPath());
                         if (countDeclared(body, name) != 1 || mentions(t.getCondition(), name)) return;
-                        for (int j = 0; j < k; j++) if (mentions(st.get(j), name)) return;
+                        for (int j = 0; j < k; j++)
+                            if (mentions(st.get(j), name)) return;
                         String mods = var.getModifiers().getFlags().contains(Modifier.FINAL) ? "final " : "";
                         List<Fix.Edit> edits = new ArrayList<>();
                         if (!mods.isEmpty())
@@ -346,7 +350,10 @@ final class Migrations {
                         edits.add(new Fix.Edit(s.end(io.getType()), s.end(io.getType()), " " + name));
                         edits.add(deleteLine(s.source(), s.start(var), s.end(var)));
                         int at = nameAt(s, var);
-                        s.report(at, at + name.length(), "Variable '" + name + "' can be replaced with a pattern variable",
+                        s.report(
+                                at,
+                                at + name.length(),
+                                "Variable '" + name + "' can be replaced with a pattern variable",
                                 new Fix("Use a pattern variable", edits));
                         return;
                     }
@@ -389,19 +396,22 @@ final class Migrations {
 
     static final class EnhancedSwitchMigration extends Inspection {
         EnhancedSwitchMigration() {
-            super("EnhancedSwitchMigration", "style", Types.NONE,
+            super(
+                    "EnhancedSwitchMigration",
+                    "style",
+                    Types.NONE,
                     "A `switch` statement with `case ...:` labels whose cases all return a value, or all assign one"
                             + " variable and `break`, and that has a `default`: it can be a `switch` expression with"
                             + " `->` cases, `return switch (x) { case A -> 1; default -> 2; };`. Cases that only"
-                            + " `throw` are kept as they are; cases that fall through, have more statements, patterns or"
+                            + " `throw` are kept as they are; cases that fall through, have more statements, patterns "
+                            + "or"
                             + " guards, and switches with comments are left alone. The fix rewrites it.");
         }
 
         /**
          * The labels of one group of cases and the statements they run.
          */
-        private record Group(List<String> labels, boolean isDefault, List<? extends StatementTree> statements) {
-        }
+        private record Group(List<String> labels, boolean isDefault, List<? extends StatementTree> statements) {}
 
         @Override
         protected void run(Scan s) {
@@ -421,7 +431,8 @@ final class Migrations {
                         if (c.getCaseKind() != CaseTree.CaseKind.STATEMENT || c.getGuard() != null) return;
                         for (CaseLabelTree l : c.getLabels()) {
                             if (l instanceof DefaultCaseLabelTree) isDefault = true;
-                            else if (l instanceof ConstantCaseLabelTree k && !Scan.isNull(k.getConstantExpression())) {
+                            else if (l instanceof ConstantCaseLabelTree k
+                                    && !Scan.isNull(k.getConstantExpression())) {
                                 labels.add(s.text(k.getConstantExpression()));
                             } else return;
                         }
@@ -440,9 +451,13 @@ final class Migrations {
                     String base = indent(src, s.start(sw));
                     String inner = indent(src, s.start(sw.getCases().getFirst()));
                     if (inner.length() <= base.length()) inner = base + "    ";
-                    StringBuilder sb = new StringBuilder(target.isEmpty() ? "return " : target + " = ").append(head).append(" {\n");
+                    StringBuilder sb = new StringBuilder(target.isEmpty() ? "return " : target + " = ")
+                            .append(head)
+                            .append(" {\n");
                     for (Group g : groups) {
-                        sb.append(inner).append(g.isDefault() ? "default" : "case " + String.join(", ", g.labels())).append(" -> ");
+                        sb.append(inner)
+                                .append(g.isDefault() ? "default" : "case " + String.join(", ", g.labels()))
+                                .append(" -> ");
                         StatementTree first = g.statements().getFirst();
                         switch (first) {
                             case ThrowTree th -> sb.append(s.text(th).strip());
@@ -459,7 +474,10 @@ final class Migrations {
                     sb.append(base).append("};");
                     int at = s.start(sw);
                     String what = target.isEmpty() ? "'return switch'" : "'" + target + " = switch'";
-                    s.report(at, at + "switch".length(), "'switch' statement can be " + what + " with '->' cases",
+                    s.report(
+                            at,
+                            at + "switch".length(),
+                            "'switch' statement can be " + what + " with '->' cases",
                             Fix.replace("Use a switch expression", s.start(sw), s.end(sw), sb.toString()));
                 }
             }.run();
@@ -483,7 +501,7 @@ final class Migrations {
                         && e.getExpression() instanceof AssignmentTree a
                         && Scan.strip(a.getVariable()) instanceof IdentifierTree id
                         && (st.size() == 2 && st.get(1) instanceof BreakTree b && b.getLabel() == null
-                        || st.size() == 1 && k == groups.size() - 1)) {
+                                || st.size() == 1 && k == groups.size() - 1)) {
                     t = id.getName().toString();
                 } else {
                     return null;
@@ -498,7 +516,10 @@ final class Migrations {
 
     static final class ForCanBeForeach extends Inspection {
         ForCanBeForeach() {
-            super("ForCanBeForeach", "style", Types.OPTIONAL,
+            super(
+                    "ForCanBeForeach",
+                    "style",
+                    Types.OPTIONAL,
                     "`for (int i = 0; i < a.length; i++)` whose body only reads `a[i]` (or, with types, a `List`'s"
                             + " `list.get(i)`), never assigns `i`, `a` or an element of `a`, and does not use `i`"
                             + " otherwise: an enhanced `for`, `for (T x : a)`. The fix rewrites the loop.");
@@ -514,9 +535,13 @@ final class Migrations {
                 }
 
                 private void check(ForLoopTree f) {
-                    if (f.getInitializer().size() != 1 || !(f.getInitializer().getFirst() instanceof VariableTree init)
-                            || Scan.integer(init.getInitializer()) == null || Scan.integer(init.getInitializer()) != 0
-                            || f.getUpdate().size() != 1 || f.getCondition() == null || f.getStatement() == null) {
+                    if (f.getInitializer().size() != 1
+                            || !(f.getInitializer().getFirst() instanceof VariableTree init)
+                            || Scan.integer(init.getInitializer()) == null
+                            || Scan.integer(init.getInitializer()) != 0
+                            || f.getUpdate().size() != 1
+                            || f.getCondition() == null
+                            || f.getStatement() == null) {
                         return;
                     }
                     String i = init.getName().toString();
@@ -553,7 +578,9 @@ final class Migrations {
 
                         @Override
                         public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
-                            if (!array && Scan.calls(m, "get", 1) && Scan.receiver(m) != null
+                            if (!array
+                                    && Scan.calls(m, "get", 1)
+                                    && Scan.receiver(m) != null
                                     && isIndex(Scan.receiver(m), m.getArguments().getFirst())) {
                                 uses.add(m);
                                 return null;
@@ -568,7 +595,9 @@ final class Migrations {
                         }
 
                         private boolean isIndex(ExpressionTree on, ExpressionTree index) {
-                            return same(on) && Scan.strip(index) instanceof IdentifierTree x && x.getName().contentEquals(i);
+                            return same(on)
+                                    && Scan.strip(index) instanceof IdentifierTree x
+                                    && x.getName().contentEquals(i);
                         }
 
                         private boolean same(ExpressionTree on) {
@@ -583,10 +612,14 @@ final class Migrations {
                     int close = src.lastIndexOf(')', s.start(body));
                     if (close < s.start(f)) return;
                     List<Fix.Edit> edits = new ArrayList<>();
-                    edits.add(new Fix.Edit(s.start(f), close + 1, "for (" + type + " " + element + " : " + s.text(coll) + ")"));
+                    edits.add(new Fix.Edit(
+                            s.start(f), close + 1, "for (" + type + " " + element + " : " + s.text(coll) + ")"));
                     for (Tree u : uses) edits.add(new Fix.Edit(s.start(u), s.end(u), element));
                     int at = s.start(f);
-                    s.report(at, at + "for".length(), "'for' loop can be replaced with enhanced 'for'",
+                    s.report(
+                            at,
+                            at + "for".length(),
+                            "'for' loop can be replaced with enhanced 'for'",
                             new Fix("Use an enhanced for", edits));
                 }
 
@@ -601,10 +634,14 @@ final class Migrations {
                  */
                 private String elementType(ExpressionTree coll, String name, Tree use, boolean array) {
                     VariableTree decl = onlyDeclaration(s.root(), name);
-                    if (decl != null && (!s.typed() || Objects.equals(String.valueOf(s.type(decl)), String.valueOf(s.type(coll))))) {
+                    if (decl != null
+                            && (!s.typed()
+                                    || Objects.equals(String.valueOf(s.type(decl)), String.valueOf(s.type(coll))))) {
                         Tree t = decl.getType();
                         if (array && t instanceof ArrayTypeTree at) return s.text(at.getType());
-                        if (!array && t instanceof ParameterizedTypeTree p && p.getTypeArguments().size() == 1
+                        if (!array
+                                && t instanceof ParameterizedTypeTree p
+                                && p.getTypeArguments().size() == 1
                                 && !(p.getTypeArguments().getFirst() instanceof WildcardTree)) {
                             return s.text(p.getTypeArguments().getFirst());
                         }
@@ -612,7 +649,8 @@ final class Migrations {
                     TypeMirror t = s.type(use);
                     if (t == null) return "var";
                     if (t.getKind().isPrimitive()) return t.toString();
-                    if (t instanceof DeclaredType d && d.getTypeArguments().isEmpty()
+                    if (t instanceof DeclaredType d
+                            && d.getTypeArguments().isEmpty()
                             && d.asElement() instanceof TypeElement te
                             && te.getQualifiedName().toString().equals("java.lang." + te.getSimpleName())) {
                         return te.getSimpleName().toString();
@@ -636,11 +674,14 @@ final class Migrations {
 
         private static boolean increments(ExpressionTree e, String i) {
             e = Scan.strip(e);
-            if (e instanceof UnaryTree u && (u.getKind() == Tree.Kind.POSTFIX_INCREMENT || u.getKind() == Tree.Kind.PREFIX_INCREMENT)) {
+            if (e instanceof UnaryTree u
+                    && (u.getKind() == Tree.Kind.POSTFIX_INCREMENT || u.getKind() == Tree.Kind.PREFIX_INCREMENT)) {
                 return Scan.strip(u.getExpression()) instanceof IdentifierTree id && id.getName().contentEquals(i);
             }
-            return e instanceof CompoundAssignmentTree c && c.getKind() == Tree.Kind.PLUS_ASSIGNMENT
-                    && Scan.strip(c.getVariable()) instanceof IdentifierTree id && id.getName().contentEquals(i)
+            return e instanceof CompoundAssignmentTree c
+                    && c.getKind() == Tree.Kind.PLUS_ASSIGNMENT
+                    && Scan.strip(c.getVariable()) instanceof IdentifierTree id
+                    && id.getName().contentEquals(i)
                     && Objects.equals(Scan.integer(c.getExpression()), 1L);
         }
 
@@ -652,7 +693,9 @@ final class Migrations {
             ExpressionTree l = Scan.strip(b.getLeftOperand()), r = Scan.strip(b.getRightOperand());
             if (b.getKind() == Tree.Kind.LESS_THAN && l instanceof IdentifierTree id && id.getName().contentEquals(i))
                 return r;
-            if (b.getKind() == Tree.Kind.GREATER_THAN && r instanceof IdentifierTree id && id.getName().contentEquals(i))
+            if (b.getKind() == Tree.Kind.GREATER_THAN
+                    && r instanceof IdentifierTree id
+                    && id.getName().contentEquals(i))
                 return l;
             return null;
         }
@@ -697,14 +740,18 @@ final class Migrations {
                 options.add(coll.substring(0, coll.length() - 1));
             options.add("element");
             options.add("item");
-            for (String o : options) if (!taken.contains(o) && !mentions(scope, o)) return o;
+            for (String o : options)
+                if (!taken.contains(o) && !mentions(scope, o)) return o;
             return null;
         }
     }
 
     static final class Convert2Diamond extends Inspection {
         Convert2Diamond() {
-            super("Convert2Diamond", "style", Types.OPTIONAL,
+            super(
+                    "Convert2Diamond",
+                    "style",
+                    Types.OPTIONAL,
                     "`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments."
                             + " With types, javac confirms it for any `new` with type arguments; without, only a"
                             + " variable's initializer that names the variable's own type with the same arguments. The"
@@ -722,16 +769,23 @@ final class Migrations {
                 }
 
                 private void check(NewClassTree nc) {
-                    if (!(nc.getIdentifier() instanceof ParameterizedTypeTree p) || p.getTypeArguments().isEmpty()
-                            || nc.getClassBody() != null || !nc.getTypeArguments().isEmpty() || nc.getEnclosingExpression() != null
+                    if (!(nc.getIdentifier() instanceof ParameterizedTypeTree p)
+                            || p.getTypeArguments().isEmpty()
+                            || nc.getClassBody() != null
+                            || !nc.getTypeArguments().isEmpty()
+                            || nc.getEnclosingExpression() != null
                             || s.hasComment(p)) {
                         return;
                     }
                     String src = s.source();
-                    String text = src.substring(s.start(nc), s.end(p.getType())) + "<>" + src.substring(s.end(p), s.end(nc));
-                    Change c = new Change(nc, text, null, p, "Explicit type arguments can be replaced with <>", "Use the diamond");
+                    String text =
+                            src.substring(s.start(nc), s.end(p.getType())) + "<>" + src.substring(s.end(p), s.end(nc));
+                    Change c = new Change(
+                            nc, text, null, p, "Explicit type arguments can be replaced with <>", "Use the diamond");
                     if (!s.typed()) {
-                        if (parent() instanceof VariableTree var && var.getInitializer() == nc && Scan.same(var.getType(), p)) {
+                        if (parent() instanceof VariableTree var
+                                && var.getInitializer() == nc
+                                && Scan.same(var.getType(), p)) {
                             report(s, c);
                         }
                         return;
@@ -747,8 +801,10 @@ final class Migrations {
                  */
                 private boolean standalone(NewClassTree nc) {
                     if (parent() instanceof MemberSelectTree) return true;
-                    return parent() instanceof VariableTree var && var.getInitializer() == nc
-                            && s.source().substring(s.start(var), s.start(nc)).matches("(?s).*\\bvar\\s+" + Pattern.quote(var.getName().toString()) + "\\s*=\\s*");
+                    return parent() instanceof VariableTree var
+                            && var.getInitializer() == nc
+                            && s.source().substring(s.start(var), s.start(nc)).matches(
+                                    "(?s).*\\bvar\\s+" + Pattern.quote(var.getName().toString()) + "\\s*=\\s*");
                 }
             }.run();
             for (Change c : confirmed(s, changes)) report(s, c);
@@ -761,8 +817,10 @@ final class Migrations {
          * alone, as one such change fails all.
          */
         private static boolean loses(Scan s, NewClassTree nc, TypeMirror t) {
-            if (!(t instanceof DeclaredType d) || !(d.asElement() instanceof TypeElement te)
-                    || !(s.element(nc) instanceof ExecutableElement constructor) || !constructor.getTypeParameters().isEmpty()) {
+            if (!(t instanceof DeclaredType d)
+                    || !(d.asElement() instanceof TypeElement te)
+                    || !(s.element(nc) instanceof ExecutableElement constructor)
+                    || !constructor.getTypeParameters().isEmpty()) {
                 return false;
             }
             List<TypeMirror> known = new ArrayList<>();
@@ -770,7 +828,8 @@ final class Migrations {
             for (var p : te.getTypeParameters()) known.addAll(p.getBounds());
             for (int i = 0; i < Math.min(te.getTypeParameters().size(), d.getTypeArguments().size()); i++) {
                 TypeParameterElement p = te.getTypeParameters().get(i);
-                if (p.getBounds().size() != 1 || te.getTypeParameters().stream().anyMatch(q -> mentions(p.getBounds().getFirst(), q))
+                if (p.getBounds().size() != 1
+                        || te.getTypeParameters().stream().anyMatch(q -> mentions(p.getBounds().getFirst(), q))
                         || known.stream().anyMatch(k -> mentions(k, p))) {
                     continue;
                 }
@@ -785,8 +844,8 @@ final class Migrations {
                 case ArrayType a -> mentions(a.getComponentType(), p);
                 case WildcardType w -> w.getExtendsBound() != null && mentions(w.getExtendsBound(), p)
                         || w.getSuperBound() != null && mentions(w.getSuperBound(), p);
-                case DeclaredType d ->
-                        mentions(d.getEnclosingType(), p) || d.getTypeArguments().stream().anyMatch(a -> mentions(a, p));
+                case DeclaredType d -> mentions(d.getEnclosingType(), p)
+                        || d.getTypeArguments().stream().anyMatch(a -> mentions(a, p));
                 case IntersectionType i -> i.getBounds().stream().anyMatch(b -> mentions(b, p));
                 default -> false;
             };
@@ -802,15 +861,17 @@ final class Migrations {
         for (Element e : s.elementUtils().getAllMembers(te)) {
             if (!(e instanceof ExecutableElement m) || !m.getModifiers().contains(Modifier.ABSTRACT)) continue;
             if (objectMethod(m)) continue;
-            if (found != null && !s.elementUtils().overrides(found, m, te) && !s.elementUtils().overrides(m, found, te))
+            if (found != null
+                    && !s.elementUtils().overrides(found, m, te)
+                    && !s.elementUtils().overrides(m, found, te))
                 return null;
             if (found == null) found = m;
         }
         return found;
     }
 
-    private static final Set<String> OBJECT_METHODS = Set.of(
-            "equals", "hashCode", "toString", "getClass", "notify", "notifyAll", "wait", "clone", "finalize");
+    private static final Set<String> OBJECT_METHODS =
+            Set.of("equals", "hashCode", "toString", "getClass", "notify", "notifyAll", "wait", "clone", "finalize");
 
     private static boolean objectMethod(ExecutableElement m) {
         String n = m.getSimpleName().toString();
@@ -820,7 +881,10 @@ final class Migrations {
 
     static final class Convert2Lambda extends Inspection {
         Convert2Lambda() {
-            super("Convert2Lambda", "style", Types.REQUIRED,
+            super(
+                    "Convert2Lambda",
+                    "style",
+                    Types.REQUIRED,
                     "An anonymous class of a functional interface whose only member is the method it implements, and"
                             + " whose body does not use `this`, `super` or the members of the class it would no longer"
                             + " be in: a lambda. javac confirms that the lambda has the same type and that a call it is"
@@ -866,8 +930,13 @@ final class Migrations {
                     for (VariableTree p : method.getParameters()) params.add(p.getName().toString());
                     String head = params.size() == 1 ? params.getFirst() : "(" + String.join(", ", params) + ")";
                     String text = head + " -> " + lambdaBody(s, method.getBody());
-                    changes.add(new Change(nc, text, t.toString(), nc.getIdentifier(),
-                            "Anonymous " + te.getSimpleName() + " can be replaced with a lambda", "Replace with a lambda"));
+                    changes.add(new Change(
+                            nc,
+                            text,
+                            t.toString(),
+                            nc.getIdentifier(),
+                            "Anonymous " + te.getSimpleName() + " can be replaced with a lambda",
+                            "Replace with a lambda"));
                 }
             }.run();
             for (Change c : confirmed(s, changes)) report(s, c);
@@ -908,10 +977,14 @@ final class Migrations {
 
     static final class Convert2MethodRef extends Inspection {
         Convert2MethodRef() {
-            super("Convert2MethodRef", "style", Types.REQUIRED,
+            super(
+                    "Convert2MethodRef",
+                    "style",
+                    Types.REQUIRED,
                     "A lambda that only calls one method or constructor with its parameters, in order: a method"
                             + " reference, `x -> foo(x)` as `this::foo`, `s -> s.trim()` as `String::trim`, `() -> new"
-                            + " A()` as `A::new`. Only when the receiver is `this`, `super`, a type or a local variable,"
+                            + " A()` as `A::new`. Only when the receiver is `this`, `super`, a type or a local "
+                            + "variable,"
                             + " so that nothing is evaluated earlier than before, and javac confirms that the"
                             + " reference has the lambda's type. The fix rewrites it.");
         }
@@ -935,13 +1008,20 @@ final class Migrations {
                     String ref = reference(l, e, params);
                     TypeMirror t = s.type(l);
                     if (ref == null || t == null) return;
-                    changes.add(new Change(l, ref, t.toString(), l, "Lambda can be replaced with method reference '" + ref + "'",
+                    changes.add(new Change(
+                            l,
+                            ref,
+                            t.toString(),
+                            l,
+                            "Lambda can be replaced with method reference '" + ref + "'",
                             "Replace with a method reference"));
                 }
 
                 private String reference(LambdaExpressionTree l, ExpressionTree e, List<String> params) {
                     if (e instanceof NewClassTree nc) {
-                        if (nc.getClassBody() != null || nc.getEnclosingExpression() != null || !nc.getTypeArguments().isEmpty()
+                        if (nc.getClassBody() != null
+                                || nc.getEnclosingExpression() != null
+                                || !nc.getTypeArguments().isEmpty()
                                 || !names(nc.getArguments(), params, 0)) {
                             return null;
                         }
@@ -950,7 +1030,10 @@ final class Migrations {
                         return type + "::new";
                     }
                     if (e instanceof NewArrayTree na) {
-                        if (na.getType() == null || na.getInitializers() != null || na.getDimensions().size() != 1 || params.size() != 1
+                        if (na.getType() == null
+                                || na.getInitializers() != null
+                                || na.getDimensions().size() != 1
+                                || params.size() != 1
                                 || !(Scan.strip(na.getDimensions().getFirst()) instanceof IdentifierTree d)
                                 || !d.getName().contentEquals(params.getFirst())) {
                             return null;
@@ -972,20 +1055,28 @@ final class Migrations {
                         if (r.equals("this") || r.equals("super")) return r + "::" + name;
                         Element re = s.element(recv);
                         if (re instanceof TypeElement) return r + "::" + name;
-                        if (recv instanceof IdentifierTree id && re != null && !params.contains(id.getName().toString())
-                                && (re.getKind() == ElementKind.LOCAL_VARIABLE || re.getKind() == ElementKind.PARAMETER
-                                || re.getKind() == ElementKind.RESOURCE_VARIABLE)) {
+                        if (recv instanceof IdentifierTree id
+                                && re != null
+                                && !params.contains(id.getName().toString())
+                                && (re.getKind() == ElementKind.LOCAL_VARIABLE
+                                        || re.getKind() == ElementKind.PARAMETER
+                                        || re.getKind() == ElementKind.RESOURCE_VARIABLE)) {
                             return r + "::" + name;
                         }
                         return null;
                     }
-                    if (!params.isEmpty() && recv instanceof IdentifierTree id && id.getName().contentEquals(params.getFirst())
+                    if (!params.isEmpty()
+                            && recv instanceof IdentifierTree id
+                            && id.getName().contentEquals(params.getFirst())
                             && names(m.getArguments(), params, 1)) {
                         VariableTree first = l.getParameters().getFirst();
                         String type = null;
-                        if (first.getType() != null && s.end(first.getType()) > s.start(first.getType())
+                        if (first.getType() != null
+                                && s.end(first.getType()) > s.start(first.getType())
                                 && !first.getType().toString().equals("var")) {
-                            type = first.getType() instanceof ParameterizedTypeTree p ? s.text(p.getType()) : s.text(first.getType());
+                            type = first.getType() instanceof ParameterizedTypeTree p
+                                    ? s.text(p.getType())
+                                    : s.text(first.getType());
                         } else if (s.type(recv) instanceof DeclaredType d && d.asElement() instanceof TypeElement te) {
                             type = te.getSimpleName().toString();
                         } else if (s.type(recv) instanceof ArrayType) {
@@ -1015,7 +1106,8 @@ final class Migrations {
         private static boolean names(List<? extends ExpressionTree> args, List<String> params, int from) {
             if (args.size() != params.size() - from) return false;
             for (int k = 0; k < args.size(); k++) {
-                if (!(Scan.strip(args.get(k)) instanceof IdentifierTree id) || !id.getName().contentEquals(params.get(k + from))) {
+                if (!(Scan.strip(args.get(k)) instanceof IdentifierTree id)
+                        || !id.getName().contentEquals(params.get(k + from))) {
                     return false;
                 }
             }
@@ -1025,7 +1117,10 @@ final class Migrations {
 
     static final class TextBlockMigration extends Inspection {
         TextBlockMigration() {
-            super("TextBlockMigration", "style", Types.NONE,
+            super(
+                    "TextBlockMigration",
+                    "style",
+                    Types.NONE,
                     "A concatenation of three or more string literals, each but the last ending in `\\n`, with no other"
                             + " line break: a text block reads better. The fix writes the text block, escaping what"
                             + " needs it, such as trailing spaces as `\\s`.");
@@ -1057,7 +1152,10 @@ final class Migrations {
                     }
                     if (!value.toString().equals(l.getValue())) return;
                     String indent = indent(s.source(), s.start(l)) + "        ";
-                    s.report(s.start(l), s.source().indexOf('"', s.start(l) + 1) + 1, "String concatenation can be a text block",
+                    s.report(
+                            s.start(l),
+                            s.source().indexOf('"', s.start(l) + 1) + 1,
+                            "String concatenation can be a text block",
                             s.replace("Use a text block", l, textBlock(value.toString(), indent)));
                 }
             }.run();
@@ -1160,5 +1258,4 @@ final class Migrations {
             return sb.toString();
         }
     }
-
 }

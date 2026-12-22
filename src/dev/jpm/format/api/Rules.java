@@ -40,7 +40,8 @@ public final class Rules {
      * The rule with this id, or null.
      */
     public Lint get(String id) {
-        for (Lint r : rules) if (r.id().equals(id)) return r;
+        for (Lint r : rules)
+            if (r.id().equals(id)) return r;
         return null;
     }
 
@@ -52,7 +53,8 @@ public final class Rules {
     }
 
     private int indexOf(String id) {
-        for (int i = 0; i < rules.size(); i++) if (rules.get(i).id().equals(id)) return i;
+        for (int i = 0; i < rules.size(); i++)
+            if (rules.get(i).id().equals(id)) return i;
         List<String> ids = rules.stream().map(Lint::id).toList();
         throw new IllegalArgumentException("No rule with id \"" + id + "\"; rules are " + ids);
     }

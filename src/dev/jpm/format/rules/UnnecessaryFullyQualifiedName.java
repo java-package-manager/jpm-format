@@ -46,7 +46,10 @@ public final class UnnecessaryFullyQualifiedName implements Lint {
         var candidates = QualifiedNames.candidates(ctx.source(), ti);
         if (candidates.isEmpty()) return;
         for (var c : QualifiedNames.shortenable((FileContext) ctx, candidates, Set.of(), ti)) {
-            ctx.report(c.start(), c.end(), "'" + c.qualified() + "' can be '" + c.simple() + "'",
+            ctx.report(
+                    c.start(),
+                    c.end(),
+                    "'" + c.qualified() + "' can be '" + c.simple() + "'",
                     Fix.replace("Shorten to '" + c.simple() + "'", c.start(), c.end(), c.simple()));
         }
     }

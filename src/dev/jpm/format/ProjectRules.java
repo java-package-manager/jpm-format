@@ -61,12 +61,17 @@ final class ProjectRules {
     /**
      * The annotations that do not tell of a framework that finds a member by reflection.
      */
-    private static final Set<String> PLAIN_ANNOTATIONS = Set.of(
-            "java.lang.Override", "java.lang.Deprecated", "java.lang.SuppressWarnings", "java.lang.SafeVarargs");
+    private static final Set<String> PLAIN_ANNOTATIONS =
+            Set.of("java.lang.Override", "java.lang.Deprecated", "java.lang.SuppressWarnings", "java.lang.SafeVarargs");
 
     private static final Set<String> SERIAL = Set.of(
-            "serialVersionUID", "serialPersistentFields", "writeObject", "readObject", "readObjectNoData",
-            "writeReplace", "readResolve");
+            "serialVersionUID",
+            "serialPersistentFields",
+            "writeObject",
+            "readObject",
+            "readObjectNoData",
+            "writeReplace",
+            "readResolve");
 
     /**
      * JUnit's annotations that name methods or fields in strings, by qualified name, and whether they name fields: the
@@ -74,15 +79,18 @@ final class ProjectRules {
      * {@code @DisabledIf}.
      */
     private static final Map<String, Boolean> JUNIT_REFERENCES = Map.of(
-            "org.junit.jupiter.params.provider.MethodSource", false,
-            "org.junit.jupiter.params.provider.FieldSource", true,
-            "org.junit.jupiter.api.condition.EnabledIf", false,
-            "org.junit.jupiter.api.condition.DisabledIf", false);
+            "org.junit.jupiter.params.provider.MethodSource",
+            false,
+            "org.junit.jupiter.params.provider.FieldSource",
+            true,
+            "org.junit.jupiter.api.condition.EnabledIf",
+            false,
+            "org.junit.jupiter.api.condition.DisabledIf",
+            false);
 
     private static final Pattern ACCESS = Pattern.compile("\\b(public|protected)\\b\\s*");
 
-    private ProjectRules() {
-    }
+    private ProjectRules() {}
 
     enum Access {
         PRIVATE,
@@ -96,8 +104,20 @@ final class ProjectRules {
      * {@code to} the whole declaration's, with its Javadoc; {@code modifiers} where its modifiers start, or its type
      * if it has none; {@code removable} if deleting it cannot drop an effect.
      */
-    record Decl(String key, String rel, String name, boolean method, Access access, String topLevel, String pkg,
-                int start, int end, int from, int to, int modifiers, boolean removable) {
+    record Decl(
+            String key,
+            String rel,
+            String name,
+            boolean method,
+            Access access,
+            String topLevel,
+            String pkg,
+            int start,
+            int end,
+            int from,
+            int to,
+            int modifiers,
+            boolean removable) {
         /**
          * This declaration, not removable.
          */
@@ -109,23 +129,20 @@ final class ProjectRules {
     /**
      * A use of {@code key} from the top-level class {@code topLevel} in the package {@code pkg}.
      */
-    record Use(String key, String topLevel, String pkg) {
-    }
+    record Use(String key, String topLevel, String pkg) {}
 
     /**
      * One file's part: its declarations, its uses, the methods that override another (by their keys), those that
      * another overrides, and the members a framework finds by their name, such as JUnit's argument factories. Only members
      * of types that are named like one of the project's count.
      */
-    record Facts(List<Decl> decls, Set<Use> uses, Set<String> overriding, Set<String> overridden,
-                 Set<String> reflected) {
-    }
+    record Facts(
+            List<Decl> decls, Set<Use> uses, Set<String> overriding, Set<String> overridden, Set<String> reflected) {}
 
     /**
      * What a declaration can become: {@code unused}, or the weaker {@code access}.
      */
-    record Verdict(Decl decl, boolean unused, Access access) {
-    }
+    record Verdict(Decl decl, boolean unused, Access access) {}
 
     /**
      * The key of a method or field, the same in every javac task: its class's binary name, then {@code #name(params)}
@@ -135,7 +152,10 @@ final class ProjectRules {
         if (!(e.getEnclosingElement() instanceof TypeElement owner)) return null;
         String type = ti.elements().getBinaryName(owner).toString();
         if (e instanceof ExecutableElement m) {
-            StringBuilder sb = new StringBuilder(type).append('#').append(m.getSimpleName()).append('(');
+            StringBuilder sb = new StringBuilder(type)
+                    .append('#')
+                    .append(m.getSimpleName())
+                    .append('(');
             for (int i = 0; i < m.getParameters().size(); i++) {
                 if (i > 0) sb.append(',');
                 sb.append(ti.types().erasure(m.getParameters().get(i).asType()));
@@ -195,8 +215,7 @@ final class ProjectRules {
                         add(w.getSuperBound(), depth + 1);
                     }
                     case IntersectionType i -> i.getBounds().forEach(b -> add(b, depth + 1));
-                    case null, default -> {
-                    }
+                    case null, default -> {}
                 }
             }
         }.scan(ti.tree(), null);
@@ -244,8 +263,7 @@ final class ProjectRules {
             @Override
             public Void visitVariable(VariableTree var, Void v) {
                 Element e = ti.trees().getElement(getCurrentPath());
-                if (e != null && e.getKind() == ElementKind.FIELD)
-                    return within(e, () -> super.visitVariable(var, v));
+                if (e != null && e.getKind() == ElementKind.FIELD) return within(e, () -> super.visitVariable(var, v));
                 return super.visitVariable(var, v);
             }
 
@@ -291,23 +309,45 @@ final class ProjectRules {
                     Element e = ti.trees().getElement(p);
                     if (e == null) continue;
                     Decl d = switch (member) {
-                        case MethodTree m when e instanceof ExecutableElement x && candidate(te, x)
-                                && !junit3Test(ti, te, x) ->
-                                decl(member, m.getModifiers(), m.getName().toString(), true, x, m.getReturnType(), true);
-                        case VariableTree f when e instanceof VariableElement x && x.getKind() == ElementKind.FIELD
-                                && !SERIAL.contains(x.getSimpleName().toString()) ->
-                                decl(member, f.getModifiers(), f.getName().toString(), false, x, f.getType(), pure(f.getInitializer()));
+                        case MethodTree m
+                                when e instanceof ExecutableElement x && candidate(te, x) && !junit3Test(ti, te, x) ->
+                                decl(
+                                        member,
+                                        m.getModifiers(),
+                                        m.getName().toString(),
+                                        true,
+                                        x,
+                                        m.getReturnType(),
+                                        true);
+                        case VariableTree f
+                                when e instanceof VariableElement x
+                                        && x.getKind() == ElementKind.FIELD
+                                        && !SERIAL.contains(x.getSimpleName().toString()) -> decl(
+                                member,
+                                f.getModifiers(),
+                                f.getName().toString(),
+                                false,
+                                x,
+                                f.getType(),
+                                pure(f.getInitializer()));
                         default -> null;
                     };
                     if (d != null) decls.add(d);
                 }
             }
 
-            private Decl decl(Tree member, ModifiersTree mods, String name, boolean method, Element e, Tree type,
-                              boolean removable) {
+            private Decl decl(
+                    Tree member,
+                    ModifiersTree mods,
+                    String name,
+                    boolean method,
+                    Element e,
+                    Tree type,
+                    boolean removable) {
                 Set<Modifier> flags = e.getModifiers();
                 if (flags.contains(Modifier.PRIVATE) || !plain(e)) return null;
-                Access access = flags.contains(Modifier.PUBLIC) ? Access.PUBLIC
+                Access access = flags.contains(Modifier.PUBLIC)
+                        ? Access.PUBLIC
                         : flags.contains(Modifier.PROTECTED) ? Access.PROTECTED : Access.PACKAGE;
                 int from = (int) pos.getStartPosition(cu, member), to = (int) pos.getEndPosition(cu, member);
                 int nameAt = nameAt(text, name, type == null ? from : (int) pos.getEndPosition(cu, type), to);
@@ -318,8 +358,20 @@ final class ProjectRules {
                 while (modsAt < text.length() && Character.isWhitespace(text.charAt(modsAt))) modsAt++;
                 String k = key(ti, e);
                 if (k == null || nameAt < 0) return null;
-                return new Decl(k, rel, name, method, access, topLevel, pkg, nameAt, nameAt + name.length(),
-                        javadocStart(text, from), to, modsAt, removable);
+                return new Decl(
+                        k,
+                        rel,
+                        name,
+                        method,
+                        access,
+                        topLevel,
+                        pkg,
+                        nameAt,
+                        nameAt + name.length(),
+                        javadocStart(text, from),
+                        to,
+                        modsAt,
+                        removable);
             }
         }.scan(cu, null);
         return new Facts(decls, uses, overriding, overridden, reflected);
@@ -331,10 +383,11 @@ final class ProjectRules {
      */
     private static boolean declaresMembers(TypeElement te) {
         for (Element e = te; e instanceof TypeElement t; e = t.getEnclosingElement()) {
-            if (t.getKind() != ElementKind.CLASS && t.getKind() != ElementKind.ENUM && t.getKind() != ElementKind.RECORD)
+            if (t.getKind() != ElementKind.CLASS
+                    && t.getKind() != ElementKind.ENUM
+                    && t.getKind() != ElementKind.RECORD)
                 return false;
-            if (t.getNestingKind().isNested() && t.getNestingKind() != NestingKind.MEMBER)
-                return false;
+            if (t.getNestingKind().isNested() && t.getNestingKind() != NestingKind.MEMBER) return false;
         }
         return true;
     }
@@ -349,8 +402,10 @@ final class ProjectRules {
         if (f.contains(Modifier.ABSTRACT) || f.contains(Modifier.NATIVE)) return false;
         String n = m.getSimpleName().toString();
         if (SERIAL.contains(n) || n.equals("main")) return false;
-        if (owner.getKind() == ElementKind.RECORD && m.getParameters().isEmpty()
-                && owner.getRecordComponents().stream().anyMatch(c -> c.getSimpleName().contentEquals(n))) return false;
+        if (owner.getKind() == ElementKind.RECORD
+                && m.getParameters().isEmpty()
+                && owner.getRecordComponents().stream().anyMatch(c -> c.getSimpleName().contentEquals(n)))
+            return false;
         return !(owner.getKind() == ElementKind.ENUM && (n.equals("values") || n.equals("valueOf")));
     }
 
@@ -362,7 +417,9 @@ final class ProjectRules {
      */
     private static void junitReferences(TypeInfo ti, Element e, TypeElement owner, Set<String> out) {
         for (var a : e.getAnnotationMirrors()) {
-            String type = ((TypeElement) a.getAnnotationType().asElement()).getQualifiedName().toString();
+            String type = ((TypeElement) a.getAnnotationType().asElement())
+                    .getQualifiedName()
+                    .toString();
             Boolean fields = JUNIT_REFERENCES.get(type);
             if (fields == null) continue;
             List<String> names = new ArrayList<>();
@@ -436,11 +493,14 @@ final class ProjectRules {
      * Records, for every method {@code te} has (its own and those it inherits), which method of a supertype it
      * overrides or implements there.
      */
-    private static void overrides(TypeInfo ti, TypeElement te, Set<String> ours, Set<String> overriding, Set<String> overridden) {
+    private static void overrides(
+            TypeInfo ti, TypeElement te, Set<String> ours, Set<String> overriding, Set<String> overridden) {
         Map<String, List<ExecutableElement>> above = new HashMap<>();
         for (TypeElement s : supertypes(ti, te)) {
             for (Element e : s.getEnclosedElements()) {
-                if (e instanceof ExecutableElement m && m.getKind() == ElementKind.METHOD && !m.getModifiers().contains(Modifier.STATIC))
+                if (e instanceof ExecutableElement m
+                        && m.getKind() == ElementKind.METHOD
+                        && !m.getModifiers().contains(Modifier.STATIC))
                     above.computeIfAbsent(m.getSimpleName().toString(), k -> new ArrayList<>()).add(m);
             }
         }
@@ -470,7 +530,10 @@ final class ProjectRules {
      * True if evaluating a field's initializer has no effect: none, a literal, or a name.
      */
     private static boolean pure(ExpressionTree init) {
-        return init == null || init instanceof LiteralTree || init instanceof IdentifierTree || init instanceof MemberSelectTree;
+        return init == null
+                || init instanceof LiteralTree
+                || init instanceof IdentifierTree
+                || init instanceof MemberSelectTree;
     }
 
     private static int nameAt(String text, String name, int from, int to) {

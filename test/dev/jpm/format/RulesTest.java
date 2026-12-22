@@ -79,7 +79,9 @@ class RulesTest {
             return source.replace("\n\n\n", "\n\n");
         };
         try {
-            String out = RuleTester.withBuiltins().config("{\"java\": {\"style\": \"palantir\"}}").format(in);
+            String out = RuleTester.withBuiltins()
+                    .config("{\"java\": {\"style\": \"palantir\"}}")
+                    .format(in);
             assertEquals("class A {\n    void f() {}\n\n    int x;\n}\n", out, "no IntelliJ rule runs after it");
             assertEquals("palantir@2.103.0", asked.getFirst());
         } finally {
@@ -90,8 +92,8 @@ class RulesTest {
     @Test
     void javaFormatWithAnyWidthAndIndent() {
         String in = "class A { void f() { if (true) { call(aaaaaaaaaa, bbbbbbbbbb, cccccccccc, dddddddddd); } } }";
-        RuleTester intellij =
-                RuleTester.of(new JavaFormat()).config("{\"java\": {\"lineWidth\": 50, \"indentWidth\": 3}}");
+        RuleTester intellij = RuleTester.of(new JavaFormat())
+                .config("{\"java\": {\"style\": \"intellij\", \"lineWidth\": 50, \"indentWidth\": 3}}");
         intellij.assertFormats(in, """
                 class A {
                    void f() {
@@ -105,34 +107,36 @@ class RulesTest {
 
     @Test
     void importOrderFollowsIntelliJLayout() {
-        RuleTester.of(new ImportOrder()).assertFormats("""
-                package p;
+        RuleTester.of(new ImportOrder()).assertFormats(
+                """
+                        package p;
 
-                import static org.junit.Assert.assertTrue;
-                import javax.swing.JFrame;
-                import java.util.List;
-                import com.google.Foo;
-                import java.util.ArrayList;
-                import org.Bar;
-                import static java.util.Objects.requireNonNull;
-                import com.google.Foo;
+                        import static org.junit.Assert.assertTrue;
+                        import javax.swing.JFrame;
+                        import java.util.List;
+                        import com.google.Foo;
+                        import java.util.ArrayList;
+                        import org.Bar;
+                        import static java.util.Objects.requireNonNull;
+                        import com.google.Foo;
 
-                class A {}
-                """, """
-                package p;
+                        class A {}
+                        """,
+                """
+                        package p;
 
-                import com.google.Foo;
-                import org.Bar;
+                        import com.google.Foo;
+                        import org.Bar;
 
-                import javax.swing.JFrame;
-                import java.util.ArrayList;
-                import java.util.List;
+                        import javax.swing.JFrame;
+                        import java.util.ArrayList;
+                        import java.util.List;
 
-                import static java.util.Objects.requireNonNull;
-                import static org.junit.Assert.assertTrue;
+                        import static java.util.Objects.requireNonNull;
+                        import static org.junit.Assert.assertTrue;
 
-                class A {}
-                """);
+                        class A {}
+                        """);
     }
 
     @Test
@@ -140,16 +144,13 @@ class RulesTest {
         RuleTester t = RuleTester.of(new ImportOrder()).config("""
                 { "imports": { "groups": ["java.*", "*"], "wildcardThreshold": 2 } } // static goes last by default
                 """);
-        assertEquals(
-                """
-                        import java.util.*;
+        assertEquals("""
+                import java.util.*;
 
-                        import a.B;
-                        import static x.Y.z;
-                        class A {}
-                        """,
-                t.format(
-                        "import a.B;\nimport java.util.Map;\nimport static x.Y.z;\nimport java.util.List;\nclass A {}\n"));
+                import a.B;
+                import static x.Y.z;
+                class A {}
+                """, t.format("import a.B;\nimport java.util.Map;\nimport static x.Y.z;\nimport java.util.List;\nclass " + "A " + "{}\n"));
     }
 
     @Test
@@ -231,39 +232,41 @@ class RulesTest {
 
     @Test
     void unnecessaryModifiersAreRemoved() {
-        RuleTester.of(new UnnecessaryModifier()).assertFormats("""
-                interface I {
-                    public abstract void f();
-                    public static final int X = 1;
-                    public default void g() {}
-                    public static class N {}
-                }
-                class C {
-                    static interface J {}
-                    static enum E { A; private E() {} }
-                    final record R() {}
-                    static class Keep {}
-                }
-                """, """
-                interface I {
-                    void f();
-                    int X = 1;
-                    default void g() {}
-                    class N {}
-                }
-                class C {
-                    interface J {}
-                    enum E { A; E() {} }
-                    record R() {}
-                    static class Keep {}
-                }
-                """);
+        RuleTester.of(new UnnecessaryModifier()).assertFormats(
+                """
+                        interface I {
+                            public abstract void f();
+                            public static final int X = 1;
+                            public default void g() {}
+                            public static class N {}
+                        }
+                        class C {
+                            static interface J {}
+                            static enum E { A; private E() {} }
+                            final record R() {}
+                            static class Keep {}
+                        }
+                        """,
+                """
+                        interface I {
+                            void f();
+                            int X = 1;
+                            default void g() {}
+                            class N {}
+                        }
+                        class C {
+                            interface J {}
+                            enum E { A; E() {} }
+                            record R() {}
+                            static class Keep {}
+                        }
+                        """);
     }
 
     @Test
     void licenseHeaderIsAddedAndKeepsItsYear() {
-        RuleTester t = RuleTester.of(new LicenseHeader())
-                .config("{\"java\": {\"licenseHeader\": \"/* (c) $YEAR Acme */\"}}");
+        RuleTester t =
+                RuleTester.of(new LicenseHeader()).config("{\"java\": {\"licenseHeader\": \"/* (c) $YEAR Acme */\"}}");
         int year = Year.now().getValue();
         t.assertFormats(
                 "// old header\npackage p;\nclass A {}\n", "/* (c) " + year + " Acme */\n\npackage p;\nclass A {}\n");
@@ -275,11 +278,9 @@ class RulesTest {
 
     @Test
     void licenseHeaderMustBeAComment() {
-        FormatException e = assertThrows(
-                FormatException.class,
-                () -> RuleTester.of(new LicenseHeader())
-                        .config("{\"java\": {\"licenseHeader\": \"Copyright me\"}}")
-                        .format("class A {}"));
+        FormatException e = assertThrows(FormatException.class, () -> RuleTester.of(new LicenseHeader())
+                .config("{\"java\": {\"licenseHeader\": \"Copyright me\"}}")
+                .format("class A {}"));
         assertTrue(e.getMessage().contains("must be a Java comment"), e.getMessage());
     }
 
@@ -293,7 +294,8 @@ class RulesTest {
                         "1:72 complexity/PointlessBooleanExpression 'f() == false' can be simplified to '!f()'",
                         "1:93 complexity/PointlessBooleanExpression 'b && true' can be simplified to 'b'"),
                 t.findings(
-                        "class A { boolean b; void g(){if (b == true) {} if (false != b) {} if (f() == false) {} if (b && true) {} if (b && false) {} } boolean f(){return b;} }"));
+                        "class A { boolean b; void g(){if (b == true) {} if (false != b) {} if (f() == false) {} if (b "
+                                + "&& true) {} if (b && false) {} } boolean f(){return b;} }"));
         var fix = t.check("class A { boolean b = (1 > 2) != true; }").getFirst().fix();
         assertEquals("class A { boolean b = !(1 > 2); }", fix.apply("class A { boolean b = (1 > 2) != true; }"));
     }
@@ -314,10 +316,16 @@ class RulesTest {
                     int b;
                 }
                 """;
-        assertTrue(RuleTester.of(new NonJavadocComment()).check(source).stream().noneMatch(f -> f.rule().equals("NonJavadocComment")));
+        assertTrue(RuleTester.of(new NonJavadocComment())
+                .check(source)
+                .stream()
+                .noneMatch(f -> f.rule().equals("NonJavadocComment")));
         RuleTester t = RuleTester.of(new NonJavadocComment())
                 .config("{\"linter\": {\"rules\": {\"style\": {\"NonJavadocComment\": \"error\"}}}}");
-        List<Finding> found = t.check(source).stream().filter(f -> f.rule().equals("NonJavadocComment")).toList();
+        List<Finding> found = t.check(source)
+                .stream()
+                .filter(f -> f.rule().equals("NonJavadocComment"))
+                .toList();
         assertEquals(
                 List.of(
                         "3:5 style/NonJavadocComment Comment that is not Javadoc",
@@ -356,7 +364,10 @@ class RulesTest {
                 }
                 """;
         RuleTester t = RuleTester.of(new BareJavadocUrl());
-        List<Finding> found = t.check(source).stream().filter(f -> f.rule().equals("BareJavadocUrl")).toList();
+        List<Finding> found = t.check(source)
+                .stream()
+                .filter(f -> f.rule().equals("BareJavadocUrl"))
+                .toList();
         assertEquals(
                 List.of(
                         "2:14 style/BareJavadocUrl URL in Javadoc that is not a link",
@@ -388,20 +399,23 @@ class RulesTest {
                 .config("{\"linter\": {\"rules\": {\"style\": {\"SequencedCollectionMethodCanBeUsed\": \"off\"}}}}");
         assertTrue(off.findings(source).stream().noneMatch(f -> f.contains("SequencedCollectionMethodCanBeUsed")));
         RuleTester t = RuleTester.of(new SequencedCollectionMethodCanBeUsed()).withTypes();
-        List<Finding> found = t.check(source).stream()
+        List<Finding> found = t.check(source)
+                .stream()
                 .filter(f -> f.rule().equals("SequencedCollectionMethodCanBeUsed"))
                 .toList();
         assertTrue(found.stream().allMatch(f -> f.severity() == Severity.WARN));
         assertEquals(
                 List.of(
                         "5:9 style/SequencedCollectionMethodCanBeUsed 'a.get(0)' can be replaced with 'getFirst()'",
-                        "5:19 style/SequencedCollectionMethodCanBeUsed 'b.get(b.size() - 1)' can be replaced with 'getLast()'",
-                        "5:40 style/SequencedCollectionMethodCanBeUsed 'list().get(list().size() - 1)' can be replaced with 'getLast()'",
-                        "5:71 style/SequencedCollectionMethodCanBeUsed 'a.get((a.size() - 1))' can be replaced with 'getLast()'"),
+                        "5:19 style/SequencedCollectionMethodCanBeUsed 'b.get(b.size() - 1)' can be replaced with "
+                                + "'getLast()'",
+                        "5:40 style/SequencedCollectionMethodCanBeUsed 'list().get(list().size() - 1)' can be replaced "
+                                + "with 'getLast()'",
+                        "5:71 style/SequencedCollectionMethodCanBeUsed 'a.get((a.size() - 1))' can be replaced with "
+                                + "'getLast()'"),
                 found.stream().map(Finding::brief).toList());
         List<Fix.Edit> edits = found.stream().flatMap(f -> f.fix().edits().stream()).toList();
-        assertTrue(Fix.apply(source, edits)
-                .contains("a.getFirst(); b.getLast(); list().getLast(); a.getLast();\n"));
+        assertTrue(Fix.apply(source, edits).contains("a.getFirst(); b.getLast(); list().getLast(); a.getLast();\n"));
     }
 
     @Test
@@ -418,20 +432,25 @@ class RulesTest {
                 }
                 """;
         RuleTester t = RuleTester.of(new SequencedCollectionMethodCanBeUsed()).withTypes();
-        List<Finding> found = t.check(source).stream()
+        List<Finding> found = t.check(source)
+                .stream()
                 .filter(f -> f.rule().equals("SequencedCollectionMethodCanBeUsed"))
                 .toList();
         assertEquals(
                 List.of(
-                        "4:9 style/SequencedCollectionMethodCanBeUsed 'a.remove(0)' can be replaced with 'removeFirst()'",
-                        "4:22 style/SequencedCollectionMethodCanBeUsed 'b.remove(b.size() - 1)' can be replaced with 'removeLast()'",
-                        "4:57 style/SequencedCollectionMethodCanBeUsed 'a.remove(a.size() - 1)' can be replaced with 'removeLast()'",
-                        "6:9 style/SequencedCollectionMethodCanBeUsed 'a.add(0, \"x\")' can be replaced with 'addFirst(\"x\")'",
-                        "6:24 style/SequencedCollectionMethodCanBeUsed 'b.add(b.size(), 1)' can be replaced with 'addLast(1)'"),
+                        "4:9 style/SequencedCollectionMethodCanBeUsed 'a.remove(0)' can be replaced with "
+                                + "'removeFirst()'",
+                        "4:22 style/SequencedCollectionMethodCanBeUsed 'b.remove(b.size() - 1)' can be replaced with "
+                                + "'removeLast()'",
+                        "4:57 style/SequencedCollectionMethodCanBeUsed 'a.remove(a.size() - 1)' can be replaced with "
+                                + "'removeLast()'",
+                        "6:9 style/SequencedCollectionMethodCanBeUsed 'a.add(0, \"x\")' can be replaced with "
+                                + "'addFirst(\"x\")'",
+                        "6:24 style/SequencedCollectionMethodCanBeUsed 'b.add(b.size(), 1)' can be replaced with "
+                                + "'addLast(1)'"),
                 found.stream().map(Finding::brief).toList());
         List<Fix.Edit> edits = found.stream().flatMap(f -> f.fix().edits().stream()).toList();
-        assertTrue(Fix.apply(source, edits)
-                .contains("a.removeFirst(); b.removeLast(); String s = a.removeLast();\n"));
+        assertTrue(Fix.apply(source, edits).contains("a.removeFirst(); b.removeLast(); String s = a.removeLast();\n"));
         assertTrue(Fix.apply(source, edits).contains("a.addFirst(\"x\"); b.addLast(1);\n"));
     }
 
@@ -458,7 +477,10 @@ class RulesTest {
                 }
                 """;
         RuleTester t = RuleTester.of(new SameReturnValue());
-        List<Finding> found = t.check(source).stream().filter(f -> f.rule().equals("SameReturnValue")).toList();
+        List<Finding> found = t.check(source)
+                .stream()
+                .filter(f -> f.rule().equals("SameReturnValue"))
+                .toList();
         assertEquals(
                 List.of(
                         "2:13 suspicious/SameReturnValue Method 'same' always returns 'true'",
@@ -523,8 +545,7 @@ class RulesTest {
 
     @Test
     void typeAwareRules() {
-        RuleTester t = RuleTester.of(new MissingOverrideAnnotation(), new StringEquality())
-                .withTypes();
+        RuleTester t = RuleTester.of(new MissingOverrideAnnotation(), new StringEquality()).withTypes();
         String in = """
                 class A implements Comparable<A> {
                     public int compareTo(A o) { return 0; }
@@ -536,8 +557,10 @@ class RulesTest {
                 """;
         assertEquals(
                 List.of(
-                        "2:16 style/MissingOverrideAnnotation Method 'compareTo' overrides a supertype method but has no @Override",
-                        "3:19 style/MissingOverrideAnnotation Method 'toString' overrides a supertype method but has no @Override",
+                        "2:16 style/MissingOverrideAnnotation Method 'compareTo' overrides a supertype method but has "
+                                + "no @Override",
+                        "3:19 style/MissingOverrideAnnotation Method 'toString' overrides a supertype method but has "
+                                + "no @Override",
                         "6:45 correctness/StringEquality String compared with '==' instead of equals()"),
                 t.findings(in));
         var fixes = t.check(in);
@@ -628,7 +651,8 @@ class RulesTest {
                         "13:14 style/UnnecessaryFullyQualifiedName 'java.util.List' can be 'List'"),
                 t.findings(in),
                 "not: a type that is not imported, another List, a variable or nested class with the name");
-        assertTrue(t.format(in).contains("    List<String> a = List.of();\n    Map.Entry<String, String> e;\n"),
+        assertTrue(
+                t.format(in).contains("    List<String> a = List.of();\n    Map.Entry<String, String> e;\n"),
                 "applied by default");
         assertEquals(List.of(), t.findings("""
                 class A { java.lang.String s = missing(); }
@@ -655,15 +679,17 @@ class RulesTest {
         assertEquals(
                 List.of(
                         "5:5 style/FullyQualifiedNameCanBeImported 'java.util.Set' can be 'Set' with an import",
-                        "5:35 style/FullyQualifiedNameCanBeImported 'java.util.HashSet' can be 'HashSet' with an import",
+                        "5:35 style/FullyQualifiedNameCanBeImported 'java.util.HashSet' can be 'HashSet' with an "
+                                + "import",
                         "8:5 style/FullyQualifiedNameCanBeImported 'java.util.Date' can be 'Date' with an import",
-                        "11:5 style/FullyQualifiedNameCanBeImported 'java.util.function.Function' can be 'Function' with an import"),
+                        "11:5 style/FullyQualifiedNameCanBeImported 'java.util.function.Function' can be 'Function' "
+                                + "with an import"),
                 t.findings(in),
                 "not: an imported name, another List, the second Date, a name in Javadoc");
         String fixed = t.check(in).getFirst().fix().apply(in);
         assertTrue(fixed.startsWith("import java.util.List;\nimport java.util.Set;\n"), fixed);
         assertTrue(fixed.contains("\n    Set<String> s = new java.util.HashSet<>();"), fixed);
-        assertEquals(in, t.format(in), "offered, not applied");
+        assertEquals(List.of(), t.findings(t.format(in)), "applied");
         assertEquals(List.of(), t.findings("""
                 class A {
                     java.util.Set<String> s;
@@ -688,7 +714,8 @@ class RulesTest {
                 }
                 """;
         assertEquals(List.of(), RuleTester.of(new OnDemandImport()).withTypes().findings(in), "off by default");
-        RuleTester t = RuleTester.of(new OnDemandImport()).withTypes()
+        RuleTester t = RuleTester.of(new OnDemandImport())
+                .withTypes()
                 .config("{\"linter\": {\"rules\": {\"style\": {\"OnDemandImport\": \"warn\"}}}}");
         var found = t.check(in);
         assertEquals(
@@ -698,14 +725,27 @@ class RulesTest {
                         "3:1 style/OnDemandImport Wildcard import 'java.util.concurrent.*'",
                         "4:1 style/OnDemandImport Wildcard import 'java.util.Objects.*'"),
                 found.stream().map(Finding::brief).toList());
-        assertTrue(found.getFirst().fix().apply(in).startsWith("import java.io.File;\nimport java.io.Reader;\nimport java.util.*;"),
+        assertTrue(
+                found.getFirst()
+                        .fix()
+                        .apply(in)
+                        .startsWith("import java.io.File;\nimport java.io.Reader;\nimport java.util.*;"),
                 "Reader is only in Javadoc");
-        assertTrue(found.get(1).fix().apply(in).contains("import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\n"));
+        assertTrue(found.get(1)
+                .fix()
+                .apply(in)
+                .contains("import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\n"));
         assertTrue(found.get(2).fix().apply(in).contains("import java.util.*;\nimport static"), "unused: removed");
-        assertTrue(found.get(3).fix().apply(in).contains("import static java.util.Objects.hash;\n"), "static: the members used");
-        assertTrue(assertThrows(FormatException.class, () -> RuleTester.of(new OnDemandImport())
-                .config("{\"imports\": {\"wildcardThreshold\": 5}, \"linter\": {\"rules\": {\"style\": {\"OnDemandImport\": \"warn\"}}}}")
-                .findings("class A {}")).getMessage().contains("turn one of them off"));
+        assertTrue(
+                found.get(3).fix().apply(in).contains("import static java.util.Objects.hash;\n"),
+                "static: the members used");
+        assertTrue(
+                assertThrows(FormatException.class, () -> RuleTester.of(new OnDemandImport())
+                        .config("{\"imports\": {\"wildcardThreshold\": 5}, \"linter\": {\"rules\": {\"style\": "
+                                + "{\"OnDemandImport\": \"warn\"}}}}")
+                        .findings("class A {}"))
+                        .getMessage()
+                        .contains("turn one of them off"));
     }
 
     @Test
@@ -739,13 +779,18 @@ class RulesTest {
                 """;
         assertEquals(
                 List.of(
-                        "8:23 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked warning here",
-                        "11:36 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked warning here",
-                        "16:27 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked warning here"),
+                        "8:23 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked "
+                                + "warning here",
+                        "11:36 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked "
+                                + "warning here",
+                        "16:27 complexity/RedundantSuppression Redundant suppression: javac reports no unchecked "
+                                + "warning here"),
                 t.findings(in),
                 "a warning inside nested suppressions keeps both");
         var fixes = t.check(in);
-        assertTrue(fixes.getFirst().fix().apply(in).contains("\n\n    List<String> redundant("), fixes.getFirst().fix().apply(in));
+        assertTrue(
+                fixes.getFirst().fix().apply(in).contains("\n\n    List<String> redundant("),
+                fixes.getFirst().fix().apply(in));
         assertTrue(fixes.get(1).fix().apply(in).contains("@SuppressWarnings({\"rawtypes\"})"));
         assertTrue(fixes.get(2).fix().apply(in).contains("\n        List<String> m = new"));
 
@@ -819,7 +864,8 @@ class RulesTest {
                 }
                 """);
         String without = RuleTester.withBuiltins().withTypes().format(in);
-        assertTrue(without.contains("return l.get(0);") && !without.contains("@Override"), "off without quickFix");
+        assertTrue(without.contains("return l.get(0);"), "off without quickFix");
+        assertTrue(without.contains("@Override"), "always on");
     }
 
     @Test

@@ -38,8 +38,7 @@ final class NativeTools {
      * One platform's release file: its name, the SHA-256 of the file as downloaded, and the binary's path inside it, or
      * the file's own name when the file is the binary.
      */
-    record Asset(String archive, String sha256, String binary) {
-    }
+    record Asset(String archive, String sha256, String binary) {}
 
     /**
      * A tool: its name, the version pinned, the URL its release files are under, and the file of each platform
@@ -77,14 +76,12 @@ final class NativeTools {
      */
     static volatile String platform = platform(System.getProperty("os.name"), System.getProperty("os.arch"));
 
-    private record Failure(String message, long at) {
-    }
+    private record Failure(String message, long at) {}
 
     private static final Map<String, Path> FOUND = new ConcurrentHashMap<>();
     private static final Map<String, Failure> FAILED = new ConcurrentHashMap<>();
 
-    private NativeTools() {
-    }
+    private NativeTools() {}
 
     static Path defaultHome() {
         String own = System.getenv("JPM_FORMAT_TOOLS");
@@ -101,7 +98,10 @@ final class NativeTools {
     static String platform(String osName, String osArch) {
         String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
         String arch = osArch == null ? "" : osArch.toLowerCase(Locale.ROOT);
-        String o = os.startsWith("linux") ? "linux" : os.startsWith("mac") || os.startsWith("darwin") ? "macos"
+        String o = os.startsWith("linux")
+                ? "linux"
+                : os.startsWith("mac") || os.startsWith("darwin")
+                ? "macos"
                 : os.startsWith("windows") ? "windows" : null;
         String a = switch (arch) {
             case "amd64", "x86_64", "x64" -> "x64";
@@ -154,8 +154,9 @@ final class NativeTools {
     static Path install(Tool tool, Path home, String platform) {
         Asset asset = platform == null ? null : tool.assets().get(platform);
         if (asset == null) {
-            throw new Unavailable(tool.key() + " has no binary for " + System.getProperty("os.name") + " on "
-                    + System.getProperty("os.arch") + " (only for " + String.join(", ", new TreeSet<>(tool.assets().keySet())) + ")");
+            throw new Unavailable(tool.key() + " has no binary for " + System.getProperty("os.name")
+                    + " on " + System.getProperty("os.arch")
+                    + " (only for " + String.join(", ", new TreeSet<>(tool.assets().keySet())) + ")");
         }
         Path dir = home.resolve(tool.name()).resolve(tool.version() + "-" + platform);
         Path bin = dir.resolve(platform.startsWith("windows") ? tool.name() + ".exe" : tool.name());
@@ -169,8 +170,8 @@ final class NativeTools {
             fetch(url, archive);
             String actual = Hashing.sha256(Files.readAllBytes(archive));
             if (!actual.equalsIgnoreCase(asset.sha256())) {
-                throw new Unavailable(url + " has SHA-256 " + actual + ", not the " + asset.sha256() + " jpm-format pins for "
-                        + tool.key() + ", so it was not used");
+                throw new Unavailable(url + " has SHA-256 " + actual + ", not the " + asset.sha256()
+                        + " jpm-format pins for " + tool.key() + ", so it was not used");
             }
             Path extracted = tmp.resolve(bin.getFileName());
             extract(archive, asset.binary(), extracted);
@@ -204,7 +205,8 @@ final class NativeTools {
         if (process.waitFor() == 0) return out;
         Matcher m = POSITION.matcher(out);
         if (m.find()) {
-            throw new SpotlessSteps.SyntaxError(m.group(3).strip(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+            throw new SpotlessSteps.SyntaxError(
+                    m.group(3).strip(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
         }
         throw new FormatException(tool + " failed on " + name + ": " + (out.isBlank() ? "no output" : out.strip()));
     }
@@ -226,10 +228,12 @@ final class NativeTools {
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
-        HttpResponse<Path> r = http.send(HttpRequest.newBuilder(uri)
-                .timeout(Duration.ofMinutes(2))
-                .header("User-Agent", "jpm-format/" + Main.VERSION)
-                .build(), HttpResponse.BodyHandlers.ofFile(to));
+        HttpResponse<Path> r = http.send(
+                HttpRequest.newBuilder(uri)
+                        .timeout(Duration.ofMinutes(2))
+                        .header("User-Agent", "jpm-format/" + Main.VERSION)
+                        .build(),
+                HttpResponse.BodyHandlers.ofFile(to));
         if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode());
     }
 
@@ -303,7 +307,6 @@ final class NativeTools {
     private static void delete(Path dir) {
         try (Stream<Path> walk = Files.walk(dir)) {
             for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
-        } catch (IOException ignored) {
-        }
+        } catch (IOException ignored) {}
     }
 }

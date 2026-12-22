@@ -65,8 +65,7 @@ public final class ImportOrder implements Formatter {
         }
         Config.Settings s = ((FileContext) ctx).settings();
         Set<Imp> all = new LinkedHashSet<>();
-        for (ImportTree t : imports)
-            all.add(new Imp(t.isStatic(), t.getQualifiedIdentifier().toString()));
+        for (ImportTree t : imports) all.add(new Imp(t.isStatic(), t.getQualifiedIdentifier().toString()));
         List<Imp> list = wildcards(new ArrayList<>(all), s.wildcardThreshold());
         String block = layout(list, s.importGroups(), Source.newline(ctx.source()));
         return ctx.source().substring(0, start) + block + ctx.source().substring(end);
@@ -75,7 +74,8 @@ public final class ImportOrder implements Formatter {
     static List<Imp> wildcards(List<Imp> imps, int threshold) {
         if (threshold <= 0) return imps;
         Map<String, Integer> count = new LinkedHashMap<>();
-        for (Imp i : imps) if (!i.name().endsWith(".*")) count.merge(i.isStatic() + ":" + i.owner(), 1, Integer::sum);
+        for (Imp i : imps)
+            if (!i.name().endsWith(".*")) count.merge(i.isStatic() + ":" + i.owner(), 1, Integer::sum);
         Set<Imp> out = new LinkedHashSet<>();
         for (Imp i : imps) {
             if (!i.name().endsWith(".*") && count.get(i.isStatic() + ":" + i.owner()) >= threshold) {
@@ -141,6 +141,6 @@ public final class ImportOrder implements Formatter {
                 }
             }
         }
-        return best < 0 ? new int[]{groups.size() - 1, 0} : new int[]{best, bestPattern};
+        return best < 0 ? new int[] {groups.size() - 1, 0} : new int[] {best, bestPattern};
     }
 }

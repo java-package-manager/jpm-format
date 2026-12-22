@@ -28,13 +28,11 @@ public final class Bodies {
     /**
      * The last file a thread analyzed, for the rules that ask for the same one after another.
      */
-    private record Last(CompilationUnitTree tree, Map<Analysis.Mode, List<Analysis>> analyses) {
-    }
+    private record Last(CompilationUnitTree tree, Map<Analysis.Mode, List<Analysis>> analyses) {}
 
     private static final ThreadLocal<WeakReference<Last>> LAST = new ThreadLocal<>();
 
-    private Bodies() {
-    }
+    private Bodies() {}
 
     public static List<Analysis> of(TypeInfo ti, Analysis.Mode mode) {
         WeakReference<Last> ref = LAST.get();
@@ -90,7 +88,9 @@ public final class Bodies {
             if (t instanceof MethodTree || t instanceof ClassTree) return false;
             if (t instanceof TryTree y && !y.getCatches().isEmpty() && child == y.getBlock()) return true;
             if (t instanceof MethodInvocationTree m && child instanceof LambdaExpressionTree) {
-                String name = m.getMethodSelect() instanceof MemberSelectTree s ? s.getIdentifier().toString() : m.getMethodSelect().toString();
+                String name = m.getMethodSelect() instanceof MemberSelectTree s
+                        ? s.getIdentifier().toString()
+                        : m.getMethodSelect().toString();
                 String n = name.toLowerCase(Locale.ROOT);
                 if (n.contains("throw") || n.contains("exception") || n.contains("catch")) return true;
             }

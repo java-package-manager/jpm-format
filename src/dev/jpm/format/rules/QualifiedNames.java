@@ -34,11 +34,9 @@ final class QualifiedNames {
     /**
      * A package-qualified name of a type: where it is, its simple name and the type's qualified name.
      */
-    record Candidate(int start, int end, String simple, String qualified) {
-    }
+    record Candidate(int start, int end, String simple, String qualified) {}
 
-    private QualifiedNames() {
-    }
+    private QualifiedNames() {}
 
     /**
      * The package-qualified type names in code, in order, written without spaces or comments in them; a name javac
@@ -71,9 +69,12 @@ final class QualifiedNames {
                 if (type instanceof TypeElement t && owner instanceof PackageElement) {
                     int start = (int) pos.getStartPosition(ti.tree(), m);
                     int end = (int) pos.getEndPosition(ti.tree(), m);
-                    if (start >= 0 && end > start && end <= source.length()
+                    if (start >= 0
+                            && end > start
+                            && end <= source.length()
                             && source.substring(start, end).equals(m.toString())) {
-                        out.add(new Candidate(start, end, m.getIdentifier().toString(), t.getQualifiedName().toString()));
+                        out.add(new Candidate(
+                                start, end, m.getIdentifier().toString(), t.getQualifiedName().toString()));
                     }
                     return null;
                 }
@@ -94,11 +95,14 @@ final class QualifiedNames {
      * and the rest tried again, at most {@value #ROUNDS} times; empty if that never gives a file without errors.
      */
     static List<Candidate> shortenable(FileContext ctx, List<Candidate> all, Set<String> imports, TypeInfo ti) {
-        List<Candidate> left = all.stream().filter(c -> imports.contains(c.qualified()) || visible(c, ti)).toList();
+        List<Candidate> left = all.stream()
+                .filter(c -> imports.contains(c.qualified()) || visible(c, ti))
+                .toList();
         for (int round = 0; round < ROUNDS && !left.isEmpty(); round++) {
             List<Fix.Edit> edits = new ArrayList<>();
             Set<String> wanted = new TreeSet<>();
-            for (Candidate c : left) if (imports.contains(c.qualified())) wanted.add(c.qualified());
+            for (Candidate c : left)
+                if (imports.contains(c.qualified())) wanted.add(c.qualified());
             if (!wanted.isEmpty()) edits.add(importEdit(ctx.source(), ti, wanted));
             for (Candidate c : left) edits.add(new Fix.Edit(c.start(), c.end(), c.simple()));
             Map<Candidate, Integer> moved = new HashMap<>();
@@ -107,7 +111,8 @@ final class QualifiedNames {
             if (checked == null) return List.of();
             Map<Long, String> resolved = types(checked.types());
             List<Candidate> same = new ArrayList<>();
-            for (Candidate c : left) if (c.qualified().equals(resolved.get((long) moved.get(c)))) same.add(c);
+            for (Candidate c : left)
+                if (c.qualified().equals(resolved.get((long) moved.get(c)))) same.add(c);
             if (same.size() == left.size()) return checked.errors() ? List.of() : left;
             left = same;
         }
@@ -119,7 +124,9 @@ final class QualifiedNames {
      */
     private static boolean visible(Candidate c, TypeInfo ti) {
         String pkg = c.qualified().substring(0, Math.max(0, c.qualified().length() - c.simple().length() - 1));
-        if (pkg.equals("java.lang") || ti.tree().getPackage() == null || ti.tree().getPackage().getPackageName().toString().equals(pkg))
+        if (pkg.equals("java.lang")
+                || ti.tree().getPackage() == null
+                || ti.tree().getPackage().getPackageName().toString().equals(pkg))
             return true;
         for (ImportTree i : ti.tree().getImports()) {
             String name = i.getQualifiedIdentifier().toString();
@@ -153,7 +160,8 @@ final class QualifiedNames {
      */
     private static int shifted(List<Fix.Edit> edits, int offset) {
         int delta = 0;
-        for (Fix.Edit e : edits) if (e.end() <= offset) delta += e.replacement().length() - (e.end() - e.start());
+        for (Fix.Edit e : edits)
+            if (e.end() <= offset) delta += e.replacement().length() - (e.end() - e.start());
         return offset + delta;
     }
 

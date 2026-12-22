@@ -62,8 +62,7 @@ public final class UnusedLocalVariable implements Lint {
             @Override
             public Void visitForLoop(ForLoopTree f, Void v) {
                 for (StatementTree init : f.getInitializer()) {
-                    if (!(init instanceof VariableTree var)
-                            || skipName(var.getName().toString())) continue;
+                    if (!(init instanceof VariableTree var) || skipName(var.getName().toString())) continue;
                     String n = var.getName().toString();
                     boolean used = f.getInitializer().stream().anyMatch(i -> i != init && Trees2.usesIdentifier(i, n))
                             || (f.getCondition() != null && Trees2.usesIdentifier(f.getCondition(), n))

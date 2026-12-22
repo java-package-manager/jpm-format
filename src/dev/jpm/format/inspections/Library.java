@@ -36,8 +36,7 @@ import java.util.regex.Pattern;
  * IntelliJ's inspections about test assertions, logging calls and the JDK's own classes.
  */
 final class Library {
-    private Library() {
-    }
+    private Library() {}
 
     static List<Inspection> all() {
         return List.of(
@@ -69,16 +68,24 @@ final class Library {
         e = Scan.strip(e);
         if (e instanceof LiteralTree) return !Scan.isNull(e);
         if (e instanceof UnaryTree u && u.getKind() == Tree.Kind.UNARY_MINUS) return constantLike(u.getExpression());
-        String name = e instanceof IdentifierTree i ? i.getName().toString()
+        String name = e instanceof IdentifierTree i
+                ? i.getName().toString()
                 : e instanceof MemberSelectTree m ? m.getIdentifier().toString() : null;
-        return name != null && (name.equals("class") || name.length() > 1 && name.equals(name.toUpperCase()) && Character.isLetter(name.charAt(0)));
+        return name != null
+                && (name.equals("class")
+                        || name.length() > 1 && name.equals(name.toUpperCase()) && Character.isLetter(name.charAt(0)));
     }
 
     static final class MisorderedAssertEqualsArguments extends Inspection {
         MisorderedAssertEqualsArguments() {
-            super("MisorderedAssertEqualsArguments", "style", Types.NONE,
-                    "`assertEquals(actual, CONSTANT)` with the constant second: JUnit takes the expected value first, so"
-                            + " failure messages come out backwards. TestNG, which takes it second, is recognized by its"
+            super(
+                    "MisorderedAssertEqualsArguments",
+                    "style",
+                    Types.NONE,
+                    "`assertEquals(actual, CONSTANT)` with the constant second: JUnit takes the expected value first, "
+                            + "so"
+                            + " failure messages come out backwards. TestNG, which takes it second, is recognized by "
+                            + "its"
                             + " imports.");
         }
 
@@ -90,12 +97,19 @@ final class Library {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     String n = Scan.name(m);
-                    if (n.equals("assertEquals") || n.equals("assertNotEquals") || n.equals("assertSame")
-                            || n.equals("assertNotSame") || n.equals("assertArrayEquals")) {
+                    if (n.equals("assertEquals")
+                            || n.equals("assertNotEquals")
+                            || n.equals("assertSame")
+                            || n.equals("assertNotSame")
+                            || n.equals("assertArrayEquals")) {
                         List<? extends ExpressionTree> a = m.getArguments();
                         int first = fw.equals("junit4") && a.size() == 3 && (Scan.string(a.getFirst()) != null) ? 1 : 0;
-                        if (a.size() >= first + 2 && !(fw.equals("junit5") && a.size() == 3 && Scan.integer(a.get(2)) == null
-                                && !(Scan.string(a.get(2)) != null || a.get(2) instanceof LambdaExpressionTree)) && a.size() <= 3) {
+                        if (a.size() >= first + 2
+                                && !(fw.equals("junit5")
+                                        && a.size() == 3
+                                        && Scan.integer(a.get(2)) == null
+                                        && !(Scan.string(a.get(2)) != null || a.get(2) instanceof LambdaExpressionTree))
+                                && a.size() <= 3) {
                             ExpressionTree expected = a.get(first), actual = a.get(first + 1);
                             if (constantLike(actual) && !constantLike(expected)) {
                                 s.report(m, "Arguments to '" + n + "()' are in the wrong order");
@@ -110,7 +124,10 @@ final class Library {
 
     static final class SimplifiableAssertion extends Inspection {
         SimplifiableAssertion() {
-            super("SimplifiableAssertion", "style", Types.NONE,
+            super(
+                    "SimplifiableAssertion",
+                    "style",
+                    Types.NONE,
                     "An assertion a more specific one says better: `assertTrue(a.equals(b))` is `assertEquals`,"
                             + " `assertTrue(!x)` is `assertFalse(x)`, `assertTrue(x == null)` is `assertNull(x)`,"
                             + " `assertEquals(true, x)` is `assertTrue(x)`. The fix rewrites it.");
@@ -124,20 +141,27 @@ final class Library {
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     String n = Scan.name(m);
                     List<? extends ExpressionTree> a = m.getArguments();
-                    String prefix = s.text(m.getMethodSelect()).substring(0, s.text(m.getMethodSelect()).length() - n.length());
+                    String prefix =
+                            s.text(m.getMethodSelect()).substring(0, s.text(m.getMethodSelect()).length() - n.length());
                     String repl = null;
                     if ((n.equals("assertTrue") || n.equals("assertFalse")) && a.size() == 1) {
                         boolean t = n.equals("assertTrue");
                         ExpressionTree c = Scan.strip(a.getFirst());
                         if (c instanceof UnaryTree u && u.getKind() == Tree.Kind.LOGICAL_COMPLEMENT) {
                             repl = (t ? "assertFalse(" : "assertTrue(") + s.text(Scan.strip(u.getExpression())) + ")";
-                        } else if (c instanceof BinaryTree b && (b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
+                        } else if (c instanceof BinaryTree b
+                                && (b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
                                 && (Scan.isNull(b.getLeftOperand()) || Scan.isNull(b.getRightOperand()))) {
-                            ExpressionTree x = Scan.isNull(b.getRightOperand()) ? b.getLeftOperand() : b.getRightOperand();
+                            ExpressionTree x =
+                                    Scan.isNull(b.getRightOperand()) ? b.getLeftOperand() : b.getRightOperand();
                             boolean isNull = (b.getKind() == Tree.Kind.EQUAL_TO) == t;
                             repl = (isNull ? "assertNull(" : "assertNotNull(") + s.text(x) + ")";
-                        } else if (t && c instanceof MethodInvocationTree eq && Scan.calls(eq, "equals", 1) && Scan.receiver(eq) != null) {
-                            repl = "assertEquals(" + s.text(Scan.receiver(eq)) + ", " + s.text(eq.getArguments().getFirst()) + ")";
+                        } else if (t
+                                && c instanceof MethodInvocationTree eq
+                                && Scan.calls(eq, "equals", 1)
+                                && Scan.receiver(eq) != null) {
+                            repl = "assertEquals(" + s.text(Scan.receiver(eq))
+                                    + ", " + s.text(eq.getArguments().getFirst()) + ")";
                         }
                     } else if (n.equals("assertEquals") && a.size() == 2) {
                         Boolean b = Scan.bool(a.getFirst());
@@ -145,7 +169,9 @@ final class Library {
                         else if (Scan.isNull(a.getFirst())) repl = "assertNull(" + s.text(a.get(1)) + ")";
                     }
                     if (repl != null) {
-                        s.report(m, "Assertion can be '" + repl.substring(0, repl.indexOf('(')) + "()'",
+                        s.report(
+                                m,
+                                "Assertion can be '" + repl.substring(0, repl.indexOf('(')) + "()'",
                                 s.replace("Simplify the assertion", m, prefix + repl));
                     }
                     return super.visitMethodInvocation(m, v);
@@ -155,13 +181,18 @@ final class Library {
     }
 
     static boolean loggerFactory(MethodInvocationTree m) {
-        return Scan.callsStatic(m, "LoggerFactory", "getLogger") || Scan.callsStatic(m, "LogManager", "getLogger")
-                || Scan.callsStatic(m, "Logger", "getLogger") || Scan.callsStatic(m, "LogFactory", "getLog");
+        return Scan.callsStatic(m, "LoggerFactory", "getLogger")
+                || Scan.callsStatic(m, "LogManager", "getLogger")
+                || Scan.callsStatic(m, "Logger", "getLogger")
+                || Scan.callsStatic(m, "LogFactory", "getLog");
     }
 
     static final class LoggerInitializedWithForeignClass extends Inspection {
         LoggerInitializedWithForeignClass() {
-            super("LoggerInitializedWithForeignClass", "suspicious", Types.NONE,
+            super(
+                    "LoggerInitializedWithForeignClass",
+                    "suspicious",
+                    Types.NONE,
                     "A logger created with another class, `LoggerFactory.getLogger(Other.class)`, usually copied from"
                             + " another file: its messages are logged under the wrong name.");
         }
@@ -171,7 +202,9 @@ final class Library {
             new Visitor(s) {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
-                    if (loggerFactory(m) && m.getArguments().size() == 1 && Scan.strip(m.getArguments().getFirst()) instanceof MemberSelectTree lit
+                    if (loggerFactory(m)
+                            && m.getArguments().size() == 1
+                            && Scan.strip(m.getArguments().getFirst()) instanceof MemberSelectTree lit
                             && lit.getIdentifier().contentEquals("class")) {
                         String named = Scan.simpleName(lit.getExpression());
                         boolean enclosing = false;
@@ -202,9 +235,13 @@ final class Library {
 
     static final class LoggingPlaceholderCountMatchesArgumentCount extends Inspection {
         LoggingPlaceholderCountMatchesArgumentCount() {
-            super("LoggingPlaceholderCountMatchesArgumentCount", "correctness", Types.OPTIONAL,
+            super(
+                    "LoggingPlaceholderCountMatchesArgumentCount",
+                    "correctness",
+                    Types.OPTIONAL,
                     "An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has"
-                            + " arguments (a last exception argument does not count). Without types, loggers are recognized"
+                            + " arguments (a last exception argument does not count). Without types, loggers are "
+                            + "recognized"
                             + " by the names `log` and `logger`.");
         }
 
@@ -215,19 +252,27 @@ final class Library {
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     if (logCall(s, m) && !m.getArguments().isEmpty()) {
                         List<? extends ExpressionTree> a = m.getArguments();
-                        int f = Scan.string(a.getFirst()) != null ? 0 : a.size() > 1 && Scan.string(a.get(1)) != null ? 1 : -1;
+                        int f = Scan.string(a.getFirst()) != null
+                                ? 0
+                                : a.size() > 1 && Scan.string(a.get(1)) != null ? 1 : -1;
                         if (f >= 0) {
                             String msg = Scan.string(a.get(f));
                             int holes = 0;
                             Matcher pm = PLACEHOLDER.matcher(msg);
-                            while (pm.find()) if (pm.group(1).length() % 2 == 0) holes++;
+                            while (pm.find())
+                                if (pm.group(1).length() % 2 == 0) holes++;
                             List<? extends ExpressionTree> args = a.subList(f + 1, a.size());
                             int n = args.size();
-                            if (n == 1 && (Scan.strip(args.getFirst()) instanceof NewArrayTree || s.isArray(args.getFirst())))
+                            if (n == 1
+                                    && (Scan.strip(args.getFirst()) instanceof NewArrayTree
+                                            || s.isArray(args.getFirst())))
                                 return super.visitMethodInvocation(m, v);
                             if (n == holes + 1 && throwable(args.get(n - 1))) n--;
                             if (n != holes) {
-                                s.report(a.get(f), "Message has " + holes + " placeholder" + (holes == 1 ? "" : "s") + " but " + n + " argument" + (n == 1 ? "" : "s"));
+                                s.report(
+                                        a.get(f),
+                                        "Message has " + holes + " placeholder" + (holes == 1 ? "" : "s") + " but " + n
+                                                + " argument" + (n == 1 ? "" : "s"));
                             }
                         }
                     }
@@ -241,7 +286,8 @@ final class Library {
                         return Expressions.throwableName(Scan.simpleName(n.getIdentifier()));
                     if (x instanceof IdentifierTree i) {
                         for (TreePath p = getCurrentPath(); p != null; p = p.getParentPath()) {
-                            if (p.getLeaf() instanceof CatchTree c && c.getParameter().getName().contentEquals(i.getName()))
+                            if (p.getLeaf() instanceof CatchTree c
+                                    && c.getParameter().getName().contentEquals(i.getName()))
                                 return true;
                         }
                         return i.getName().toString().matches("e|ex|exc|t|th|throwable|exception|cause|error|err");
@@ -254,8 +300,12 @@ final class Library {
 
     static final class StringConcatenationArgumentToLogCall extends Inspection {
         StringConcatenationArgumentToLogCall() {
-            super("StringConcatenationArgumentToLogCall", "performance", Types.OPTIONAL,
-                    "A `trace`, `debug` or `info` message built by concatenation, `log.debug(\"x = \" + x)`, which builds"
+            super(
+                    "StringConcatenationArgumentToLogCall",
+                    "performance",
+                    Types.OPTIONAL,
+                    "A `trace`, `debug` or `info` message built by concatenation, `log.debug(\"x = \" + x)`, which "
+                            + "builds"
                             + " the string even when the level is off; `log.debug(\"x = {}\", x)` does not.");
         }
 
@@ -265,8 +315,11 @@ final class Library {
                 @Override
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     String n = Scan.name(m);
-                    if (logCall(s, m) && (n.equals("trace") || n.equals("debug") || n.equals("info")) && !m.getArguments().isEmpty()
-                            && Scan.strip(m.getArguments().getFirst()) instanceof BinaryTree b && b.getKind() == Tree.Kind.PLUS
+                    if (logCall(s, m)
+                            && (n.equals("trace") || n.equals("debug") || n.equals("info"))
+                            && !m.getArguments().isEmpty()
+                            && Scan.strip(m.getArguments().getFirst()) instanceof BinaryTree b
+                            && b.getKind() == Tree.Kind.PLUS
                             && !constant(b)) {
                         s.report(b, "String concatenation as an argument to a '" + n + "()' call");
                     }
@@ -307,19 +360,27 @@ final class Library {
         /**
          * Methods of {@code Optional} that only compute their result.
          */
-        static final Set<String> OPTIONAL = Set.of("map", "flatMap", "filter", "or", "isPresent", "isEmpty", "orElse", "stream");
+        static final Set<String> OPTIONAL =
+                Set.of("map", "flatMap", "filter", "or", "isPresent", "isEmpty", "orElse", "stream");
 
         ResultOfMethodCallIgnored() {
-            super("ResultOfMethodCallIgnored", "suspicious", Types.REQUIRED,
+            super(
+                    "ResultOfMethodCallIgnored",
+                    "suspicious",
+                    Types.REQUIRED,
                     "A call whose only effect is its result, thrown away: a method of an immutable class of the JDK"
-                            + " (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such"
+                            + " (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, "
+                            + "such"
                             + " as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as"
                             + " `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s"
-                            + " `map`, `filter`, `orElse` and the like; `equals`, `hashCode`, `toString` and `compareTo` of any"
+                            + " `map`, `filter`, `orElse` and the like; `equals`, `hashCode`, `toString` and "
+                            + "`compareTo` of any"
                             + " class, which by their contract only read. Also a method whose result must be used by"
                             + " `@CheckReturnValue` (of any library, on it, its class or its package, unless"
-                            + " `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that cannot be"
-                            + " overridden and whose body only computes its result; not those that fail by their contract,"
+                            + " `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that "
+                            + "cannot be"
+                            + " overridden and whose body only computes its result; not those that fail by their "
+                            + "contract,"
                             + " which are called to check an argument.");
         }
 
@@ -333,7 +394,8 @@ final class Library {
                 }
 
                 private void check(MethodInvocationTree m) {
-                    if (!(s.element(m) instanceof ExecutableElement ee) || ee.getReturnType().getKind() == TypeKind.VOID
+                    if (!(s.element(m) instanceof ExecutableElement ee)
+                            || ee.getReturnType().getKind() == TypeKind.VOID
                             || !(ee.getEnclosingElement() instanceof TypeElement owner)) {
                         return;
                     }
@@ -341,10 +403,15 @@ final class Library {
                     String name = ee.getSimpleName().toString();
                     boolean pure = IMMUTABLE.contains(o)
                             || o.equals("java.util.Optional") && OPTIONAL.contains(name)
-                            || o.startsWith("java.util.stream.") && s.isA(ee.getReturnType(), "java.util.stream.BaseStream");
+                            || o.startsWith("java.util.stream.")
+                                    && s.isA(ee.getReturnType(), "java.util.stream.BaseStream");
                     if (!pure && (!mustUse(ee) || Bodies.expectedToThrow(s.root(), m))) return;
                     int end = s.end(m.getMethodSelect());
-                    s.report(end - name.length(), end, "Result of '" + owner.getSimpleName() + "." + name + "()' is ignored", null);
+                    s.report(
+                            end - name.length(),
+                            end,
+                            "Result of '" + owner.getSimpleName() + "." + name + "()' is ignored",
+                            null);
                 }
 
                 /**
@@ -356,10 +423,12 @@ final class Library {
                     List<? extends VariableElement> params = e.getParameters();
                     return switch (e.getSimpleName().toString()) {
                         case "hashCode", "toString" -> params.isEmpty();
-                        case "equals" ->
-                                params.size() == 1 && s.types().is(params.getFirst().asType(), "java.lang.Object");
+                        case "equals" -> params.size() == 1
+                                && s.types().is(params.getFirst().asType(), "java.lang.Object");
                         case "compareTo" -> isComparable(e.getEnclosingElement())
-                                || Contracts.overridden(s.types(), e).stream().anyMatch(o -> isComparable(o.getEnclosingElement()));
+                                || Contracts.overridden(s.types(), e)
+                                        .stream()
+                                        .anyMatch(o -> isComparable(o.getEnclosingElement()));
                         default -> false;
                     };
                 }

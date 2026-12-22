@@ -32,7 +32,8 @@ class LayoutTest {
                 new MemberBlankLines(),
                 new KeepBlankLines(),
                 new JavadocLayout(),
-                new LineCommentSpacing());
+                new LineCommentSpacing())
+                .config("{\"java\": {\"style\": \"intellij\"}}");
     }
 
     @TestFactory
@@ -60,108 +61,116 @@ class LayoutTest {
 
     @Test
     void literalsJavacFoldsAreStillSpacedAsOperators() {
-        intellij().assertFormats("""
-                class A {
-                    int f() {
-                        String s = "a"+"b"
-                        +"c";
-                        return-1;
-                    }
-                }
-                """, """
-                class A {
-                    int f() {
-                        String s = "a" + "b"
-                                + "c";
-                        return -1;
-                    }
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            int f() {
+                                String s = "a"+"b"
+                                +"c";
+                                return-1;
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            int f() {
+                                String s = "a" + "b"
+                                        + "c";
+                                return -1;
+                            }
+                        }
+                        """);
     }
 
     @Test
     void argumentsOfAChainAreIndentedFromWhereTheChainStarts() {
-        intellij().assertFormats("""
-                class A {
-                    Object o =
-                          new Lookup(
-                            new String[][] {
-                              {"a", "b"},
-                          }).with(
-                            new Lookup(X)
-                          ).with(
-                            Y
-                        );
-                }
-                """, """
-                class A {
-                    Object o =
-                            new Lookup(
-                                    new String[][]{
-                                            {"a", "b"},
-                                    }).with(
+        intellij().assertFormats(
+                """
+                        class A {
+                            Object o =
+                                  new Lookup(
+                                    new String[][] {
+                                      {"a", "b"},
+                                  }).with(
                                     new Lookup(X)
-                            ).with(
+                                  ).with(
                                     Y
-                            );
-                }
-                """);
+                                );
+                        }
+                        """,
+                """
+                        class A {
+                            Object o =
+                                    new Lookup(
+                                            new String[][]{
+                                                    {"a", "b"},
+                                            }).with(
+                                            new Lookup(X)
+                                    ).with(
+                                            Y
+                                    );
+                        }
+                        """);
     }
 
     @Test
     void multilineConditionsAreIndentedFromTheirFirstLine() {
-        intellij().assertFormats("""
-                class A {
-                    boolean f() {
-                        if (!allowSigns
-                                && (c == 'd'
-                                || c == 'D')) {
-                            return
-                                    a &&
-                                    b;
-                        }
-                        return x
-                                && m(chars,
-                                pos);
-                    }
-                }
-                """, """
-                class A {
-                    boolean f() {
-                        if (!allowSigns
-                                && (c == 'd'
-                                || c == 'D')) {
-                            return
-                                    a &&
+        intellij().assertFormats(
+                """
+                        class A {
+                            boolean f() {
+                                if (!allowSigns
+                                        && (c == 'd'
+                                        || c == 'D')) {
+                                    return
+                                            a &&
                                             b;
+                                }
+                                return x
+                                        && m(chars,
+                                        pos);
+                            }
                         }
-                        return x
-                                && m(chars,
-                                pos);
-                    }
-                }
-                """);
+                        """,
+                """
+                        class A {
+                            boolean f() {
+                                if (!allowSigns
+                                        && (c == 'd'
+                                        || c == 'D')) {
+                                    return
+                                            a &&
+                                                    b;
+                                }
+                                return x
+                                        && m(chars,
+                                        pos);
+                            }
+                        }
+                        """);
     }
 
     @Test
     void enumConstantsWithAnnotationsAndDocs() {
-        intellij().assertFormats("""
-                enum E {
-                /** One. */
-                @Deprecated
-                ONE,
-                @API(status = STABLE) TWO;
-                }
-                """, """
-                enum E {
-                    /**
-                     * One.
-                     */
-                    @Deprecated
-                    ONE,
-                    @API(status = STABLE) TWO;
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        enum E {
+                        /** One. */
+                        @Deprecated
+                        ONE,
+                        @API(status = STABLE) TWO;
+                        }
+                        """,
+                """
+                        enum E {
+                            /**
+                             * One.
+                             */
+                            @Deprecated
+                            ONE,
+                            @API(status = STABLE) TWO;
+                        }
+                        """);
     }
 
     @Test
@@ -170,27 +179,28 @@ class LayoutTest {
                 "module a.b {\nexports a.b;\n    requires   c;\n}\n",
                 "module a.b {\n    exports a.b;\n    requires c;\n}\n");
         intellij().path("package-info.java").assertFormats(
-                "@NullMarked\npackage p;\nimport a.NullMarked;\n",
-                "@NullMarked\npackage p;\n\nimport a.NullMarked;\n");
+                "@NullMarked\npackage p;\nimport a.NullMarked;\n", "@NullMarked\npackage p;\n\nimport a.NullMarked;\n");
         intellij().assertFormats("class A {\n    static {}\n}\n", "class A {\n    static {\n    }\n}\n");
     }
 
     @Test
     void textBlocksMoveAsAWhole() {
-        intellij().assertFormats("""
-                class A {
-                    String s = \"""
-                  one
-                    two
-                  \""";
-                }
-                """, """
-                class A {
-                    String s = \"""
-                            one
-                              two
-                            \""";
-                }
-                """);
+        intellij().assertFormats(
+                """
+                        class A {
+                            String s = \"""
+                          one
+                            two
+                          \""";
+                        }
+                        """,
+                """
+                        class A {
+                            String s = \"""
+                                    one
+                                      two
+                                    \""";
+                        }
+                        """);
     }
 }

@@ -63,7 +63,8 @@ public final class OnDemandImport implements Lint {
     public void check(Context ctx) {
         TypeInfo ti = ctx.types().orElse(null);
         for (ImportTree imp : ctx.tree().getImports()) {
-            if (!(imp.getQualifiedIdentifier() instanceof MemberSelectTree m) || !m.getIdentifier().contentEquals("*")) {
+            if (!(imp.getQualifiedIdentifier() instanceof MemberSelectTree m)
+                    || !m.getIdentifier().contentEquals("*")) {
                 continue;
             }
             String name = m.getExpression().toString();
@@ -97,14 +98,16 @@ public final class OnDemandImport implements Lint {
         Matcher doc = JAVADOC.matcher(ctx.source());
         while (doc.find()) {
             Matcher w = WORD.matcher(doc.group());
-            while (w.find()) if (members.contains(w.group())) used.add(name + "." + w.group());
+            while (w.find())
+                if (members.contains(w.group())) used.add(name + "." + w.group());
         }
         SourcePositions pos = ti.trees().getSourcePositions();
         int start = (int) pos.getStartPosition(ti.tree(), imp), end = (int) pos.getEndPosition(ti.tree(), imp);
         if (start < 0 || end <= start) return null;
         StringBuilder lines = new StringBuilder();
         for (String q : used) lines.append(lines.isEmpty() ? "" : "\n").append("import ").append(q).append(';');
-        Fix.Edit edit = lines.isEmpty() ? lineDeletion(ctx.source(), start, end) : new Fix.Edit(start, end, lines.toString());
+        Fix.Edit edit =
+                lines.isEmpty() ? lineDeletion(ctx.source(), start, end) : new Fix.Edit(start, end, lines.toString());
         String text = Fix.apply(ctx.source(), List.of(edit));
         Project.Checked checked = ((FileContext) ctx).check(text);
         if (checked == null || checked.errors()) return null;
@@ -113,8 +116,7 @@ public final class OnDemandImport implements Lint {
         for (Map.Entry<Long, String> e : before.entrySet()) {
             if (e.getKey() > end && !e.getValue().equals(after.get(e.getKey() + delta))) return null;
         }
-        return new Fix(used.isEmpty() ? "Remove the unused import" : "Replace with single-type imports",
-                List.of(edit));
+        return new Fix(used.isEmpty() ? "Remove the unused import" : "Replace with single-type imports", List.of(edit));
     }
 
     /**
@@ -150,8 +152,14 @@ public final class OnDemandImport implements Lint {
         if (start < 0 || end <= start) return null;
         StringBuilder lines = new StringBuilder();
         for (String m : used)
-            lines.append(lines.isEmpty() ? "" : "\n").append("import static ").append(name).append('.').append(m).append(';');
-        Fix.Edit edit = lines.isEmpty() ? lineDeletion(ctx.source(), start, end) : new Fix.Edit(start, end, lines.toString());
+            lines.append(lines.isEmpty() ? "" : "\n")
+                    .append("import static ")
+                    .append(name)
+                    .append('.')
+                    .append(m)
+                    .append(';');
+        Fix.Edit edit =
+                lines.isEmpty() ? lineDeletion(ctx.source(), start, end) : new Fix.Edit(start, end, lines.toString());
         Project.Checked checked = ((FileContext) ctx).check(Fix.apply(ctx.source(), List.of(edit)));
         if (checked == null || checked.errors()) return null;
         int delta = edit.replacement().length() - (edit.end() - edit.start());
@@ -159,7 +167,8 @@ public final class OnDemandImport implements Lint {
         for (Map.Entry<Long, String> e : before.entrySet()) {
             if (e.getKey() > end && !e.getValue().equals(after.get(e.getKey() + delta))) return null;
         }
-        return new Fix(used.isEmpty() ? "Remove the unused import" : "Replace with single-static imports", List.of(edit));
+        return new Fix(
+                used.isEmpty() ? "Remove the unused import" : "Replace with single-static imports", List.of(edit));
     }
 
     /**
@@ -189,6 +198,8 @@ public final class OnDemandImport implements Lint {
     private static Fix.Edit lineDeletion(String source, int start, int end) {
         int lineStart = source.lastIndexOf('\n', start - 1) + 1;
         int lineEnd = end < source.length() && source.charAt(end) == '\n' ? end + 1 : end;
-        return source.substring(lineStart, start).isBlank() ? new Fix.Edit(lineStart, lineEnd, "") : new Fix.Edit(start, end, "");
+        return source.substring(lineStart, start).isBlank()
+                ? new Fix.Edit(lineStart, lineEnd, "")
+                : new Fix.Edit(start, end, "");
     }
 }

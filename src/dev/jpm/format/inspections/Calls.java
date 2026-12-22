@@ -32,8 +32,7 @@ import java.util.Set;
  * Inspections of calls that compile although an argument cannot be what the method needs.
  */
 final class Calls {
-    private Calls() {
-    }
+    private Calls() {}
 
     static List<Inspection> all() {
         return List.of(
@@ -127,8 +126,10 @@ final class Calls {
 
     private static boolean declaresEquals(Scan s, TypeMirror type) {
         return type instanceof DeclaredType d
-                && ElementFilter.methodsIn(d.asElement().getEnclosedElements()).stream()
-                .anyMatch(m -> m.getSimpleName().contentEquals("equals") && m.getParameters().size() == 1 && takesObject(s, m));
+                && ElementFilter.methodsIn(d.asElement().getEnclosedElements()).stream().anyMatch(
+                        m -> m.getSimpleName().contentEquals("equals")
+                                && m.getParameters().size() == 1
+                                && takesObject(s, m));
     }
 
     /**
@@ -140,9 +141,14 @@ final class Calls {
 
     static final class EqualsBetweenInconvertibleTypes extends Inspection {
         EqualsBetweenInconvertibleTypes() {
-            super("EqualsBetweenInconvertibleTypes", "correctness", Types.REQUIRED,
-                    "`a.equals(b)` or `Objects.equals(a, b)` where no object can be of both types, such as a `Long` and an `int`,"
-                            + " so that they are never equal. Not reported: types with a common supertype that defines `equals`, such as"
+            super(
+                    "EqualsBetweenInconvertibleTypes",
+                    "correctness",
+                    Types.REQUIRED,
+                    "`a.equals(b)` or `Objects.equals(a, b)` where no object can be of both types, such as a `Long` "
+                            + "and an `int`,"
+                            + " so that they are never equal. Not reported: types with a common supertype that defines "
+                            + "`equals`, such as"
                             + " two kinds of `List`, and the argument of `assertFalse`.");
         }
 
@@ -162,7 +168,10 @@ final class Calls {
                     if (a != null && !expectedFalse(getCurrentPath()) && takesObject(s, method(s, m))) {
                         TypeMirror x = s.type(a), y = s.type(b);
                         if (x != null && y != null && neverEqual(s, x, y)) {
-                            s.report(m, "'equals()' between '" + shown(x) + "' and '" + shown(y) + "', which are never equal");
+                            s.report(
+                                    m,
+                                    "'equals()' between '" + shown(x) + "' and '" + shown(y)
+                                            + "', which are never equal");
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -179,10 +188,16 @@ final class Calls {
         private static final Set<String> KEY = Set.of("get", "containsKey", "remove", "getOrDefault");
 
         SuspiciousMethodCalls() {
-            super("SuspiciousMethodCalls", "correctness", Types.REQUIRED,
-                    "A call such as `list.contains(o)` or `map.get(key)` with an object that cannot be in the collection, as its"
-                            + " type and that of the elements or keys exclude each other: `longs.contains(1)` for a `List<Long>`. These"
-                            + " methods take any `Object`, so that it compiles. The argument of `assertFalse` is not reported.");
+            super(
+                    "SuspiciousMethodCalls",
+                    "correctness",
+                    Types.REQUIRED,
+                    "A call such as `list.contains(o)` or `map.get(key)` with an object that cannot be in the "
+                            + "collection, as its"
+                            + " type and that of the elements or keys exclude each other: `longs.contains(1)` for a "
+                            + "`List<Long>`. These"
+                            + " methods take any `Object`, so that it compiles. The argument of `assertFalse` is not "
+                            + "reported.");
         }
 
         @Override
@@ -192,7 +207,9 @@ final class Calls {
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     String name = Scan.name(m);
                     ExpressionTree r = Scan.receiver(m);
-                    boolean element = ELEMENT.contains(name), key = KEY.contains(name), value = name.equals("containsValue");
+                    boolean element = ELEMENT.contains(name),
+                            key = KEY.contains(name),
+                            value = name.equals("containsValue");
                     if (r != null && (element || key || value) && !m.getArguments().isEmpty())
                         check(m, r, element, value);
                     return super.visitMethodInvocation(m, v);
@@ -225,9 +242,14 @@ final class Calls {
 
     static final class ArrayObjectsEquals extends Inspection {
         ArrayObjectsEquals() {
-            super("ArrayObjectsEquals", "correctness", Types.REQUIRED,
-                    "`Objects.equals(a, b)` on arrays, which compares identity, and `Arrays.equals` and `Arrays.hashCode` on arrays"
-                            + " of arrays, which do so for the inner ones. The fix calls the method that looks at the elements.");
+            super(
+                    "ArrayObjectsEquals",
+                    "correctness",
+                    Types.REQUIRED,
+                    "`Objects.equals(a, b)` on arrays, which compares identity, and `Arrays.equals` and "
+                            + "`Arrays.hashCode` on arrays"
+                            + " of arrays, which do so for the inner ones. The fix calls the method that looks at the "
+                            + "elements.");
         }
 
         @Override
@@ -242,20 +264,29 @@ final class Calls {
 
                 private void check(MethodInvocationTree m, boolean equals) {
                     List<? extends ExpressionTree> args = m.getArguments();
-                    if (!(s.type(args.getFirst()) instanceof ArrayType a) || !(s.type(args.getLast()) instanceof ArrayType b))
+                    if (!(s.type(args.getFirst()) instanceof ArrayType a)
+                            || !(s.type(args.getLast()) instanceof ArrayType b))
                         return;
                     ExecutableElement method = method(s, m);
-                    boolean deep = a.getComponentType().getKind() == TypeKind.ARRAY && b.getComponentType().getKind() == TypeKind.ARRAY;
+                    boolean deep = a.getComponentType().getKind() == TypeKind.ARRAY
+                            && b.getComponentType().getKind() == TypeKind.ARRAY;
                     String use;
                     if (equals && in(method, "java.util.Objects")) use = deep ? "deepEquals" : "equals";
                     else if (deep && in(method, "java.util.Arrays")) use = equals ? "deepEquals" : "deepHashCode";
                     else return;
                     boolean fits = deep
                             || s.typeUtils().isSameType(a, b)
-                            || !a.getComponentType().getKind().isPrimitive() && !b.getComponentType().getKind().isPrimitive();
+                            || !a.getComponentType().getKind().isPrimitive()
+                                    && !b.getComponentType().getKind().isPrimitive();
                     String all = s.source().substring(s.start(args.getFirst()), s.end(args.getLast()));
-                    s.report(m, "'" + Scan.name(m) + "()' compares " + (deep ? "the inner arrays" : "the arrays") + " by identity",
-                            fits ? s.replace("Use Arrays." + use + "()", m, "java.util.Arrays." + use + "(" + all + ")") : null);
+                    s.report(
+                            m,
+                            "'" + Scan.name(m) + "()' compares " + (deep ? "the inner arrays" : "the arrays")
+                                    + " by identity",
+                            fits
+                                    ? s.replace(
+                                            "Use Arrays." + use + "()", m, "java.util.Arrays." + use + "(" + all + ")")
+                                    : null);
                 }
             }.run();
         }
@@ -263,8 +294,12 @@ final class Calls {
 
     static final class NewStringBufferWithCharArgument extends Inspection {
         NewStringBufferWithCharArgument() {
-            super("NewStringBufferWithCharArgument", "correctness", Types.REQUIRED,
-                    "`new StringBuilder('(')` or `new StringBuffer(c)` with a `char`, which is taken as the initial capacity and not as"
+            super(
+                    "NewStringBufferWithCharArgument",
+                    "correctness",
+                    Types.REQUIRED,
+                    "`new StringBuilder('(')` or `new StringBuffer(c)` with a `char`, which is taken as the initial "
+                            + "capacity and not as"
                             + " text. The fix passes a string.");
         }
 
@@ -278,7 +313,10 @@ final class Calls {
                             && (s.is(n, "java.lang.StringBuilder") || s.is(n, "java.lang.StringBuffer"))
                             && s.primitive(n.getArguments().getFirst()) == TypeKind.CHAR) {
                         ExpressionTree arg = n.getArguments().getFirst();
-                        s.report(arg, "'char' is taken as the initial capacity", s.replace("Pass a string", arg, string(arg)));
+                        s.report(
+                                arg,
+                                "'char' is taken as the initial capacity",
+                                s.replace("Pass a string", arg, string(arg)));
                     }
                     return super.visitNewClass(n, v);
                 }
@@ -295,9 +333,14 @@ final class Calls {
 
     static final class NullArgumentToVariableArgMethod extends Inspection {
         NullArgumentToVariableArgMethod() {
-            super("NullArgumentToVariableArgMethod", "suspicious", Types.REQUIRED,
-                    "`null` as the only argument for a varargs parameter: the method gets `null` instead of an array with one `null`."
-                            + " Cast it to the type that is meant. Not reported: a parameter such as `char...`, where only the array can be"
+            super(
+                    "NullArgumentToVariableArgMethod",
+                    "suspicious",
+                    Types.REQUIRED,
+                    "`null` as the only argument for a varargs parameter: the method gets `null` instead of an array "
+                            + "with one `null`."
+                            + " Cast it to the type that is meant. Not reported: a parameter such as `char...`, where "
+                            + "only the array can be"
                             + " `null`, and reflection (`getMethod(name, null)`), where `null` stands for none.");
         }
 
@@ -322,28 +365,41 @@ final class Calls {
                 }
 
                 private void check(ExecutableElement method, List<? extends ExpressionTree> args) {
-                    if (method == null || !method.isVarArgs() || reflective(method))
-                        return;
+                    if (method == null || !method.isVarArgs() || reflective(method)) return;
                     if (method.getParameters().size() != args.size()) return;
-                    if (method.getParameters().getLast().asType() instanceof ArrayType a && a.getComponentType().getKind().isPrimitive())
+                    if (method.getParameters().getLast().asType() instanceof ArrayType a
+                            && a.getComponentType().getKind().isPrimitive())
                         return;
-                    s.report(args.getLast(), "'null' is passed as the whole array of '" + method.getParameters().getLast().getSimpleName() + "'");
+                    s.report(
+                            args.getLast(),
+                            "'null' is passed as the whole array of '"
+                                    + method.getParameters().getLast().getSimpleName() + "'");
                 }
 
                 private boolean reflective(ExecutableElement method) {
                     return in(method, "java.lang.Class")
-                            || s.elementUtils().getPackageOf(method).getQualifiedName().contentEquals("java.lang.reflect");
+                            || s.elementUtils()
+                                    .getPackageOf(method)
+                                    .getQualifiedName()
+                                    .contentEquals("java.lang.reflect");
                 }
             }.run();
         }
     }
 
     static final class ReflectionForUnavailableAnnotation extends Inspection {
-        private static final Set<String> METHODS = Set.of("isAnnotationPresent", "getAnnotation", "getAnnotationsByType",
-                "getDeclaredAnnotation", "getDeclaredAnnotationsByType");
+        private static final Set<String> METHODS = Set.of(
+                "isAnnotationPresent",
+                "getAnnotation",
+                "getAnnotationsByType",
+                "getDeclaredAnnotation",
+                "getDeclaredAnnotationsByType");
 
         ReflectionForUnavailableAnnotation() {
-            super("ReflectionForUnavailableAnnotation", "correctness", Types.REQUIRED,
+            super(
+                    "ReflectionForUnavailableAnnotation",
+                    "correctness",
+                    Types.REQUIRED,
                     "`isAnnotationPresent(X.class)`, `getAnnotation(X.class)` and the like for an annotation without"
                             + " `@Retention(RetentionPolicy.RUNTIME)`, which reflection never finds.");
         }
@@ -382,8 +438,12 @@ final class Calls {
 
     static final class ThreadWithDefaultRunMethod extends Inspection {
         ThreadWithDefaultRunMethod() {
-            super("ThreadWithDefaultRunMethod", "suspicious", Types.REQUIRED,
-                    "`new Thread()` without a `Runnable` and without overriding `run()`, which does nothing when it is started.");
+            super(
+                    "ThreadWithDefaultRunMethod",
+                    "suspicious",
+                    Types.REQUIRED,
+                    "`new Thread()` without a `Runnable` and without overriding `run()`, which does nothing when it is "
+                            + "started.");
         }
 
         @Override
@@ -393,15 +453,19 @@ final class Calls {
                 public Void visitNewClass(NewClassTree n, Void v) {
                     if (Scan.simpleName(n.getIdentifier()).equals("Thread")
                             && s.is(n.getIdentifier(), "java.lang.Thread")
-                            && (n.getClassBody() == null || n.getClassBody().getMembers().stream().noneMatch(this::isRun))
-                            && n.getArguments().stream().allMatch(a -> s.is(a, "java.lang.String") || s.is(a, "java.lang.ThreadGroup"))) {
+                            && (n.getClassBody() == null
+                                    || n.getClassBody().getMembers().stream().noneMatch(this::isRun))
+                            && n.getArguments().stream()
+                                    .allMatch(a -> s.is(a, "java.lang.String") || s.is(a, "java.lang.ThreadGroup"))) {
                         s.report(n.getIdentifier(), "Thread without a 'Runnable' or a 'run()' method does nothing");
                     }
                     return super.visitNewClass(n, v);
                 }
 
                 private boolean isRun(Tree member) {
-                    return member instanceof MethodTree m && m.getName().contentEquals("run") && m.getParameters().isEmpty();
+                    return member instanceof MethodTree m
+                            && m.getName().contentEquals("run")
+                            && m.getParameters().isEmpty();
                 }
             }.run();
         }

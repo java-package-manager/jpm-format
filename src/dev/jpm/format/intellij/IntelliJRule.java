@@ -17,6 +17,20 @@ public interface IntelliJRule extends Formatter {
         return "format";
     }
 
+    /**
+     * True if the {@code jpm} style has the rule as well.
+     */
+    default boolean ownStyle() {
+        return false;
+    }
+
+    /**
+     * False if only the {@code jpm} style has the rule.
+     */
+    default boolean intellijStyle() {
+        return true;
+    }
+
     @Override
     default String docs() {
         return DOCS + id().toLowerCase(Locale.ROOT);

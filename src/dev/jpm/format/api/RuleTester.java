@@ -77,20 +77,17 @@ public final class RuleTester {
     }
 
     private Engine engine() {
-        Path root = Path.of(System.getProperty("java.io.tmpdir"), "jpm-format-rule-tester")
-                .toAbsolutePath();
+        Path root = Path.of(System.getProperty("java.io.tmpdir"), "jpm-format-rule-tester").toAbsolutePath();
         Project project = types
                 ? new Project(root, List.of(new Project.Module(root, List.of(), List.of())), null)
                 : Project.untyped(root, "RuleTester without withTypes()");
         Map<String, Object> cfg = Json.object(config, "RuleTester config");
-        return new Engine(project, Config.of(root, cfg, registry.rules), registry, true, w -> {
-        });
+        return new Engine(project, Config.of(root, cfg, registry.rules), registry, true, w -> {});
     }
 
     private String pathFor(String source) {
         if (path != null) return path;
-        Matcher m = Pattern.compile("\\b(?:class|interface|enum|record)\\s+([A-Za-z_$][\\w$]*)")
-                .matcher(source);
+        Matcher m = Pattern.compile("\\b(?:class|interface|enum|record)\\s+([A-Za-z_$][\\w$]*)").matcher(source);
         return (m.find() ? m.group(1) : "Test") + ".java";
     }
 
@@ -136,8 +133,8 @@ public final class RuleTester {
     public void assertFindings(String input, String... expected) {
         List<String> got = findings(input);
         if (!got.equals(List.of(expected))) {
-            throw new AssertionError("Findings were:\n  " + String.join("\n  ", got) + "\nbut expected:\n  "
-                    + String.join("\n  ", expected));
+            throw new AssertionError("Findings were:\n  " + String.join("\n  ", got)
+                    + "\nbut expected:\n  " + String.join("\n  ", expected));
         }
     }
 }

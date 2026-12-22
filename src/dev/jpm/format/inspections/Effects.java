@@ -30,11 +30,9 @@ final class Effects {
     /**
      * An assignment to {@code at}, a part of {@code owner}: {@code this}, {@code static} or {@code param1}.
      */
-    record Change(ExpressionTree at, String owner) {
-    }
+    record Change(ExpressionTree at, String owner) {}
 
-    private Effects() {
-    }
+    private Effects() {}
 
     /**
      * The assignments in {@code m} to fields and array elements of something that was there before the call. Those of objects
@@ -114,10 +112,9 @@ final class Effects {
             @Override
             public Void visitUnary(UnaryTree u, Void v) {
                 switch (u.getKind()) {
-                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT ->
-                            target(u.getExpression());
-                    default -> {
-                    }
+                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> target(
+                            u.getExpression());
+                    default -> {}
                 }
                 return super.visitUnary(u, v);
             }
@@ -135,8 +132,14 @@ final class Effects {
         out.removeIf(c -> {
             Element f = s.element(c.at());
             if (c.owner().startsWith("param"))
-                return assigned.contains(e.getParameters().get(Integer.parseInt(c.owner().substring(5)) - 1).getSimpleName().toString());
-            return f != null && f.getKind().isField() && f.getModifiers().contains(Modifier.PRIVATE) && conditions.contains(f.getSimpleName().toString());
+                return assigned.contains(e.getParameters()
+                        .get(Integer.parseInt(c.owner().substring(5)) - 1)
+                        .getSimpleName()
+                        .toString());
+            return f != null
+                    && f.getKind().isField()
+                    && f.getModifiers().contains(Modifier.PRIVATE)
+                    && conditions.contains(f.getSimpleName().toString());
         });
         return out;
     }

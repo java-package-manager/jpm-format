@@ -1,0 +1,37 @@
+package p;
+
+import java.util.List;
+class A extends Base implements One, Two {
+    final static public int X = 1;   // why
+    private static final Pattern VERY = Pattern.compile("some very long expression that is too long " + "for a line " + "and goes on and on and on and on");
+    @Override final synchronized public String toString() { return ""; }
+    void empty() {
+
+    }
+    List<String> f(List<User> users) {
+
+        return users.stream().filter(u -> u.active()).map(User::name).filter(n -> !n.isBlank()).sorted().distinct().toList();
+
+    }
+    void g(String a, int b) {
+        if (a == null)
+            return;
+
+
+        run(() -> { a.trim(); b(); });
+        executor.submit(a, () -> {
+            work();
+        });
+        log.info("Something that happened with a long message {} and {} of {} in {}", a, b, another, somethingElse, more);
+        throw new IllegalArgumentException(String.format("The value %s of %s is not allowed here, use %s", a, b, somethingElse));
+    }
+    String h(boolean ready, String first, String second) {
+        String r = ready && first.length() > 10 || second.length() > 20 && first.startsWith("something") || second.endsWith("other");
+        String name = ready ? first.substring(0, Math.min(first.length(), 100)) : second.substring(0, Math.min(second.length(), 200));
+        call(first.toLowerCase(), second.toUpperCase(), ready, firstArgumentThatIsLong, secondArgumentThatIsLong, thirdArgumentThatIsLong);
+        call(first.toLowerCase(), second.toUpperCase(), ready, firstArgumentThatIsLong, secondArgumentThatIsLong, thirdArgument, another, andAnother);
+        // a comment that is much longer than the line may be, so that it has to be wrapped at a space somewhere near its end
+        throw new IllegalStateException("A long message that does not fit on the line it is on because it is " + ready + " and " + first);
+    }
+    record Point(@Nullable String first, @Nullable String second, List<String> theThirdComponent, Map<String, Integer> fourth) {}
+}

@@ -30,6 +30,11 @@ public final class MemberBlankLines implements IntelliJRule {
     }
 
     @Override
+    public boolean ownStyle() {
+        return true;
+    }
+
+    @Override
     public String format(Context ctx) {
         String src = ctx.source();
         String nl = Source.newline(src);
@@ -48,7 +53,8 @@ public final class MemberBlankLines implements IntelliJRule {
                     if (ctx.start(m) < 0 || ctx.end(m) <= 0) continue;
                     if (c.getKind() == Tree.Kind.RECORD
                             && m instanceof VariableTree vt
-                            && !vt.getModifiers().getFlags().contains(Modifier.STATIC)) continue;
+                            && !vt.getModifiers().getFlags().contains(Modifier.STATIC))
+                        continue;
                     members.add(m);
                 }
                 if (!members.isEmpty() && spaced(members.getFirst())) {
@@ -62,7 +68,9 @@ public final class MemberBlankLines implements IntelliJRule {
                     if (!spaced(prev) && !spaced(next)) continue;
                     int doc = javadocLine(ctx, src, comments, next);
                     if (doc < 0 && blankBetween(ctx, src, prev, ctx.line(ctx.start(next)))) continue;
-                    int at = doc > 0 ? lineBefore(ctx, src, prev, doc) : insertionLine(ctx, src, end(ctx, src, prev), next);
+                    int at = doc > 0
+                            ? lineBefore(ctx, src, prev, doc)
+                            : insertionLine(ctx, src, end(ctx, src, prev), next);
                     if (at > 0) edits.add(new Fix.Edit(ctx.lineStart(at), ctx.lineStart(at), nl));
                 }
                 return super.visitClass(c, v);

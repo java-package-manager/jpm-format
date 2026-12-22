@@ -22,14 +22,14 @@ public final class TrailingComma implements Lint {
     /**
      * One problem in a file that is not Java: where it is and how long, and the severity at the rule's level.
      */
-    public record Problem(int offset, int length, Severity severity, String message, Fix fix) {
-    }
+    public record Problem(int offset, int length, Severity severity, String message, Fix fix) {}
 
     /**
      * Files named {@code .json} that are JSONC by convention: the tools that read them accept comments and trailing
      * commas.
      */
-    static final List<String> JSONC_NAMES = List.of(".devcontainer.json", ".eslintrc.json", ".babelrc.json", "turbo.json");
+    static final List<String> JSONC_NAMES =
+            List.of(".devcontainer.json", ".eslintrc.json", ".babelrc.json", "turbo.json");
 
     @Override
     public String id() {
@@ -47,8 +47,7 @@ public final class TrailingComma implements Lint {
     }
 
     @Override
-    public void check(Context ctx) {
-    }
+    public void check(Context ctx) {}
 
     /**
      * True for the files the rule looks at: {@code .json} and {@code .jsonc}.

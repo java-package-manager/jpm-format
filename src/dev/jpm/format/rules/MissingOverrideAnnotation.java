@@ -82,8 +82,8 @@ public final class MissingOverrideAnnotation implements Lint {
 
     static int[] nameRange(String src, String name, int from) {
         Matcher mt = Pattern.compile("\\b" + Pattern.quote(name) + "\\s*\\(").matcher(src);
-        if (mt.find(Math.max(0, from))) return new int[]{mt.start(), mt.start() + name.length()};
-        return new int[]{from, from};
+        if (mt.find(Math.max(0, from))) return new int[] {mt.start(), mt.start() + name.length()};
+        return new int[] {from, from};
     }
 
     private static boolean overrides(TypeInfo ti, ExecutableElement m) {
@@ -96,8 +96,8 @@ public final class MissingOverrideAnnotation implements Lint {
             TypeElement te = (TypeElement) ((DeclaredType) t).asElement();
             if (!seen.add(te.getQualifiedName().toString())) continue;
             for (ExecutableElement other : ElementFilter.methodsIn(te.getEnclosedElements())) {
-                if (other.getSimpleName().equals(m.getSimpleName())
-                        && ti.elements().overrides(m, other, owner)) return true;
+                if (other.getSimpleName().equals(m.getSimpleName()) && ti.elements().overrides(m, other, owner))
+                    return true;
             }
             todo.addAll(ti.types().directSupertypes(t));
         }

@@ -29,11 +29,12 @@ public final class LineCommentSpacing implements IntelliJRule {
     }
 
     private static String lineCommentText(FileContext fc, String src) {
-        List<Comments.Comment> before = Comments.scan(fc.layoutInput().text).stream()
+        List<Comments.Comment> before =
+                Comments.scan(fc.layoutInput().text).stream().filter(Comments.Comment::line).toList();
+        List<Comments.Comment> after = Comments.scan(src)
+                .stream()
                 .filter(Comments.Comment::line)
                 .toList();
-        List<Comments.Comment> after =
-                Comments.scan(src).stream().filter(Comments.Comment::line).toList();
         if (before.size() != after.size()) return src;
         StringBuilder out = new StringBuilder(src.length());
         int copied = 0;

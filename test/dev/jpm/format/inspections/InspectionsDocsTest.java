@@ -30,23 +30,27 @@ class InspectionsDocsTest {
         List<Inspection> all = Inspections.all();
         StringBuilder sb = new StringBuilder();
         sb.append("# IntelliJ inspections\n\n");
-        sb.append("""
-                IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: %d of them.
-                Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
-                IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
-                `linter.recommended` (the default) and are configured like the other rules, under
-                `linter.rules.<category>.<id>` (see [rules.md](rules.md)).
+        sb.append(
+                """
+                        IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: %d of them.
+                        Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
+                        IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
+                        `linter.recommended` (the default) and are configured like the other rules, under
+                        `linter.rules.<category>.<id>` (see [rules.md](rules.md)).
 
-                Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
-                installed, and those marked **needs types** run only then.
+                        Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
+                        installed, and those marked **needs types** run only then.
 
-                Not reimplemented: some inspections that need data-flow analysis (`UnusedAssignment`,
-                `MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
-                `UnusedReturnValue`, `EmptyMethod`), or the project's language level; and IntelliJ-specific ones (injected
-                languages, IntelliJ's own APIs).
-                """.formatted(all.size()));
+                        Not reimplemented: some inspections that need data-flow analysis (`UnusedAssignment`,
+                        `MismatchedCollectionQueryUpdate`), the whole project (`unused`, `SameParameterValue`,
+                        `UnusedReturnValue`, `EmptyMethod`), or the project's language level; and IntelliJ-specific ones (injected
+                        languages, IntelliJ's own APIs).
+                        """.formatted(
+                        all.size()));
         for (Map.Entry<String, String> cat : CATEGORIES.entrySet()) {
-            List<Inspection> in = all.stream().filter(i -> i.category().equals(cat.getKey())).toList();
+            List<Inspection> in = all.stream()
+                    .filter(i -> i.category().equals(cat.getKey()))
+                    .toList();
             if (in.isEmpty()) continue;
             sb.append("\n## ").append(cat.getKey()).append("\n\n").append(cat.getValue()).append("\n");
             for (Inspection i : in) {
@@ -66,6 +70,9 @@ class InspectionsDocsTest {
             if (!CATEGORIES.containsKey(i.category()))
                 throw new AssertionError(i.id() + ": unknown category " + i.category());
         }
-        assertEquals(want, Files.exists(DOC) ? Files.readString(DOC) : "", "docs/inspections.md is stale: run UPDATE_DOCS=1 jpm test");
+        assertEquals(
+                want,
+                Files.exists(DOC) ? Files.readString(DOC) : "",
+                "docs/inspections.md is stale: run UPDATE_DOCS=1 jpm test");
     }
 }

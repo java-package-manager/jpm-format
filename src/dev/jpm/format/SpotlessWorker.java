@@ -32,8 +32,7 @@ final class SpotlessWorker {
     private static BufferedWriter requests;
     private static BufferedReader answers;
 
-    private SpotlessWorker() {
-    }
+    private SpotlessWorker() {}
 
     /**
      * A step that runs in the worker.
@@ -93,8 +92,11 @@ final class SpotlessWorker {
                 Map<String, Object> req = Json.object(line, "a Spotless worker request");
                 Path root = Path.of((String) req.get("root"));
                 SpotlessSteps.Step step = new SpotlessSteps.Step(
-                        (String) req.get("step"), (String) req.get("version"), (Map<String, Object>) req.get("options"));
-                SpotlessSteps.Fn fn = made.computeIfAbsent(root + "\n" + step, k -> SpotlessSteps.factory.apply(root, step));
+                        (String) req.get("step"),
+                        (String) req.get("version"),
+                        (Map<String, Object>) req.get("options"));
+                SpotlessSteps.Fn fn =
+                        made.computeIfAbsent(root + "\n" + step, k -> SpotlessSteps.factory.apply(root, step));
                 answer.put("text", fn.format((String) req.get("text"), new File((String) req.get("file"))));
             } catch (FormatException e) {
                 answer.put("error", e.getMessage());

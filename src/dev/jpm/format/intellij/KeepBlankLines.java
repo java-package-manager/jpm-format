@@ -61,7 +61,8 @@ public final class KeepBlankLines implements IntelliJRule {
 
     private static int count(String s) {
         int n = 0;
-        for (int k = 0; k < s.length(); k++) if (s.charAt(k) == '\n') n++;
+        for (int k = 0; k < s.length(); k++)
+            if (s.charAt(k) == '\n') n++;
         return n;
     }
 
