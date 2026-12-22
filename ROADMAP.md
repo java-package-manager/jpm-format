@@ -10,7 +10,8 @@ What jpm-format does not do yet. jpm's own plan is in its
 Parity is measured against IntelliJ's own formatter on real projects (`checks/Parity.java`, see
 [CONTRIBUTING.md](CONTRIBUTING.md)); rules go in `src/dev/jpm/format/intellij/`.
 
-- [ ] **Rare shapes that still differ** (about 10 lines in Paper, none in Fidorial): the labels of a `case` that would
+- [ ] **Rare shapes that still differ** (about 10 lines in Paper), besides the blank lines of text blocks, which IntelliJ fills
+      with spaces and jpm-format leaves empty on purpose: the labels of a `case` that would
       end past the line width wrap in IntelliJ; an empty line at the start of a Javadoc description is sometimes
       removed; `{@snippet lang="java" :` gets spaces around its `=`; a `for`'s second update on a line of its own is one
       continuation indent in.
