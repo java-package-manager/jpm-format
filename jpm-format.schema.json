@@ -1184,7 +1184,7 @@
               "$ref": "#/definitions/rule"
             }
           ],
-          "default": "off"
+          "default": "warn"
         },
         "InfiniteLoopStatement": {
           "description": "A `while (true)`, `for (;;)` or `do ... while (true)` loop that nothing leaves: no `break` to it, `return`, `throw`, `System.exit` or `fail(...)`, so it can only end with an exception. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#infiniteloopstatement",

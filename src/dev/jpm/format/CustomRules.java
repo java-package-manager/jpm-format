@@ -77,13 +77,6 @@ final class CustomRules {
     }
 
     /**
-     * True if this project has custom rules of either kind.
-     */
-    static boolean present(Path root, Project project) {
-        return !sources(root).isEmpty() || !ruleSetJars(project).isEmpty();
-    }
-
-    /**
      * Loads every custom rule into {@code registry}; returns a hash of their sources for the cache.
      */
     static String load(Path root, Project project, Registry registry) {

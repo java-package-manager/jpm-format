@@ -9,8 +9,8 @@ import java.util.Set;
 /**
  * A method or field that is not private and that nothing in the project uses ({@link UnusedPrivateMember} reports
  * private ones). A project-wide rule: the engine runs it over every file of the project's modules at once, after the
- * files ({@code ProjectRules}); {@link #check} does nothing. Needs types, and is off by default, as a library's public
- * members are used by other projects.
+ * files ({@code ProjectRules}); {@link #check} does nothing. Needs types. What a module exports is left alone, as other
+ * projects may use it.
  */
 public final class UnusedDeclaration implements Lint {
     public static final String ID = "UnusedDeclaration";
@@ -27,7 +27,7 @@ public final class UnusedDeclaration implements Lint {
 
     @Override
     public Severity severity() {
-        return Severity.OFF;
+        return Severity.WARN;
     }
 
     @Override

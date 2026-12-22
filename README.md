@@ -25,15 +25,15 @@ the binary hands that work to, with the classpath and `java` jpm passes it (see 
 
 ## Commands
 
-| Command                       |                                                                                                                        |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `jpm format [paths…]`         | Formats every file and applies every safe fix, such as removing unused imports. Lint findings that remain are printed. |
-| `jpm format check [paths…]`   | Changes nothing. Reports formatting differences and lint findings together and exits 1 if any is an error.             |
-| `jpm format --check [paths…]` | The same as `jpm format check`.                                                                                        |
-| `jpm format --stdin <path>`   | Formats standard input as if it were `<path>` and prints the result (for editor integrations).                         |
-| `jpm format lsp`              | Runs the language server over stdio.                                                                                   |
-| `jpm format test [--update]`  | Runs the rule tests in `rules/test/` (see [Testing rules](#testing-rules)).                                            |
-| `jpm format rules`            | Lists every rule, its category and level.                                                                              |
+| Command                                            |                                                                                                                        |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `jpm format [paths…]`                              | Formats every file and applies every safe fix, such as removing unused imports. Lint findings that remain are printed. |
+| `jpm format check [paths…]`                        | Changes nothing. Reports formatting differences and lint findings together and exits 1 if any is an error.             |
+| `jpm lint [paths…]`, `jpm format --check [paths…]` | The same as `jpm format check`.                                                                                        |
+| `jpm format --stdin <path>`                        | Formats standard input as if it were `<path>` and prints the result (for editor integrations).                         |
+| `jpm format lsp`                                   | Runs the language server over stdio.                                                                                   |
+| `jpm format test [--update]`                       | Runs the rule tests in `rules/test/` (see [Testing rules](#testing-rules)).                                            |
+| `jpm format rules`                                 | Lists every rule, its category and level.                                                                              |
 
 Options: `--reporter pretty|json|sarif|github`, `--debug` (runs every formatter twice and reports any whose
 output changes), `--all` (with `--check`: runs every lint rule, also those that are off, at a warning; without it:
@@ -187,7 +187,7 @@ line.
 | `DuplicateKey`                       | correctness | lint, warn              | Keys a JSON, YAML, TOML or `.properties` file has twice (an error in TOML)                               |
 | `JsonComment`                        | correctness | lint, error             | Comments in `.json` files that are not JSONC by convention                                               |
 | `UnusedPrivateMember`                | correctness | lint                    | Unused private fields and methods                                                                        |
-| `UnusedDeclaration`                  | correctness | lint, types, off        | Members that are not private and that nothing in the project uses                                        |
+| `UnusedDeclaration`                  | correctness | lint, types             | Members that are not private and that nothing in the project uses                                        |
 | `EqualsAndHashcode`                  | correctness | lint, warn              | Classes that override one of `equals(Object)` and `hashCode()` but not the other                         |
 | `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                               |
 | `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                     |
@@ -306,7 +306,7 @@ gives steps). It gives diagnostics as you type, document formatting, quick fixes
 apply safe fixes"; formatting a selection works in Java files. A file that is not formatted is one diagnostic on the
 lines formatting would change, with the formatted lines as its quick fix. Other files are left alone. While you
 type, a file is checked once you pause (150 ms) rather than on every keystroke, and requests the editor has
-cancelled are skipped. The [project-wide rules](docs/rules.md#weakeraccess), if they are on, follow a moment later:
+cancelled are skipped. The [project-wide rules](docs/rules.md#weakeraccess) follow a moment later:
 they run in the background and see the unsaved changes of all open files. "Format and apply safe fixes" formats the file only when you pick it, in editors that
 resolve code actions (IntelliJ, VS Code). In
 `project.jsonc` it shows jpm's own warnings and errors (what `jpm check` reports for the manifest, its

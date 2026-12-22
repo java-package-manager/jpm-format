@@ -22,8 +22,10 @@ import javax.tools.DiagnosticCollector;
 import javax.tools.FileObject;
 import javax.tools.ForwardingJavaFileManager;
 import javax.tools.ForwardingJavaFileObject;
+import javax.tools.JavaFileManager;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
+import javax.tools.StandardLocation;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -761,7 +763,8 @@ public final class Project {
     /**
      * javac's options for attributing a file, or null if the file has no module. A file of a plain folder (the tests)
      * beside a modular one joins that module with {@code --patch-module}, so it sees the main sources; the libraries
-     * only the tests use are read from the classpath.
+     * only the tests use are read from the classpath. jpm runs tests on the class path, so they see every module of the JDK,
+     * whatever the module requires.
      */
     private List<String> options(Path file) {
         Module m = moduleOf(file);
@@ -796,8 +799,10 @@ public final class Project {
             opts.add(main.getKey().toString());
             opts.add("--patch-module");
             opts.add(name + "=" + join(plain));
+            opts.add("--add-modules");
+            opts.add("ALL-SYSTEM");
             opts.add("--add-reads");
-            opts.add(name + "=ALL-UNNAMED");
+            opts.add(name + "=ALL-UNNAMED" + SystemModules.LIST);
         } else {
             opts.add("-classpath");
             opts.add(join(m.classpath()));
@@ -870,6 +875,24 @@ public final class Project {
             return name.find() ? Map.entry(d, name.group(1)) : null;
         }
         return null;
+    }
+
+    /**
+     * The names of the JDK's modules, each after a comma.
+     */
+    private static final class SystemModules {
+        private static final String LIST = list();
+
+        private static String list() {
+            StringBuilder out = new StringBuilder();
+            try (StandardJavaFileManager fm = Source.JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+                for (Set<JavaFileManager.Location> s : fm.listLocationsForModules(StandardLocation.SYSTEM_MODULES))
+                    for (JavaFileManager.Location l : s) out.append(',').append(fm.inferModuleName(l));
+            } catch (IOException e) {
+                return "";
+            }
+            return out.toString();
+        }
     }
 
     private static String join(List<Path> ps) {

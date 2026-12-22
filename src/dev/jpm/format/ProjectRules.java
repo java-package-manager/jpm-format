@@ -24,6 +24,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.ModuleElement;
 import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
@@ -304,6 +305,7 @@ final class ProjectRules {
             }
 
             private void declarations(ClassTree c, TypeElement te) {
+                boolean api = isApi(ti, te);
                 for (Tree member : c.getMembers()) {
                     TreePath p = new TreePath(getCurrentPath(), member);
                     Element e = ti.trees().getElement(p);
@@ -332,7 +334,7 @@ final class ProjectRules {
                                 pure(f.getInitializer()));
                         default -> null;
                     };
-                    if (d != null) decls.add(d);
+                    if (d != null && !(api && d.access().compareTo(Access.PROTECTED) >= 0)) decls.add(d);
                 }
             }
 
@@ -390,6 +392,23 @@ final class ProjectRules {
             if (t.getNestingKind().isNested() && t.getNestingKind() != NestingKind.MEMBER) return false;
         }
         return true;
+    }
+
+    /**
+     * True for a class that code outside the project can use: its module exports or opens its package, and it is
+     * {@code public} or {@code protected}, as are the classes around it.
+     */
+    private static boolean isApi(TypeInfo ti, TypeElement te) {
+        for (Element e = te; e instanceof TypeElement; e = e.getEnclosingElement())
+            if (!e.getModifiers().contains(Modifier.PUBLIC) && !e.getModifiers().contains(Modifier.PROTECTED))
+                return false;
+        ModuleElement module = ti.elements().getModuleOf(te);
+        if (module == null || module.isUnnamed()) return false;
+        PackageElement pkg = ti.elements().getPackageOf(te);
+        return module.isOpen()
+                || module.getDirectives().stream().anyMatch(d -> d instanceof ModuleElement.ExportsDirective e
+                        && e.getPackage().equals(pkg)
+                        || d instanceof ModuleElement.OpensDirective o && o.getPackage().equals(pkg));
     }
 
     /**

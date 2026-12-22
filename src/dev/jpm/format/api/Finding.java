@@ -25,6 +25,7 @@ public record Finding(
         return "lint/" + category + "/" + rule;
     }
 
+    @SuppressWarnings("unused")
     public Finding withSeverity(Severity s) {
         return new Finding(rule, category, s, path, start, end, line, column, endLine, endColumn, message, fix);
     }

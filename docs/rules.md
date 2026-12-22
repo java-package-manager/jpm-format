@@ -368,10 +368,10 @@ top-level class, so it can be `private`, or every use is in its own package and 
 it can be package-private. A use is a call, a read or write, or a method reference, anywhere in the project's
 modules, tests included; a use inside the member itself does not count.
 
-It is off by default because a library's `public` and `protected` members are there for other projects, which
-jpm-format cannot see; turn it on for applications:
+It is off by default because access that is wider than needed does no harm by itself; turn it on with
 `"linter": { "rules": { "style": { "WeakerAccess": "warn" } } }`. Left alone, so that it only reports what is
-certain: constructors; members of interfaces, annotations, local and anonymous classes; methods that override
+certain: `public` and `protected` members that a module exports or opens (its `module-info.java` names their
+package, and their classes can be seen from outside), as other projects may use them; constructors; members of interfaces, annotations, local and anonymous classes; methods that override
 another or that another overrides or implements through a subclass; abstract and native methods; `main`;
 serialization members; record accessors; and members that have, or whose classes have, an annotation other
 than `@Override`, `@Deprecated`, `@SuppressWarnings` and `@SafeVarargs` (frameworks find those by reflection).
@@ -455,10 +455,11 @@ are skipped. Also suppressed by `unused`.
 
 ### UnusedDeclaration
 
-_Needs types; off by default; project-wide._ A method or field that is not private and that nothing in the
+_Needs types; project-wide._ A warning by default. A method or field that is not private and that nothing in the
 project uses (`UnusedPrivateMember` reports private ones; uses inside the member itself, such as recursion, do
-not count). Off by default, like `WeakerAccess`, as a library's members are used by other projects; it skips the
-same members as `WeakerAccess`, and runs as it does. The fix deletes the member with its Javadoc; it is offered
+not count). It skips the same members as [`WeakerAccess`](#weakeraccess), among them the API that a module exports, and
+runs as it does. The API of a library without a `module-info.java` cannot be told from the rest: suppress what only other
+projects use with `@SuppressWarnings("unused")`, or turn the rule off. The fix deletes the member with its Javadoc; it is offered
 for methods, and for fields whose initializer is a literal or a name, never applied by `jpm format`. Also
 suppressed by `unused`.
 

@@ -345,6 +345,47 @@ class EngineTest {
                 "off by default and needs types");
     }
 
+    @Test
+    void whatAModuleExportsIsNeverUnused() throws IOException {
+        String members = "    public int open;\n    protected int sub;\n    int own;\n\n"
+                + "    static class Hidden {\n        public int inner;\n    }\n}\n";
+        write("src/module-info.java", "module m {\n    exports api;\n    opens data;\n}\n");
+        for (String pkg : List.of("api", "data", "impl"))
+            write("src/" + pkg + "/A.java", "package " + pkg + ";\n\npublic class A {\n" + members);
+        Project typed =
+                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Map<String, List<Finding>> found = Workspace.open(dir, typed, false, w -> {}).engine.projectFindings(
+                List.of("src/api/A.java", "src/data/A.java", "src/impl/A.java"), Engine.Mode.CHECK);
+        List<String> kept = List.of(
+                "6:9 correctness/UnusedDeclaration Field 'own' is never used",
+                "9:20 correctness/UnusedDeclaration Field 'inner' is never used");
+        assertEquals(kept, found.get("src/api/A.java").stream().map(Finding::brief).toList());
+        assertEquals(kept, found.get("src/data/A.java").stream().map(Finding::brief).toList());
+        assertEquals(4, found.get("src/impl/A.java").size(), "on by default");
+    }
+
+    /**
+     * Tests run on the class path, where they see modules of the JDK that the main module does not require.
+     */
+    @Test
+    void testsOfAModuleSeeTheWholeJdk() throws IOException {
+        write("src/module-info.java", "module m {\n}\n");
+        write("src/a/A.java", "package a;\n\nclass A {\n    static int unused;\n}\n");
+        write(
+                "test/a/ATest.java",
+                "package a;\n\nimport com.sun.net.httpserver.HttpServer;\n\nclass ATest {\n    private HttpServer s;\n"
+                        + "    private java.sql.Connection c;\n}\n");
+        Project typed = new Project(
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("src"), dir.resolve("test")), List.of())),
+                null);
+        List<String> warnings = new ArrayList<>();
+        Map<String, List<Finding>> found = Workspace.open(dir, typed, false, warnings::add)
+                .engine.projectFindings(List.of("src/a/A.java"), Engine.Mode.CHECK);
+        assertEquals(List.of(), warnings);
+        assertEquals(1, found.get("src/a/A.java").size());
+    }
+
     /**
      * Fields of one declaration have one access and go together.
      */
@@ -509,8 +550,7 @@ class EngineTest {
                 "{ \"linter\": { \"rules\": { \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
         write(
                 "src/module-info.java",
-                "import java.lang.Deprecated;\n\n/* module not.this { */\n@Deprecated\n"
-                        + "module com.acme {\n    exports com.acme;\n}\n");
+                "import java.lang.Deprecated;\n\n/* module not.this { */\n@Deprecated\n" + "module com.acme {\n}\n");
         write("src/com/acme/Shape.java", """
                 package com.acme;
 
