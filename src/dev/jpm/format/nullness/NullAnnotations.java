@@ -50,7 +50,14 @@ public final class NullAnnotations {
             return explicit(a, n);
         }
         Declared onType = ofType(type);
-        if (onType.explicit()) return onType;
+        return onType.explicit() ? onType : ofDefault(e);
+    }
+
+    /**
+     * What {@link #of} would say about {@code e} without annotations on {@code e} itself.
+     */
+    public static Declared ofDefault(Element e) {
+        TypeMirror type = e instanceof ExecutableElement m ? m.getReturnType() : e.asType();
         if (type.getKind() != TypeKind.DECLARED && type.getKind() != TypeKind.ARRAY) return Declared.NOTHING;
         if (type instanceof DeclaredType d && ((TypeElement) d.asElement()).getQualifiedName().contentEquals("java.lang.Void")) {
             return Declared.NOTHING;
@@ -135,6 +142,52 @@ public final class NullAnnotations {
     }
 
     /**
+     * The annotation that makes types non-null within others too, such as type arguments, where {@code e} is declared:
+     * {@code @NullMarked} or {@code @NotNullByDefault}, by its name; null if there is none.
+     */
+    public static String marked(Element e) {
+        for (Element x = e; x != null; x = x.getEnclosingElement()) {
+            for (AnnotationMirror a : x.getAnnotationMirrors()) {
+                switch (name(a)) {
+                    case "NullMarked", "NotNullByDefault" -> {
+                        return name(a);
+                    }
+                    case "NullUnmarked" -> {
+                        return null;
+                    }
+                    default -> {
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * True if the annotation type {@code a} only says that something is not null. Lombok's generates a check.
+     */
+    public static boolean saysNonNull(TypeElement a) {
+        String q = a.getQualifiedName().toString();
+        return NON_NULL.contains(a.getSimpleName().toString()) && !q.contains(".validation.") && !q.startsWith("lombok.");
+    }
+
+    /**
+     * True if {@code a} is the type of a nullness annotation.
+     */
+    public static boolean isNullness(Element a) {
+        if (a == null) return false;
+        String n = a.getSimpleName().toString();
+        return NON_NULL.contains(n) || NULLABLE.contains(n) || UNKNOWN.contains(n);
+    }
+
+    /**
+     * True if the annotation type {@code a} says that something may be null.
+     */
+    public static boolean saysNullable(TypeElement a) {
+        return NULLABLE.contains(a.getSimpleName().toString());
+    }
+
+    /**
      * What {@code a} makes the default for a {@code PARAMETER}, {@code METHOD} (its result) or {@code FIELD}, or null.
      */
     private static Null defaults(AnnotationMirror a, String where) {
@@ -178,7 +231,14 @@ public final class NullAnnotations {
     }
 
     private static boolean typeUse(AnnotationMirror a) {
-        for (AnnotationMirror m : a.getAnnotationType().asElement().getAnnotationMirrors()) {
+        return typeUse(a.getAnnotationType().asElement());
+    }
+
+    /**
+     * True if the annotation type {@code a} is for types: before an array, it is about the elements.
+     */
+    public static boolean typeUse(Element a) {
+        for (AnnotationMirror m : a.getAnnotationMirrors()) {
             if (name(m).equals("Target")) return String.valueOf(value(m, "value")).contains("TYPE_USE");
         }
         return false;

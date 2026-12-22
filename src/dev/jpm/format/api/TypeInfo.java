@@ -20,9 +20,8 @@ public record TypeInfo(CompilationUnitTree tree, Trees trees, Types types, Eleme
      * The type of {@code node} (a node of {@link #tree()}), or null if javac could not resolve it.
      */
     public TypeMirror typeOf(Tree node) {
-        TreePath path = TreePath.getPath(tree, node);
-        if (path == null) return null;
-        TypeMirror t = trees.getTypeMirror(path);
+        if (node == null) return null;
+        TypeMirror t = trees.getTypeMirror(path(tree, node));
         return t == null || t.getKind() == TypeKind.ERROR ? null : t;
     }
 
@@ -30,8 +29,16 @@ public record TypeInfo(CompilationUnitTree tree, Trees trees, Types types, Eleme
      * The symbol {@code node} declares or refers to, or null.
      */
     public Element elementOf(Tree node) {
-        TreePath path = TreePath.getPath(tree, node);
-        return path == null ? null : trees.getElement(path);
+        return node == null ? null : trees.getElement(path(tree, node));
+    }
+
+    /**
+     * A path from {@code unit} to {@code node} without what is between them: all that {@link Trees} needs for the symbol
+     * and the type of a node, while {@link TreePath#getPath} searches the whole file for it.
+     */
+    public static TreePath path(CompilationUnitTree unit, Tree node) {
+        TreePath root = new TreePath(unit);
+        return node == unit ? root : new TreePath(root, node);
     }
 
     /**

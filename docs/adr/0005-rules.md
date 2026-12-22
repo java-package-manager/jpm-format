@@ -33,11 +33,27 @@ Status: accepted
 - Method contracts (`Contract`, `DataFlowIssue`, `ConstantValue`, `ResultOfMethodCallIgnored`, `Nullability`): a
   method's own `@Contract`, or that of a method it overrides, wins; then a table for the JDK; then what its body shows.
   Only methods that cannot be overridden are inferred: an override may do anything.
+- The numbers for which a method throws (`if (i <= 0) throw …`) are no clauses, as `@Contract` cannot say them. They come
+  from the body alone: an annotation such as `@Positive` is no proof that anything checks it. Methods that end the program
+  or run forever for some numbers, such as `if (code != 0) System.exit(code)`, do not count: that is what they are called for.
+- Contracts are inferred callees first, each method once. Methods that call each other in a circle count as unknown to each
+  other, so that the answers do not depend on which is asked for first. Inference follows fewer paths than the rules do, as
+  it runs for every method that is called; on jpm's code the limits changed no finding.
+- What the JDK's methods throw for and may return is a table (`Library`, `Trait`), as their bodies are not looked into. It has
+  what their documentation promises. `Map.get`, `peek` and `poll` may return null too, but most code that does not check them
+  is right for reasons the analysis cannot see (a stack that is never empty there), so they are opt-in.
+- That a collection is empty is forgotten as soon as anything runs that may change any collection; that it is unmodifiable, or
+  that a reader is closed, stays true.
+- `ConstantValue` does not report comparisons of two constants or constant booleans (`if (DEBUG)`): these are settings.
+- `NotNullFieldNotInitialized` reports only fields that nothing a constructor runs can have assigned, not those assigned on
+  some of its paths.
+- `ResultOfMethodCallIgnored` takes `equals`, `hashCode`, `toString` and `compareTo` for methods that only read, whatever
+  their body does. The data flow does not: a `hashCode` that caches its result does change a field.
 - `ConstantValue` and `DataFlowIssue` report what holds on every path. They do not take a nullness annotation for a
   fact: checking a `@NotNull` parameter for null is a guard, not a mistake. Passing or returning a certain `null` where
   an annotation forbids it is reported.
-- `Nullability` reports what may be null on some path, so it is off by default: it cannot see that two conditions
-  exclude each other. Where nothing is known of a value, it says nothing: an unannotated argument does not make the
+- `Nullability` reports what may be null on some path, so it is a warning: beyond null checks, comparisons of integers with
+  constants and conditions that are written the same, it cannot see that two conditions exclude each other. Where nothing is known of a value, it says nothing: an unannotated argument does not make the
   result of `getOrDefault(key, value)` nullable, nor does a comparison with a variable that may be null. If a type
   inherits a method as both `@Nullable` and `@NotNull`, which of them javac picks is chance, so neither counts.
 - `Void` is never non-null by default (`@NullMarked` and the like): `null` is its only value.

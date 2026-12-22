@@ -165,7 +165,8 @@ line.
 | `MissingSinceTag`                    | style       | lint, off by default    | Javadoc without an `@since` tag                                                                          |
 | `ClassCanBeRecord`                   | style       | lint, warn              | Final classes that only hold data and can be records                                                     |
 | `MissingSerialAnnotation`            | style       | lint, off by default    | Serialization members without `@Serial`                                                                  |
-| `Nullability`                        | correctness | lint, types, off        | Values that may be `null`, by annotations and method contracts, where `null` fails or is not allowed     |
+| `Nullability`                        | correctness | lint, needs types, warn | Values that may be `null` where `null` fails or is not allowed, and needless nullness annotations        |
+| `MissingContract`                    | style       | lint, types, off        | Methods whose body shows a contract that `@Contract` could tell their callers                            |
 | `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |
 | `UnusedLocalVariable`                | correctness | lint                    | Unused local variables                                                                                   |
 | `UnusedParameter`                    | correctness | lint                    | Unused parameters of private methods and constructors                                                    |

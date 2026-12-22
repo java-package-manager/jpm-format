@@ -53,7 +53,7 @@ final class Nullness {
     }
 
     static List<Inspection> all() {
-        return List.of(new DataFlowIssue(), new ConstantValue());
+        return List.of(new DataFlowIssue(), new ConstantValue(), new OptionalGetWithoutIsPresent());
     }
 
     /**
@@ -251,7 +251,11 @@ final class Nullness {
                             + " `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then"
                             + " followed through branches, loops, fields and calls, so that what is `null` on every path is"
                             + " found too, as are calls that always fail by the callee's contract: an `@Contract`, or what"
-                            + " the body of a method that cannot be overridden shows (`null -> fail`). Also suppressed by"
+                            + " the body of a method that cannot be overridden shows: `null -> fail`, or"
+                            + " numbers for which it throws (`resolve(0)`, if it starts with `if (i <= 0) throw …`),"
+                            + " alone or compared with each other. The same for the JDK: `\"x\".repeat(-1)`, `List.of(null)`,"
+                            + " changing `List.of(…)` or the result of `toList()`, `get()` of an `Optional` and `getFirst()` of a"
+                            + " collection that is empty here, and reading from what was closed. Also suppressed by"
                             + " `ConstantConditions`, its old name.");
         }
 
@@ -361,13 +365,17 @@ final class Nullness {
             if (s.typed()) followed(s, reported);
         }
 
+        private static boolean silent(Analysis.Kind k) {
+            return k == Analysis.Kind.TEST || k == Analysis.Kind.OPTIONAL || k == Analysis.Kind.NUMBER;
+        }
+
         /**
          * Reports what {@link Analysis} finds to be {@code null} on every path.
          */
         private static void followed(Scan s, Set<List<Integer>> reported) {
             for (Analysis a : Bodies.of(s.types(), Analysis.Mode.CERTAIN)) {
                 for (Analysis.Event e : a.events()) {
-                    if (e.kind() != Analysis.Kind.CALL && (e.kind() == Analysis.Kind.TEST || !e.alwaysNull())) continue;
+                    if (e.kind() != Analysis.Kind.CALL && (silent(e.kind()) || !e.alwaysNull())) continue;
                     Tree at = e.kind() == Analysis.Kind.DEREFERENCE || e.kind() == Analysis.Kind.CALL ? e.tree() : e.operand();
                     String message = switch (e.kind()) {
                         case DEREFERENCE -> npe(s, e.tree());
@@ -380,7 +388,7 @@ final class Nullness {
                         case ASSIGNMENT -> nonNull(e.target()) == null ? null
                                 : "Always null, but assigned to '" + e.target().getSimpleName() + "', which is " + nonNull(e.target());
                         case CALL -> fails(s, e, reported);
-                        case TEST -> null;
+                        case TEST, OPTIONAL, NUMBER -> null;
                     };
                     if (message == null || Bodies.expectedToThrow(s.root(), at)) continue;
                     if (reported.add(List.of(s.start(at), s.end(at)))) s.report(at, message);
@@ -394,13 +402,15 @@ final class Nullness {
          */
         private static String fails(Scan s, Analysis.Event e, Set<List<Integer>> reported) {
             if (!e.always(true)) return null;
+            String why = e.values().getFirst().why();
             List<? extends ExpressionTree> args = e.tree() instanceof MethodInvocationTree m ? m.getArguments()
                     : ((NewClassTree) e.tree()).getArguments();
             for (ExpressionTree a : args)
-                if (Scan.bool(a) != null || reported.contains(List.of(s.start(a), s.end(a)))) return null;
+                if (why == null && Scan.bool(a) != null || reported.contains(List.of(s.start(a), s.end(a))))
+                    return null;
             Element owner = e.target().getEnclosingElement();
             String name = e.target().getKind() == ElementKind.CONSTRUCTOR ? "new " + owner.getSimpleName() : e.target().getSimpleName().toString();
-            return "The call to '" + name + "' always fails, according to its method contract";
+            return "The call to '" + name + "' always fails" + (why == null ? ", according to its method contract" : ": " + why);
         }
     }
 
@@ -419,16 +429,39 @@ final class Nullness {
         return found[0];
     }
 
+    static final class OptionalGetWithoutIsPresent extends Inspection {
+        OptionalGetWithoutIsPresent() {
+            super("OptionalGetWithoutIsPresent", "correctness", Types.REQUIRED,
+                    "`get()` of an `Optional` (or `getAsInt()` and the like) that no `isPresent()` or `isEmpty()` on the way there"
+                            + " checked, so it may throw. `orElseThrow()` says so and is not reported, nor is `get()` on the"
+                            + " parameter of a lambda, as in `filter(o -> o.isPresent()).map(o -> o.get())`.");
+        }
+
+        @Override
+        protected void run(Scan s) {
+            for (Analysis a : Bodies.of(s.types(), Analysis.Mode.LENIENT)) {
+                for (Analysis.Event e : a.events()) {
+                    if (e.kind() != Analysis.Kind.OPTIONAL || e.values().stream().allMatch(v -> v.bool() == null))
+                        continue;
+                    if (Bodies.expectedToThrow(s.root(), e.tree())) continue;
+                    s.report(e.tree(), "'" + e.target().getSimpleName() + "()' without a check that the Optional has a value");
+                }
+            }
+        }
+    }
+
     static final class ConstantValue extends Inspection {
         ConstantValue() {
             super("ConstantValue", "suspicious", Types.OPTIONAL,
-                    "A null check of a local variable or parameter whose outcome is known: the variable was"
+                    "A condition whose outcome is known. A null check of a local variable or parameter: the variable was"
                             + " dereferenced by an earlier statement of the same block, which would have thrown had it"
                             + " been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never"
                             + " assigned after an initializer that cannot be `null` (`new`, a string or array literal,"
                             + " a string concatenation). With types, values are followed through branches, loops, fields"
                             + " and calls, by the contracts of the methods called; nullness annotations alone are not taken as"
-                            + " proof, since a check may be there for callers that ignore them. Reported only. Also suppressed"
+                            + " proof, since a check may be there for callers that ignore them. Then also comparisons of integers"
+                            + " (`n > 5` after `if (n < 3)`) and boolean variables, but not those of two constants, which may be"
+                            + " settings. Reported only. Also suppressed"
                             + " by `ConstantConditions`.");
         }
 

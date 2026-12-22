@@ -136,9 +136,8 @@ public final class Scan {
      */
     public TypeMirror type(Tree t) {
         if (types == null) return null;
-        TreePath p = TreePath.getPath(root, t);
-        if (p == null) return null;
-        TypeMirror m = types.trees().getTypeMirror(p);
+        if (t == null) return null;
+        TypeMirror m = types.trees().getTypeMirror(TypeInfo.path(root, t));
         return m == null || m.getKind() == TypeKind.ERROR ? null : m;
     }
 
@@ -146,9 +145,7 @@ public final class Scan {
      * The symbol {@code t} declares or refers to, or null.
      */
     public Element element(Tree t) {
-        if (types == null) return null;
-        TreePath p = TreePath.getPath(root, t);
-        return p == null ? null : types.trees().getElement(p);
+        return types == null || t == null ? null : types.trees().getElement(TypeInfo.path(root, t));
     }
 
     /**
