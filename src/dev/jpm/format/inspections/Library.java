@@ -23,7 +23,9 @@ import dev.jpm.format.nullness.NullAnnotations;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeKind;
 import java.util.List;
 import java.util.Set;
@@ -313,7 +315,8 @@ final class Library {
                             + " (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such"
                             + " as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as"
                             + " `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s"
-                            + " `map`, `filter`, `orElse` and the like. Also a method whose result must be used by"
+                            + " `map`, `filter`, `orElse` and the like; `equals`, `hashCode`, `toString` and `compareTo` of any"
+                            + " class, which by their contract only read. Also a method whose result must be used by"
                             + " `@CheckReturnValue` (of any library, on it, its class or its package, unless"
                             + " `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that cannot be"
                             + " overridden and whose body only computes its result; not those that fail by their contract,"
@@ -344,6 +347,27 @@ final class Library {
                     s.report(end - name.length(), end, "Result of '" + owner.getSimpleName() + "." + name + "()' is ignored", null);
                 }
 
+                /**
+                 * True for {@code Object}'s {@code equals}, {@code hashCode} and {@code toString}, {@code Comparable}'s
+                 * {@code compareTo}, and what overrides them.
+                 */
+                private boolean onlyReads(ExecutableElement e) {
+                    if (e.getModifiers().contains(Modifier.STATIC)) return false;
+                    List<? extends VariableElement> params = e.getParameters();
+                    return switch (e.getSimpleName().toString()) {
+                        case "hashCode", "toString" -> params.isEmpty();
+                        case "equals" ->
+                                params.size() == 1 && s.types().is(params.getFirst().asType(), "java.lang.Object");
+                        case "compareTo" -> isComparable(e.getEnclosingElement())
+                                || Contracts.overridden(s.types(), e).stream().anyMatch(o -> isComparable(o.getEnclosingElement()));
+                        default -> false;
+                    };
+                }
+
+                private static boolean isComparable(Element type) {
+                    return type.toString().equals("java.lang.Comparable");
+                }
+
                 private boolean mustUse(ExecutableElement e) {
                     for (Element x = e; x != null; x = x.getEnclosingElement()) {
                         for (AnnotationMirror a : x.getAnnotationMirrors()) {
@@ -352,6 +376,7 @@ final class Library {
                             if (n.equals("CheckReturnValue") || n.equals("CheckResult")) return true;
                         }
                     }
+                    if (onlyReads(e)) return true;
                     Contracts.Known k = Contracts.of(s.types()).of(e);
                     return k.pure() && !k.fails();
                 }

@@ -60,6 +60,78 @@ public record Clause(List<Arg> args, Effect effect, int param) {
     }
 
     /**
+     * The clause of {@code clauses} that says the result is an object whatever the arguments are, if those before it do not
+     * say that it may be null; else null.
+     */
+    public static Clause neverNull(List<Clause> clauses) {
+        for (Clause c : clauses) {
+            switch (c.effect) {
+                case ANY, NULL, PARAM -> {
+                    return null;
+                }
+                case NOT_NULL, NEW, THIS -> {
+                    if (c.unconditional()) return c;
+                }
+                default -> {
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The clause of {@code others}, the contract of an overridden method, that says something else than this one of
+     * {@code own} for the same arguments; or null. A method may promise more than the one it overrides, and may throw.
+     */
+    public Clause contradicted(List<Clause> own, List<Clause> others) {
+        for (Clause o : others) {
+            List<Arg> both = common(args, o.args);
+            if (both == null || !excludes(o, both)) continue;
+            boolean first = own.subList(0, own.indexOf(this)).stream().allMatch(c -> common(c.args, both) == null)
+                    && others.subList(0, others.indexOf(o)).stream().allMatch(c -> common(c.args, both) == null);
+            if (first) return o;
+        }
+        return null;
+    }
+
+    /**
+     * The arguments both {@code a} and {@code b} are about, or null if there are none.
+     */
+    private static List<Arg> common(List<Arg> a, List<Arg> b) {
+        List<Arg> out = new ArrayList<>();
+        for (int k = 0; k < a.size(); k++) {
+            Arg x = a.get(k), y = b.get(k);
+            if (x != Arg.ANY && y != Arg.ANY && x != y) return null;
+            out.add(x == Arg.ANY ? y : x);
+        }
+        return out;
+    }
+
+    /**
+     * True if a method called with {@code when} cannot do both what this clause and what {@code o} says.
+     */
+    private boolean excludes(Clause o, List<Arg> when) {
+        if (effect == Effect.ANY || o.effect == Effect.ANY || effect == Effect.FAIL) return false;
+        if (o.effect == Effect.FAIL) return true;
+        String x = result(when), y = o.result(when);
+        if (x.equals(y)) return false;
+        if (x.equals("null") || y.equals("null")) return !x.startsWith("param") && !y.startsWith("param");
+        return effect == Effect.NEW && (o.effect == Effect.THIS || o.effect == Effect.PARAM)
+                || o.effect == Effect.NEW && (effect == Effect.THIS || effect == Effect.PARAM)
+                || effect == Effect.TRUE && o.effect == Effect.FALSE
+                || effect == Effect.FALSE && o.effect == Effect.TRUE;
+    }
+
+    /**
+     * What this clause returns for {@code when}: a parameter that is known to be null is that.
+     */
+    private String result(List<Arg> when) {
+        if (effect != Effect.PARAM) return effect.text;
+        Arg p = when.get(param);
+        return p == Arg.NULL ? "null" : p == Arg.NOT_NULL ? "!null" : "param" + (param + 1);
+    }
+
+    /**
      * The clauses of {@code contract}, the value of a {@code @Contract}.
      *
      * @throws IllegalArgumentException if it does not have a contract's syntax; the message says why

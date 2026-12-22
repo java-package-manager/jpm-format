@@ -1,6 +1,7 @@
 package dev.jpm.format.nullness;
 
 import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.EnhancedForLoopTree;
@@ -42,10 +43,13 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -55,17 +59,41 @@ import java.util.regex.Pattern;
 public final class Contracts {
     /**
      * What is known about a method. {@code explicit} if the clauses come from an annotation; {@code pure} if a call does
-     * nothing but compute its result.
+     * nothing but compute its result; {@code failures} are the numbers for which its body throws, which no clause can say;
+     * {@code ends} if it never returns, but because it ends the program or runs forever, not because it throws.
      */
-    public record Known(List<Clause> clauses, boolean explicit, boolean pure) {
-        static final Known NOTHING = new Known(List.of(), false, false);
+    public record Known(List<Clause> clauses, boolean explicit, boolean pure, List<Failure> failures, boolean ends) {
+        static final Known NOTHING = new Known(List.of(), false, false, List.of(), false);
 
         /**
-         * True if the method throws for some arguments, by a clause.
+         * True if the method throws for some arguments, by a clause or a number.
          */
         public boolean fails() {
-            return clauses.stream().anyMatch(c -> c.effect() == Clause.Effect.FAIL);
+            return !failures.isEmpty() || clauses.stream().anyMatch(c -> c.effect() == Clause.Effect.FAIL);
         }
+    }
+
+    /**
+     * The method throws whatever its other arguments are if the one for the parameter {@code param}, from 0, is in the
+     * range {@code when}.
+     */
+    public record Failure(int param, Range when) {
+        /**
+         * Why a call of {@code m} with a number in {@code is} fails.
+         */
+        String why(ExecutableElement m, Range is) {
+            VariableElement p = m.getParameters().get(param);
+            Range all = Range.of(p.asType());
+            String name = p.getSimpleName().toString();
+            return "it throws if " + (name.equals("arg" + param) ? "argument " + (param + 1) : "'" + name + "'") + " is " + when.describe(all) + (when.isOne() ? "" : ", and it is " + is.describe(all));
+        }
+    }
+
+    /**
+     * What a body shows: clauses, and whether it {@link Known#ends}.
+     */
+    private record Shown(List<Clause> clauses, boolean ends) {
+        static final Shown NOTHING = new Shown(List.of(), false);
     }
 
     /**
@@ -113,20 +141,26 @@ public final class Contracts {
     private static final int MAX_PARAMS = 5;
     private static final int MAX_DEPTH = 6;
 
+    /**
+     * Parameters that are compared with more numbers than this are not looked into.
+     */
+    private static final int MAX_NUMBERS = 8;
+
+    /**
+     * How deep calls with known numbers are followed within each other.
+     */
+    private static final int MAX_TRIES = 3;
+
     private static final ThreadLocal<WeakReference<Contracts>> LAST = new ThreadLocal<>();
 
     private final TypeInfo ti;
     private final Map<ExecutableElement, Known> known = new HashMap<>();
-    /**
-     * What came out for methods whose calls go round in circles or too deep, as far as it was followed: asked for
-     * directly, and while another method is looked into. They are kept apart so that the order of questions does not
-     * change the answers.
-     */
-    private final Map<ExecutableElement, Known> entries = new HashMap<>();
-    private final Map<ExecutableElement, Known> partial = new HashMap<>();
-    private int cuts;
+    private final Map<ExecutableElement, TreePath> bodies = new HashMap<>();
     private final Map<ExecutableElement, Boolean> pure = new HashMap<>();
-    private final Set<ExecutableElement> running = new HashSet<>();
+    private final Set<ExecutableElement> busy = new HashSet<>();
+    private final Map<ExecutableElement, Boolean> together = new HashMap<>();
+    private final Map<Numbers, String> tried = new HashMap<>();
+    private final Set<ExecutableElement> trying = new HashSet<>();
 
     private Contracts(TypeInfo ti) {
         this.ti = ti;
@@ -146,32 +180,145 @@ public final class Contracts {
     }
 
     /**
-     * What is known about {@code m}.
+     * What is known about {@code m}. The methods its body calls are looked into first, so that each is looked into once and
+     * none within another. Where calls go round in circles, those in the circle count as unknown to each other.
      */
     public Known of(ExecutableElement m) {
         Known k = known.get(m);
-        if (k == null) k = running.isEmpty() ? entries.get(m) : partial.get(m);
         if (k != null) return k;
-        if (running.contains(m) || running.size() >= MAX_DEPTH) {
-            cuts++;
-            return new Known(jdkOrExplicit(m), false, explicitlyPure(m));
+        if (busy.contains(m)) return unseen(m);
+        if (!isInferred(m)) {
+            k = look(m);
+            known.put(m, k);
+            return k;
         }
-        int before = cuts;
-        running.add(m);
-        try {
-            List<Clause> clauses = explicit(m);
-            boolean explicit = !clauses.isEmpty();
-            if (!explicit) clauses = jdk(m);
-            if (clauses.isEmpty() && !overridable(m)) clauses = infer(m);
-            k = new Known(clauses, explicit, explicitlyPure(m) || pure(m, new HashSet<>()));
-        } finally {
-            running.remove(m);
+        for (List<ExecutableElement> circle : calledFirst(m)) {
+            Map<ExecutableElement, Known> found = new HashMap<>();
+            busy.addAll(circle);
+            for (ExecutableElement e : circle) found.put(e, look(e));
+            circle.forEach(busy::remove);
+            known.putAll(found);
         }
-        if (cuts == before) known.put(m, k);
-        else if (running.isEmpty()) entries.put(m, k);
-        else partial.put(m, k);
-        if (running.isEmpty()) partial.clear();
-        return k;
+        return known.get(m);
+    }
+
+    private Known unseen(ExecutableElement m) {
+        return new Known(jdkOrExplicit(m), false, explicitlyPure(m), List.of(), false);
+    }
+
+    /**
+     * True if the body of {@code m} is looked into.
+     */
+    private boolean isInferred(ExecutableElement m) {
+        return !overridable(m) && body(m) != null;
+    }
+
+    /**
+     * A method on the way of {@link #calledFirst}: {@code low} is the first one a circle of calls leads back to from here.
+     */
+    private static final class Visit {
+        private final ExecutableElement method;
+        private final Iterator<ExecutableElement> calls;
+        private final int number;
+        private int low;
+
+        private Visit(ExecutableElement method, Iterator<ExecutableElement> calls, int number) {
+            this.method = method;
+            this.calls = calls;
+            this.number = number;
+            this.low = number;
+        }
+    }
+
+    /**
+     * {@code start} and the methods its body leads to that nothing is known of yet, each after those it calls, and those that
+     * call each other in a circle together (Tarjan's strongly connected components, without recursion).
+     */
+    private List<List<ExecutableElement>> calledFirst(ExecutableElement start) {
+        List<List<ExecutableElement>> out = new ArrayList<>();
+        Map<ExecutableElement, Visit> visited = new HashMap<>();
+        Deque<ExecutableElement> open = new ArrayDeque<>();
+        Set<ExecutableElement> isOpen = new HashSet<>();
+        Deque<Visit> way = new ArrayDeque<>();
+        ExecutableElement next = start;
+        while (true) {
+            if (next != null) {
+                Visit v = new Visit(next, calls(next).iterator(), visited.size());
+                visited.put(next, v);
+                open.push(next);
+                isOpen.add(next);
+                way.push(v);
+                next = null;
+            }
+            Visit at = way.peek();
+            if (at == null) return out;
+            if (at.calls.hasNext()) {
+                ExecutableElement c = at.calls.next();
+                Visit seen = visited.get(c);
+                if (seen == null) next = c;
+                else if (isOpen.contains(c)) at.low = Math.min(at.low, seen.number);
+                continue;
+            }
+            way.pop();
+            if (way.peek() != null) way.peek().low = Math.min(way.peek().low, at.low);
+            if (at.low != at.number) continue;
+            List<ExecutableElement> circle = new ArrayList<>();
+            ExecutableElement e;
+            do {
+                e = open.pop();
+                isOpen.remove(e);
+                circle.add(e);
+            } while (!e.equals(at.method));
+            out.add(circle);
+        }
+    }
+
+    /**
+     * The methods the body of {@code m} calls that are still to be looked into.
+     */
+    private Set<ExecutableElement> calls(ExecutableElement m) {
+        TreePath path = body(m);
+        Set<ExecutableElement> out = new LinkedHashSet<>();
+        new TreeScanner<Void, Void>() {
+            private void add(Tree t) {
+                if (ti.trees().getElement(TypeInfo.path(path.getCompilationUnit(), t)) instanceof ExecutableElement e
+                        && !known.containsKey(e) && !busy.contains(e) && isInferred(e)) out.add(e);
+            }
+
+            @Override
+            public Void visitMethodInvocation(MethodInvocationTree t, Void v) {
+                add(t);
+                return super.visitMethodInvocation(t, v);
+            }
+
+            @Override
+            public Void visitNewClass(NewClassTree t, Void v) {
+                add(t);
+                return super.visitNewClass(t, v);
+            }
+
+            @Override
+            public Void visitClass(ClassTree t, Void v) {
+                return null;
+            }
+        }.scan(((MethodTree) path.getLeaf()).getBody(), null);
+        return out;
+    }
+
+    private Known look(ExecutableElement m) {
+        List<Clause> clauses = explicit(m);
+        boolean explicit = !clauses.isEmpty();
+        if (!explicit) clauses = jdk(m);
+        boolean ends = Library.key(m).equals("java.lang.System.exit/1");
+        TreePath path = overridable(m) ? null : body(m);
+        if (clauses.isEmpty() && path != null) {
+            Shown shown = infer(path, m);
+            clauses = shown.clauses();
+            ends = shown.ends();
+        }
+        List<Failure> failures = path == null ? Library.failures(m)
+                : clauses.stream().anyMatch(c -> c.unconditional() && c.effect() == Clause.Effect.FAIL) ? List.of() : failures(path, m);
+        return new Known(clauses, explicit, explicitlyPure(m) || pure(m, new HashSet<>()), failures, ends);
     }
 
     private List<Clause> jdkOrExplicit(ExecutableElement m) {
@@ -199,11 +346,25 @@ public final class Contracts {
     public List<Clause> explicit(ExecutableElement m) {
         List<Clause> own = declared(contract(m), m);
         if (!own.isEmpty()) return own;
+        Inherited over = inherited(ti, m);
+        return over == null ? List.of() : over.clauses();
+    }
+
+    /**
+     * The clauses of the {@code @Contract} on {@code method}, which another method overrides.
+     */
+    public record Inherited(ExecutableElement method, List<Clause> clauses) {
+    }
+
+    /**
+     * The contract of the nearest method that {@code m} overrides and that has one, or null.
+     */
+    public static Inherited inherited(TypeInfo ti, ExecutableElement m) {
         for (ExecutableElement o : overridden(ti, m)) {
             List<Clause> clauses = declared(contract(o), m);
-            if (!clauses.isEmpty()) return clauses;
+            if (!clauses.isEmpty()) return new Inherited(o, clauses);
         }
-        return List.of();
+        return null;
     }
 
     private boolean explicitlyPure(ExecutableElement m) {
@@ -281,13 +442,11 @@ public final class Contracts {
         return out;
     }
 
-    private static String key(ExecutableElement m) {
-        return m.getEnclosingElement() + "." + m.getSimpleName() + "/" + m.getParameters().size();
-    }
-
     private static List<Clause> jdk(ExecutableElement m) {
-        String c = JDK.get(key(m));
+        String c = JDK.get(Library.key(m));
         if (c != null) return Clause.parse(c);
+        List<Clause> collections = Library.withoutNulls(m);
+        if (!collections.isEmpty()) return collections;
         if (m.getEnclosingElement().toString().equals("java.lang.String") && !m.getReturnType().getKind().isPrimitive()
                 && m.getKind() == ElementKind.METHOD) {
             return List.of(new Clause(Collections.nCopies(m.getParameters().size(), Clause.Arg.ANY), Clause.Effect.NOT_NULL, -1));
@@ -308,6 +467,11 @@ public final class Contracts {
     }
 
     private TreePath body(ExecutableElement m) {
+        if (!bodies.containsKey(m)) bodies.put(m, findBody(m));
+        return bodies.get(m);
+    }
+
+    private TreePath findBody(ExecutableElement m) {
         Trees trees = ti.trees();
         TreePath path = trees.getPath(m);
         if (path == null || !(path.getLeaf() instanceof MethodTree t) || t.getBody() == null) return null;
@@ -325,19 +489,23 @@ public final class Contracts {
      * The contract that the body of {@code m} shows: what it does for any arguments, and what it does when one of them
      * is {@code null}, not {@code null}, true or false. Only what holds on every path counts.
      */
-    private List<Clause> infer(ExecutableElement m) {
-        TreePath path = body(m);
-        if (path == null) return List.of();
+    private Shown infer(TreePath path, ExecutableElement m) {
         int n = m.getParameters().size();
         List<Clause.Arg> any = Collections.nCopies(n, Clause.Arg.ANY);
-        Clause always = infer(path, m, any);
-        if (always != null && always.effect() == Clause.Effect.FAIL) return List.of(always);
+        Analysis whole = new Analysis(ti, path, Analysis.Mode.INFER);
+        if (!whole.run(new Clause(any, Clause.Effect.ANY, -1))) return Shown.NOTHING;
+        Clause always = clause(whole, m, any);
+        if (always != null && always.effect() == Clause.Effect.FAIL) return new Shown(List.of(always), !whole.threw());
         List<Clause> out = new ArrayList<>();
         for (int k = 0; k < Math.min(n, MAX_PARAMS); k++) {
             VariableElement p = m.getParameters().get(k);
             List<Clause.Arg> when = p.asType().getKind() == TypeKind.BOOLEAN ? List.of(Clause.Arg.TRUE, Clause.Arg.FALSE)
                     : p.asType().getKind().isPrimitive() ? List.of() : List.of(Clause.Arg.NULL, Clause.Arg.NOT_NULL);
+            boolean silent = m.getReturnType().getKind() == TypeKind.VOID || m.getReturnType().getKind().isPrimitive()
+                    && m.getReturnType().getKind() != TypeKind.BOOLEAN;
+            if (!mentioned(path, p)) continue;
             for (Clause.Arg a : when) {
+                if (silent && a == Clause.Arg.NOT_NULL) continue;
                 List<Clause.Arg> args = new ArrayList<>(any);
                 args.set(k, a);
                 Clause c = infer(path, m, args);
@@ -345,12 +513,204 @@ public final class Contracts {
             }
         }
         if (always != null) out.add(always);
+        return new Shown(out, false);
+    }
+
+    private static boolean mentioned(TreePath path, VariableElement p) {
+        boolean[] found = {false};
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void visitIdentifier(IdentifierTree i, Void v) {
+                found[0] |= i.getName().equals(p.getSimpleName());
+                return null;
+            }
+        }.scan(((MethodTree) path.getLeaf()).getBody(), null);
+        return found[0];
+    }
+
+    /**
+     * The numbers for which the body of {@code m} always throws. What it does can only change at the numbers a parameter is
+     * compared with, there or in a method it is passed on to, so each of them and each gap between them is tried.
+     */
+    private List<Failure> failures(TreePath path, ExecutableElement m) {
+        List<Failure> out = new ArrayList<>();
+        for (int k = 0; k < Math.min(m.getParameters().size(), MAX_PARAMS); k++) {
+            VariableElement p = m.getParameters().get(k);
+            Range all = p.asType().getKind().isPrimitive() ? Range.of(p.asType()) : null;
+            if (all == null) continue;
+            NavigableSet<Long> numbers = comparedWith(path, p);
+            numbers.removeIf(n -> n < all.from() || n > all.to());
+            if (numbers.isEmpty() || numbers.size() > MAX_NUMBERS) continue;
+            Range failing = null;
+            for (Range r : parts(all, numbers)) {
+                Analysis a = new Analysis(ti, path, Analysis.Mode.INFER);
+                boolean fails = a.run(List.of(new Failure(k, r))) && a.returns().isEmpty() && a.threw();
+                if (failing != null && !fails) out.add(new Failure(k, failing));
+                failing = !fails ? null : failing == null ? r : failing.or(r);
+            }
+            if (failing != null) out.add(new Failure(k, failing));
+        }
+        return out;
+    }
+
+    /**
+     * The numbers for which the body of {@code m} always throws, also if {@code m} can be overridden.
+     */
+    public List<Failure> failuresOfBody(ExecutableElement m) {
+        TreePath path = body(m);
+        return path == null ? List.of() : failures(path, m);
+    }
+
+    private record Numbers(ExecutableElement method, List<Range> args) {
+    }
+
+    /**
+     * True if whether {@code m} throws may depend on how two of its numbers compare.
+     */
+    boolean isTogether(ExecutableElement m) {
+        if (m.getParameters().size() < 2 || m.getParameters().stream().filter(Contracts::isNumber).count() < 2)
+            return false;
+        return Library.order(m) != null || together.computeIfAbsent(m, x -> isInferred(x) && comparesParameters(x));
+    }
+
+    private static boolean isNumber(VariableElement p) {
+        return p.asType().getKind().isPrimitive() && Range.of(p.asType()) != null;
+    }
+
+    private boolean comparesParameters(ExecutableElement m) {
+        Set<String> names = new HashSet<>();
+        for (VariableElement p : m.getParameters()) if (isNumber(p)) names.add(p.getSimpleName().toString());
+        boolean[] found = {false};
+        new TreeScanner<Void, Void>() {
+            private boolean is(ExpressionTree e) {
+                ExpressionTree x = e;
+                while (x instanceof ParenthesizedTree t) x = t.getExpression();
+                return x instanceof IdentifierTree i && names.contains(i.getName().toString());
+            }
+
+            @Override
+            public Void visitBinary(BinaryTree b, Void v) {
+                found[0] |= is(b.getLeftOperand()) && is(b.getRightOperand());
+                return super.visitBinary(b, v);
+            }
+        }.scan(((MethodTree) body(m).getLeaf()).getBody(), null);
+        return found[0];
+    }
+
+    /**
+     * Why {@code m} throws for {@code args} taken together, though it may not for each of them; null if it is not known to.
+     * What is no known number is null.
+     */
+    String together(ExecutableElement m, List<Range> args) {
+        if (args.stream().filter(r -> r != null && r.isOne()).count() < 2 || !isTogether(m)) return null;
+        Library.Order order = Library.order(m);
+        if (order != null) {
+            Range x = args.get(order.first()), y = args.get(order.second());
+            if (x == null || y == null || x.from() < y.to() || x.from() == y.to() && order.mayBeEqual()) return null;
+            return "'" + x.from() + "' is " + (x.from() == y.to() ? "not less than" : "greater than") + " '" + y.to() + "'";
+        }
+        Numbers key = new Numbers(m, args.stream().map(r -> r != null && r.isOne() ? r : null).toList());
+        String k = tried.get(key);
+        if (k != null) return k.isEmpty() ? null : k;
+        if (trying.size() >= MAX_TRIES || !trying.add(m)) return null;
+        List<Failure> only = new ArrayList<>();
+        List<String> why = new ArrayList<>();
+        for (int i = 0; i < args.size(); i++) {
+            if (key.args().get(i) == null) continue;
+            only.add(new Failure(i, args.get(i)));
+            why.add("'" + m.getParameters().get(i).getSimpleName() + "' " + args.get(i).describe(Range.of(m.getParameters().get(i).asType())));
+        }
+        try {
+            Analysis a = new Analysis(ti, body(m), Analysis.Mode.INFER);
+            boolean fails = a.run(only) && a.returns().isEmpty() && a.threw();
+            k = fails ? "it throws for " + String.join(" and ", why) : "";
+        } finally {
+            trying.remove(m);
+        }
+        tried.put(key, k);
+        return k.isEmpty() ? null : k;
+    }
+
+    /**
+     * {@code all}, split into {@code numbers} and what is between them.
+     */
+    private static List<Range> parts(Range all, NavigableSet<Long> numbers) {
+        List<Range> out = new ArrayList<>();
+        long from = all.from();
+        for (long n : numbers) {
+            if (n > from) out.add(new Range(from, n - 1));
+            out.add(Range.of(n));
+            if (n == all.to()) return out;
+            from = n + 1;
+        }
+        out.add(new Range(from, all.to()));
+        return out;
+    }
+
+    private NavigableSet<Long> comparedWith(TreePath path, VariableElement p) {
+        TreePath unit = new TreePath(path.getCompilationUnit());
+        TypeInfo here = new TypeInfo(path.getCompilationUnit(), ti.trees(), ti.types(), ti.elements());
+        NavigableSet<Long> out = new TreeSet<>();
+        new TreeScanner<Void, Void>() {
+            private boolean is(ExpressionTree e) {
+                ExpressionTree x = e;
+                while (x instanceof ParenthesizedTree t) x = t.getExpression();
+                return x instanceof IdentifierTree i && i.getName().equals(p.getSimpleName()) && p.equals(ti.trees().getElement(new TreePath(unit, i)));
+            }
+
+            private void add(ExpressionTree e) {
+                if (Constants.of(here, e) instanceof Long n) out.add(n);
+            }
+
+            private void passed(Tree call, List<? extends ExpressionTree> args) {
+                for (int k = 0; k < args.size(); k++) {
+                    if (!is(args.get(k)) || !(ti.trees().getElement(new TreePath(unit, call)) instanceof ExecutableElement e))
+                        continue;
+                    for (Failure f : of(e).failures()) {
+                        if (f.param() != k) continue;
+                        out.add(f.when().from());
+                        out.add(f.when().to());
+                    }
+                }
+            }
+
+            @Override
+            public Void visitBinary(BinaryTree b, Void v) {
+                switch (b.getKind()) {
+                    case LESS_THAN, LESS_THAN_EQUAL, GREATER_THAN, GREATER_THAN_EQUAL, EQUAL_TO, NOT_EQUAL_TO -> {
+                        if (is(b.getLeftOperand())) add(b.getRightOperand());
+                        else if (is(b.getRightOperand())) add(b.getLeftOperand());
+                    }
+                    default -> {
+                    }
+                }
+                return super.visitBinary(b, v);
+            }
+
+            @Override
+            public Void visitMethodInvocation(MethodInvocationTree t, Void v) {
+                passed(t, t.getArguments());
+                return super.visitMethodInvocation(t, v);
+            }
+
+            @Override
+            public Void visitNewClass(NewClassTree t, Void v) {
+                passed(t, t.getArguments());
+                return super.visitNewClass(t, v);
+            }
+        }.scan(((MethodTree) path.getLeaf()).getBody(), null);
         return out;
     }
 
     private Clause infer(TreePath path, ExecutableElement m, List<Clause.Arg> args) {
         Analysis a = new Analysis(ti, path, Analysis.Mode.INFER);
-        if (!a.run(new Clause(args, Clause.Effect.ANY, -1))) return null;
+        return a.run(new Clause(args, Clause.Effect.ANY, -1)) ? clause(a, m, args) : null;
+    }
+
+    /**
+     * What {@code a}, which was run for {@code args}, shows the body to do for them, or null.
+     */
+    private static Clause clause(Analysis a, ExecutableElement m, List<Clause.Arg> args) {
         if (a.returns().isEmpty()) return new Clause(args, Clause.Effect.FAIL, -1);
         if (m.getReturnType().getKind() == TypeKind.VOID || m.getKind() == ElementKind.CONSTRUCTOR) return null;
         Set<String> origins = new HashSet<>();
@@ -373,6 +733,7 @@ public final class Contracts {
             return new Clause(args, Clause.Effect.PARAM, Integer.parseInt(origin.substring(5)) - 1);
         }
         if ("this".equals(origin)) return new Clause(args, Clause.Effect.THIS, -1);
+        if ("new".equals(origin)) return new Clause(args, Clause.Effect.NEW, -1);
         return nulls.equals(Set.of(Null.NON_NULL)) ? new Clause(args, Clause.Effect.NOT_NULL, -1) : null;
     }
 

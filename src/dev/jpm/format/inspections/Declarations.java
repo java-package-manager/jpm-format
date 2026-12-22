@@ -1130,7 +1130,7 @@ final class Declarations {
                     }
                     for (VariableTree f : fields.values()) {
                         String n = f.getName().toString();
-                        if (elsewhere.getOrDefault(n, 0) > 0) continue;
+                        if (elsewhere.getOrDefault(n, 0) > 0 || assignedOnAnother(n)) continue;
                         boolean isStatic = f.getModifiers().getFlags().contains(Modifier.STATIC);
                         boolean ok;
                         if (f.getInitializer() != null) {
@@ -1155,6 +1155,37 @@ final class Declarations {
                             s.report(at, at + n.length(), "Field '" + n + "' may be 'final'", null);
                         }
                     }
+                }
+
+                /**
+                 * True if code in the file, which a class around this one may be, assigns {@code n} of some object.
+                 */
+                private boolean assignedOnAnother(String n) {
+                    boolean[] found = {false};
+                    new TreeScanner<Void, Void>() {
+                        private void check(ExpressionTree e) {
+                            found[0] |= Scan.strip(e) instanceof MemberSelectTree m && m.getIdentifier().contentEquals(n) && !target(m, n);
+                        }
+
+                        @Override
+                        public Void visitAssignment(AssignmentTree a, Void v) {
+                            check(a.getVariable());
+                            return super.visitAssignment(a, v);
+                        }
+
+                        @Override
+                        public Void visitCompoundAssignment(CompoundAssignmentTree a, Void v) {
+                            check(a.getVariable());
+                            return super.visitCompoundAssignment(a, v);
+                        }
+
+                        @Override
+                        public Void visitUnary(UnaryTree u, Void v) {
+                            check(u.getExpression());
+                            return super.visitUnary(u, v);
+                        }
+                    }.scan(s.root(), null);
+                    return found[0];
                 }
 
                 private boolean delegates(MethodTree ct) {

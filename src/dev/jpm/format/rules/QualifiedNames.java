@@ -93,7 +93,8 @@ final class QualifiedNames {
      * are shortened, in a file javac attributes without errors. Names that resolve to something else are dropped
      * and the rest tried again, at most {@value #ROUNDS} times; empty if that never gives a file without errors.
      */
-    static List<Candidate> shortenable(FileContext ctx, List<Candidate> left, Set<String> imports, TypeInfo ti) {
+    static List<Candidate> shortenable(FileContext ctx, List<Candidate> all, Set<String> imports, TypeInfo ti) {
+        List<Candidate> left = all.stream().filter(c -> imports.contains(c.qualified()) || visible(c, ti)).toList();
         for (int round = 0; round < ROUNDS && !left.isEmpty(); round++) {
             List<Fix.Edit> edits = new ArrayList<>();
             Set<String> wanted = new TreeSet<>();
@@ -111,6 +112,20 @@ final class QualifiedNames {
             left = same;
         }
         return List.of();
+    }
+
+    /**
+     * False if no import and no package makes the simple name of {@code c} mean its type, so that javac need not be asked.
+     */
+    private static boolean visible(Candidate c, TypeInfo ti) {
+        String pkg = c.qualified().substring(0, Math.max(0, c.qualified().length() - c.simple().length() - 1));
+        if (pkg.equals("java.lang") || ti.tree().getPackage() == null || ti.tree().getPackage().getPackageName().toString().equals(pkg))
+            return true;
+        for (ImportTree i : ti.tree().getImports()) {
+            String name = i.getQualifiedIdentifier().toString();
+            if (i.isModule() || !i.isStatic() && (name.equals(c.qualified()) || name.equals(pkg + ".*"))) return true;
+        }
+        return false;
     }
 
     /**

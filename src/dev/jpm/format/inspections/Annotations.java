@@ -2,27 +2,26 @@ package dev.jpm.format.inspections;
 
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
-import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.ExpressionTree;
-import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LambdaExpressionTree;
-import com.sun.source.tree.LiteralTree;
-import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.Tree;
-import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import dev.jpm.format.nullness.Analysis;
+import dev.jpm.format.nullness.Bodies;
 import dev.jpm.format.nullness.Clause;
+import dev.jpm.format.nullness.Constants;
 import dev.jpm.format.nullness.Contracts;
+import dev.jpm.format.nullness.Limit;
 import dev.jpm.format.nullness.Null;
 import dev.jpm.format.nullness.NullAnnotations;
+import dev.jpm.format.nullness.Range;
 
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
@@ -48,7 +47,7 @@ final class Annotations {
     }
 
     static List<Inspection> all() {
-        return List.of(new Contract(), new NullableProblems(), new UnsatisfiedRange(), new PatternValidation());
+        return List.of(new Contract(), new NullableProblems(), new UnsatisfiedRange(), new PatternValidation(), new Uninitialized());
     }
 
     static final class Contract extends Inspection {
@@ -59,8 +58,11 @@ final class Annotations {
                             + " result the types do not have (`null` for an `int`, `true` for a `String`), `this` for a static"
                             + " method, or `pure` for one that returns nothing. The second: a `return` that is reached with"
                             + " arguments a clause is about and does not do what it says, such as `return null` under"
-                            + " `_ -> !null`, also in a method that overrides the one with the contract. Paths that call a"
-                            + " method which may throw because of these arguments are not reported.");
+                            + " `_ -> !null`. Paths that call a method which may throw because of these arguments are not"
+                            + " reported. A method also has to keep the contract of the one it overrides: its body, a"
+                            + " `@Nullable` on its result, and an `@Contract` of its own that says otherwise are reported."
+                            + " So is a method that is `pure`, or says what it `mutates`, and assigns a field or an array element"
+                            + " it may not change; a private field that only keeps a result (`if (hash == 0) hash = …`) may.");
         }
 
         @Override
@@ -70,7 +72,14 @@ final class Annotations {
                 public Void visitMethod(MethodTree m, Void v) {
                     if (s.element(getCurrentPath()) instanceof ExecutableElement e) {
                         boolean valid = declaration(m, e);
-                        if (valid && m.getBody() != null) body(m, e);
+                        Contracts.Inherited over = Contracts.inherited(s.types(), e);
+                        if (over != null) overrides(m, e, over);
+                        if (valid && m.getBody() != null) {
+                            effects(m, e);
+                            Set<Tree> reported = new HashSet<>();
+                            body(m, Contracts.declared(Contracts.contract(e), e), "", reported);
+                            if (over != null) body(m, over.clauses(), " of '" + name(over) + "'", reported);
+                        }
                     }
                     return super.visitMethod(m, v);
                 }
@@ -78,8 +87,7 @@ final class Annotations {
                 private boolean declaration(MethodTree m, ExecutableElement e) {
                     AnnotationMirror contract = Contracts.contract(e);
                     if (contract == null) return true;
-                    Tree at = m.getModifiers().getAnnotations().stream()
-                            .filter(a -> Scan.simpleName(a.getAnnotationType()).equals("Contract")).findFirst().map(a -> (Tree) a).orElse(m);
+                    Tree at = annotation(m);
                     String problem = null;
                     if (e.getReturnType().getKind() == TypeKind.VOID && e.getKind() == ElementKind.METHOD
                             && Boolean.TRUE.equals(NullAnnotations.value(contract, "pure"))) {
@@ -96,9 +104,60 @@ final class Annotations {
                     return problem == null;
                 }
 
-                private void body(MethodTree m, ExecutableElement e) {
-                    List<Clause> clauses = Contracts.of(s.types()).explicit(e);
-                    Set<Tree> reported = new HashSet<>();
+                private static String name(Contracts.Inherited over) {
+                    return over.method().getEnclosingElement().getSimpleName() + "." + over.method().getSimpleName() + "()";
+                }
+
+                /**
+                 * Reports what {@code e} declares against the contract {@code over} of the method it overrides.
+                 */
+                private void overrides(MethodTree m, ExecutableElement e, Contracts.Inherited over) {
+                    NullAnnotations.Declared own = NullAnnotations.of(e), base = NullAnnotations.of(over.method());
+                    if (own.explicit() && own.value() == Null.MAYBE && base.value() == Null.UNKNOWN) {
+                        Clause never = Clause.neverNull(over.clauses());
+                        if (never != null) {
+                            s.report(m.getReturnType(), "May return null, but overrides '" + name(over) + "', whose contract is '" + never + "'");
+                        }
+                    }
+                    for (Clause c : Contracts.declared(Contracts.contract(e), e)) {
+                        Clause broken = c.contradicted(Contracts.declared(Contracts.contract(e), e), over.clauses());
+                        if (broken == null) continue;
+                        s.report(annotation(m), "The contract clause '" + c + "' contradicts '" + broken + "' of the overridden '" + name(over) + "'");
+                        return;
+                    }
+                }
+
+                /**
+                 * Reports assignments that {@code pure} or {@code mutates} of {@code e}'s contract rules out.
+                 */
+                private void effects(MethodTree m, ExecutableElement e) {
+                    AnnotationMirror contract = Contracts.contract(e);
+                    if (contract == null) {
+                        contract = Contracts.overridden(s.types(), e).stream().map(Contracts::contract).filter(Objects::nonNull)
+                                .findFirst().orElse(null);
+                    }
+                    if (contract == null) return;
+                    boolean pure = Boolean.TRUE.equals(NullAnnotations.value(contract, "pure"));
+                    String mutates = NullAnnotations.value(contract, "mutates") instanceof String x && !x.isBlank() ? x : null;
+                    if (!pure && mutates == null) return;
+                    Set<String> allowed = new HashSet<>();
+                    if (mutates != null)
+                        for (String x : mutates.split(","))
+                            allowed.add(x.strip().equals("param") ? "param1" : x.strip());
+                    if (e.getKind() == ElementKind.CONSTRUCTOR) allowed.add("this");
+                    for (Effects.Change c : Effects.of(s, m, e)) {
+                        if (allowed.contains(c.owner())) continue;
+                        s.report(c.at(), "The contract says that the method "
+                                + (pure ? "is pure" : "only changes " + mutates) + ", but it changes '" + s.text(c.at()) + "'");
+                    }
+                }
+
+                private static Tree annotation(MethodTree m) {
+                    return m.getModifiers().getAnnotations().stream()
+                            .filter(a -> Scan.simpleName(a.getAnnotationType()).equals("Contract")).findFirst().map(a -> (Tree) a).orElse(m);
+                }
+
+                private void body(MethodTree m, List<Clause> clauses, String of, Set<Tree> reported) {
                     for (int k = 0; k < clauses.size(); k++) {
                         Clause c = clauses.get(k);
                         if (c.effect() == Clause.Effect.ANY) continue;
@@ -108,7 +167,7 @@ final class Annotations {
                             if (!r.certain() || mayMatch(clauses.subList(0, k), r) || !breaks(c, r)) continue;
                             Tree at = r.tree() == null ? m.getReturnType() == null ? m : m.getReturnType()
                                     : r.tree().getExpression() == null ? r.tree() : r.tree().getExpression();
-                            if (reported.add(at)) s.report(at, "The contract clause '" + c + "' is violated");
+                            if (reported.add(at)) s.report(at, "The contract clause '" + c + "'" + of + " is violated");
                         }
                     }
                 }
@@ -341,57 +400,6 @@ final class Annotations {
             return super.visitReturn(r, v);
         }
 
-        /**
-         * The value of a constant expression, a {@link Long} for integers and characters or a {@link String}; else null.
-         */
-        Object constant(ExpressionTree expression) {
-            ExpressionTree e = Scan.strip(expression);
-            return switch (e) {
-                case LiteralTree l -> plain(l.getValue());
-                case IdentifierTree i ->
-                        s.element(new TreePath(getCurrentPath(), i)) instanceof VariableElement x ? plain(x.getConstantValue()) : null;
-                case MemberSelectTree m ->
-                        s.element(new TreePath(getCurrentPath(), m)) instanceof VariableElement x ? plain(x.getConstantValue()) : null;
-                case UnaryTree u when constant(u.getExpression()) instanceof Long n -> switch (u.getKind()) {
-                    case UNARY_MINUS -> wrapped(u, -n);
-                    case UNARY_PLUS -> n;
-                    case BITWISE_COMPLEMENT -> ~n;
-                    default -> null;
-                };
-                case BinaryTree b -> {
-                    Object x = constant(b.getLeftOperand()), y = x == null ? null : constant(b.getRightOperand());
-                    if (y == null) yield null;
-                    if (x instanceof Long n && y instanceof Long k) {
-                        yield switch (b.getKind()) {
-                            case PLUS -> wrapped(b, n + k);
-                            case MINUS -> wrapped(b, n - k);
-                            case MULTIPLY -> wrapped(b, n * k);
-                            default -> null;
-                        };
-                    }
-                    yield b.getKind() == Tree.Kind.PLUS && x instanceof String && y instanceof String ? x + (String) y : null;
-                }
-                default -> null;
-            };
-        }
-
-        private Object wrapped(ExpressionTree e, long value) {
-            TypeMirror t = s.typeUtils() == null ? null : s.types().trees().getTypeMirror(new TreePath(getCurrentPath(), e));
-            return t != null && t.getKind() == TypeKind.LONG ? value : (Object) (long) (int) value;
-        }
-
-        private static Object plain(Object value) {
-            return switch (value) {
-                case Character c -> (long) c;
-                case Integer n -> n.longValue();
-                case Long n -> n;
-                case Short n -> n.longValue();
-                case Byte n -> n.longValue();
-                case String t -> t;
-                case null, default -> null;
-            };
-        }
-
         static List<AnnotationMirror> annotations(Element target, TypeMirror type) {
             List<AnnotationMirror> out = new ArrayList<>(target.getAnnotationMirrors());
             out.addAll(type.getAnnotationMirrors());
@@ -410,29 +418,57 @@ final class Annotations {
     static final class UnsatisfiedRange extends Inspection {
         UnsatisfiedRange() {
             super("UnsatisfiedRange", "correctness", Types.REQUIRED,
-                    "A constant outside the range that JetBrains' `@Range` (or AndroidX's `@IntRange`) allows: passed to a"
-                            + " parameter, returned from a method, or assigned to a field or variable.");
+                    "A number outside the range that JetBrains' `@Range`, AndroidX's `@IntRange` or an annotation such as `@Positive` and"
+                            + " `@NonNegative` allows: passed to a parameter, returned from a method, or assigned to a field or"
+                            + " variable. It is a constant, or limited by the conditions on the way there (`if (n < 0) setSize(n)`)."
+                            + " Also a parameter whose annotation allows a number for which the method always throws. Annotations"
+                            + " of Bean Validation, which are checked at run time, do not count.");
         }
 
         @Override
         protected void run(Scan s) {
+            List<int[]> reported = new ArrayList<>();
             new Values(s) {
                 @Override
                 void value(ExpressionTree e, Element target, TypeMirror type) {
-                    for (AnnotationMirror a : annotations(target, type)) {
-                        String q = NullAnnotations.qualified(a);
-                        if (!q.equals("org.jetbrains.annotations.Range") && !q.equals("androidx.annotation.IntRange"))
-                            continue;
-                        if (!(constant(e) instanceof Long n)) return;
-                        long from = NullAnnotations.value(a, "from") instanceof Long x ? x : Long.MIN_VALUE;
-                        long to = NullAnnotations.value(a, "to") instanceof Long x ? x : Long.MAX_VALUE;
-                        if (n >= from && n <= to) continue;
-                        s.report(e, "The value " + n + " is outside the range of " + describe(target) + ", "
-                                + (from == Long.MIN_VALUE ? "at most " + to : to == Long.MAX_VALUE ? "at least " + from : from + " to " + to));
-                        return;
+                    Limit limit = Limit.of(target);
+                    if (limit == null || !(Constants.of(s.types(), e) instanceof Long n)) return;
+                    if (n >= limit.range().from() && n <= limit.range().to()) return;
+                    reported.add(new int[]{s.start(e), s.end(e)});
+                    s.report(e, "The value " + n + " is outside the range of " + describe(target) + ", " + limit.describe());
+                }
+
+                @Override
+                public Void visitMethod(MethodTree m, Void v) {
+                    if (m.getBody() != null && s.element(getCurrentPath()) instanceof ExecutableElement e)
+                        contradictions(m, e);
+                    return super.visitMethod(m, v);
+                }
+
+                private void contradictions(MethodTree m, ExecutableElement e) {
+                    if (e.getParameters().stream().noneMatch(p -> Limit.of(p) != null)) return;
+                    for (Contracts.Failure f : Contracts.of(s.types()).failuresOfBody(e)) {
+                        VariableElement p = e.getParameters().get(f.param());
+                        Limit limit = Limit.of(p);
+                        Range all = Range.of(p.asType()), both = limit == null ? null : limit.range().and(f.when());
+                        if (both == null) continue;
+                        s.report(m.getParameters().get(f.param()), limit.annotation() + " allows '" + p.getSimpleName() + "' to be "
+                                + both.describe(all) + ", but the method throws if it is " + f.when().describe(all));
                     }
                 }
             }.run();
+            for (Analysis a : Bodies.of(s.types(), Analysis.Mode.CERTAIN)) {
+                for (Analysis.Event e : a.events()) {
+                    if (e.kind() != Analysis.Kind.NUMBER) continue;
+                    int start = s.start(e.operand()), end = s.end(e.operand());
+                    Limit limit = Limit.of(e.target());
+                    if (e.values().stream().anyMatch(v -> v.range() == null || v.range().and(limit.range()) != null)
+                            || reported.stream().anyMatch(x -> x[0] >= start && x[1] <= end)) continue;
+                    Range is = e.values().stream().map(Analysis.Val::range).reduce(Range::or).orElseThrow();
+                    s.report(e.operand(), "'" + s.text(e.operand()) + "' is " + is.describe(Range.of(e.target() instanceof ExecutableElement m
+                            ? m.getReturnType() : e.target().asType())) + ", outside the range of " + Values.describe(e.target()) + ", " + limit.describe());
+                }
+            }
         }
     }
 
@@ -450,7 +486,7 @@ final class Annotations {
                 @Override
                 void value(ExpressionTree e, Element target, TypeMirror type) {
                     List<AnnotationMirror> all = annotations(target, type);
-                    if (all.isEmpty() || !(constant(e) instanceof String text)) return;
+                    if (all.isEmpty() || !(Constants.of(s.types(), e) instanceof String text)) return;
                     for (AnnotationMirror a : all) {
                         if (NullAnnotations.qualified(a).equals("org.intellij.lang.annotations.RegExp")) {
                             String prefix = Objects.requireNonNullElse(NullAnnotations.value(a, "prefix"), "").toString();

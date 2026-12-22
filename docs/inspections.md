@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 163 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 165 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -152,11 +152,15 @@ An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholde
 
 ### DataFlowIssue
 
-Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then followed through branches, loops, fields and calls, so that what is `null` on every path is found too, as are calls that always fail by the callee's contract: an `@Contract`, or what the body of a method that cannot be overridden shows (`null -> fail`). Also suppressed by `ConstantConditions`, its old name.
+Code that throws `NullPointerException` or breaks a nullness annotation whenever it runs: a local variable or parameter dereferenced where a test has just found it `null` (`if (x == null) { x.f(); }`, `x == null && x.f()`, `x != null || x.f()`), before anything assigns it. With types, also `null` passed to a parameter, or returned from a method, that is annotated as non-null (`@NonNull`, `@NotNull`, `@Nonnull` of any library) or is not `@Nullable` where a default such as JSpecify's `@NullMarked` applies; values are then followed through branches, loops, fields and calls, so that what is `null` on every path is found too, as are calls that always fail by the callee's contract: an `@Contract`, or what the body of a method that cannot be overridden shows: `null -> fail`, or numbers for which it throws (`resolve(0)`, if it starts with `if (i <= 0) throw …`), alone or compared with each other. The same for the JDK: `"x".repeat(-1)`, `List.of(null)`, changing `List.of(…)` or the result of `toList()`, `get()` of an `Optional` and `getFirst()` of a collection that is empty here, and reading from what was closed. Also suppressed by `ConstantConditions`, its old name.
+
+### OptionalGetWithoutIsPresent
+
+`get()` of an `Optional` (or `getAsInt()` and the like) that no `isPresent()` or `isEmpty()` on the way there checked, so it may throw. `orElseThrow()` says so and is not reported, nor is `get()` on the parameter of a lambda, as in `filter(o -> o.isPresent()).map(o -> o.get())`. **Needs types.**
 
 ### Contract
 
-An `@Contract` (JetBrains' or Spring's) that cannot be right, or that the method breaks. The first: a syntax error, another number of constraints than the method has parameters, a constraint or result the types do not have (`null` for an `int`, `true` for a `String`), `this` for a static method, or `pure` for one that returns nothing. The second: a `return` that is reached with arguments a clause is about and does not do what it says, such as `return null` under `_ -> !null`, also in a method that overrides the one with the contract. Paths that call a method which may throw because of these arguments are not reported. **Needs types.**
+An `@Contract` (JetBrains' or Spring's) that cannot be right, or that the method breaks. The first: a syntax error, another number of constraints than the method has parameters, a constraint or result the types do not have (`null` for an `int`, `true` for a `String`), `this` for a static method, or `pure` for one that returns nothing. The second: a `return` that is reached with arguments a clause is about and does not do what it says, such as `return null` under `_ -> !null`. Paths that call a method which may throw because of these arguments are not reported. A method also has to keep the contract of the one it overrides: its body, a `@Nullable` on its result, and an `@Contract` of its own that says otherwise are reported. So is a method that is `pure`, or says what it `mutates`, and assigns a field or an array element it may not change; a private field that only keeps a result (`if (hash == 0) hash = …`) may. **Needs types.**
 
 ### NullableProblems
 
@@ -164,11 +168,15 @@ Nullness annotations, of any library, that contradict each other or their type: 
 
 ### UnsatisfiedRange
 
-A constant outside the range that JetBrains' `@Range` (or AndroidX's `@IntRange`) allows: passed to a parameter, returned from a method, or assigned to a field or variable. **Needs types.**
+A number outside the range that JetBrains' `@Range`, AndroidX's `@IntRange` or an annotation such as `@Positive` and `@NonNegative` allows: passed to a parameter, returned from a method, or assigned to a field or variable. It is a constant, or limited by the conditions on the way there (`if (n < 0) setSize(n)`). Also a parameter whose annotation allows a number for which the method always throws. Annotations of Bean Validation, which are checked at run time, do not count. **Needs types.**
 
 ### PatternValidation
 
 A constant string that does not match the regular expression that JetBrains' `@Pattern` asks for, on the parameter, method, field or variable it goes to or on an annotation of it (`@Identifier`, or one of the project's own), or that is no regular expression where `@RegExp` asks for one. **Needs types.**
+
+### NotNullFieldNotInitialized
+
+A field that is non-null, by an annotation or a default such as `@NullMarked`, and that a constructor leaves `null`: neither its initializer, an initializer block, the constructor nor a method these call assigns it. Not reported: static fields; fields with another annotation, which a framework may set (`@Inject`, `@Mock`); those that a method assigns which is called from outside, as it overrides one (`onEnable()`) or has an annotation (`@BeforeEach`); and constructors that pass `this` on. **Needs types.**
 
 ## suspicious
 
@@ -324,11 +332,11 @@ A logger created with another class, `LoggerFactory.getLogger(Other.class)`, usu
 
 ### ResultOfMethodCallIgnored
 
-A call whose only effect is its result, thrown away: a method of an immutable class of the JDK (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s `map`, `filter`, `orElse` and the like. Also a method whose result must be used by `@CheckReturnValue` (of any library, on it, its class or its package, unless `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that cannot be overridden and whose body only computes its result; not those that fail by their contract, which are called to check an argument. **Needs types.**
+A call whose only effect is its result, thrown away: a method of an immutable class of the JDK (`String`, `BigDecimal`, `BigInteger`, the `java.time` types) that returns something, such as `s.trim()` or `total.add(x)`; a method of a stream that returns a stream, such as `stream.map(f)`, which does nothing until a terminal operation runs; and `Optional`'s `map`, `filter`, `orElse` and the like; `equals`, `hashCode`, `toString` and `compareTo` of any class, which by their contract only read. Also a method whose result must be used by `@CheckReturnValue` (of any library, on it, its class or its package, unless `@CanIgnoreReturnValue` is nearer), one that is `@Contract(pure = true)`, and one that cannot be overridden and whose body only computes its result; not those that fail by their contract, which are called to check an argument. **Needs types.**
 
 ### ConstantValue
 
-A null check of a local variable or parameter whose outcome is known: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). With types, values are followed through branches, loops, fields and calls, by the contracts of the methods called; nullness annotations alone are not taken as proof, since a check may be there for callers that ignore them. Reported only. Also suppressed by `ConstantConditions`.
+A condition whose outcome is known. A null check of a local variable or parameter: the variable was dereferenced by an earlier statement of the same block, which would have thrown had it been `null`, and nothing assigned it since (`x.f(); if (x != null)`); or it is never assigned after an initializer that cannot be `null` (`new`, a string or array literal, a string concatenation). With types, values are followed through branches, loops, fields and calls, by the contracts of the methods called; nullness annotations alone are not taken as proof, since a check may be there for callers that ignore them. Then also comparisons of integers (`n > 5` after `if (n < 3)`) and boolean variables, but not those of two constants, which may be settings. Reported only. Also suppressed by `ConstantConditions`.
 
 ## complexity
 

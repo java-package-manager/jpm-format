@@ -384,6 +384,12 @@ class InspectionsTest {
                 typed:package org.intellij.lang.annotations;
                 @interface Pattern { String value(); }
                 class A { void f(@Pattern("[a-z]+") String s) { f("a"); f(»"1"); } }""");
+        CASES.put("OptionalGetWithoutIsPresent", """
+                typed:import java.util.Optional;
+                class A { String f(Optional<String> o) { return »o.get(); } String g(Optional<String> o) { return o.isPresent() ? o.get() : ""; } }""");
+        CASES.put("NotNullFieldNotInitialized", """
+                typed:@interface NonNull {}
+                class A { »@NonNull String a; @NonNull String b = ""; @NonNull String c; String d; A() { c = ""; } }""");
         CASES.put("ConstantValue", """
                 class A { void f(String s, String t, String u) {
                     s.trim(); if (»s != null) {} t.trim(); t = null; if (t == null) {}

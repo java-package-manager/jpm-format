@@ -303,10 +303,18 @@ preferred library must be on the classpath for the result to compile.
 
 ### Nullability
 
-_Needs types._ Off by default. A value that may be `null` where `null` fails or is not allowed: dereferenced or unboxed,
-or passed, returned or assigned where an annotation forbids it. Turn it on with
-`"linter": { "rules": { "correctness": { "Nullability": "warn" } } }`. What is `null` on every path is reported by
-[DataFlowIssue](inspections.md#dataflowissue) instead, which is on.
+_Needs types._ A warning by default. A value that may be `null` where `null` fails or is not allowed: dereferenced or unboxed,
+or passed, returned or assigned where an annotation forbids it. What is `null` on every path is reported by
+[DataFlowIssue](inspections.md#dataflowissue) instead.
+
+It also reports nullness annotations that are needless, with a fix that removes them:
+
+- `@NonNull` where a default such as `@NullMarked` says so already, on declarations, type arguments, bounds and array
+  elements. On a type variable (`@NonNull T`), a local variable or the parameter of `equals` it does say something, and
+  Lombok's `@NonNull` generates a check: these are not reported.
+- `@Nullable` on a final field that is never `null`: its initializer, or every assignment in the constructors and
+  initializer blocks, is certain to be an object, by what it is (`new`, a literal) or by the annotations and contract of the
+  method or parameter it comes from. Fields of records are not reported.
 
 A value may be `null` if an annotation says so, if a check of it (`if (x == null) log();`) lets it through, or if a contract
 says so. Values are followed through assignments, branches, `switch`, `try`, lambdas and calls.
@@ -322,11 +330,30 @@ says so. Values are followed through assignments, branches, `switch`, `try`, lam
   final classes) and whose source is in the project, what their body shows: `null -> fail`, `null -> true`, `_ -> !null`,
   `!null -> param1`. After `if (isBlank(s)) return;`, `s` is not `null`. The assertions of test and validation libraries, such
   as `assertNotNull` and `checkArgument`, are known by their names.
+- **The JDK**: `System.getProperty` (but not of the properties every JVM has), `getenv` and `console`, `File.listFiles`, `list`,
+  `getParent` and `getParentFile`, `BufferedReader.readLine`, `getResource` and `getResourceAsStream` may return `null`. So may
+  `Map.get`, and `peek` and `poll` of a queue, but there code often knows better, so they count only with the option `lookups`:
+
+```jsonc
+"linter": { "rules": { "correctness": { "Nullability": { "level": "warn", "options": { "lookups": true } } } } }
+```
+
+Then `containsKey(key)`, `!queue.isEmpty()` or a null check on the way rules it out.
 
 Not reported, as not enough is known: variables that a loop or `try` assigns, inside and after it, and fields after a call that
 may change them. Two conditions that are written the same are taken to have the same outcome. Type arguments that do not fit
-each other (`List<@Nullable String>` for a `List<String>`), and non-null fields that no constructor initializes, are not
-checked. Reported only.
+each other (`List<@Nullable String>` for a `List<String>`) are not checked. Non-null fields that no constructor initializes
+are reported by [NotNullFieldNotInitialized](inspections.md#notnullfieldnotinitialized).
+
+### MissingContract
+
+_Needs types._ Off by default. A method whose body shows a contract that its callers cannot see if they do not have the
+source, as those of a library: the fix writes it as JetBrains' `@Contract`, such as
+`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it. Turn it on with
+`"linter": { "rules": { "style": { "MissingContract": "warn" } } }`. Only methods and constructors that are not private and
+cannot be overridden, and that have no `@Contract` themselves, are looked at, and only if `org.jetbrains.annotations.Contract`
+is on the classpath. What nullness annotations say already is left out. The numbers for which a method throws cannot be
+written as a contract.
 
 ### LocalCanBeFinal
 

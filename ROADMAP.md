@@ -72,8 +72,9 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 - [ ] **RedundantSuppression for `"rawtypes"`**, once it is clear how far IntelliJ's own use of the key goes beyond
       javac's.
 - [ ] **More of IntelliJ's data flow**: null and boolean values are followed through branches and calls. Not followed:
-      variables assigned in loops and `try` blocks, fields after a call that may change them, numbers and strings.
-- [ ] **More of IntelliJ's annotation inspections**: `NotNullFieldNotInitialized`, `NotNullParameterReceivesNull`,
+      variables assigned in loops and `try` blocks, fields after a call that may change them, arithmetic, two numbers compared
+      with each other, and strings.
+- [ ] **More of IntelliJ's annotation inspections**: `NotNullParameterReceivesNull`,
       `MagicConstant`, `PatternNotApplicable` and `PatternOverriddenByNonAnnotatedMethod`; and a `List<@Nullable T>`
       passed as a `List<T>`.
 - [ ] **Project-wide rules in the language server**, and a cache for them: `WeakerAccess` and `UnusedDeclaration`

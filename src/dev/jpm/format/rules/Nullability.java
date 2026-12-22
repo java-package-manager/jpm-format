@@ -19,8 +19,9 @@ import java.util.Map;
 
 /**
  * A value that may be {@code null}, by a nullness annotation, a contract or a check of it, where {@code null} fails or is not
- * allowed: dereferenced, unboxed, or passed, returned or assigned where an annotation forbids it. Off by default. What
- * fails on every path is left to IntelliJ's {@code DataFlowIssue}, which is on. Needs types.
+ * allowed: dereferenced, unboxed, or passed, returned or assigned where an annotation forbids it. What fails on every
+ * path is left to IntelliJ's {@code DataFlowIssue}. Also nullness annotations that say too much
+ * ({@link NeedlessNullness}). Needs types.
  */
 public final class Nullability implements Lint {
     public static final String ID = "Nullability";
@@ -37,7 +38,7 @@ public final class Nullability implements Lint {
 
     @Override
     public Severity severity() {
-        return Severity.OFF;
+        return Severity.WARN;
     }
 
     @Override
@@ -54,16 +55,18 @@ public final class Nullability implements Lint {
     public void check(Context ctx) {
         TypeInfo ti = ctx.types().orElse(null);
         if (ti == null) return;
+        NeedlessNullness.check(ctx, ti);
         Map<Tree, Analysis.Kind> certain = new IdentityHashMap<>();
         for (Analysis a : Bodies.of(ti, Analysis.Mode.CERTAIN)) {
             for (Analysis.Event e : a.events())
                 if (e.operand() != null && e.alwaysNull()) certain.put(e.tree(), e.kind());
         }
+        boolean lookups = Boolean.TRUE.equals(ctx.options().get("lookups"));
         SourcePositions at = ti.trees().getSourcePositions();
         for (Analysis a : Bodies.of(ti, Analysis.Mode.LENIENT)) {
             for (Analysis.Event e : a.events()) {
-                if (e.kind() == Analysis.Kind.TEST || e.kind() == Analysis.Kind.CALL) continue;
-                Analysis.Val v = e.nullable();
+                Analysis.Val v = e.values().stream().filter(x -> (x.n() == Null.NULL || x.n() == Null.MAYBE)
+                        && (lookups || !Analysis.MISSING_KEY.equals(x.why()) && !Analysis.NO_ELEMENT.equals(x.why()))).findFirst().orElse(null);
                 if (v == null || certain.get(e.tree()) == e.kind()) continue;
                 String operand = text(ctx, at, ti, e.operand());
                 String problem = switch (e.kind()) {

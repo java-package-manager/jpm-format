@@ -20,7 +20,7 @@ public final class Builtins {
     public static final Set<String> OWN = Set.of(
             "NonJavadocComment", "BareJavadocUrl", "TrailingComma", "FullyQualifiedNameCanBeImported", "DeprecatedWithoutJavadoc",
             "DuplicateKey", "JsonComment", "NullnessAnnotations", "MissingSinceTag",
-            Nullability.ID);
+            Nullability.ID, MissingContract.ID);
 
     /**
      * The rules the engine runs over every file of the project at once ({@code ProjectRules}), not file by file.
@@ -71,6 +71,7 @@ public final class Builtins {
         rules.add(new MissingSerialAnnotation());
         rules.add(new NullnessAnnotations());
         rules.add(new Nullability());
+        rules.add(new MissingContract());
         rules.add(new WeakerAccess());
         rules.add(new UnusedDeclaration());
         for (Inspection i : Inspections.all()) rules.add(i);
