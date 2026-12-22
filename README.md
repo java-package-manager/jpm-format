@@ -358,6 +358,9 @@ jpm-format gets in the same way (for Linux and macOS on x64 and arm64, and Windo
 dialect comes from the script's `#!` line, and is Bash without one. An `.editorconfig` is not read. Scripts without an extension, such as `gradlew` and
 `mvnw`, are left alone.
 
+Protobuf files (`*.proto`) are formatted by [buf](https://buf.build/docs/format/) (1.76.0) where a `"files"` entry asks
+for it (`"steps": ["buf"]`), not by default: its binary is about 50 MB. It has no settings.
+
 Cucumber's `*.feature` files are formatted out of the box too, by Spotless's `gherkinUtils` step, which jpm
 downloads the first time. A `"files"` entry that includes a file replaces its default, and `"steps": []` turns it
 off.
@@ -473,7 +476,7 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary
   (`jpm build --bundle --native` writes both) on the JDK above
   ([ADR 0008](docs/adr/0008-native-jpm-extension.md)). The output is the same as on the JVM.
-- Native formatters (oxfmt, for Markdown, YAML and TOML, and shfmt, for shell scripts) are binaries jpm-format downloads from the tool's release, pinned by
+- Native formatters (oxfmt, for Markdown, YAML and TOML, shfmt, for shell scripts, and buf, for Protobuf) are binaries jpm-format downloads from the tool's release, pinned by
   version and SHA-256 and cached outside the project; oxfmt formats copies of the files in a temporary folder,
   many in one run ([ADR 0009](docs/adr/0009-native-formatters.md)).
 

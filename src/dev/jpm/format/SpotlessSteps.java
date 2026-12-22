@@ -35,8 +35,8 @@ import java.util.regex.Pattern;
  *
  * <p>Five steps are jpm-format's own and need nothing downloaded: {@code properties}, {@code json}, {@code xml},
  * {@code yaml} and {@code toml}
- * ({@code dev.jpm.format.files}). {@code oxfmt} and {@code shell} run native binaries jpm-format downloads itself
- * ({@link Oxfmt}, {@link Shfmt}, {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
+ * ({@code dev.jpm.format.files}). {@code oxfmt}, {@code shell} and {@code buf} run native binaries jpm-format downloads itself
+ * ({@link Oxfmt}, {@link Shfmt}, {@link Buf}, {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
  * entry includes the file; an entry with {@code "steps": []} turns them off for the files it includes.
  *
  * <pre>
@@ -76,6 +76,7 @@ final class SpotlessSteps {
             Map.entry("jacksonYaml", Set.of()),
             Map.entry("dbeaverSql", Set.of("config")),
             Map.entry("oxfmt", Set.of("config", "options")),
+            Map.entry("buf", Set.of()),
             Map.entry("gherkinUtils", Set.of("indent")),
             Map.entry("greclipse", Set.of("config")),
             Map.entry("sortPom", Set.of("encoding", "lineSeparator", "expandEmptyElements", "spaceBeforeCloseEmptyElement",
@@ -128,7 +129,7 @@ final class SpotlessSteps {
             Map.entry("feature", "gherkinUtils"));
 
     static final Set<String> NO_VERSION = Set.of("jsonSimple", "jacksonJson", "jacksonYaml", "dbeaverSql", "trimTrailingWhitespace",
-            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml", "oxfmt", "shell");
+            "endWithNewline", "removeSemicolons", "indent", "properties", "json", "xml", "toml", "yaml", "oxfmt", "shell", "buf");
 
     /**
      * Formats text with one step; the plugin's steps run Spotless, tests replace them.
@@ -466,6 +467,9 @@ final class SpotlessSteps {
             }
             case "shell" -> {
                 return Shfmt.fn(shfmtFlags(s), () -> NativeTools.binary(Shfmt.TOOL));
+            }
+            case "buf" -> {
+                return Buf.fn(() -> NativeTools.binary(Buf.TOOL));
             }
             case "oxfmt" -> {
                 return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));

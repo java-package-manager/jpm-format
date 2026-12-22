@@ -8,8 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The {@code shell} step: <a href="https://github.com/mvdan/sh">shfmt</a>, which formats shell scripts (ADR 0009). It
@@ -35,8 +33,6 @@ final class Shfmt {
                     "macos-arm64", asset("darwin_arm64", "f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9"),
                     "windows-x64", asset("windows_amd64.exe", "78a8d36b2e43fb791f47e34a8185f0252da0111dba89f86bc66482d0815859a5")));
 
-    private static final Pattern POSITION = Pattern.compile(":(\\d+):(\\d+): (.+)");
-
     private Shfmt() {
     }
 
@@ -60,14 +56,7 @@ final class Shfmt {
             List<String> command = new ArrayList<>(List.of(binary.toString()));
             command.addAll(flags);
             command.addAll(List.of("--filename=" + name, "-"));
-            Process p = new ProcessBuilder(command).redirectInput(in.toFile()).redirectErrorStream(true).start();
-            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (p.waitFor() == 0) return out;
-            Matcher m = POSITION.matcher(out);
-            if (m.find()) {
-                throw new SpotlessSteps.SyntaxError(m.group(3).strip(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
-            }
-            throw new FormatException("shfmt failed on " + name + ": " + (out.isBlank() ? "no output" : out.strip()));
+            return NativeTools.output("shfmt", new ProcessBuilder(command).redirectInput(in.toFile()), name);
         } finally {
             Files.deleteIfExists(in);
         }

@@ -34,7 +34,7 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
       Candidates:
   - [Biome](https://biomejs.dev/internals/language-support): one binary for JavaScript, TypeScript, JSX, JSON,
     JSONC, CSS and GraphQL; HTML, Vue, Svelte and Astro still experimental.
-  - clang-format, buf, gofmt, black, as Spotless has them.
+  - clang-format, gofmt, black, as Spotless has them.
 
   Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
   Java, which needs no binary per platform.
@@ -48,7 +48,7 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
   | SQL                               | Flyway and Liquibase migrations        | `dbeaverSql` (today)                              |
   | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates    | oxfmt in `"files"` (today); by default, to decide |
   | Dockerfile                        | containers                             | dprint                                            |
-  | Protobuf, gRPC                    | `.proto`                               | buf or clang-format                               |
+  | Protobuf, gRPC                    | `.proto`                               | `buf` in `"files"` (today)                        |
   | GraphQL                           | schemas                                | oxfmt in `"files"` (today)                        |
 
 - [ ] **Prettier and ESLint** with their plugins, for projects that already use them; these need npm.

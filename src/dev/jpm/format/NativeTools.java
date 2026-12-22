@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
@@ -187,6 +189,24 @@ final class NativeTools {
         } finally {
             if (tmp != null) delete(tmp);
         }
+    }
+
+    private static final Pattern POSITION = Pattern.compile(":(\\d+):(\\d+): ?(.+)");
+
+    /**
+     * What {@code tool} prints for the file {@code name}, started by {@code p}. When it fails, the first position it
+     * names ({@code file:line:column: message}) is a syntax error there.
+     */
+    static String output(String tool, ProcessBuilder p, String name) throws IOException, InterruptedException {
+        Process process = p.redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        if (process.waitFor() == 0) return out;
+        Matcher m = POSITION.matcher(out);
+        if (m.find()) {
+            throw new SpotlessSteps.SyntaxError(m.group(3).strip(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+        }
+        throw new FormatException(tool + " failed on " + name + ": " + (out.isBlank() ? "no output" : out.strip()));
     }
 
     private static String describe(Exception e) {

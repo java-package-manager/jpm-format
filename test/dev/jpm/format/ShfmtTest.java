@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The {@code shell} step, the default of shell scripts: with a fake shfmt in the tool cache, with none to be had, and
+ * The {@code shell} step, the default of shell scripts, and the {@code buf} step: with a fake shfmt and buf in the tool cache, with none to be had, and
  * (tagged {@code live}, only with {@code JPM_FORMAT_LIVE=1}) with the real binary downloaded from its release.
  */
 class ShfmtTest {
@@ -61,10 +61,7 @@ class ShfmtTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void scriptsGoThroughShfmtAndItsErrorsAreSyntaxErrors() throws IOException {
-        NativeTools.home = dir.resolve("tools");
-        NativeTools.platform = "linux-x64";
-        Path bin = Files.createDirectories(dir.resolve("tools/shfmt/" + Shfmt.VERSION + "-linux-x64")).resolve("shfmt");
-        Files.writeString(bin, """
+        fake("shfmt", Shfmt.VERSION, """
                 #!/bin/sh
                 in=$(cat)
                 case $in in
@@ -72,7 +69,6 @@ class ShfmtTest {
                 esac
                 echo "$@: $in"
                 """);
-        assertTrue(bin.toFile().setExecutable(true));
         Files.writeString(dir.resolve("jpm-format.jsonc"), """
                 { "default": { "indentWidth": 4 }, "shell": { "caseIndent": true } }
                 """);
@@ -133,5 +129,56 @@ class ShfmtTest {
         assertTrue(bad.syntaxError());
         assertEquals(2, bad.findings().getFirst().line());
         assertEquals(List.of(), warnings);
+    }
+
+    @Test
+    void bufIsOnlyForFilesThatAskForItAndPinsABinaryForEveryPlatform() {
+        assertEquals(List.of(), SpotlessSteps.stepsFor(List.of(), "a.proto"));
+        assertEquals(Oxfmt.TOOL.assets().keySet(), Buf.TOOL.assets().keySet());
+        for (NativeTools.Asset a : Buf.TOOL.assets().values()) {
+            assertTrue(a.sha256().matches("[0-9a-f]{64}"), a.toString());
+            assertEquals(a.archive(), a.binary());
+        }
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void bufFormatsACopyOfTheFile() throws IOException {
+        fake("buf", Buf.VERSION, """
+                #!/bin/sh
+                if grep -q SYNTAX "$2"; then echo "Failure: $2:1:3:missing name" >&2; exit 1; fi
+                echo "$1 $2: $(cat "$2")"
+                """);
+        Files.writeString(dir.resolve("jpm-format.jsonc"), PROTO);
+        assertEquals("format a.proto: x\n", open().engine.run("src/a.proto", "x\n", Engine.Mode.FORMAT).output());
+        Engine.Result r = open().engine.run("a.proto", "  SYNTAX\n", Engine.Mode.FORMAT);
+        assertTrue(r.syntaxError());
+        assertEquals("buf: missing name", r.findings().getFirst().message());
+    }
+
+    @Test
+    @Tag("live")
+    @EnabledIfEnvironmentVariable(named = "JPM_FORMAT_LIVE", matches = "1")
+    void theRealBufFormatsProtobuf() throws IOException {
+        NativeTools.home = dir.resolve("tools");
+        Files.writeString(dir.resolve("jpm-format.jsonc"), PROTO);
+        String out = open().engine.run("a.proto", "syntax=\"proto3\";\nmessage A{ string b=1; // c\n}\n", Engine.Mode.FORMAT).output();
+        assertEquals("syntax = \"proto3\";\n\nmessage A {\n  string b = 1; // c\n}\n", out);
+        Engine.Result bad = open().engine.run("b.proto", "syntax=\"proto3\";\nmessage {\n", Engine.Mode.FORMAT);
+        assertTrue(bad.syntaxError());
+        assertEquals(2, bad.findings().getFirst().line());
+        assertEquals(List.of(), warnings);
+    }
+
+    private static final String PROTO = """
+            { "files": [ { "include": ["**/*.proto"], "steps": ["buf"] } ] }
+            """;
+
+    private void fake(String name, String version, String script) throws IOException {
+        NativeTools.home = dir.resolve("tools");
+        NativeTools.platform = "linux-x64";
+        Path bin = Files.createDirectories(dir.resolve("tools/" + name + "/" + version + "-linux-x64")).resolve(name);
+        Files.writeString(bin, script);
+        assertTrue(bin.toFile().setExecutable(true));
     }
 }

@@ -2586,6 +2586,7 @@
             "jacksonYaml",
             "dbeaverSql",
             "oxfmt",
+            "buf",
             "gherkinUtils",
             "greclipse",
             "sortPom",
@@ -2629,6 +2630,9 @@
         },
         {
           "$ref": "#/definitions/step.oxfmt"
+        },
+        {
+          "$ref": "#/definitions/step.buf"
         },
         {
           "$ref": "#/definitions/step.gherkinUtils"
@@ -2813,6 +2817,19 @@
         "options": {
           "description": "oxfmt options (https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html) on top of jpm-format's {\"embeddedLanguageFormatting\": \"off\"}, such as {\"proseWrap\": \"always\", \"printWidth\": 120}",
           "type": "object"
+        }
+      }
+    },
+    "step.buf": {
+      "description": "Protobuf files with buf format, with buf's binary (about 50 MB), which jpm-format downloads",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "buf"
         }
       }
     },
