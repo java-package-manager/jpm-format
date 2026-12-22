@@ -68,7 +68,7 @@ public final class Config {
      * The rules whose fixes {@code jpm format} applies without {@code linter.quickFix}: their fixes cannot change what
      * the file means. Turning the rule off keeps them as they are.
      */
-    static final Set<String> QUICK_FIX_ALWAYS = Set.of(TrailingComma.ID, "UnnecessaryFullyQualifiedName");
+    static final Set<String> QUICK_FIX_ALWAYS = Set.of(TrailingComma.ID, "UnnecessaryFullyQualifiedName", "UnnecessarySemicolon");
 
     /**
      * A rule's level and options.

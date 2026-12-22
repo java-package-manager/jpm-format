@@ -408,7 +408,7 @@ A `close()` at the end of a `try`-with-resources block on one of its resources, 
 
 ### UnnecessarySemicolon
 
-A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block, or after the last resource of a `try`. The fix deletes it.
+A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block, or after the last resource of a `try`. The fix deletes it, and `jpm format` applies it.
 
 ### ExtendsObject
 

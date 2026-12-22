@@ -1697,7 +1697,7 @@
           "default": "warn"
         },
         "UnnecessarySemicolon": {
-          "description": "A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block, or after the last resource of a `try`. The fix deletes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarysemicolon",
+          "description": "A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a block, or after the last resource of a `try`. The fix deletes it, and `jpm format` applies it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarysemicolon",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

@@ -417,6 +417,12 @@ class InspectionsTest {
                 class A { String s = »"a\\n" + "b\\n" + "c\\n"; String t = "a\\n" + "b"; String u = "a\\n" + "b" + "c\\n"; }""");
         CASES.put("ResultOfMethodCallIgnored", """
                 typed:class A { void f(String s, java.math.BigDecimal d, java.util.List<String> l) { s.»trim(); d.»add(d); l.stream().»map(x -> x); l.add(s); String t = s.trim(); } }""");
+        MORE_CASES.put("UnnecessarySemicolon/needed", """
+                class A { void f(int[] a) { for (;;) { if (a.length > 0) ; else break; } while (a[0]++ < 3) ; for (int i : a) ; l: ; } }
+                enum B { X /* the first */, Y; int y; }
+                enum C { ; static int z; }
+                enum D { X("a{b;c") { void g() {} }, Y(() -> { hashCode(); }) { void g() {} }; D(Object o) {} }
+                @SuppressWarnings({";"}) class E extends @Deprecated(since = "{;") Object { @SuppressWarnings({";", "a"}) int x; }""");
         MORE_CASES.put("UnnecessarySemicolon/module-info", """
                 path:src/module-info.java:import java.util.List;
                 import java.util.Map;

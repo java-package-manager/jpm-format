@@ -13,7 +13,6 @@ What jpm-format does not do yet. jpm's own plan is in its
 Parity is measured against IntelliJ's own formatter on real projects (`checks/Parity.java`, see
 [CONTRIBUTING.md](CONTRIBUTING.md)); rules go in `src/dev/jpm/format/intellij/`.
 
-- [ ] "Unnecessary semicolon ';'" should automatically remove them
 - [ ] **Differences found in Paper** (92 lines in Paper's own 3,096 files, `paper-api` and `paper-server/src/main`):
   - `};` after an anonymous class or enum body becomes `}`, a blank line and `;`: about 10 lines;
   - indents, spacing and Javadoc shapes: about 80 lines.

@@ -1012,6 +1012,56 @@ class EngineTest {
     }
 
     @Test
+    void unnecessarySemicolonsAreRemovedUnlessTheRuleIsOff() throws IOException {
+        write("project.jsonc", "{}");
+        String in = """
+                import java.util.List;;
+
+                class A {
+                    int x;;
+
+                    void f(List<String> l) {
+                        ;
+                        for (;;) ;
+                    };
+
+                    ;
+
+                    // kept
+                    ;
+                    enum E {
+                        X, Y;
+
+                        int y;
+                    };
+                };
+                """;
+        String out = """
+                import java.util.List;
+
+                class A {
+                    int x;
+
+                    void f(List<String> l) {
+                        for (; ; ) ;
+                    }
+
+                    // kept
+                    enum E {
+                        X, Y;
+
+                        int y;
+                    }
+                }
+                """;
+        Workspace ws = open();
+        assertEquals(out, ws.engine.run("A.java", in, Engine.Mode.FORMAT).output());
+        assertEquals(out, ws.engine.run("A.java", out, Engine.Mode.FORMAT).output());
+        write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"complexity\": { \"UnnecessarySemicolon\": \"off\" } } } }");
+        assertTrue(open().engine.run("A.java", in, Engine.Mode.FORMAT).output().contains("int x; ;\n"), "off keeps them");
+    }
+
+    @Test
     void duplicateKeysAndCommentsInJsonAreFoundInFilesThatAreNotJavaAndJpmIgnoreSuppressesThem() throws IOException {
         write("project.jsonc", "{}");
         Workspace ws = open();
