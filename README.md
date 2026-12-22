@@ -176,6 +176,7 @@ line.
 | `EqualsAndHashcode`                  | correctness | lint, warn              | Classes that override one of `equals(Object)` and `hashCode()` but not the other                         |
 | `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                               |
 | `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                     |
+| `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                               |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
 | `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                       |
 | 157 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |

@@ -492,6 +492,25 @@ certain, since nothing outside the block sees the variable and lambdas cannot ca
 An initializer the variable loses before it is read is reported too. The fix deletes the assignment, or the
 initializer, when its value has no side effects. Also suppressed by `unused`.
 
+### Deprecation
+
+_Needs types._ A warning by default. A use of a class, method, constructor or field that is deprecated, by
+`@Deprecated` or by a `@deprecated` Javadoc tag, in the project, its dependencies or the JDK. The message has the
+annotation's `since`, and says "marked for removal" for `forRemoval = true`. As in javac, a call of a deprecated
+superclass constructor that is not written (`class B extends A {}`) is a use, and so is overriding or implementing a
+deprecated method, abstract ones included, unless the overriding method is deprecated too; a class that overrides it
+again further down is not reported.
+
+Not reported: uses in the outermost class that declares the element, in imports, in a class, method or field that is
+itself deprecated, and the enum constant a `case` names. javac does warn about elements marked for removal in deprecated
+code; this rule does not. What does not resolve is not reported, and neither are packages, modules and
+the element names in an annotation (`n` in `@Ann(n = 1)`).
+
+`@SuppressWarnings("deprecation")` suppresses it for elements that are not marked for removal, and
+`@SuppressWarnings("removal")` for those that are, as in javac; `"Deprecation"`, the rule's name and IntelliJ's, suppresses
+both, and is the name for `//noinspection`. Every finding is one of javac's warnings too, so `RedundantSuppression` keeps
+a suppression this rule needs. Reported only.
+
 ### SameReturnValue
 
 A warning by default. A method with two or more `return` statements that all return the same literal, such as

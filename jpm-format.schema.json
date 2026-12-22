@@ -1834,6 +1834,15 @@
           ],
           "default": "warn"
         },
+        "Deprecation": {
+          "description": "Uses and overrides of deprecated classes, methods, constructors and fields https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#deprecation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "SameReturnValue": {
           "description": "Methods whose returns all return the same literal https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#samereturnvalue",
           "allOf": [
