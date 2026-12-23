@@ -42,7 +42,8 @@ public final class AutoCloseableResource implements Lint {
             "java.io.CharArrayReader",
             "java.io.CharArrayWriter",
             "java.io.StringReader",
-            "java.io.StringWriter");
+            "java.io.StringWriter"
+    );
 
     @Override
     public String id() {
@@ -116,13 +117,15 @@ public final class AutoCloseableResource implements Lint {
                 long start = ti.trees().getSourcePositions().getStartPosition(ti.tree(), var);
                 int at = ctx.source().indexOf(
                         var.getName().toString(),
-                        (int) ti.trees().getSourcePositions().getEndPosition(ti.tree(), var.getType()));
+                        (int) ti.trees().getSourcePositions().getEndPosition(ti.tree(), var.getType())
+                );
                 if (start < 0 || at < 0) return;
                 ctx.report(
                         at,
                         at + var.getName().length(),
                         "'" + Scan.simpleName(nc.getIdentifier()) + "' is never closed: use try-with-resources",
-                        null);
+                        null
+                );
             }
         }.scan(new TreePath(ti.tree()), null);
     }

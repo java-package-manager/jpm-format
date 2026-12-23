@@ -3,9 +3,9 @@ class R {
      * Same line.
      *
      * @return <ul>
-     *     <li>one
-     *     <li>two
-     *     </ul>
+     * <li>one
+     * <li>two
+     * </ul>
      */
     int a() {
         return 0;
@@ -15,10 +15,10 @@ class R {
      * Next line.
      *
      * @return
-     *  <ul>
-     *   <li>one
-     *   <li>two
-     *  </ul>
+     * <ul>
+     *  <li>one
+     *  <li>two
+     * </ul>
      */
     int b() {
         return 0;
@@ -28,9 +28,9 @@ class R {
      * Text then list.
      *
      * @return the value
-     *     <ul>
-     *       <li>one
-     *     </ul>
+     * <ul>
+     *   <li>one
+     * </ul>
      */
     int c() {
         return 0;
@@ -40,9 +40,9 @@ class R {
      * Since.
      *
      * @since 1
-     *     <ul>
-     *       <li>one
-     *     </ul>
+     * <ul>
+     *   <li>one
+     * </ul>
      */
     int d() {
         return 0;
@@ -50,9 +50,9 @@ class R {
 
     /**
      * Description list.
-     *     <ul>
-     *       <li>one
-     *     </ul>
+     * <ul>
+     *   <li>one
+     * </ul>
      */
     int e() {
         return 0;

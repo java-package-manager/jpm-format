@@ -74,11 +74,12 @@ boolean allowed = user.isAdmin()
 
 log.info(
         "Imported {} of {} users from {} in {}",
-        imported, total, source, elapsed);
+        imported, total, source, elapsed
+);
 ```
 
 What fits in 120 columns stays on one line. A longer chain gets one call per line, a lambda stays on the line of its call, and
-arguments move to the next line together or get a line each. Long strings and comments are split, modifiers are sorted, and
+parameters and arguments that do not fit get a line each, with the `)` on its own. Long strings and comments are split, modifiers are sorted, and
 there is one blank line at most. [docs/rules.md](docs/rules.md#the-jpm-style) has the whole style, and
 [ADR 0012](docs/adr/0012-a-style-of-its-own.md) why it is the default.
 
@@ -163,8 +164,11 @@ line.
 | ------------------------------------ | ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
 | `JavaFormat`                         | format      | formatter               | Layout: indentation, line breaks and spacing                                                             |
 | `ModifierOrder`                      | format      | formatter               | `public static final`, in the order the language specification lists them                                |
+| `EmptyBodies`                        | format      | formatter               | Empty bodies on two lines                                                                                |
 | `MemberBlankLines`                   | format      | formatter               | A blank line around methods, classes and initializers                                                    |
-| `JavadocLayout`                      | format      | formatter               | Javadoc: spaces, and a blank line before the first tag                                                   |
+| `KeepBlankLines`                     | format      | formatter               | Blank lines kept, up to `maxBlankLines`                                                                  |
+| `JavadocLayout`                      | format      | formatter               | Javadoc: the order and columns of tags, blank lines, paragraphs and spaces                               |
+| `LineCommentSpacing`                 | format      | formatter               | `//comment` keeps its text right after the slashes                                                       |
 | `ImportOrder`                        | format      | formatter               | Import groups and order                                                                                  |
 | `LicenseHeader`                      | format      | formatter               | Header from `java.licenseHeader`                                                                         |
 | `UnusedImport`                       | style       | formatter               | Unused, redundant and duplicate imports                                                                  |

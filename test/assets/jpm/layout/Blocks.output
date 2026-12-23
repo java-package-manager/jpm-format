@@ -9,13 +9,15 @@ class Blocks // c
         {
             c();
         }
-        for (; ; ) /* c */ {}
+        for (; ; ) /* c */ {
+        }
     }
 
     void n() {
         Runnable r = new Runnable() // c
         {
-            public void run() {}
+            public void run() {
+            }
         };
         int[] x = // c
                 {
@@ -30,7 +32,8 @@ class Blocks // c
         } while (b);
         a:
         // c
-        for (; ; ) {}
+        for (; ; ) {
+        }
     }
 
     /*
@@ -49,8 +52,10 @@ class Blocks // c
         try {
             p();
         } catch (final IllegalArgumentException | IllegalStateException | UnsupportedOperationException |
-                       ArithmeticException e) {} catch (IllegalArgumentException | IllegalStateException |
-                                                        UnsupportedOperationException | ClassCastException eee) {}
+                       ArithmeticException e) {
+        } catch (IllegalArgumentException | IllegalStateException |
+                                                        UnsupportedOperationException | ClassCastException eee) {
+        }
     }
 
     void s(int x) {
@@ -81,10 +86,12 @@ class Blocks // c
         switch (x) {
             case 1 -> a();
             // c
-            case 2 -> {}
+            case 2 -> {
+            }
             // c
         }
-        if (x instanceof P(int a, Q(int b, int c))) {}
+        if (x instanceof P(int a, Q(int b, int c))) {
+        }
     }
 
     int f(Object o) {

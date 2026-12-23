@@ -68,7 +68,8 @@ class LayoutTest {
                                 return -1;
                             }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -78,7 +79,7 @@ class LayoutTest {
                         class A {
                             Object o =
                                   new Lookup(
-                                    new String[][] {
+                                    new String[][]{
                                       {"a", "b"},
                                   }).with(
                                     new Lookup(X)
@@ -90,13 +91,14 @@ class LayoutTest {
                 """
                         class A {
                             Object o =
-                                    new Lookup(new String[][] {
+                                    new Lookup(new String[][]{
                                         {"a", "b"},
                                     })
                                             .with(new Lookup(X))
                                             .with(Y);
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -127,7 +129,8 @@ class LayoutTest {
                                 return x && m(chars, pos);
                             }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -148,17 +151,21 @@ class LayoutTest {
                             ONE,
                             @API(status = STABLE) TWO;
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
     void modulesPackagesAndInitializers() {
         jpm().path("module-info.java").assertFormats(
                 "module a.b {\nexports a.b;\n    requires   c;\n}\n",
-                "module a.b {\n    exports a.b;\n    requires c;\n}\n");
+                "module a.b {\n    exports a.b;\n    requires c;\n}\n"
+        );
         jpm().path("package-info.java").assertFormats(
-                "@NullMarked\npackage p;\nimport a.NullMarked;\n", "@NullMarked\npackage p;\n\nimport a.NullMarked;\n");
-        jpm().assertFormats("class A {\n    static {}\n}\n", "class A {\n    static {}\n}\n");
+                "@NullMarked\npackage p;\nimport a.NullMarked;\n",
+                "@NullMarked\npackage p;\n\nimport a.NullMarked;\n"
+        );
+        jpm().assertFormats("class A {\n    static {}\n}\n", "class A {\n    static {\n    }\n}\n");
     }
 
     @Test
@@ -179,6 +186,7 @@ class LayoutTest {
                                       two
                                     \""";
                         }
-                        """);
+                        """
+        );
     }
 }

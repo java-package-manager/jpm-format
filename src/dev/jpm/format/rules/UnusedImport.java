@@ -25,13 +25,15 @@ public final class UnusedImport implements Formatter {
     private static final String REFERENCE = "([\\w$.]*(?:#[\\w$]*(?:\\([^)]*\\))?)?)";
 
     private static final Pattern JAVADOC_REF = Pattern.compile(
-            "\\{@(?:link|linkplain|value)\\s+" + REFERENCE + "|@(?:see|throws|exception)\\s+" + REFERENCE);
+            "\\{@(?:link|linkplain|value)\\s+" + REFERENCE + "|@(?:see|throws|exception)\\s+" + REFERENCE
+    );
 
     private static final Pattern MARKDOWN_REF = Pattern.compile("\\[" + REFERENCE + "]");
 
     private static final Pattern TYPE = Pattern.compile("(?:^|[(,])\\s*([A-Za-z_$][\\w$]*)");
 
-    record Problem(ImportTree imp, String message) {}
+    record Problem(ImportTree imp, String message) {
+    }
 
     @Override
     public String id() {
@@ -100,7 +102,8 @@ public final class UnusedImport implements Formatter {
                 out.add(new Problem(
                         imp,
                         "Redundant import '" + name
-                                + "': " + (owner.equals(pkg) ? "same package" : "java.lang is imported implicitly")));
+                                + "': " + (owner.equals(pkg) ? "same package" : "java.lang is imported implicitly")
+                ));
             } else if (!simple.equals("*") && !used.contains(simple)) {
                 out.add(new Problem(imp, "Unused import '" + shown + "'"));
             }

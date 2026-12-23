@@ -35,7 +35,8 @@ class LinesTest {
                 "-c",
                 "commit.gpgsign=false",
                 "-c",
-                "core.autocrlf=false"));
+                "core.autocrlf=false"
+        ));
         cmd.addAll(List.of(args));
         Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         String out = new String(p.getInputStream().readAllBytes());
@@ -67,7 +68,10 @@ class LinesTest {
         write("a ü.txt", "1\n+++ b/two\nmore\n3\n");
         write("new.txt", "x\n");
         assertEquals(
-                Map.of("a ü.txt", List.of(new Range(2, 3)), "new.txt", all), changed(null), "deleted lines have none");
+                Map.of("a ü.txt", List.of(new Range(2, 3)), "new.txt", all),
+                changed(null),
+                "deleted lines have none"
+        );
         git("add", ".");
         git("commit", "-q", "-m", "two");
         assertEquals(Map.of(), changed(null));
@@ -100,7 +104,8 @@ class LinesTest {
     void theOptionsAreChecked() {
         assertEquals(
                 List.of(new Range(3, 8), new Range(5, 5)),
-                Main.parse(List.of("A.java", "--lines", "3:8", "--lines=5")).lines());
+                Main.parse(List.of("A.java", "--lines", "3:8", "--lines=5")).lines()
+        );
         assertEquals("main", Main.parse(List.of("--since=main")).since());
         assertTrue(Main.parse(List.of("--since", "main")).changed());
         for (List<String> bad : List.of(
@@ -108,7 +113,8 @@ class LinesTest {
                 List.of("A.java", "--lines", "8:3"),
                 List.of("A.java", "--lines", "x"),
                 List.of("A.java", "--lines", "1", "--changed"),
-                List.of("--stdin", "A.java", "--changed"))) {
+                List.of("--stdin", "A.java", "--changed")
+        )) {
             assertThrows(FormatException.class, () -> Main.parse(bad), bad.toString());
         }
     }

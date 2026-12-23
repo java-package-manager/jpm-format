@@ -85,7 +85,9 @@ public record Range(long from, long to) {
             return switch (kind) {
                 case PLUS, PLUS_ASSIGNMENT -> new Range(Math.addExact(from, o.from), Math.addExact(to, o.to));
                 case MINUS, MINUS_ASSIGNMENT -> new Range(
-                        Math.subtractExact(from, o.to), Math.subtractExact(to, o.from));
+                        Math.subtractExact(from, o.to),
+                        Math.subtractExact(to, o.from)
+                );
                 case MULTIPLY, MULTIPLY_ASSIGNMENT -> {
                     long a = Math.multiplyExact(from, o.from), b = Math.multiplyExact(from, o.to);
                     long c = Math.multiplyExact(to, o.from), d = Math.multiplyExact(to, o.to);

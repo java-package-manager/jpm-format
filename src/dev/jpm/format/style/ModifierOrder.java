@@ -32,7 +32,8 @@ public final class ModifierOrder implements StyleRule {
             "volatile",
             "synchronized",
             "native",
-            "strictfp");
+            "strictfp"
+    );
     private static final Pattern MODIFIER = Pattern.compile("non-sealed|[a-z]+");
 
     @Override
@@ -78,6 +79,6 @@ public final class ModifierOrder implements StyleRule {
 
     private static void find(String src, int from, int to, List<int[]> out) {
         Matcher m = MODIFIER.matcher(src).region(from, Math.max(from, to));
-        while (m.find()) out.add(new int[] {m.start(), m.end()});
+        while (m.find()) out.add(new int[]{m.start(), m.end()});
     }
 }

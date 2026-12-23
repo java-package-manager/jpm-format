@@ -23,7 +23,8 @@ final class Cache {
     /**
      * A file's findings for a content hash; {@code formatted} if formatting would not change it.
      */
-    record Entry(String hash, boolean formatted, List<Finding> findings) {}
+    record Entry(String hash, boolean formatted, List<Finding> findings) {
+    }
 
     private final Path file;
     private final String key;
@@ -100,6 +101,7 @@ final class Cache {
             Path tmp = Files.createTempFile(file.getParent(), "results", ".tmp");
             Files.writeString(tmp, Json.write(root), StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 }

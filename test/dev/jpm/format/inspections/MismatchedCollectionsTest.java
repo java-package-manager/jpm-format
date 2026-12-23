@@ -75,7 +75,8 @@ class MismatchedCollectionsTest {
                     }
                 }
                 """.formatted(
-                statements);
+                statements
+        );
     }
 
     private static String field(String members) {
@@ -105,7 +106,8 @@ class MismatchedCollectionsTest {
                 "Set<String> x = Collections.newSetFromMap(new IdentityHashMap<>()); x.add(s);",
                 "EnumSet<TimeUnit> x = EnumSet.allOf(TimeUnit.class); x.remove(TimeUnit.DAYS);",
                 "List<String> x = new ArrayList<>(); for (String o : other) if (b) x.add(o); else x.add(s);",
-                "List<String> x = new ArrayList<>(); switch (s) { case \"a\" -> x.add(s); default -> x.clear(); }"))
+                "List<String> x = new ArrayList<>(); switch (s) { case \"a\" -> x.add(s); default -> x.clear(); }"
+        ))
             reports(FILLED, body(s));
     }
 
@@ -123,7 +125,8 @@ class MismatchedCollectionsTest {
                 "Deque<String> x = new ArrayDeque<>(); while (!x.isEmpty()) System.out.println(x.pop());",
                 "List<String> x = new ArrayList<>(); return x.stream().toList();",
                 "List<String> x = new ArrayList<>(); for (String o : x.reversed()) System.out.println(o);",
-                "List<String> x = new ArrayList<>(); return new Object() { int n() { return x.size(); } };"))
+                "List<String> x = new ArrayList<>(); return new Object() { int n() { return x.size(); } };"
+        ))
             reports(READ, body(s));
     }
 
@@ -148,7 +151,8 @@ class MismatchedCollectionsTest {
                 "List<String> x = new ArrayList<>(); x.add(s); x.forEach(System.out::println);",
                 "Object y = switch (s) { case \"a\" -> { Set<String> x = new HashSet<>(); yield x.add(s); } default -> "
                         + "1; };",
-                "List<String> x = new ArrayList<>(); for (x.add(s); b; x.add(s)) if (x.size() > 3) break;"))
+                "List<String> x = new ArrayList<>(); for (x.add(s); b; x.add(s)) if (x.size() > 3) break;"
+        ))
             silent(body(s));
     }
 
@@ -184,13 +188,15 @@ class MismatchedCollectionsTest {
                 "Object y = new Object() { List<String> z = x; };",
                 "List<String> y; y = x = new ArrayList<>(); y.add(s); x.size();",
                 "Object y = switch (s) { case \"a\" -> x; default -> null; };",
-                "assert x != null; x.add(s);"))
+                "assert x != null; x.add(s);"
+        ))
             silent(body((use.contains("Runnable y") || use.contains("Supplier") || use.contains("new Object")
                     ? "final "
                     : "") + "List<String> x = new ArrayList<>(); " + use));
         silent(
                 body("ConcurrentHashMap<String, String> x = new ConcurrentHashMap<>(); x.keySet(s).add(s); x.size();"),
-                body("ConcurrentHashMap<String, String> x = new ConcurrentHashMap<>(); Set<String> k = x.keySet(s);"));
+                body("ConcurrentHashMap<String, String> x = new ConcurrentHashMap<>(); Set<String> k = x.keySet(s);")
+        );
     }
 
     @Test
@@ -215,13 +221,15 @@ class MismatchedCollectionsTest {
                 "EnumSet<TimeUnit> x = EnumSet.allOf(TimeUnit.class); return x.size();",
                 "Properties x = new Properties(); x.load(new java.io.StringReader(s)); return x.get(s);",
                 "BlockingQueue<String> x = new ArrayBlockingQueue<>(1); x.put(s);",
-                "Queue<String> x = new LinkedBlockingQueue<>(); x.add(s);"))
+                "Queue<String> x = new LinkedBlockingQueue<>(); x.add(s);"
+        ))
             silent(body(s));
         silent(
                 "class A { void f(List<String> x) { x.add(\"\"); } }",
                 "class A { void f(List<List<String>> l) { for (List<String> x : l) x.add(\"\"); } }",
                 "class A { void f(Object o) { if (o instanceof ArrayList<?> x) x.clear(); } }",
-                "class A { Consumer<List<String>> c = x -> x.add(\"\"); }");
+                "class A { Consumer<List<String>> c = x -> x.add(\"\"); }"
+        );
     }
 
     @Test
@@ -230,7 +238,8 @@ class MismatchedCollectionsTest {
                 body("List<String> x = new ArrayList<>();"),
                 body("List<String> x; x = new ArrayList<>();"),
                 field("private final List<String> x = new ArrayList<>();"),
-                body("List<String> ignored = new ArrayList<>(); ignored.add(s);"));
+                body("List<String> ignored = new ArrayList<>(); ignored.add(s);")
+        );
     }
 
     @Test
@@ -247,14 +256,16 @@ class MismatchedCollectionsTest {
                 "enum E { P; private final List<String> x = new ArrayList<>(); void f() { x.add(\"\"); } }",
                 "record R(int a) { private static final List<String> x = new ArrayList<>(); void f() { x.add(\"\"); } "
                         + "}",
-                "class A<T> { private final List<T> x = new ArrayList<>(); void f(A<String> o) { o.x.add(\"\"); } }");
+                "class A<T> { private final List<T> x = new ArrayList<>(); void f(A<String> o) { o.x.add(\"\"); } }"
+        );
         reports(
                 READ,
                 field("private final Map<String, String> x = new HashMap<>(); String f(String k) { return x.get(k); }"),
                 field("private static Map<String, String> x = new HashMap<>(); String f(String k) { return x.get(k); "
                         + "}"),
                 field("private Map<String, String> x; void f() { x = new HashMap<>(); } String g(String k) { return "
-                        + "x.get(k); }"));
+                        + "x.get(k); }")
+        );
         silent(
                 field("private final List<String> x = new ArrayList<>(); void f() { x.add(\"\"); }"
                         + " class B { int g() { return x.size(); } }"),
@@ -270,7 +281,8 @@ class MismatchedCollectionsTest {
                         + "l) { x = l; }"),
                 field("private final List<String> x; A(List<String> l) { x = l; } void f() { x.add(\"\"); }"),
                 field("List<String> x = new ArrayList<>(); void f() { x.add(\"\"); }"),
-                field("protected final List<String> x = new ArrayList<>(); int f() { return x.size(); }"));
+                field("protected final List<String> x = new ArrayList<>(); int f() { return x.size(); }")
+        );
     }
 
     @Test
@@ -288,14 +300,16 @@ class MismatchedCollectionsTest {
                 field(filled + " private String name; A(String n) { name = n; }"),
                 field(filled + " private int max = 3; int max() { return max; }"),
                 field(filled + " static Object g() throws Exception { return A.class.getDeclaredField(\"x\"); }"),
-                field("private List<String> x = new ArrayList<>(); boolean f(String s) { return x.contains(s); }"));
+                field("private List<String> x = new ArrayList<>(); boolean f(String s) { return x.contains(s); }")
+        );
         reports(
                 FILLED,
                 "class A implements java.io.Serializable { private final transient List<String> x = new ArrayList<>();"
                         + " void f() { x.add(\"\"); } }",
                 "class A { static Object getLogger(Class<?> c) { return c; } static final Object LOG = "
                         + "getLogger(A.class);" + filled + "}",
-                field(filled + " private int n; int g() { n = 1; return n; }"));
+                field(filled + " private int n; int g() { n = 1; return n; }")
+        );
     }
 
     @Test
@@ -316,6 +330,7 @@ class MismatchedCollectionsTest {
                 body("""
                         //noinspection MismatchedCollectionQueryUpdate
                         List<String> x = new ArrayList<>();
-                        x.add(s);"""));
+                        x.add(s);""")
+        );
     }
 }

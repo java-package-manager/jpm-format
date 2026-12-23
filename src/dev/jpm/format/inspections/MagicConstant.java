@@ -84,7 +84,8 @@ final class MagicConstant extends Inspection {
     /**
      * Where a parameter's constants are: {@code owner} is their class, {@code names} is empty for all of them.
      */
-    private record Listed(String owner, List<String> names, boolean flags) {}
+    private record Listed(String owner, List<String> names, boolean flags) {
+    }
 
     private static final Map<String, Listed> PARAMETERS = parameters();
     private static final Set<String> METHODS = PARAMETERS.keySet().stream()
@@ -117,7 +118,8 @@ final class MagicConstant extends Inspection {
                         + "and Swing, and"
                         + " elsewhere from JetBrains' `@MagicConstant`. `0` and `-1` are fine where constants are "
                         + "combined. The fix"
-                        + " writes the constant, if its class is imported.");
+                        + " writes the constant, if its class is imported."
+        );
     }
 
     private static Map<String, Listed> parameters() {
@@ -130,7 +132,8 @@ final class MagicConstant extends Inspection {
             Listed listed = new Listed(
                     constants.getFirst().substring(flags ? 1 : 0),
                     names.equals(List.of("*")) ? List.of() : names,
-                    flags);
+                    flags
+            );
             for (String p : line.substring(colon + 2, equals).split(" "))
                 out.put(line.substring(0, colon) + "." + p, listed);
         }
@@ -260,8 +263,9 @@ final class MagicConstant extends Inspection {
     private static List<VariableElement> constants(TypeElement owner) {
         return new ArrayList<>(ElementFilter.fieldsIn(owner.getEnclosedElements())
                 .stream()
-                .filter(c -> c.getModifiers().contains(Modifier.PUBLIC)
-                        && Constants.plain(c.getConstantValue()) != null)
+                .filter(
+                        c -> c.getModifiers().contains(Modifier.PUBLIC) && Constants.plain(c.getConstantValue()) != null
+                )
                 .toList());
     }
 

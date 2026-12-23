@@ -35,7 +35,8 @@ import java.util.function.Predicate;
  * leaves a loop, and which statement a {@code break} or {@code continue} goes to.
  */
 final class Flow {
-    private Flow() {}
+    private Flow() {
+    }
 
     /**
      * True if {@code t} is a loop.

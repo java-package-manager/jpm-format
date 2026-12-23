@@ -29,9 +29,11 @@ public final class Written {
     /**
      * A type argument that may be null where one that may not be is asked for, and why it may not.
      */
-    public record Mismatch(TypeMirror argument, String why) {}
+    public record Mismatch(TypeMirror argument, String why) {
+    }
 
-    private Written() {}
+    private Written() {
+    }
 
     /**
      * The type {@code expression}, a variable or a call, was declared with, or null.

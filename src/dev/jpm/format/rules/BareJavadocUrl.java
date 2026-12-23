@@ -61,7 +61,9 @@ public final class BareJavadocUrl implements Lint {
                                 "Wrap the URL in <a href>",
                                 start,
                                 c.start() + end,
-                                "<a href=\"" + url + "\">" + url + "</a>"));
+                                "<a href=\"" + url + "\">" + url + "</a>"
+                        )
+                );
             }
         }
     }

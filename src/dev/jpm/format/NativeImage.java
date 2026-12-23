@@ -39,7 +39,8 @@ final class NativeImage {
 
     private static volatile Jdk jdk;
 
-    private NativeImage() {}
+    private NativeImage() {
+    }
 
     /**
      * True when this is the native image.

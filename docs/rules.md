@@ -23,16 +23,18 @@ Lines are up to `java.lineWidth` (120), blocks 4 in and wrapped lines 8.
 - **Chains** of calls get one call per line when they do not fit, or when their last call starts past column 80. A fluent
   logger's `log.atInfo()` stays together.
 - **Lambdas**, anonymous classes, switches and text blocks stay on the line of their call, with only their body below it.
-- **Arguments and parameters** move to the next line together if they fit there, else they get a line each. A format string
-  gets a line of its own and its values go together on the next.
+- **Arguments and parameters** that do not fit get a line each, and the `)` after them one of its own. A format string gets a
+  line of its own and its values go together on the next if that ends within 75% of `java.lineWidth` (column 90), else they
+  get a line each, too.
 - **Values** move after the `=` as a whole when that is all it takes.
 - **`&&` and `||`** break before every operator of a condition, **`+`** only where the line is full, with a label and its value
   kept together, and **`? :`** before both.
 - **Strings** too long for a line are split at a space, and so are `//` comments on a line of their own.
-- **Headers**: `extends` stays while it fits, `implements` and `permits` go on a line of their own when the header does not fit; record components get a line
-  each when they do not fit.
-- A short `if (x) return;` stays on one line, empty bodies are `{}`, blocks neither start nor end with a blank line, and one
-  blank line in a row is kept at most (`java.maxBlankLines`).
+- **Headers**: `extends` stays while it fits, `implements` and `permits` go on a line of their own when the header does not fit. In a
+  record the components get a line each first, and `implements` stays after the `)`; several interfaces get a line each when that
+  line ends past 75% of the width.
+- A short `if (x) return;` stays on one line, empty bodies take two lines (`EmptyBodies`), and one blank line in a
+  row is kept at most (`java.maxBlankLines`), also at the start and the end of a block (`KeepBlankLines`).
 - Enum constants and the rows of an array keep their lines, and a statement with a comment in the middle stays as written.
 - Modifiers are in the usual order (`ModifierOrder`).
 
@@ -68,20 +70,62 @@ the layout engine, in the order they register, each on the previous one's output
 Modifiers in the order the Java Language Specification lists them: `public static final`, not `final static public`.
 Annotations between them stay where they are.
 
+### EmptyBodies
+
+An empty body is written `{` and `}` on two lines, the closing brace under the first line of the declaration or statement (of the
+`if` or `try` for `else`, `catch` and `finally`). Applies to methods, classes, records, interfaces, initializers, lambdas,
+anonymous classes, `switch` and its cases, and the blocks of all statements. Array initializers and empty enums keep `{}`.
+
 ### MemberBlankLines
 
 One blank line around methods, nested classes and initializer blocks; none required between fields, after the class header or
 before its end. The blank line goes before the member's comments; when it has a Javadoc, right before the Javadoc, also when the
 member is the class's first, and for top-level types.
 
+### KeepBlankLines
+
+Blank lines the code already had stay, up to `java.maxBlankLines` (1 by default, 1 to 10), also at the start and the end of a
+block and between arguments on lines of their own. An empty body has none.
+
 ### JavadocLayout
 
-Javadoc keeps its text and its lines. A space goes after each `*`, one before and after the name of a `@param`, `@throws` or
-`@exception`, and a blank line between the description and the first block tag, in Markdown comments (`///`) too. `<pre>` keeps its
-indentation, and comments without a `*` at the start of every line are left as they are.
+Javadoc keeps its text and its line breaks, and gets one form:
+
+```java
+/**
+ * Adds two numbers, like {@link Math#addExact(int, int)}.
+ * <p>
+ * A paragraph of its own.
+ *
+ * @param a     the first
+ * @param total the sum so far, which
+ *              goes on here
+ * @return the sum
+ * @throws ArithmeticException if it is too large
+ * @since 1.0
+ */
+```
+
+- The descriptions of the `@param` tags start in one column, after the longest name, and so do those of the `@throws` tags. A
+  description on the line after its tag moves up to it.
+- Tags are sorted: `@param`, `@return`, `@throws`, all others, `@see`, `@since`, `@deprecated`; those of one kind keep their order.
+  `@exception` becomes `@throws`.
+- One blank line comes before the first tag, in Markdown comments (`///`) too, and none between tags.
+- An empty line between two paragraphs becomes `<p>`.
+- The parameter types in `{@link}`, `{@linkplain}` and `@see` have a space after each comma.
+- Lines lose their extra indentation; from a list or a table on they keep it to each other.
+
+A `<pre>` and a `{@snippet}` stay as they are, `/** Text. */` stays on one line, Markdown comments are otherwise left as written,
+and so are comments without a `*` at the start of every line.
 
 Only the Javadoc of the package, the module, top-level types and the fields, methods and classes of the classes among them is
 formatted, not that of local or anonymous classes' members, initializers or local variables.
+
+### LineCommentSpacing
+
+`//TODO` keeps the text right after the slashes, and the space before a comment that ends a line of code stays as written
+(`int x;  // why`), with four spaces for a tab. When the rule is off, `//` is followed by a space and a comment that ends a line
+comes after one.
 
 ### ImportBlankLines
 

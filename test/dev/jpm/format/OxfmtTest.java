@@ -72,7 +72,10 @@ class OxfmtTest {
                         echo $n >> '%s'
                         exit $code
                         """.formatted(
-                        dir.resolve("config.json"), dir.resolve("runs")));
+                        dir.resolve("config.json"),
+                        dir.resolve("runs")
+                )
+        );
         assertTrue(bin.toFile().setExecutable(true));
     }
 
@@ -83,19 +86,24 @@ class OxfmtTest {
                 SpotlessSteps.stepsFor(List.of(), "README.md")
                         .stream()
                         .map(SpotlessSteps.Step::name)
-                        .toList());
+                        .toList()
+        );
         assertEquals(
                 List.of("oxfmt"),
                 SpotlessSteps.stepsFor(List.of(), "docs/a.markdown")
                         .stream()
                         .map(SpotlessSteps.Step::name)
-                        .toList());
+                        .toList()
+        );
         assertEquals(List.of(), SpotlessSteps.stepsFor(List.of(), "app.js"), "JavaScript only with a \"files\" entry");
         assertThrows(
                 FormatException.class,
-                () -> SpotlessSteps.parse(List.of(Map.of("include", List.of("*.md"), "steps", List.of("flexmark")))));
-        assertThrows(FormatException.class, () -> SpotlessSteps.parse(
-                List.of(Map.of("include", List.of("*.md"), "steps", List.of("oxfmt@0.1.0")))));
+                () -> SpotlessSteps.parse(List.of(Map.of("include", List.of("*.md"), "steps", List.of("flexmark"))))
+        );
+        assertThrows(
+                FormatException.class,
+                () -> SpotlessSteps.parse(List.of(Map.of("include", List.of("*.md"), "steps", List.of("oxfmt@0.1.0"))))
+        );
     }
 
     @Test
@@ -109,14 +117,16 @@ class OxfmtTest {
         assertEquals("# HI\r\nTEXT\r\n", ws.engine.run("README.md", "# hi\r\ntext\r\n", Engine.Mode.FORMAT).output());
         assertEquals(
                 "{\"embeddedLanguageFormatting\":\"off\"}",
-                Files.readString(dir.resolve("config.json")).replace(" ", ""));
+                Files.readString(dir.resolve("config.json")).replace(" ", "")
+        );
         Engine.Result check = ws.engine.run("docs/a.md", "# a\n", Engine.Mode.CHECK);
         assertEquals(List.of("Not formatted by oxfmt"), check.findings().stream().map(Finding::message).toList());
         assertFalse(check.partial());
         assertEquals("LET X = 1\n", ws.engine.run("web/src/a.ts", "let x = 1\n", Engine.Mode.FORMAT).output());
         assertEquals(
                 "{\"embeddedLanguageFormatting\":\"off\",\"printWidth\":120}",
-                Files.readString(dir.resolve("config.json")).replace(" ", ""));
+                Files.readString(dir.resolve("config.json")).replace(" ", "")
+        );
         assertEquals(List.of(), warnings);
     }
 
@@ -124,17 +134,19 @@ class OxfmtTest {
     @DisabledOnOs(OS.WINDOWS)
     void yamlAndTomlAreFormattedByOxfmtWithTheirSectionsAsOxfmtOptions() throws IOException {
         fakeOxfmt();
-        for (String f : new String[] {"a.yml", "b.yaml", "libs.versions.toml"}) {
+        for (String f : new String[]{"a.yml", "b.yaml", "libs.versions.toml"}) {
             assertEquals(
                     List.of(f.endsWith(".toml") ? "toml" : "yaml"),
-                    SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList());
+                    SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList()
+            );
         }
         Workspace plain = open();
         assertEquals("A: 1\n", plain.engine.run("a.yml", "a: 1\n", Engine.Mode.FORMAT).output());
         assertEquals(
                 "{\"embeddedLanguageFormatting\":\"off\"}",
                 Files.readString(dir.resolve("config.json")).replace(" ", ""),
-                "no section: oxfmt's defaults");
+                "no section: oxfmt's defaults"
+        );
         Files.writeString(dir.resolve("jpm-format.jsonc"), """
                 { "default": { "lineWidth": 90 }, "toml": { "indentWidth": 4, "useTabs": true } }
                 """);
@@ -142,10 +154,12 @@ class OxfmtTest {
         assertEquals("X = 1\n", ws.engine.run("libs.versions.toml", "x = 1\n", Engine.Mode.FORMAT).output());
         assertEquals(
                 "{\"embeddedLanguageFormatting\":\"off\",\"tabWidth\":4,\"printWidth\":90,\"useTabs\":true}",
-                Files.readString(dir.resolve("config.json")).replace(" ", ""));
+                Files.readString(dir.resolve("config.json")).replace(" ", "")
+        );
         Files.writeString(dir.resolve("jpm-format.jsonc"), "{ \"yaml\": { \"maxBlankLines\": 1 } }");
         assertTrue(
-                assertThrows(FormatException.class, this::open).getMessage().contains("unknown key \"maxBlankLines\""));
+                assertThrows(FormatException.class, this::open).getMessage().contains("unknown key \"maxBlankLines\"")
+        );
         assertEquals(List.of(), warnings);
     }
 
@@ -171,21 +185,27 @@ class OxfmtTest {
                 Map.entry("README.md", "# a\r\n"),
                 Map.entry("docs/README.md", "# b\n"),
                 Map.entry("a.yml", "c: 1\n"),
-                Map.entry("d.properties", "e=1\n"));
+                Map.entry("d.properties", "e=1\n")
+        );
         assertEquals(
                 List.of("# A\r\n", "# B\n", "C: 1\n", "e=1\n"),
                 open()
                         .engine.runAll(files, Engine.Mode.FORMAT)
                         .stream()
                         .map(Engine.Result::output)
-                        .toList());
+                        .toList()
+        );
         assertEquals(
-                "2\n1\n", Files.readString(dir.resolve("runs")), "both README.md in one run, the YAML file in its own");
+                "2\n1\n",
+                Files.readString(dir.resolve("runs")),
+                "both README.md in one run, the YAML file in its own"
+        );
 
         Files.delete(dir.resolve("runs"));
         List<Engine.Result> results = open().engine.runAll(
                 List.of(Map.entry("a.md", "a\n"), Map.entry("b.md", "b\nSYNTAX\n"), Map.entry("c.md", "c\n")),
-                Engine.Mode.FORMAT);
+                Engine.Mode.FORMAT
+        );
         assertEquals(List.of("A\n", "b\nSYNTAX\n", "C\n"), results.stream().map(Engine.Result::output).toList());
         assertEquals(List.of(false, true, false), results.stream().map(Engine.Result::syntaxError).toList());
         assertEquals("3\n1\n1\n1\n", Files.readString(dir.resolve("runs")));
@@ -222,8 +242,10 @@ class OxfmtTest {
         assertTrue(
                 warnings.getFirst().startsWith(
                         "oxfmt is not available, so files it formats are left as they are: oxfmt " + Oxfmt.VERSION
-                                + " has no binary for "),
-                warnings.getFirst());
+                                + " has no binary for "
+                ),
+                warnings.getFirst()
+        );
     }
 
     @Test

@@ -28,20 +28,23 @@ class NativeImageTest {
                 "JPM_EXTENSION_CLASSPATH",
                 "/jpm/format.jar",
                 "JPM_EXTENSION_JAVA",
-                "/jdk/bin/java"));
+                "/jdk/bin/java"
+        ));
         assertEquals(new NativeImage.Jvm("/dev/format.jar", null), j);
     }
 
     @Test
     void theClasspathAndJavaJpmPassesAnExtension() throws IOException {
         Files.writeString(dir.resolve("jpm-format-" + Main.VERSION + "-bundle.jar"), "");
-        NativeImage.Jvm j = jvm(Map.of(
-                "JPM_EXTENSION_CLASSPATH", "/jpm/format.jar:/jpm/api.jar", "JPM_EXTENSION_JAVA", "/jdk/bin/java"));
+        NativeImage.Jvm j = jvm(
+                Map.of("JPM_EXTENSION_CLASSPATH", "/jpm/format.jar:/jpm/api.jar", "JPM_EXTENSION_JAVA", "/jdk/bin/java")
+        );
         assertEquals(new NativeImage.Jvm("/jpm/format.jar:/jpm/api.jar", "/jdk/bin/java"), j);
         assertEquals("/jdk/bin/java", j.javaOrJdk());
         assertEquals(
                 new NativeImage.Jvm("/jpm/format.jar", null),
-                jvm(Map.of("JPM_EXTENSION_CLASSPATH", "/jpm/format.jar")));
+                jvm(Map.of("JPM_EXTENSION_CLASSPATH", "/jpm/format.jar"))
+        );
     }
 
     @Test

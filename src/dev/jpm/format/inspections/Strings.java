@@ -39,7 +39,8 @@ import java.util.regex.Pattern;
  * IntelliJ's inspections about strings, text, number objects and common library calls.
  */
 final class Strings {
-    private Strings() {}
+    private Strings() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -68,7 +69,8 @@ final class Strings {
                 new MismatchedStringCase(),
                 new SuspiciousDateFormat(),
                 new ToArrayCallWithZeroLengthArrayArgument(),
-                new IOStreamConstructor());
+                new IOStreamConstructor()
+        );
     }
 
     /**
@@ -113,7 +115,8 @@ final class Strings {
                     "StringEqualsEmptyString",
                     "performance",
                     Types.NONE,
-                    "`s.equals(\"\")`, which is `s.isEmpty()`. The fix rewrites it.");
+                    "`s.equals(\"\")`, which is `s.isEmpty()`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -129,7 +132,8 @@ final class Strings {
                         s.report(
                                 m,
                                 "'equals(\"\")' can be 'isEmpty()'",
-                                s.replace("Use isEmpty()", m, Expressions.operand(s, r) + ".isEmpty()"));
+                                s.replace("Use isEmpty()", m, Expressions.operand(s, r) + ".isEmpty()")
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -144,7 +148,8 @@ final class Strings {
                     "style",
                     Types.OPTIONAL,
                     "`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types,"
-                            + " any type that has `isEmpty()`; without, only `size()`. The fix rewrites it.");
+                            + " any type that has `isEmpty()`; without, only `size()`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -200,7 +205,8 @@ final class Strings {
                     "`s.indexOf(x) != -1`, `>= 0`, `== -1` or `< 0`, which is `s.contains(x)` or its negation, for a"
                             + " string or list argument (not a `char`). Without types, calls with a string literal "
                             + "argument."
-                            + " The fix rewrites it.");
+                            + " The fix rewrites it."
+            );
         }
 
         @Override
@@ -237,7 +243,8 @@ final class Strings {
                                 s.report(
                                         b,
                                         "'" + s.text(b) + "' can be '" + repl + "'",
-                                        s.replace("Use contains()", b, repl));
+                                        s.replace("Use contains()", b, repl)
+                                );
                             }
                         }
                     }
@@ -255,7 +262,8 @@ final class Strings {
                     Types.OPTIONAL,
                     "`Arrays.asList()` with no argument, which is `Collections.emptyList()`, or with one element (not "
                             + "an"
-                            + " array), which is `Collections.singletonList(x)`.");
+                            + " array), which is `Collections.singletonList(x)`."
+            );
         }
 
         @Override
@@ -268,7 +276,8 @@ final class Strings {
                             s.report(
                                     m,
                                     "'Arrays.asList()' with no arguments",
-                                    s.replace("Use Collections.emptyList()", m, "java.util.Collections.emptyList()"));
+                                    s.replace("Use Collections.emptyList()", m, "java.util.Collections.emptyList()")
+                            );
                         } else if (m.getArguments().size() == 1) {
                             ExpressionTree a = Scan.strip(m.getArguments().getFirst());
                             boolean single = s.typed()
@@ -281,7 +290,9 @@ final class Strings {
                                         s.replace(
                                                 "Use Collections.singletonList()",
                                                 m,
-                                                "java.util.Collections.singletonList(" + s.text(a) + ")"));
+                                                "java.util.Collections.singletonList(" + s.text(a) + ")"
+                                        )
+                                );
                             }
                         }
                     }
@@ -298,7 +309,8 @@ final class Strings {
                     "complexity",
                     Types.OPTIONAL,
                     "`x.toString()` where the conversion happens anyway: in a string concatenation, `append()`,"
-                            + " `print()`/`println()` or `String.valueOf()`. The fix removes the call.");
+                            + " `print()`/`println()` or `String.valueOf()`. The fix removes the call."
+            );
         }
 
         @Override
@@ -357,7 +369,8 @@ final class Strings {
                     "complexity",
                     Types.REQUIRED,
                     "`String.valueOf(x)` where the conversion happens anyway: in a string concatenation, `append()` or"
-                            + " `print()`/`println()` (not for `char[]`). The fix removes the call.");
+                            + " `print()`/`println()` (not for `char[]`). The fix removes the call."
+            );
         }
 
         @Override
@@ -373,7 +386,8 @@ final class Strings {
                             s.report(
                                     m,
                                     "Unnecessary 'String.valueOf()' call",
-                                    s.replace("Remove the call", m, s.text(a)));
+                                    s.replace("Remove the call", m, s.text(a))
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -411,7 +425,8 @@ final class Strings {
                     "performance",
                     Types.NONE,
                     "A local `StringBuffer` that never leaves its method, which needs none of `StringBuffer`'s locking:"
-                            + " `StringBuilder` does the same. The fix changes the type.");
+                            + " `StringBuilder` does the same. The fix changes the type."
+            );
         }
 
         @Override
@@ -436,8 +451,10 @@ final class Strings {
                                                     "Use StringBuilder",
                                                     List.of(
                                                             new Fix.Edit(at, s.end(var.getType()), "StringBuilder"),
-                                                            new Fix.Edit(
-                                                                    nt, s.end(n.getIdentifier()), "StringBuilder"))));
+                                                            new Fix.Edit(nt, s.end(n.getIdentifier()), "StringBuilder")
+                                                    )
+                                            )
+                                    );
                                 }
                                 return super.visitVariable(var, x);
                             }
@@ -516,7 +533,8 @@ final class Strings {
                     Types.NONE,
                     "`String.format(\"text\")` with no arguments and no format specifiers, which is the text itself. "
                             + "The"
-                            + " fix uses the literal.");
+                            + " fix uses the literal."
+            );
         }
 
         @Override
@@ -531,7 +549,8 @@ final class Strings {
                             s.report(
                                     m,
                                     "Redundant 'String.format()' call",
-                                    lit.contains("%") ? null : s.replace("Use the literal", m, lit));
+                                    lit.contains("%") ? null : s.replace("Use the literal", m, lit)
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -548,7 +567,8 @@ final class Strings {
                     Types.NONE,
                     "`replaceAll(\".\", ...)`, `split(\".\")` and the like: the argument is a regular expression, in "
                             + "which"
-                            + " `.` matches any character and `|` matches the empty string.");
+                            + " `.` matches any character and `|` matches the empty string."
+            );
         }
 
         @Override
@@ -564,7 +584,8 @@ final class Strings {
                         if (".".equals(re) || "|".equals(re)) {
                             s.report(
                                     m.getArguments().getFirst(),
-                                    "Suspicious regular expression '" + re + "' in '" + n + "()'");
+                                    "Suspicious regular expression '" + re + "' in '" + n + "()'"
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -581,7 +602,8 @@ final class Strings {
                     Types.OPTIONAL,
                     "A `String` built with `+=` (or `s = s + ...`) in a loop, which copies it each time; a "
                             + "`StringBuilder`"
-                            + " does not.");
+                            + " does not."
+            );
         }
 
         @Override
@@ -618,7 +640,8 @@ final class Strings {
                             s.report(
                                     op,
                                     "String concatenation '" + (op instanceof CompoundAssignmentTree ? "+=" : "+")
-                                            + "' in a loop");
+                                            + "' in a loop"
+                            );
                             return;
                         }
                     }
@@ -635,7 +658,8 @@ final class Strings {
                     Types.NONE,
                     "An escape that is not needed: `\\'` in a string, `\\\"` in a `char` literal or in a text block "
                             + "(unless"
-                            + " it breaks up `\"\"\"`). The fix removes the backslash.");
+                            + " it breaks up `\"\"\"`). The fix removes the backslash."
+            );
         }
 
         @Override
@@ -656,7 +680,8 @@ final class Strings {
                                     base + k,
                                     base + k + 2,
                                     "'\\" + next + "' is an unnecessary escape",
-                                    Fix.delete("Remove the backslash", base + k, base + k + 1));
+                                    Fix.delete("Remove the backslash", base + k, base + k + 1)
+                            );
                         }
                         k++;
                     }
@@ -681,7 +706,8 @@ final class Strings {
                     Types.NONE,
                     "A `\\uXXXX` escape for a printable ASCII character in a literal, `\\u0041` for `A`. The fix "
                             + "writes the"
-                            + " character.");
+                            + " character."
+            );
         }
 
         @Override
@@ -706,7 +732,9 @@ final class Strings {
                                             "Use the character",
                                             at,
                                             at + m.group().length(),
-                                            String.valueOf((char) c)));
+                                            String.valueOf((char) c)
+                                    )
+                            );
                         }
                     }
                     return null;
@@ -728,7 +756,8 @@ final class Strings {
                     "suspicious",
                     Types.NONE,
                     "Spaces at the end of a line in a text block, which the compiler strips; `\\s` or `\\040` keeps "
-                            + "one.");
+                            + "one."
+            );
         }
 
         @Override
@@ -765,7 +794,8 @@ final class Strings {
             "UTF-16BE",
             "UTF_16BE",
             "UTF-16LE",
-            "UTF_16LE");
+            "UTF_16LE"
+    );
 
     static final class CharsetObjectCanBeUsed extends Inspection {
         CharsetObjectCanBeUsed() {
@@ -774,7 +804,8 @@ final class Strings {
                     "performance",
                     Types.NONE,
                     "A standard charset named by a string, `getBytes(\"UTF-8\")`, where `StandardCharsets.UTF_8` can be"
-                            + " passed: no lookup, and no `UnsupportedEncodingException`. The fix uses the constant.");
+                            + " passed: no lookup, and no `UnsupportedEncodingException`. The fix uses the constant."
+            );
         }
 
         @Override
@@ -817,7 +848,9 @@ final class Strings {
                             s.replace(
                                     "Use StandardCharsets." + constant,
                                     target,
-                                    "java.nio.charset.StandardCharsets." + constant));
+                                    "java.nio.charset.StandardCharsets." + constant
+                            )
+                    );
                 }
             }.run();
         }
@@ -832,7 +865,8 @@ final class Strings {
                 "path.separator",
                 "java.io.File.pathSeparator",
                 "file.encoding",
-                "java.nio.charset.Charset.defaultCharset().name()");
+                "java.nio.charset.Charset.defaultCharset().name()"
+        );
 
         SystemGetProperty() {
             super(
@@ -842,7 +876,8 @@ final class Strings {
                     "`System.getProperty()` of a property the library gives directly: `line.separator` is"
                             + " `System.lineSeparator()`, `file.separator` and `path.separator` are `File.separator` "
                             + "and"
-                            + " `File.pathSeparator`. The fix uses them.");
+                            + " `File.pathSeparator`. The fix uses them."
+            );
         }
 
         @Override
@@ -858,7 +893,8 @@ final class Strings {
                                     m,
                                     "'System.getProperty(\"" + key + "\")' can be '"
                                             + repl.replace("java.io.", "").replace("java.nio.charset.", "") + "'",
-                                    s.replace("Simplify", m, repl));
+                                    s.replace("Simplify", m, repl)
+                            );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -899,7 +935,8 @@ final class Strings {
                     Types.OPTIONAL,
                     "A format string (`String.format`, `printf`, `formatted`) with an unknown conversion, or with more "
                             + "or"
-                            + " fewer specifiers than arguments.");
+                            + " fewer specifiers than arguments."
+            );
         }
 
         @Override
@@ -949,7 +986,8 @@ final class Strings {
                         s.report(
                                 format,
                                 "Format string needs " + need + " argument" + (need == 1 ? "" : "s")
-                                        + " but gets " + args.size());
+                                        + " but gets " + args.size()
+                        );
                     }
                 }
             }.run();
@@ -964,7 +1002,8 @@ final class Strings {
                     Types.NONE,
                     "`\"text\".replace(\"x\", ...)` on a literal that does not contain what it replaces, which returns "
                             + "the"
-                            + " literal unchanged.");
+                            + " literal unchanged."
+            );
         }
 
         @Override
@@ -1001,7 +1040,8 @@ final class Strings {
             "Float",
             "parseFloat",
             "Boolean",
-            "parseBoolean");
+            "parseBoolean"
+    );
 
     /**
      * The wrapper class a {@code new Integer(x)} or {@code Integer.valueOf(x)} creates, and its argument, or null.
@@ -1011,13 +1051,13 @@ final class Strings {
         if (e instanceof NewClassTree n && n.getArguments().size() == 1 && n.getClassBody() == null) {
             String t = Scan.simpleName(n.getIdentifier());
             if (PARSE.containsKey(t) || t.equals("Character"))
-                return new String[] {t, s.text(n.getArguments().getFirst())};
+                return new String[]{t, s.text(n.getArguments().getFirst())};
         }
         if (e instanceof MethodInvocationTree m && m.getArguments().size() == 1 && Scan.name(m).equals("valueOf")) {
             ExpressionTree r = Scan.receiver(m);
             String t = r == null ? "" : Scan.simpleName(r);
             if (PARSE.containsKey(t) || t.equals("Character"))
-                return new String[] {t, s.text(m.getArguments().getFirst())};
+                return new String[]{t, s.text(m.getArguments().getFirst())};
         }
         return null;
     }
@@ -1029,7 +1069,8 @@ final class Strings {
                     "performance",
                     Types.NONE,
                     "`new Integer(x).toString()` or `Integer.valueOf(x).toString()`, which creates an object only to"
-                            + " convert it: `Integer.toString(x)`. The fix rewrites it.");
+                            + " convert it: `Integer.toString(x)`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -1043,7 +1084,8 @@ final class Strings {
                             s.report(
                                     m,
                                     "Unnecessary temporary object",
-                                    s.replace("Use " + t[0] + ".toString()", m, t[0] + ".toString(" + t[1] + ")"));
+                                    s.replace("Use " + t[0] + ".toString()", m, t[0] + ".toString(" + t[1] + ")")
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -1061,7 +1103,8 @@ final class Strings {
                     "`Integer.valueOf(s).intValue()` or `new Integer(s).intValue()` on a `String`, which is"
                             + " `Integer.parseInt(s)`. Without types, only string literals are recognized. The fix "
                             + "rewrites"
-                            + " it.");
+                            + " it."
+            );
         }
 
         @Override
@@ -1089,7 +1132,9 @@ final class Strings {
                                     s.replace(
                                             "Use " + t[0] + "." + PARSE.get(t[0]) + "()",
                                             m,
-                                            t[0] + "." + PARSE.get(t[0]) + "(" + t[1] + ")"));
+                                            t[0] + "." + PARSE.get(t[0]) + "(" + t[1] + ")"
+                                    )
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -1106,7 +1151,8 @@ final class Strings {
                     Types.NONE,
                     "`new Boolean(x)`, deprecated for removal: `Boolean.valueOf(x)` returns the shared instances. The "
                             + "fix"
-                            + " rewrites it.");
+                            + " rewrites it."
+            );
         }
 
         @Override
@@ -1137,7 +1183,8 @@ final class Strings {
                     "performance",
                     Types.NONE,
                     "`new Integer(x)` and the like for `Long`, `Short`, `Byte` and `Character`, deprecated for removal:"
-                            + " `valueOf` uses the cache. The fix rewrites it.");
+                            + " `valueOf` uses the cache. The fix rewrites it."
+            );
         }
 
         @Override
@@ -1159,7 +1206,9 @@ final class Strings {
                                 s.replace(
                                         "Use " + t + ".valueOf()",
                                         c,
-                                        t + ".valueOf(" + s.text(c.getArguments().getFirst()) + ")"));
+                                        t + ".valueOf(" + s.text(c.getArguments().getFirst()) + ")"
+                                )
+                        );
                     }
                     return super.visitNewClass(c, v);
                 }
@@ -1175,7 +1224,8 @@ final class Strings {
                     Types.NONE,
                     "`new BigDecimal(0.1)` with a `double` literal, which is the binary approximation"
                             + " (0.1000000000000000055...); `new BigDecimal(\"0.1\")` is exact. The fix uses the "
-                            + "string.");
+                            + "string."
+            );
         }
 
         @Override
@@ -1191,7 +1241,8 @@ final class Strings {
                         s.report(
                                 c,
                                 "Unpredictable 'new BigDecimal()' with a floating-point literal",
-                                s.replace("Use a string", l, "\"" + text + "\""));
+                                s.replace("Use a string", l, "\"" + text + "\"")
+                        );
                     }
                     return super.visitNewClass(c, v);
                 }
@@ -1207,7 +1258,8 @@ final class Strings {
                     Types.NONE,
                     "`s.toUpperCase().equals(\"abc\")` and the like: a string in one case compared with a literal that "
                             + "has"
-                            + " letters of the other case, which never matches.");
+                            + " letters of the other case, which never matches."
+            );
         }
 
         @Override
@@ -1240,7 +1292,8 @@ final class Strings {
                         s.report(
                                 m,
                                 "Result of '" + Scan.name(c) + "()' is compared with \"" + lit
-                                        + "\", which never matches");
+                                        + "\", which never matches"
+                        );
                 }
             }.run();
         }
@@ -1254,7 +1307,8 @@ final class Strings {
                     Types.NONE,
                     "A date pattern with `YYYY` (week-based year) next to month and day, or `DD` (day of year) next to "
                             + "a"
-                            + " month: almost always meant as `yyyy` and `dd`.");
+                            + " month: almost always meant as `yyyy` and `dd`."
+            );
         }
 
         @Override
@@ -1297,7 +1351,8 @@ final class Strings {
                     Types.NONE,
                     "`c.toArray(new T[c.size()])`, which is slower than `c.toArray(new T[0])` and not safe if `c` "
                             + "changes"
-                            + " meanwhile. The fix passes an empty array.");
+                            + " meanwhile. The fix passes an empty array."
+            );
         }
 
         @Override
@@ -1317,7 +1372,8 @@ final class Strings {
                         s.report(
                                 a,
                                 "Call to 'toArray()' with a pre-sized array",
-                                s.replace("Use an empty array", a.getDimensions().getFirst(), "0"));
+                                s.replace("Use an empty array", a.getDimensions().getFirst(), "0")
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -1333,7 +1389,8 @@ final class Strings {
                     Types.NONE,
                     "`new FileInputStream(...)` or `new FileOutputStream(...)`, which have a finalizer;"
                             + " `Files.newInputStream()` and `Files.newOutputStream()` do not. A stream of a"
-                            + " `FileDescriptor` (`FileDescriptor.out`), which `Files` cannot open, is left alone.");
+                            + " `FileDescriptor` (`FileDescriptor.out`), which `Files` cannot open, is left alone."
+            );
         }
 
         @Override
@@ -1349,7 +1406,8 @@ final class Strings {
                         s.report(
                                 c,
                                 "'" + t + "' can be replaced with 'Files.new"
-                                        + (t.startsWith("FileIn") ? "Input" : "Output") + "Stream()'");
+                                        + (t.startsWith("FileIn") ? "Input" : "Output") + "Stream()'"
+                        );
                     }
                     return super.visitNewClass(c, v);
                 }

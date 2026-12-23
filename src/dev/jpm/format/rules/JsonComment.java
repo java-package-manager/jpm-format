@@ -37,7 +37,8 @@ public final class JsonComment implements Lint {
     }
 
     @Override
-    public void check(Context ctx) {}
+    public void check(Context ctx) {
+    }
 
     public static boolean applies(String path) {
         return path.endsWith(".json") && !TrailingComma.jsonc(path);
@@ -50,7 +51,12 @@ public final class JsonComment implements Lint {
         List<TrailingComma.Problem> out = new ArrayList<>();
         for (int[] c : JsonFormat.comments(text)) {
             out.add(new TrailingComma.Problem(
-                    c[0], c[1] - c[0], Severity.ERROR, "Comment: JSON does not allow one", null));
+                    c[0],
+                    c[1] - c[0],
+                    Severity.ERROR,
+                    "Comment: JSON does not allow one",
+                    null
+            ));
         }
         return out;
     }

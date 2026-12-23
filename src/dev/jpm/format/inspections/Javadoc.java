@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
  * IntelliJ's inspections about Javadoc and comments.
  */
 final class Javadoc {
-    private Javadoc() {}
+    private Javadoc() {
+    }
 
     static List<Inspection> all() {
         return List.of(new DanglingJavadoc(), new JavadocDeclaration(), new CommentedOutCode());
@@ -80,7 +81,8 @@ final class Javadoc {
                     Types.NONE,
                     "A Javadoc comment (`/** ... */`) that documents nothing: not right before a class, member,"
                             + " initializer, package or module declaration (other comments may come between). Javadoc"
-                            + " ignores it; a block comment `/* ... */` says what is meant.");
+                            + " ignores it; a block comment `/* ... */` says what is meant."
+            );
         }
 
         @Override
@@ -114,7 +116,8 @@ final class Javadoc {
                     "style",
                     Types.NONE,
                     "A Javadoc tag that does not match its declaration: `@param` for a parameter or type parameter that"
-                            + " does not exist, a duplicate `@param`, or `@return` on a `void` method or constructor.");
+                            + " does not exist, a duplicate `@param`, or `@return` on a `void` method or constructor."
+            );
         }
 
         @Override
@@ -156,7 +159,8 @@ final class Javadoc {
                                     at + 6 + 1 + n.length(),
                                     "'@param " + n + "' does not name a "
                                             + (n.startsWith("<") ? "type parameter" : "parameter"),
-                                    null);
+                                    null
+                            );
                         } else if (!seen.add(n)) {
                             s.report(at, at + 6 + 1 + n.length(), "Duplicate '@param " + n + "'", null);
                         }
@@ -170,7 +174,9 @@ final class Javadoc {
 
     static final class CommentedOutCode extends Inspection {
         private static final Pattern CODE_HINT = Pattern.compile(
-                "[;{}]\\s*$|^\\s*(import|package|return|if|for|while|private|public|protected)\\b", Pattern.MULTILINE);
+                "[;{}]\\s*$|^\\s*(import|package|return|if|for|while|private|public|protected)\\b",
+                Pattern.MULTILINE
+        );
 
         CommentedOutCode() {
             super(
@@ -178,7 +184,8 @@ final class Javadoc {
                     "style",
                     Types.NONE,
                     "Two or more lines of comments that are Java code: statements, members or a class that compile."
-                            + " Version control keeps old code; a comment should say why.");
+                            + " Version control keeps old code; a comment should say why."
+            );
         }
 
         @Override
@@ -218,7 +225,8 @@ final class Javadoc {
                             first.start(),
                             last.end(),
                             "Commented out code (" + code.strip().lines().count() + " lines)",
-                            null);
+                            null
+                    );
                 }
             }
         }

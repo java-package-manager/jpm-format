@@ -45,9 +45,11 @@ class E {
                 foo();
             }
         if (x)
-            d:{}
+            d:{
+            }
         d:
-        {}
+        {
+        }
         d:
         {
             foo();
@@ -106,31 +108,46 @@ class E {
                 for (; ; )
                     f:foo();
         }
-        switch (x) {}
-        switch (x) {}
+        switch (x) {
+        }
+        switch (x) {
+        }
         switch (x) {
             /* c */
         }
-        switch (x) {}
+        switch (x) {
+        }
         if (x)
-            switch (x) {}
+            switch (x) {
+            }
         if (x)
-            switch (x) {}
+            switch (x) {
+            }
         else foo();
         for (var x : y)
-            switch (x) {}
-        int i = switch (x) {};
-        foo(switch (x) {}, 1);
-        foo(a, switch (x) {});
-        var longer = a + switch (x) {};
-        Runnable r = () -> {
-            switch (x) {}
+            switch (x) {
+            }
+        int i = switch (x) {
         };
-        Runnable q = () -> switch (x) {};
+        foo(switch (x) {
+        }, 1);
+        foo(a, switch (x) {
+        });
+        var longer = a + switch (x) {
+        };
+        Runnable r = () -> {
+            switch (x) {
+            }
+        };
+        Runnable q = () -> switch (x) {
+        };
         l:
-        switch (x) {}
-        switch (foo(a, b)) {}
-        for (var x : y) v = switch (x) {};
+        switch (x) {
+        }
+        switch (foo(a, b)) {
+        }
+        for (var x : y) v = switch (x) {
+        };
     }
 }
 

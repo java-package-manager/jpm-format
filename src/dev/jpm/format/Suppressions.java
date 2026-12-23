@@ -78,7 +78,8 @@ final class Suppressions {
     /**
      * A problem with a suppression comment itself.
      */
-    record Problem(int start, int end, String rule, String message) {}
+    record Problem(int start, int end, String rule, String message) {
+    }
 
     private final List<Entry> entries = new ArrayList<>();
     final List<Problem> problems = new ArrayList<>();
@@ -116,7 +117,7 @@ final class Suppressions {
             if (!b.startsWith("jpm-ignore")) continue;
             String rest = b.substring("jpm-ignore".length());
             String kind = "";
-            for (String k : new String[] {"-all", "-start", "-end"}) {
+            for (String k : new String[]{"-all", "-start", "-end"}) {
                 if (rest.startsWith(k)) {
                     kind = k;
                     rest = rest.substring(k.length());
@@ -144,7 +145,11 @@ final class Suppressions {
                 }
                 if (start == null) {
                     problems.add(new Problem(
-                            c.start(), c.end(), INVALID, "jpm-ignore-end without a jpm-ignore-start for " + target));
+                            c.start(),
+                            c.end(),
+                            INVALID,
+                            "jpm-ignore-end without a jpm-ignore-start for " + target
+                    ));
                 } else {
                     entries.add(new Entry(start.comment, target, start.from, c.start(), true));
                 }
@@ -155,7 +160,8 @@ final class Suppressions {
                         c.start(),
                         c.end(),
                         INVALID,
-                        "Suppression needs a reason: // jpm-ignore" + kind + " " + target + ": <reason>"));
+                        "Suppression needs a reason: // jpm-ignore" + kind + " " + target + ": <reason>"
+                ));
                 continue;
             }
             switch (kind) {
@@ -180,7 +186,8 @@ final class Suppressions {
                     e.comment.start(),
                     e.comment.end(),
                     INVALID,
-                    "jpm-ignore-start without a jpm-ignore-end for " + e.target));
+                    "jpm-ignore-start without a jpm-ignore-end for " + e.target
+            ));
         }
     }
 
@@ -250,7 +257,8 @@ final class Suppressions {
                             if (x instanceof LiteralTree lt && lt.getValue() instanceof String s) {
                                 entries.add(
                                         new Entry(null, s, javadocStart(src, src.start(owner)), src.end(owner), false)
-                                                .at(src.start(lt), src.end(lt)));
+                                                .at(src.start(lt), src.end(lt))
+                                );
                             }
                         }
                     }
@@ -313,8 +321,9 @@ final class Suppressions {
             if (e.jpm || e.used) continue;
             Lint r = registry.rules.get(e.target);
             if (r == null || !registry.ownName(r) || !ran.test("lint/" + r.category() + "/" + r.id())) continue;
-            out.add(new Problem(
-                    e.keyStart, e.keyEnd, UNUSED, "Unused suppression: " + r.id() + " reports nothing here"));
+            out.add(
+                    new Problem(e.keyStart, e.keyEnd, UNUSED, "Unused suppression: " + r.id() + " reports nothing here")
+            );
         }
         for (Entry e : entries) {
             if (!e.jpm || e.used || e.comment == null) continue;
@@ -323,7 +332,8 @@ final class Suppressions {
                     e.comment.start(),
                     e.comment.end(),
                     UNUSED,
-                    "Unused suppression: nothing matches " + e.target + " here"));
+                    "Unused suppression: nothing matches " + e.target + " here"
+            ));
         }
         return out;
     }

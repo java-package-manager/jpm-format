@@ -29,7 +29,8 @@ import java.util.List;
  * IntelliJ's inspections about calls and casts that something simpler does as well, or that cannot work.
  */
 final class Replacements {
-    private Replacements() {}
+    private Replacements() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -37,7 +38,8 @@ final class Replacements {
                 new Java8ListSort(),
                 new SuspiciousToArrayCall(),
                 new StringBufferReplaceableByString(),
-                new RedundantCast());
+                new RedundantCast()
+        );
     }
 
     static final class ReplaceAllNonRegex extends Inspection {
@@ -48,7 +50,8 @@ final class Replacements {
                     Types.REQUIRED,
                     "`s.replaceAll(\"a, b\", \"c\")` with a pattern that has nothing special to regular expressions:"
                             + " `s.replace(\"a, b\", \"c\")` does the same without compiling one. The fix rewrites "
-                            + "it.");
+                            + "it."
+            );
         }
 
         @Override
@@ -70,7 +73,8 @@ final class Replacements {
                             s.report(
                                     m,
                                     "'replaceAll()' without a regular expression can be 'replace()'",
-                                    Fix.replace("Use replace()", end - "replaceAll".length(), end, "replace"));
+                                    Fix.replace("Use replace()", end - "replaceAll".length(), end, "replace")
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -91,7 +95,8 @@ final class Replacements {
                     Types.REQUIRED,
                     "`Collections.sort(list, comparator)`, which is `list.sort(comparator)`, and "
                             + "`Collections.sort(list)`,"
-                            + " which is `list.sort(null)`. The fix rewrites it.");
+                            + " which is `list.sort(null)`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -112,7 +117,8 @@ final class Replacements {
                         s.report(
                                 m,
                                 "'Collections.sort()' can be 'List.sort()'",
-                                s.replace("Use List.sort()", m, Expressions.operand(s, list) + ".sort(" + by + ")"));
+                                s.replace("Use List.sort()", m, Expressions.operand(s, list) + ".sort(" + by + ")")
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -129,7 +135,8 @@ final class Replacements {
                     "`toArray()` with an array the elements do not fit in, such as `strings.toArray(new Integer[0])`, "
                             + "which throws"
                             + " an `ArrayStoreException`, and `(String[]) strings.toArray()`, which throws a"
-                            + " `ClassCastException`, as the array is an `Object[]`.");
+                            + " `ClassCastException`, as the array is an `Object[]`."
+            );
         }
 
         @Override
@@ -157,7 +164,8 @@ final class Replacements {
                             && !castable(s, from, to)) {
                         s.report(
                                 m.getArguments().getFirst(),
-                                "Elements of type '" + name(from) + "' do not fit in an array of '" + name(to) + "'");
+                                "Elements of type '" + name(from) + "' do not fit in an array of '" + name(to) + "'"
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -208,7 +216,8 @@ final class Replacements {
                     Types.REQUIRED,
                     "`new StringBuilder().append(a).append(b).toString()` in one expression, which is `a + b`: javac "
                             + "makes faster"
-                            + " code of that. The fix rewrites it.");
+                            + " code of that. The fix rewrites it."
+            );
         }
 
         @Override
@@ -228,7 +237,8 @@ final class Replacements {
                             s.report(
                                     m,
                                     "The string can be built with '+'",
-                                    s.replace("Use +", m, apart ? "(" + sum + ")" : sum));
+                                    s.replace("Use +", m, apart ? "(" + sum + ")" : sum)
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -278,7 +288,8 @@ final class Replacements {
                     "A cast to the type the expression has already: `(String) name` for a `String name`. Casts that "
                             + "choose an"
                             + " overload, a type argument or the type of a lambda are not reported. The fix removes "
-                            + "it.");
+                            + "it."
+            );
         }
 
         @Override
@@ -307,7 +318,8 @@ final class Replacements {
                         s.report(
                                 c,
                                 "The expression is a '" + s.text(c.getType()) + "' already",
-                                s.replace("Remove the cast", whole, Expressions.operand(s, inner)));
+                                s.replace("Remove the cast", whole, Expressions.operand(s, inner))
+                        );
                     }
                     return super.visitTypeCast(c, v);
                 }

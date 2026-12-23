@@ -17,7 +17,8 @@ import java.nio.file.Path;
  * What the {@code module-info.java} beside a file's package lets other modules use.
  */
 public final class ModuleApi {
-    private ModuleApi() {}
+    private ModuleApi() {
+    }
 
     /**
      * The module whose {@code module-info.java} is in the source folder of the file {@code ti}, or null. Tests have none: they

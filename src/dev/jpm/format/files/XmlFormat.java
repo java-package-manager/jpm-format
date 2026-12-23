@@ -20,11 +20,14 @@ public final class XmlFormat {
     private static final Pattern ATTRIBUTE =
             Pattern.compile("(\\s*)([^\\s=/>]+)\\s*=\\s*(\"[^\"]*\"|'[^']*')|(\\s*)([^\\s=/>]+)");
 
-    private sealed interface Node permits Text, Markup, Element {}
+    private sealed interface Node permits Text, Markup, Element {
+    }
 
-    private record Text(String text) implements Node {}
+    private record Text(String text) implements Node {
+    }
 
-    private record Markup(String text, int column) implements Node {}
+    private record Markup(String text, int column) implements Node {
+    }
 
     private record Element(
             String name,
@@ -34,8 +37,9 @@ public final class XmlFormat {
             List<Node> children,
             int contentStart,
             int contentEnd,
-            String endTag)
-            implements Node {}
+            String endTag
+    ) implements Node {
+    }
 
     private static final class Malformed extends Exception {
         Malformed() {
@@ -205,7 +209,8 @@ public final class XmlFormat {
         boolean layout = !preserves(e.startTag())
                 && !e.children().isEmpty()
                 && e.children().stream().allMatch(
-                        c -> c instanceof Text t ? t.text().isBlank() && !t.text().startsWith("<![CDATA[") : true)
+                        c -> c instanceof Text t ? t.text().isBlank() && !t.text().startsWith("<![CDATA[") : true
+                )
                 && e.children().stream().anyMatch(c -> !(c instanceof Text));
         String content = text.substring(e.contentStart(), e.contentEnd());
         if (!layout && !preserves(e.startTag()) && content.isBlank() && content.indexOf('\n') >= 0) {

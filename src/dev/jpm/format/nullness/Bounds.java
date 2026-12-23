@@ -52,7 +52,8 @@ final class Bounds {
      * A loop whose variable {@code name} counts up to {@code to}, itself {@code included} or not. It depends on the objects that
      * the variables {@code others} hold not being the one whose length {@code to} is.
      */
-    record Count(String name, ExpressionTree to, boolean included, Set<String> others) {}
+    record Count(String name, ExpressionTree to, boolean included, Set<String> others) {
+    }
 
     /**
      * Methods that by their name are called to end what is going on.
@@ -124,7 +125,13 @@ final class Bounds {
      * may change it.
      */
     private Count scan(
-            ForLoopTree l, String name, ExpressionTree to, boolean included, String object, boolean changes) {
+            ForLoopTree l,
+            String name,
+            ExpressionTree to,
+            boolean included,
+            String object,
+            boolean changes
+    ) {
         Set<String> others = new HashSet<>();
         boolean[] ok = {true};
         new TreeScanner<Void, Void>() {
@@ -151,7 +158,8 @@ final class Bounds {
                     }
                     case MethodInvocationTree m -> ok[0] = stays(m, m.getMethodSelect());
                     case NewClassTree n -> ok[0] = stays(n, null);
-                    default -> {}
+                    default -> {
+                    }
                 }
                 int loop = isLoop(t) ? 1 : 0,
                         choice = t instanceof SwitchTree ? 1 : 0,

@@ -85,7 +85,9 @@ public final class FullyQualifiedNameCanBeImported implements Lint {
                     "'" + c.qualified() + "' can be '" + c.simple() + "' with an import",
                     new Fix(
                             "Import '" + c.qualified() + "' and shorten to '" + c.simple() + "'",
-                            List.of(importIt, new Fix.Edit(c.start(), c.end(), c.simple()))));
+                            List.of(importIt, new Fix.Edit(c.start(), c.end(), c.simple()))
+                    )
+            );
         }
     }
 

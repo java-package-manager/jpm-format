@@ -13,17 +13,21 @@ public class AnnotationComments {
 
     @SuppressWarnings("unused") // after an annotation that is not the last
     @Deprecated // after the last, no modifiers
-    void twoAnnotations() {}
+    void twoAnnotations() {
+    }
 
     @Deprecated(since = "1", forRemoval = true) // a modifier follows
-    public void withModifier() {}
+    public void withModifier() {
+    }
 
     @Deprecated // more comments follow
     // and another comment
-    void twoComments() {}
+    void twoComments() {
+    }
 
     @Deprecated // a constructor
-    AnnotationComments() {}
+    AnnotationComments() {
+    }
 
     @Deprecated // a generic method
     <T> T generic() {
@@ -32,15 +36,18 @@ public class AnnotationComments {
 
     @Deprecated
     @SuppressWarnings("x") // two on one line, then no modifiers
-    void twoOnOneLine() {}
+    void twoOnOneLine() {
+    }
 
     @Deprecated
     // already on its own line, no modifiers
-    void ownLineMethod() {}
+    void ownLineMethod() {
+    }
 
     @Deprecated
     // already on its own line, a modifier follows
-    public void ownLineWithModifier() {}
+    public void ownLineWithModifier() {
+    }
 
     @Nullable // a type-use nullness annotation
     String nullable() {
@@ -76,31 +83,37 @@ public class AnnotationComments {
          * Doc.
          */
         @Deprecated // after Javadoc, a default method
-        default void defaultMethod() {}
+        default void defaultMethod() {
+        }
 
         /**
          * Doc.
          */
         @Deprecated
         // static, past the line width xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-        static void longStatic() {}
+        static void longStatic() {
+        }
 
         @Deprecated // static, exactly the line width xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-        static void exactStatic() {}
+        static void exactStatic() {
+        }
 
         @Deprecated
         @SuppressWarnings("y") // two on one line, past the width before they are split xxxxxxxxxxxxxxxxxxxxxxxxx
-        static void splitThenFits() {}
+        static void splitThenFits() {
+        }
 
         @Deprecated
         // past the width, another annotation follows xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
         @SuppressWarnings("y")
-        static void thenAnnotation() {}
+        static void thenAnnotation() {
+        }
 
         /**
          * Doc.
          */
         @Deprecated // a nested class past the width keeps it xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-        class Nested {}
+        class Nested {
+        }
     }
 }

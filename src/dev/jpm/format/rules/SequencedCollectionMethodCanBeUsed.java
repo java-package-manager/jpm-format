@@ -93,7 +93,8 @@ public final class SequencedCollectionMethodCanBeUsed implements Lint {
                                     start,
                                     end,
                                     "'" + oneLine(before) + "' can be replaced with '" + oneLine(after) + "'",
-                                    Fix.replace("Use " + name + which + "()", receiverEnd, end, "." + after));
+                                    Fix.replace("Use " + name + which + "()", receiverEnd, end, "." + after)
+                            );
                         }
                     }
                 }
@@ -121,7 +122,11 @@ public final class SequencedCollectionMethodCanBeUsed implements Lint {
      * {@code fromEnd} is {@code 1} for the last element and {@code 0} for the position after it; else null.
      */
     private static String position(
-            Function<Tree, String> text, ExpressionTree receiver, ExpressionTree index, int fromEnd) {
+            Function<Tree, String> text,
+            ExpressionTree receiver,
+            ExpressionTree index,
+            int fromEnd
+    ) {
         if (index instanceof LiteralTree l && l.getValue() instanceof Integer i && i == 0) return "First";
         ExpressionTree size = index;
         if (fromEnd > 0) {

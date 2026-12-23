@@ -36,10 +36,12 @@ class ContractsTest {
         write("lombok/NonNull.java", "package lombok; public @interface NonNull {}");
         write(
                 "org/jspecify/annotations/NullMarked.java",
-                "package org.jspecify.annotations; public @interface NullMarked {}");
+                "package org.jspecify.annotations; public @interface NullMarked {}"
+        );
         write(
                 "org/jspecify/annotations/NullUnmarked.java",
-                "package org.jspecify.annotations; public @interface NullUnmarked {}");
+                "package org.jspecify.annotations; public @interface NullUnmarked {}"
+        );
         String both = "@java.lang.annotation.Target({java.lang.annotation.ElementType.METHOD, "
                 + "java.lang.annotation.ElementType.FIELD,"
                 + " java.lang.annotation.ElementType.PARAMETER, java.lang.annotation.ElementType.TYPE_USE}) "
@@ -48,39 +50,48 @@ class ContractsTest {
         write("org/jetbrains/annotations/Nullable.java", "package org.jetbrains.annotations; " + both + "Nullable {}");
         write(
                 "org/jetbrains/annotations/NotNullByDefault.java",
-                "package org.jetbrains.annotations; public @interface NotNullByDefault {}");
+                "package org.jetbrains.annotations; public @interface NotNullByDefault {}"
+        );
         write(
                 "org/jetbrains/annotations/CheckReturnValue.java",
-                "package org.jetbrains.annotations; public @interface CheckReturnValue {}");
+                "package org.jetbrains.annotations; public @interface CheckReturnValue {}"
+        );
         write("org/jetbrains/annotations/Contract.java", """
                 package org.jetbrains.annotations;
                 public @interface Contract { String value() default ""; boolean pure() default false; String mutates() default ""; }""");
         write(
                 "org/jetbrains/annotations/Range.java",
-                "package org.jetbrains.annotations; " + use + "Range { long from(); long to(); }");
+                "package org.jetbrains.annotations; " + use + "Range { long from(); long to(); }"
+        );
         write(
                 "org/intellij/lang/annotations/Pattern.java",
-                "package org.intellij.lang.annotations; public @interface Pattern { String value(); }");
+                "package org.intellij.lang.annotations; public @interface Pattern { String value(); }"
+        );
         write(
                 "org/intellij/lang/annotations/RegExp.java",
                 "package org.intellij.lang.annotations; public @interface RegExp { String prefix() default \"\"; "
-                        + "String suffix() default \"\"; }");
+                        + "String suffix() default \"\"; }"
+        );
         write(
                 "org/intellij/lang/annotations/Identifier.java",
-                "package org.intellij.lang.annotations; @Pattern(\"[a-z]+\") public @interface Identifier {}");
+                "package org.intellij.lang.annotations; @Pattern(\"[a-z]+\") public @interface Identifier {}"
+        );
         write(
                 "javax/annotation/meta/When.java",
-                "package javax.annotation.meta; public enum When { ALWAYS, UNKNOWN, MAYBE, NEVER }");
+                "package javax.annotation.meta; public enum When { ALWAYS, UNKNOWN, MAYBE, NEVER }"
+        );
         write("javax/annotation/meta/TypeQualifierDefault.java", """
                 package javax.annotation.meta;
                 public @interface TypeQualifierDefault { java.lang.annotation.ElementType[] value() default {}; }""");
         write(
                 "javax/annotation/meta/TypeQualifierNickname.java",
-                "package javax.annotation.meta; public @interface TypeQualifierNickname {}");
+                "package javax.annotation.meta; public @interface TypeQualifierNickname {}"
+        );
         write(
                 "javax/annotation/Nonnull.java",
                 "package javax.annotation; public @interface Nonnull { meta.When when() default meta.When.ALWAYS; }"
-                        .replace("meta.When", "javax.annotation.meta.When"));
+                        .replace("meta.When", "javax.annotation.meta.When")
+        );
         write("p/Lib.java", """
                 package p;
                 import org.jetbrains.annotations.*;
@@ -114,7 +125,13 @@ class ContractsTest {
         Registry registry = Registry.builtins();
         String config = "{\"linter\": {\"rules\": {\"" + category + "\": {\"" + rule + "\": \"warn\"}}}}";
         Engine engine = new Engine(
-                project, Config.of(dir, Json.object(config, "test"), registry.rules), registry, true, w -> {});
+                project,
+                Config.of(dir, Json.object(config, "test"), registry.rules),
+                registry,
+                true,
+                w -> {
+                }
+        );
         return engine.run("q/Use.java", source, Engine.Mode.CHECK)
                 .findings()
                 .stream()
@@ -137,7 +154,8 @@ class ContractsTest {
         assertEquals(
                 expected.stream().map(o -> at(source, o)).toList(),
                 found.stream().map(f -> at(source, f.start())).toList(),
-                () -> found.stream().map(Finding::brief).toList().toString());
+                () -> found.stream().map(Finding::brief).toList().toString()
+        );
         return found.stream().map(Finding::message).toList();
     }
 
@@ -165,7 +183,8 @@ class ContractsTest {
                         "'Lib.find(k)' may be null, but 'field' is annotated as @NotNull: 'find' is annotated as "
                                 + "@Nullable",
                         "Unboxing of 'n' may produce 'NullPointerException': 'n' is annotated as @Nullable",
-                        "'length' of 'x' may produce 'NullPointerException': it is null on a path to here"),
+                        "'length' of 'x' may produce 'NullPointerException': it is null on a path to here"
+                ),
                 nullability("""
                         class Use {
                             @NotNull String field = "";
@@ -175,7 +194,8 @@ class ContractsTest {
                             void store(String k) { field = »Lib.find(k); }
                             int unbox(@Nullable Integer n) { return »n + 1; }
                             void checked(String x) { if (x == null) System.out.println(); »x.length(); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -276,32 +296,45 @@ class ContractsTest {
                         classes.toString(),
                         "-sourcepath",
                         dir.toString(),
-                        dir.resolve("lib/r/Api.java").toString()));
+                        dir.resolve("lib/r/Api.java").toString()
+                )
+        );
         String source =
                 "package q; class Use { void f() { r.Api.get(\"\", null); r.Api.get(null, null); r.Api.get(\"\", "
                         + "\"\").hashCode(); r.Api.array()[0].trim(); } }";
         Path src = Files.createDirectories(dir.resolve("main/q"));
         Files.writeString(src.resolve("Use.java"), source);
         Project project = new Project(
-                dir, List.of(new Project.Module(dir, List.of(dir.resolve("main")), List.of(classes))), null);
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("main")), List.of(classes))),
+                null
+        );
         Registry registry = Registry.builtins();
         String config = "{\"linter\": {\"rules\": {\"correctness\": {\"Nullability\": \"warn\"}}}}";
         Engine engine = new Engine(
-                project, Config.of(dir, Json.object(config, "test"), registry.rules), registry, true, w -> {});
+                project,
+                Config.of(dir, Json.object(config, "test"), registry.rules),
+                registry,
+                true,
+                w -> {
+                }
+        );
         assertEquals(
                 List.of(
                         "1:66 Passing 'null' argument to parameter 'arg0' not @Nullable in @NullMarked code",
                         "1:79 'hashCode' of 'r.Api.get(\"\", \"\")' may produce 'NullPointerException': 'get' is "
                                 + "annotated as @Nullable",
                         "1:109 'trim' of 'r.Api.array()[0]' may produce 'NullPointerException': the elements of "
-                                + "'array' are annotated as @Nullable"),
+                                + "'array' are annotated as @Nullable"
+                ),
                 engine.run("main/q/Use.java", source, Engine.Mode.CHECK)
                         .findings()
                         .stream()
                         .filter(f -> f.rule().equals("Nullability") || f.rule().equals("DataFlowIssue"))
                         .map(f -> f.line() + ":" + f.column() + " " + f.message())
                         .sorted(Comparator.comparingInt(m -> Integer.parseInt(m.substring(2, m.indexOf(' ')))))
-                        .toList());
+                        .toList()
+        );
     }
 
     @Test
@@ -309,7 +342,8 @@ class ContractsTest {
         Registry registry = Registry.builtins();
         Project project = new Project(dir, List.of(new Project.Module(dir, List.of(dir), List.of())), null);
         Engine engine =
-                new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true, w -> {});
+                new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true, w -> {
+                });
         String source = "package q; class Use { int f() { return p.Lib.find(\"\").length(); } }";
         write("q/Use.java", source);
         assertEquals(
@@ -319,7 +353,8 @@ class ContractsTest {
                         .stream()
                         .filter(f -> f.rule().equals("Nullability"))
                         .map(Finding::severity)
-                        .toList());
+                        .toList()
+        );
     }
 
     @Test
@@ -343,7 +378,9 @@ class ContractsTest {
                                 .replace("@NullUnmarked", "@org.jspecify.annotations.NullUnmarked")
                                 .replace("@NullMarked class", "@org.jspecify.annotations.NullMarked class")
                                 .replace("@NonNull", "@org.jspecify.annotations.NonNull")
-                                .replace("@lombok.@org.jspecify.annotations.NonNull", "@lombok.NonNull")).getFirst());
+                                .replace("@lombok.@org.jspecify.annotations.NonNull", "@lombok.NonNull")
+                ).getFirst()
+        );
         nullability("class Use { @NotNull String a(@NotNull String s, List<@NotNull String> l) { return s; } }");
     }
 
@@ -362,7 +399,8 @@ class ContractsTest {
                             Use(String s, @Nullable String t) { a = s; b = t; c = "c"; d = s; }
                             Use(int n) { this.a = "a"; this.b = "b"; if (n > 0) c = "x"; else c = "y"; d = n > 0 ? "d" : null; }
                             record R(@Nullable String s) { R(int n) { this("a"); } }
-                        }""").getFirst());
+                        }""").getFirst()
+        );
     }
 
     @Test
@@ -374,7 +412,8 @@ class ContractsTest {
                         "Passing a value that is always null to parameter 's' annotated as @NotNull",
                         "The call to 'check' always fails, according to its method contract",
                         "The call to 'verify' always fails, according to its method contract",
-                        "Unboxing of 'n' will produce 'NullPointerException'"),
+                        "Unboxing of 'n' will produce 'NullPointerException'"
+                ),
                 marked("DataFlowIssue", "correctness", """
                         class Use {
                             void a(boolean b) { String s = null; if (b) System.out.println(); »s.trim(); }
@@ -388,7 +427,8 @@ class ContractsTest {
                             void assertThrows(Runnable r) {}
                             void i(String s) { for (int k = 0; k < 3; k++) { if (s == null) s = "a"; s.trim(); } }
                             void j(@Nullable String s) { s.trim(); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -402,7 +442,8 @@ class ContractsTest {
                         "The call to 'between' always fails: it throws if 'c' is less than 'a', and it is 'A'",
                         "The call to 'between' always fails: it throws if 'c' is greater than 'z', and it is '{'",
                         "The call to 'not' always fails: it throws if 'n' is 7",
-                        "The call to 'new Use' always fails: it throws if 'size' is less than 0, and it is -1"),
+                        "The call to 'new Use' always fails: it throws if 'size' is less than 0, and it is -1"
+                ),
                 marked("DataFlowIssue", "correctness", """
                         class Use {
                             static final int NONE = -4 + 1, MIN = 1;
@@ -431,7 +472,8 @@ class ContractsTest {
                             private void checked(int n) { assert n >= 0; if (n < 0 && Lib.count > 0) throw new IllegalStateException(); }
                             private int assigned(int n) { n = Math.abs(n); if (n < 0) throw new IllegalStateException(); return n; }
                             void m() { assigned(-1); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -447,7 +489,8 @@ class ContractsTest {
                         "The call to 'of' always fails, according to its method contract",
                         "The call to 'of' always fails, according to its method contract",
                         "The call to 'substring' always fails: '3' is greater than '2'",
-                        "The call to 'sub' always fails: it throws for 'from' 5 and 'to' 3"),
+                        "The call to 'sub' always fails: it throws for 'from' 5 and 'to' 3"
+                ),
                 marked("DataFlowIssue", "correctness", """
                         class Use {
                             void a(String s) { s.repeat(0); s = »s.repeat(-1); }
@@ -460,7 +503,8 @@ class ContractsTest {
                             void h(int n) { sub(3, 5); sub(n, 3); sub(3, 3); »sub(5, 3); }
                             private static int sub(int from, int to) { if (from > to) throw new IllegalArgumentException(); return to - from; }
                             void i(String... all) { List.of(all); String[] none = null; Arrays.asList("a", null); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -487,7 +531,8 @@ class ContractsTest {
                         "Array index is out of bounds: the index is the length of 'a'",
                         "Array index is out of bounds: the index is the length of 'this.all'",
                         "Array index is out of bounds: the index is 0, and the length is 0",
-                        "Array index is out of bounds: on one path, the index is 2, and the length is 1"),
+                        "Array index is out of bounds: on one path, the index is 2, and the length is 1"
+                ),
                 marked("DataFlowIssue", "correctness", """
                         class Use {
                             int[] all; volatile int[] shared; final int[] fixed = {1};
@@ -512,7 +557,8 @@ class ContractsTest {
                             void s() { »this.all[this.all.length] = 1; }
                             void t(String... a) { if (a.length > 0) return; »a[0].trim(); }
                             void u(boolean b) { int[] a = b ? new int[1] : new int[2]; »a[2] = 1; }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -538,7 +584,8 @@ class ContractsTest {
                         "The call to 'charAt' always fails: the index is the length of 'b'",
                         "The call to 'get' always fails: the index is 1, and the size is at most 1",
                         "The call to 'charAt' always fails: it throws if argument 1 is less than 0, and it is -1",
-                        "The call to 'get' always fails: the index is the size of 'm'"),
+                        "The call to 'get' always fails: the index is the size of 'm'"
+                ),
                 marked("DataFlowIssue", "correctness", """
                         class Use {
                             static final String ABC = "abc";
@@ -562,7 +609,8 @@ class ContractsTest {
                             void r(List<String> l) { if (l.size() < 2) »l.get(1); l.get(1); }
                             void s(String s) { int i = s.indexOf("x"); if (i < 0) »s.charAt(i); }
                             void t(List<String> l) { int n = l.size(); List<String> m = l; »m.get(n); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -629,7 +677,8 @@ class ContractsTest {
                         "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
                         "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
                         "Array index is out of bounds in the last round of the loop: the index is the length of 'a'",
-                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'"),
+                        "Array index is out of bounds in the last round of the loop: the index is the length of 'a'"
+                ),
                 marked("DataFlowIssue", "correctness", """
                         class Use {
                             final int[] fixed; Use(int[] f) { fixed = f; }
@@ -649,7 +698,8 @@ class ContractsTest {
                             void n(int[] a) { for (int i = 0; i <= a.length; i++) { switch (i) { case 1: break; default: } for (;;) { break; } »a[i] = 1; } }
                             void o(int[] a, boolean b) { for (int i = 0; i <= a.length; i++) { if (b) { use(»a[i]); } else { »a[i] = 2; } } }
                             void p(int[] a) { if (a.length > 0) use(a[0]); for (int i = 1; i <= a.length; i++) use(»a[i]); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -726,7 +776,8 @@ class ContractsTest {
                         "The call to 'get' always fails: the Optional is empty",
                         "The call to 'orElseThrow' always fails: the Optional is empty",
                         "The call to 'read' always fails: it was closed before",
-                        "The call to 'readLine' always fails: it was closed before"),
+                        "The call to 'readLine' always fails: it was closed before"
+                ),
                 marked("DataFlowIssue", "correctness", """
                         class Use {
                             void a() { List<String> l = List.of("a"); l.size(); »l.add("b"); }
@@ -749,7 +800,8 @@ class ContractsTest {
                             void r(java.io.StringReader r) throws java.io.IOException { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); o.close(); o.write(1); }
                             void s() { try { List.of().add(null); } catch (UnsupportedOperationException e) {} }
                             void fill(List<String> l) { l.add("a"); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -758,7 +810,8 @@ class ContractsTest {
                 List.of(
                         "'get()' without a check that the Optional has a value",
                         "'getAsInt()' without a check that the Optional has a value",
-                        "'get()' without a check that the Optional has a value"),
+                        "'get()' without a check that the Optional has a value"
+                ),
                 marked("OptionalGetWithoutIsPresent", "correctness", """
                         class Use {
                             Optional<String> name() { return Optional.empty(); }
@@ -771,7 +824,8 @@ class ContractsTest {
                             void g(Optional<String> o) { assertTrue(o.isPresent()); o.get(); o.orElseThrow(); } static void assertTrue(boolean b) {}
                             void h(Optional<String> o) { while (!o.isPresent()) o = name(); o.get(); Optional.of("a").get(); }
                             void i(Optional<String> o, Optional<String> p) { if (o.isPresent()) »p.get(); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -796,7 +850,13 @@ class ContractsTest {
                 "{\"linter\": {\"rules\": {\"correctness\": {\"Nullability\": {\"level\": \"warn\", \"options\": "
                         + "{\"lookups\": true}}}}}}";
         Engine engine = new Engine(
-                project, Config.of(dir, Json.object(config, "test"), registry.rules), registry, true, w -> {});
+                project,
+                Config.of(dir, Json.object(config, "test"), registry.rules),
+                registry,
+                true,
+                w -> {
+                }
+        );
         assertEquals(
                 List.of(2, 5),
                 engine.run("q/Use.java", text, Engine.Mode.CHECK)
@@ -804,7 +864,8 @@ class ContractsTest {
                         .stream()
                         .filter(f -> f.rule().equals("Nullability"))
                         .map(Finding::line)
-                        .toList());
+                        .toList()
+        );
     }
 
     @Test
@@ -838,7 +899,10 @@ class ContractsTest {
                             void f(Integer n, Integer m) { if (n == m) {} else if (n.equals(m)) {} if (n < m) {} else if (n >= m) {} }
                             int size; void g(int n) { if (size < n) { if (size < n) {} } } int other() { return 1; }
                         }""".replace(
-                        "else if (n >= m) {} }\n    int size", "else if (»n >= m) {} }\n    int size"));
+                        "else if (n >= m) {} }\n    int size",
+                        "else if (»n >= m) {} }\n    int size"
+                )
+        );
     }
 
     @Test
@@ -859,7 +923,8 @@ class ContractsTest {
         assertEquals(
                 List.of(
                         "'trim' of 'found' may produce 'NullPointerException': it is null on a path to here",
-                        "'trim' of 'found' may produce 'NullPointerException': it is null on a path to here"),
+                        "'trim' of 'found' may produce 'NullPointerException': it is null on a path to here"
+                ),
                 nullability("""
                         class Use {
                             void a(List<String> l) { String found = null; for (String s : l) if (s.isEmpty()) found = s; »found.trim(); }
@@ -875,7 +940,8 @@ class ContractsTest {
                             void h(List<String> l) { if (l.isEmpty()) return; String last = null; for (String s : l) last = s; last.trim(); }
                             void i(List<String> l) { String most = null; for (String s : l) if (most == null || s.length() > most.length()) most = s; most.trim(); }
                             void j(java.io.File file) { for (java.io.File f = file; f != null; f = f.getParentFile()) if (f.exists()) return; file.exists(); }
-                        }"""));
+                        }""")
+        );
         marked("ConstantValue", "suspicious", """
                 class Use {
                     void a(List<String> l) { String s = ""; for (String t : l) { s = s + t; if (»s == null) {} } if (»s != null) {} }
@@ -924,7 +990,8 @@ class ContractsTest {
                         "The value 0 is outside the range of parameter 'n', at least 1",
                         "'n' is less than 0, outside the range of parameter 'n', at least 1",
                         "'n' is 0, outside the range of the result of 'c', at least 1",
-                        "@PositiveOrZero allows 'n' to be 0, but the method throws if it is less than 1"),
+                        "@PositiveOrZero allows 'n' to be 0, but the method throws if it is less than 1"
+                ),
                 marked("UnsatisfiedRange", "correctness", """
                         class Use {
                             void a(@index.Positive int n) { a(»0); a(1); }
@@ -932,7 +999,8 @@ class ContractsTest {
                             @index.Positive int c(int n) { if (n == 0) return »n; return n; }
                             void d(»@index.PositiveOrZero int n) { if (n <= 0) throw new IllegalArgumentException(); }
                             void e(@index.Positive int n) { if (n <= 0) throw new IllegalArgumentException(); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -941,7 +1009,8 @@ class ContractsTest {
                 List.of(
                         "'a' is not @Nullable in @NotNullByDefault code, but is never initialized",
                         "'b' is not @Nullable in @NotNullByDefault code, but a constructor does not initialize it",
-                        "'x' is annotated as @NotNull, but is never initialized"),
+                        "'x' is annotated as @NotNull, but is never initialized"
+                ),
                 marked("NotNullFieldNotInitialized", "correctness", """
                         class Use {
                             @NotNullByDefault static class A { »String a; String b = ""; @Nullable String c; int d; static String e; @Deprecated String f = ""; @Mock String g; @interface Mock {} }
@@ -950,7 +1019,8 @@ class ContractsTest {
                             @NotNullByDefault static class D extends Thread { String a; String b; @Override public void run() { a = ""; } D() { fill(this); } static void fill(D d) { d.b = ""; } }
                             static class E { String s; »@NotNull String x; }
                             @NotNullByDefault record F(String s) {} @NotNullByDefault interface G { String S = ""; }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -961,7 +1031,8 @@ class ContractsTest {
                         "The contract says that the method is pure, but it changes 'all'",
                         "The contract says that the method is pure, but it changes 'a[0]'",
                         "The contract says that the method only changes this, but it changes 'a[0]'",
-                        "The contract says that the method is pure, but it changes 'n'"),
+                        "The contract says that the method is pure, but it changes 'n'"
+                ),
                 marked("Contract", "correctness", """
                         class Use {
                             int n; static int all; private int hash; int[] own = {1};
@@ -974,7 +1045,8 @@ class ContractsTest {
                             @Contract(pure = true) Use() { n = 1; }
                             @Contract(pure = true) int g(Use u) { u = new Use(); u.n = 1; return u.n; }
                             static class Sub extends Use { @Override int a() { return »n = 2; } }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -992,8 +1064,10 @@ class ContractsTest {
                 List.of(
                         "The contract 'null -> fail; _ -> !null' can be written as @Contract, so that callers know it",
                         "The contract 'null -> true; !null -> false' can be written as @Contract, so that callers know "
-                                + "it"),
-                marked("MissingContract", "style", body));
+                                + "it"
+                ),
+                marked("MissingContract", "style", body)
+        );
         String source =
                 "package q;\n\nimport java.util.List;\n\nfinal class Use {\n    static boolean b(List<?> o) { return o "
                         + "== null; }\n}\n";
@@ -1055,7 +1129,8 @@ class ContractsTest {
                         "Invalid contract: 'this' is only for instance methods that return something",
                         "Invalid contract: the method returns nothing, so its clauses can only end in 'fail'",
                         "Invalid contract: there is no parameter 2",
-                        "Invalid contract: A pure method must return something"),
+                        "Invalid contract: A pure method must return something"
+                ),
                 marked("Contract", "correctness", """
                         abstract class Use {
                             »@Contract("null, _ -> fail") abstract void a(String s);
@@ -1070,7 +1145,8 @@ class ContractsTest {
                             @Contract("null, true -> fail; _, _ -> this") abstract Use j(String s, boolean b);
                             @Contract(" -> new") static Object k() { return new Object(); }
                             @Contract(value = "_ -> param1", pure = true) static <T> T l(T t) { return t; }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -1084,7 +1160,8 @@ class ContractsTest {
                         "The contract clause '_, _ -> param1' is violated",
                         "The contract clause '-> this' is violated",
                         "The contract clause '-> new' is violated",
-                        "The contract clause 'null -> null' of 'Use.h()' is violated"),
+                        "The contract clause 'null -> null' of 'Use.h()' is violated"
+                ),
                 marked("Contract", "correctness", """
                         class Use {
                             @Contract("_ -> !null") String a(String s) { if (s == null) return »null; return s; }
@@ -1107,7 +1184,8 @@ class ContractsTest {
                             @Contract("null, null -> true; null, _ -> false; _, null -> false")
                             static boolean p(Object a, Object b) { if (a == b) return true; if (a == null || b == null) return false; return a.equals(b); }
                             @Contract("null -> null; _ -> !null") static String o(String s) { return s == null ? null : s.trim(); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -1120,7 +1198,8 @@ class ContractsTest {
                         "The contract clause 'null -> !null' contradicts 'null -> null' of the overridden "
                                 + "'Parser.maybe()'",
                         "The contract clause '_ -> true' contradicts 'null -> fail' of the overridden 'Parser.valid()'",
-                        "The contract clause '_ -> new' of 'Parser.parse()' is violated"),
+                        "The contract clause '_ -> new' of 'Parser.parse()' is violated"
+                ),
                 marked("Contract", "correctness", """
                         class Use {
                             interface Parser<V> {
@@ -1142,7 +1221,8 @@ class ContractsTest {
                                 @Override @Contract("null -> param1; _ -> new") public abstract String maybe(String version);
                                 @Override @Contract("null -> fail; _ -> true") public abstract boolean valid(String version);
                             }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -1155,7 +1235,8 @@ class ContractsTest {
                         "Result of 'Use.equals()' is ignored",
                         "Result of 'List.hashCode()' is ignored",
                         "Result of 'Comparable.compareTo()' is ignored",
-                        "Result of 'Use.compareTo()' is ignored"),
+                        "Result of 'Use.compareTo()' is ignored"
+                ),
                 marked("ResultOfMethodCallIgnored", "suspicious", """
                         class Use implements Comparable<Use> {
                             int n;
@@ -1166,7 +1247,8 @@ class ContractsTest {
                             @Override public boolean equals(Object o) { n++; return o == this; }
                             @Override public int compareTo(Use u) { n++; return 0; }
                             boolean equals(Use u, int k) { return ++n > 0; } int hashCode(int k) { return ++n; }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -1195,7 +1277,8 @@ class ContractsTest {
                         "A primitive type is never null: @Nullable says nothing",
                         "Both @Nullable and @NotNull",
                         "May return null, but overrides 'I.a()', whose result is annotated as @NotNull",
-                        "Parameter 's' is annotated as @NotNull, but in 'I.b()' it is annotated as @Nullable"),
+                        "Parameter 's' is annotated as @NotNull, but in 'I.b()' it is annotated as @Nullable"
+                ),
                 marked("NullableProblems", "correctness", """
                         class Use {
                             »@Nullable int n;
@@ -1206,7 +1289,8 @@ class ContractsTest {
                                 public @Nullable »String a() { return null; } public void b(»@NotNull String s) {}
                                 public @NotNull String c() { return ""; } public void d(@Nullable String s) {}
                             }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -1224,7 +1308,8 @@ class ContractsTest {
                         "The type argument 'Integer' of 'm' is @Nullable, but that of 'x' is not @Nullable in "
                                 + "@NullMarked code",
                         "The type argument 'String' of 'a' is @Nullable, but that of parameter 'l' is annotated as "
-                                + "@NonNull"),
+                                + "@NonNull"
+                ),
                 marked("NullableProblems", "correctness", """
                         @org.jspecify.annotations.NullMarked
                         class Use<T> {
@@ -1243,7 +1328,8 @@ class ContractsTest {
                         class Unmarked {
                             void take(List<String> l) {} void never(List<@org.jspecify.annotations.NonNull String> l) {}
                             void f(List<@org.jspecify.annotations.Nullable String> a) { take(a); never(»a); }
-                        }"""));
+                        }""")
+        );
     }
 
     @Test
@@ -1253,24 +1339,28 @@ class ContractsTest {
                         "The value 11 is outside the range of parameter 'n', 0 to 10",
                         "The value -1 is outside the range of parameter 'n', 0 to 10",
                         "The value 12 is outside the range of 'field', at least 100",
-                        "The value 0 is outside the range of the result of 'g', at least 1"),
+                        "The value 0 is outside the range of the result of 'g', at least 1"
+                ),
                 marked("UnsatisfiedRange", "correctness", """
                         class Use {
                             static final int BIG = 10 + 1;
                             @Range(from = 100, to = Long.MAX_VALUE) long field;
                             void f(@Range(from = 0, to = 10) int n) { f(5); f(»BIG); f(n > 1 ? »-1 : 3); f(n + 20); field = »12; field = 100; }
                             @Range(from = 1, to = Long.MAX_VALUE) int g() { Runnable r = () -> { return; }; return »0; }
-                        }"""));
+                        }""")
+        );
         assertEquals(
                 List.of(
                         "\"A1\" does not match the pattern of parameter 's': [a-z]+",
                         "\"x-\" does not match the pattern of 'field': \\w+",
-                        "Not a regular expression, which parameter 'r' has to be"),
+                        "Not a regular expression, which parameter 'r' has to be"
+                ),
                 marked("PatternValidation", "correctness", """
                         class Use {
                             @org.intellij.lang.annotations.Pattern("\\\\w+") String field = "ok";
                             void f(@org.intellij.lang.annotations.Identifier String s) { f("abc"); f(»"A1"); f(s + "1"); field = »"x" + "-"; }
                             void g(@org.intellij.lang.annotations.RegExp String r) { g("a+"); g(»"(a"); }
-                        }"""));
+                        }""")
+        );
     }
 }

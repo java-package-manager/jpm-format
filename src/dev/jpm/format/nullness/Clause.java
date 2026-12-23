@@ -72,7 +72,8 @@ public record Clause(List<Arg> args, Effect effect, int param) {
                 case NOT_NULL, NEW, THIS -> {
                     if (c.unconditional()) return c;
                 }
-                default -> {}
+                default -> {
+                }
             }
         }
         return null;
@@ -165,7 +166,8 @@ public record Clause(List<Arg> args, Effect effect, int param) {
         for (Effect e : Effect.values())
             if (e != Effect.PARAM && e.text.equals(text)) return new Clause(args, e, -1);
         throw new IllegalArgumentException(
-                "A return value is one of null, !null, true, false, this, new, paramN, fail and _, not '" + text + "'");
+                "A return value is one of null, !null, true, false, this, new, paramN, fail and _, not '" + text + "'"
+        );
     }
 
     @Override

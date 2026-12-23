@@ -88,7 +88,8 @@ public final class ClassCanBeRecord implements Lint {
         List<MethodTree> methods = new ArrayList<>();
         for (Tree m : c.getMembers()) {
             switch (m) {
-                case VariableTree f when f.getModifiers().getFlags().contains(Modifier.STATIC) -> {}
+                case VariableTree f when f.getModifiers().getFlags().contains(Modifier.STATIC) -> {
+                }
                 case VariableTree f -> {
                     Set<Modifier> ff = f.getModifiers().getFlags();
                     if (!ff.contains(Modifier.PRIVATE)
@@ -108,12 +109,15 @@ public final class ClassCanBeRecord implements Lint {
                     }
                     constructor = mt;
                 }
-                case MethodTree mt when mt.getModifiers().getFlags().contains(Modifier.STATIC) -> {}
+                case MethodTree mt when mt.getModifiers().getFlags().contains(Modifier.STATIC) -> {
+                }
                 case MethodTree mt -> methods.add(mt);
                 case ClassTree nested
                         when nested.getModifiers().getFlags().contains(Modifier.STATIC)
-                                || nested.getKind() != Tree.Kind.CLASS -> {}
-                case BlockTree b when b.isStatic() -> {}
+                                || nested.getKind() != Tree.Kind.CLASS -> {
+                }
+                case BlockTree b when b.isStatic() -> {
+                }
                 default -> {
                     return;
                 }

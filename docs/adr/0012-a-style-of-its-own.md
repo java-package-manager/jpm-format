@@ -20,13 +20,19 @@ breaks works, but they cannot be built on: they need javac's internals and a sec
   that the engine kept rules only IntelliJ needs.
 - Nothing is done because IntelliJ does it. What the engine still had of that is gone where code reads better without: parameters
   lined up under their parenthesis, lambda bodies two indents further in, comments after annotations moved to the next line.
+- Three rules that went with the `"intellij"` style are back, as they read better in this one too: `EmptyBodies`,
+  `KeepBlankLines` and `LineCommentSpacing`. Each can be turned off by itself.
+- Parameters, record components and arguments that do not fit get a line each, with the `)` on its own, rather than sharing the
+  next line: a list is read from top to bottom, and adding to it changes one line. Only the values of a format string share one,
+  while it ends within 75% of the line width: a few short values read as one phrase, many do not.
 - There are no settings for single constructs, only the numbers: line width, indents, tabs and blank lines kept.
 - The width is 120, blocks are 4 in and wrapped lines 8, as in the Palantir and open-java-format styles, so that
   switching changes as little as possible.
 - What a person wrote as a table or a list stays one: enum constants and the rows of an array keep their lines. A statement
   with a comment in the middle is left as written, as the comment belongs to a place in it.
 - Strings and `//` comments past the width are split at a space (`LongText`); those already split are not joined, as a break in
-  them can mean something. Modifiers are sorted (`ModifierOrder`). Javadoc's text is not touched beyond spacing.
+  them can mean something. Modifiers are sorted (`ModifierOrder`). Javadoc's lines are not wrapped anew, but its tags are sorted
+  and lined up, and its paragraphs separated by `<p>`, which HTML needs (`JavadocLayout`).
 - The layout runs until its output no longer changes, at most twice more, so that formatting twice gives what formatting once
   gives.
 - More fixes that cannot change what the code does are applied without being named in `linter.quickFix`:

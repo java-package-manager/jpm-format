@@ -141,6 +141,6 @@ public final class ImportOrder implements Formatter {
                 }
             }
         }
-        return best < 0 ? new int[] {groups.size() - 1, 0} : new int[] {best, bestPattern};
+        return best < 0 ? new int[]{groups.size() - 1, 0} : new int[]{best, bestPattern};
     }
 }

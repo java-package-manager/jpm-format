@@ -36,7 +36,8 @@ public interface Formatter extends Lint {
                     h.start(),
                     h.end(),
                     message(old, h, in.length()),
-                    Fix.replace("Format", h.start(), h.end(), h.replacement()));
+                    Fix.replace("Format", h.start(), h.end(), h.replacement())
+            );
         }
     }
 

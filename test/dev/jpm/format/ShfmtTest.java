@@ -47,10 +47,11 @@ class ShfmtTest {
 
     @Test
     void shellScriptsAreFormattedByDefault() {
-        for (String f : new String[] {"run.sh", "bin/run.bash"}) {
+        for (String f : new String[]{"run.sh", "bin/run.bash"}) {
             assertEquals(
                     List.of("shell"),
-                    SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList());
+                    SpotlessSteps.stepsFor(List.of(), f).stream().map(SpotlessSteps.Step::name).toList()
+            );
         }
     }
 
@@ -72,7 +73,10 @@ class ShfmtTest {
                                 "caseIndent",
                                 true,
                                 "spaceRedirects",
-                                true))));
+                                true
+                        )
+                ))
+        );
     }
 
     @Test
@@ -92,7 +96,8 @@ class ShfmtTest {
         Workspace ws = open();
         assertEquals(
                 "--indent=4 --case-indent --filename=a.sh -: x\r\n",
-                ws.engine.run("bin/a.sh", "x\r\n", Engine.Mode.FORMAT).output());
+                ws.engine.run("bin/a.sh", "x\r\n", Engine.Mode.FORMAT).output()
+        );
         Engine.Result r = ws.engine.run("a.sh", "x\n  SYNTAX\n", Engine.Mode.FORMAT);
         assertTrue(r.syntaxError());
         assertEquals("shell: not a statement", r.findings().getFirst().message());
@@ -110,15 +115,18 @@ class ShfmtTest {
         assertTrue(
                 warnings.getFirst().startsWith(
                         "shell is not available, so files it formats are left as they are: shfmt " + Shfmt.VERSION
-                                + " has no binary for "),
-                warnings.toString());
+                                + " has no binary for "
+                ),
+                warnings.toString()
+        );
     }
 
     @Test
     void shfmtPinsItsBinaries() {
         assertEquals(
                 Set.of("linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "windows-x64"),
-                Shfmt.TOOL.assets().keySet());
+                Shfmt.TOOL.assets().keySet()
+        );
         for (NativeTools.Asset a : Shfmt.TOOL.assets().values()) {
             assertTrue(a.sha256().matches("[0-9a-f]{64}"), a.toString());
             assertEquals(a.archive(), a.binary());

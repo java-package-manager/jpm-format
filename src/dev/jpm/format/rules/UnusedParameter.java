@@ -83,7 +83,11 @@ public final class UnusedParameter implements Lint {
                             continue;
                         }
                         UnusedLocalVariable.report(
-                                ctx, p, "Parameter '" + n + "' is never used", fix(ctx, owner, m, k));
+                                ctx,
+                                p,
+                                "Parameter '" + n + "' is never used",
+                                fix(ctx, owner, m, k)
+                        );
                     }
                 }
                 return super.visitMethod(m, v);

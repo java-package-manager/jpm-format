@@ -60,7 +60,8 @@ public final class Config {
             "node_modules/**",
             ".idea/**",
             ".gradle/**",
-            "rules/test/**");
+            "rules/test/**"
+    );
 
     /**
      * The default groups: all other imports, then javax.* and java.*, then static imports.
@@ -78,7 +79,8 @@ public final class Config {
             "UnnecessarySemicolon",
             "MissingOverrideAnnotation",
             "FullyQualifiedNameCanBeImported",
-            "RedundantSuppression");
+            "RedundantSuppression"
+    );
 
     /**
      * The default {@code java.style}, jpm-format's own (ADR 0012).
@@ -88,7 +90,8 @@ public final class Config {
     /**
      * A rule's level and options.
      */
-    public record RuleSetting(Severity level, Map<String, Object> options) {}
+    public record RuleSetting(Severity level, Map<String, Object> options) {
+    }
 
     /**
      * The settings for one file.
@@ -111,7 +114,8 @@ public final class Config {
             Map<String, RuleSetting> rules,
             Set<String> quickFix,
             String key,
-            ExternalFormatter.Spec externalFormatter) {
+            ExternalFormatter.Spec externalFormatter
+    ) {
         /**
          * The level a rule runs at for this file; OFF if it does not run.
          */
@@ -151,7 +155,8 @@ public final class Config {
         }
     }
 
-    private record Scoped(Path dir, Map<String, Object> config) {}
+    private record Scoped(Path dir, Map<String, Object> config) {
+    }
 
     public final Path root;
     private final GitIgnore gitIgnore;
@@ -272,7 +277,8 @@ public final class Config {
      * The configs in the folders of a project: each {@code jpm-format.jsonc} but the root's, the innermost first, and each
      * {@code .editorconfig}, the innermost last.
      */
-    private record Found(List<Scoped> modules, List<EditorConfig> editors) {}
+    private record Found(List<Scoped> modules, List<EditorConfig> editors) {
+    }
 
     private static Found find(Path root, Reader reader) {
         List<Scoped> mods = new ArrayList<>();
@@ -296,7 +302,8 @@ public final class Config {
                     } else if (name.equals(FILE) && !p.getParent().equals(root)) {
                         mods.add(new Scoped(
                                 p.getParent(),
-                                resolveExtends(reader.object(p), p.getParent(), new LinkedHashSet<>(), reader)));
+                                resolveExtends(reader.object(p), p.getParent(), new LinkedHashSet<>(), reader)
+                        ));
                     }
                     return FileVisitResult.CONTINUE;
                 }
@@ -323,7 +330,8 @@ public final class Config {
                 resolveExtends(config, root, new LinkedHashSet<>(), Reader.disk()),
                 new Found(List.of(), List.of()),
                 rules,
-                "");
+                ""
+        );
     }
 
     private static Map<String, Object> rootConfig(Path root, Reader reader) {
@@ -333,7 +341,11 @@ public final class Config {
     }
 
     private static Map<String, Object> resolveExtends(
-            Map<String, Object> cfg, Path dir, Set<Path> seen, Reader reader) {
+            Map<String, Object> cfg,
+            Path dir,
+            Set<Path> seen,
+            Reader reader
+    ) {
         Object ext = cfg.get("extends");
         if (ext == null) return cfg;
         List<Object> list = ext instanceof String s ? List.of(s) : list(ext, "extends");
@@ -423,7 +435,10 @@ public final class Config {
         Map<String, Object> editor = editorConfig(rel);
         if (format.equals("yaml")) editor.remove("useTabs");
         for (Map<String, Object> m : List.of(
-                editor, obj(eff.get("default"), "default"), obj(eff.get(format), format))) {
+                editor,
+                obj(eff.get("default"), "default"),
+                obj(eff.get(format), format)
+        )) {
             for (Map.Entry<String, Object> e : m.entrySet()) {
                 if (known.contains(e.getKey()))
                     out.put(e.getKey().equals("indentWidth") ? "indent" : e.getKey(), e.getValue());
@@ -477,7 +492,11 @@ public final class Config {
         int width = range(f.getOrDefault("lineWidth", 120L), "java.lineWidth", 20, 1000);
         int indent = range(f.getOrDefault("indentWidth", 4L), "java.indentWidth", 1, 16);
         int continuation = range(
-                f.getOrDefault("continuationIndentWidth", (long) (2 * indent)), "java.continuationIndentWidth", 1, 32);
+                f.getOrDefault("continuationIndentWidth", (long) (2 * indent)),
+                "java.continuationIndentWidth",
+                1,
+                32
+        );
         Object st = f.getOrDefault("style", OWN_STYLE);
         if (!(st instanceof String style)) {
             throw new FormatException("java.style must be a string, not " + Json.write(st));
@@ -532,7 +551,8 @@ public final class Config {
                 } else level = null;
                 if (level == null)
                     throw new FormatException(
-                            where + " must be \"off\", \"warn\", \"error\" or {\"level\": ..., \"options\": {...}}");
+                            where + " must be \"off\", \"warn\", \"error\" or {\"level\": ..., \"options\": {...}}"
+                    );
                 rs.put(r.getKey(), new RuleSetting(level, opts));
             }
         }
@@ -565,7 +585,8 @@ public final class Config {
                 rs,
                 Set.copyOf(quickFix),
                 Hashing.sha256(key),
-                external);
+                external
+        );
     }
 
     static final Set<String> TOP = Set.of(
@@ -583,7 +604,8 @@ public final class Config {
             "properties",
             "toml",
             "yaml",
-            "shell");
+            "shell"
+    );
     static final Set<String> FORMATTER = Set.of(
             "enabled",
             "style",
@@ -593,7 +615,8 @@ public final class Config {
             "continuationIndentWidth",
             "maxBlankLines",
             "useTabs",
-            "licenseHeader");
+            "licenseHeader"
+    );
     static final Set<String> IMPORTS = Set.of("removeUnused", "sort", "groups", "wildcardThreshold");
     static final Set<String> LINTER = Set.of("enabled", "recommended", "rules", "quickFix");
 
@@ -603,7 +626,8 @@ public final class Config {
             throw new FormatException(where + ": no rule named " + id + " (run `jpm format rules` to list them)");
         if (!r.category().equals(category)) {
             throw new FormatException(
-                    where + ": " + id + " is in category \"" + r.category() + "\", not \"" + category + "\"");
+                    where + ": " + id + " is in category \"" + r.category() + "\", not \"" + category + "\""
+            );
         }
     }
 

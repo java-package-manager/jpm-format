@@ -63,7 +63,8 @@ public final class Rules {
         String id = rule.id();
         if (id == null || !id.matches("[A-Za-z][A-Za-z0-9_-]*")) {
             throw new IllegalArgumentException(
-                    "Bad rule id \"" + id + "\" (" + rule.getClass().getName() + "): use letters, digits, - and _");
+                    "Bad rule id \"" + id + "\" (" + rule.getClass().getName() + "): use letters, digits, - and _"
+            );
         }
         String cat = rule.category();
         if (cat == null || !cat.matches("[a-z][a-zA-Z0-9_-]*")) {

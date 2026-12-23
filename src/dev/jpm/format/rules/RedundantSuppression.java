@@ -51,7 +51,8 @@ public final class RedundantSuppression implements Lint {
     /**
      * One use of a key: the literal, the values of its annotation and the declaration the annotation is on.
      */
-    private record Use(AnnotationTree annotation, List<ExpressionTree> values, LiteralTree literal, Tree declaration) {}
+    private record Use(AnnotationTree annotation, List<ExpressionTree> values, LiteralTree literal, Tree declaration) {
+    }
 
     @Override
     public String id() {
@@ -98,7 +99,8 @@ public final class RedundantSuppression implements Lint {
                     start(ti, u.literal()),
                     end(ti, u.literal()),
                     "Redundant suppression: javac reports no " + key + " warning here",
-                    fix(ctx, ti, u, key));
+                    fix(ctx, ti, u, key)
+            );
         }
     }
 

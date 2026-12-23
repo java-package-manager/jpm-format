@@ -14,9 +14,11 @@ public class Lines extends Object implements Runnable {
         A,
         B(1, 2);
 
-        E() {}
+        E() {
+        }
 
-        E(int a, int b) {}
+        E(int a, int b) {
+        }
     }
 
     @Override
@@ -53,16 +55,25 @@ public class Lines extends Object implements Runnable {
         };
         if (x == 1) bar();
         else baz();
-        if (x == 1) {} else {}
-        try {} catch (Exception e) {} finally {}
+        if (x == 1) {
+        } else {
+        }
+        try {
+        } catch (Exception e) {
+        } finally {
+        }
         String s = x > 1 ? "a" : "b";
         label:
-        for (int i = 0; i < 1; i++) {}
-        try (var r = open(); var q = open()) {}
+        for (int i = 0; i < 1; i++) {
+        }
+        try (var r = open(); var q = open()) {
+        }
         new Thread() {
-            public void run() {}
+            public void run() {
+            }
         };
-        Object o = new Object() {};
+        Object o = new Object() {
+        };
         // first column comment
         // indented comment
         /* block
@@ -73,9 +84,12 @@ public class Lines extends Object implements Runnable {
                 """;
     }
 
-    void m(int a, int b, int c) {}
+    void m(int a, int b, int c) {
+    }
 
-    void n(int a, int b) {}
+    void n(int a, int b) {
+    }
 
-    <T> void o(int a) throws Exception, RuntimeException {}
+    <T> void o(int a) throws Exception, RuntimeException {
+    }
 }

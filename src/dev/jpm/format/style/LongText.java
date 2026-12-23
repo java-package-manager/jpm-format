@@ -20,7 +20,8 @@ final class LongText {
             "/.*|\\s*(?:noinspection|region|endregion|language=|jpm-ignore|@formatter|<editor-fold|</editor-fold|\\$|CHECKSTYLE|"
                     + "NOSONAR|NOPMD|spotless:|sonar\\.).*|(?:DEPS|REPOS|JAVA|KOTLIN|GROOVY|SOURCES|FILES|MAIN|MODULE|GAV|DESCRIPTION|"
                     + "PREVIEW|MANIFEST|JAVAAGENT|CDS|NOINTEGRATIONS|[A-Z]+_OPTIONS)\\b.*",
-            Pattern.DOTALL);
+            Pattern.DOTALL
+    );
     /**
      * What a line of a drawing or a heading starts with, which stays as it is.
      */
@@ -28,7 +29,8 @@ final class LongText {
     private static final Set<String> BEFORE = Set.of("+", "(", ",", "=", "->", "?", ":");
     private static final Set<String> AFTER = Set.of("+", ")", ",", ";", ":", "}");
 
-    private LongText() {}
+    private LongText() {
+    }
 
     /**
      * {@code text}, laid out code, with its comments and long strings adjusted.

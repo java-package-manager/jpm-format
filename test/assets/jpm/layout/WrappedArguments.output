@@ -51,7 +51,8 @@ class WrappedArguments {
     void wrappedChain() {
         return command.then(
                 Commands.argument("options", new CommandOptionsArgument(Set.of("--confirm", "--schedule")))
-                        .executes(this))
+                        .executes(this)
+        )
                 .executes(this::confirmationNeeded);
         return command.then(Commands.argument("options", foo(Set.of("--confirm", "--schedule"))))
                 .executes(this::confirmationNeeded);
