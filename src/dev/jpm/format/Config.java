@@ -162,6 +162,7 @@ public final class Config {
     private final Rules rules;
     private final Map<String, Settings> settingsByKey = new ConcurrentHashMap<>();
     private final List<SpotlessSteps.Entry> files;
+    private Set<Path> sources = Set.of();
     /**
      * A hash of everything that affects results, for the cache.
      */
@@ -200,7 +201,41 @@ public final class Config {
      * Loads the config of the project at {@code root}, checking rule names against {@code rules}.
      */
     public static Config load(Path root, Rules rules, String extraHash) {
-        return new Config(root, rootConfig(root), find(root), rules, extraHash);
+        return load(root, rules, extraHash, Map.of());
+    }
+
+    /**
+     * Like {@link #load(Path, Rules, String)}, with the files in {@code texts} as they are there instead of on disk, such
+     * as those with unsaved changes in an editor.
+     */
+    static Config load(Path root, Rules rules, String extraHash, Map<Path, String> texts) {
+        Reader reader = new Reader(texts, new LinkedHashSet<>());
+        Config c = new Config(root, rootConfig(root, reader), find(root, reader), rules, extraHash);
+        c.sources = Set.copyOf(reader.read());
+        return c;
+    }
+
+    /**
+     * The files this config was read from.
+     */
+    Set<Path> sources() {
+        return sources;
+    }
+
+    private record Reader(Map<Path, String> texts, Set<Path> read) {
+        String text(Path p) {
+            read.add(p);
+            String text = texts.get(p);
+            return text != null ? text : readString(p);
+        }
+
+        Map<String, Object> object(Path p) {
+            return Json.object(text(p), p.toString());
+        }
+
+        static Reader disk() {
+            return new Reader(Map.of(), new LinkedHashSet<>());
+        }
     }
 
     /**
@@ -209,8 +244,8 @@ public final class Config {
      * exported, on a JDK they support (ADR 0003). The {@code jpm} style uses javac's public API only.
      */
     public static boolean otherStyle(Path root) {
-        if (otherStyle((Object) rootConfig(root))) return true;
-        for (Scoped s : find(root).modules())
+        if (otherStyle((Object) rootConfig(root, Reader.disk()))) return true;
+        for (Scoped s : find(root, Reader.disk()).modules())
             if (otherStyle((Object) s.config())) return true;
         return false;
     }
@@ -239,7 +274,7 @@ public final class Config {
      */
     private record Found(List<Scoped> modules, List<EditorConfig> editors) {}
 
-    private static Found find(Path root) {
+    private static Found find(Path root, Reader reader) {
         List<Scoped> mods = new ArrayList<>();
         List<EditorConfig> editors = new ArrayList<>();
         try {
@@ -257,10 +292,11 @@ public final class Config {
                 public FileVisitResult visitFile(Path p, BasicFileAttributes a) {
                     String name = p.getFileName().toString();
                     if (name.equals(EditorConfig.FILE) && Files.isRegularFile(p)) {
-                        editors.add(EditorConfig.parse(p.getParent(), readString(p)));
+                        editors.add(EditorConfig.parse(p.getParent(), reader.text(p)));
                     } else if (name.equals(FILE) && !p.getParent().equals(root)) {
                         mods.add(new Scoped(
-                                p.getParent(), resolveExtends(read(p), p.getParent(), new LinkedHashSet<>())));
+                                p.getParent(),
+                                resolveExtends(reader.object(p), p.getParent(), new LinkedHashSet<>(), reader)));
                     }
                     return FileVisitResult.CONTINUE;
                 }
@@ -283,16 +319,21 @@ public final class Config {
      */
     public static Config of(Path root, Map<String, Object> config, Rules rules) {
         return new Config(
-                root, resolveExtends(config, root, new LinkedHashSet<>()), new Found(List.of(), List.of()), rules, "");
+                root,
+                resolveExtends(config, root, new LinkedHashSet<>(), Reader.disk()),
+                new Found(List.of(), List.of()),
+                rules,
+                "");
     }
 
-    private static Map<String, Object> rootConfig(Path root) {
+    private static Map<String, Object> rootConfig(Path root, Reader reader) {
         Path own = root.resolve(FILE);
-        Map<String, Object> cfg = Files.isRegularFile(own) ? read(own) : new LinkedHashMap<>();
-        return resolveExtends(cfg, root, new LinkedHashSet<>());
+        Map<String, Object> cfg = Files.isRegularFile(own) ? reader.object(own) : new LinkedHashMap<>();
+        return resolveExtends(cfg, root, new LinkedHashSet<>(), reader);
     }
 
-    private static Map<String, Object> resolveExtends(Map<String, Object> cfg, Path dir, Set<Path> seen) {
+    private static Map<String, Object> resolveExtends(
+            Map<String, Object> cfg, Path dir, Set<Path> seen, Reader reader) {
         Object ext = cfg.get("extends");
         if (ext == null) return cfg;
         List<Object> list = ext instanceof String s ? List.of(s) : list(ext, "extends");
@@ -301,15 +342,11 @@ public final class Config {
             Path p = dir.resolve(str(o, "extends")).normalize();
             if (!seen.add(p)) throw new FormatException("\"extends\" loops through " + p);
             if (!Files.isRegularFile(p)) throw new FormatException("\"extends\": " + p + " does not exist");
-            base = merge(base, resolveExtends(read(p), p.getParent(), seen));
+            base = merge(base, resolveExtends(reader.object(p), p.getParent(), seen, reader));
         }
         Map<String, Object> own = new LinkedHashMap<>(cfg);
         own.remove("extends");
         return merge(base, own);
-    }
-
-    private static Map<String, Object> read(Path p) {
-        return Json.object(readString(p), p.toString());
     }
 
     private static String readString(Path p) {

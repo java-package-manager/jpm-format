@@ -11,6 +11,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 
@@ -24,13 +25,26 @@ public final class Workspace {
     public final Config config;
     public final Engine engine;
     final String cacheKey;
+    private final String custom;
+    private final boolean debug;
+    private final Consumer<String> warn;
 
-    private Workspace(Path root, Project project, Registry registry, Config config, Engine engine) {
+    private Workspace(
+            Path root,
+            Project project,
+            Registry registry,
+            Config config,
+            String custom,
+            boolean debug,
+            Consumer<String> warn) {
         this.root = root;
         this.project = project;
         this.registry = registry;
         this.config = config;
-        this.engine = engine;
+        this.engine = new Engine(project, config, registry, debug, warn);
+        this.custom = custom;
+        this.debug = debug;
+        this.warn = warn;
         String classpath = project.typed() ? project.classpathKey() : "untyped";
         Project.classpath(classpath);
         this.cacheKey = Hashing.sha256(Main.VERSION + "\n" + CODE + "\n" + config.hash + "\n" + classpath);
@@ -80,7 +94,16 @@ public final class Workspace {
         Registry registry = Registry.builtins();
         String custom = CustomRules.load(root, project, registry);
         Config config = Config.load(root, registry.rules, custom);
-        return new Workspace(root, project, registry, config, new Engine(project, config, registry, debug, warn));
+        return new Workspace(root, project, registry, config, custom, debug, warn);
+    }
+
+    /**
+     * This workspace with its config read again, the files in {@code texts} as they are there instead of on disk. The
+     * project and the rules stay as they were loaded, which makes this much cheaper than {@link #open}.
+     */
+    Workspace withConfig(Map<Path, String> texts) {
+        Config now = Config.load(root, registry.rules, custom, texts);
+        return new Workspace(root, project, registry, now, custom, debug, warn);
     }
 
     /**

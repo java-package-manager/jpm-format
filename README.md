@@ -307,6 +307,9 @@ With jpm 0.35 or newer, let your editor start `jpm lsp`: jpm's language server s
 jpm-format's for the other files, in every project that declares jpm-format as an extension.
 `jpm format lsp` is jpm-format's server alone.
 
+Changes of `jpm-format.jsonc`, the files it `extends` and `.editorconfig` count right away, also before they are saved and
+when they are made outside the editor. Settings that are not valid leave the last valid ones in place.
+
 It is a language server for VS Code, Zed, Neovim and others, for every file `jpm format` formats:
 Java and the [other file types](#other-file-types) (Properties, JSON, XML, Markdown, YAML, TOML and those `"files"`
 gives steps). It gives diagnostics as you type, document formatting, quick fixes for each finding, and "Format and

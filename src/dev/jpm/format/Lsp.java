@@ -49,6 +49,7 @@ class Lsp {
     private final Set<Object> cancelled = ConcurrentHashMap.newKeySet();
     private final Set<String> stale = new LinkedHashSet<>();
     private Workspace ws;
+    private Map<Path, String> settings = Map.of();
     private ProjectIndex index;
     private boolean projectStale;
     private boolean projectRunning;
@@ -61,6 +62,12 @@ class Lsp {
      * How long typing pauses before the changed files are checked.
      */
     static final long SETTLE_MS = 150;
+
+    /**
+     * How often settings files changed outside the editor are looked for while nothing else happens: not every
+     * editor tells a language server about those.
+     */
+    static final long WATCH_MS = 1000;
 
     private static final int REQUEST_CANCELLED = -32800;
     private static final String FIX_ALL = "source.fixAll";
@@ -174,12 +181,71 @@ class Lsp {
         if (!stale.isEmpty()) {
             msg = inbox.poll(SETTLE_MS, TimeUnit.MILLISECONDS);
             if (msg != null) return msg;
-            for (String uri : List.copyOf(stale)) lintIfStale(uri);
+            refreshSettings();
+            lintStale();
             msg = inbox.poll();
             if (msg != null) return msg;
         }
         judgeProject();
+        while (!docs.isEmpty()) {
+            msg = inbox.poll(WATCH_MS, TimeUnit.MILLISECONDS);
+            if (msg != null) return msg;
+            if (!refreshSettings()) continue;
+            lintStale();
+            judgeProject();
+        }
         return inbox.take();
+    }
+
+    private void lintStale() {
+        for (String uri : List.copyOf(stale)) lintIfStale(uri);
+    }
+
+    /**
+     * Reads the settings again if a file they come from changed, on disk or in the editor, saved or not; then every
+     * open file is to be checked again. Settings that are not valid, such as half-typed ones, leave the last valid ones
+     * in place.
+     */
+    private boolean refreshSettings() {
+        if (ws == null) return false;
+        Map<Path, String> open = new HashMap<>();
+        docs.forEach((uri, text) -> {
+            if (path(uri) instanceof Path p && isSettings(p)) open.put(p, text);
+        });
+        Map<Path, String> now = new HashMap<>();
+        for (Path p : ws.config.sources()) now.put(p, stamp(p));
+        for (String name : List.of(Config.FILE, EditorConfig.FILE))
+            now.put(root.resolve(name), stamp(root.resolve(name)));
+        now.putAll(open);
+        if (now.equals(settings)) return false;
+        settings = now;
+        try {
+            ws = ws.withConfig(open);
+        } catch (FormatException | IllegalArgumentException e) {
+            log("the settings are not valid, so the last valid ones stay: " + e.getMessage());
+            return false;
+        }
+        formatted.clear();
+        stale.addAll(docs.keySet());
+        projectStale = true;
+        return true;
+    }
+
+    private boolean isSettings(Path p) {
+        String name = p.getFileName().toString();
+        return name.equals(Config.FILE) || name.equals(EditorConfig.FILE) || ws.config.sources().contains(p);
+    }
+
+    private static Path path(String uri) {
+        return uri.startsWith("file:") ? Path.of(URI.create(uri)).toAbsolutePath().normalize() : null;
+    }
+
+    private static String stamp(Path p) {
+        try {
+            return Files.getLastModifiedTime(p) + " " + Files.size(p);
+        } catch (IOException e) {
+            return "missing";
+        }
     }
 
     private void readAll() {
@@ -244,6 +310,7 @@ class Lsp {
                 Map<String, Object> td = (Map<String, Object>) p.get("textDocument");
                 docs.put((String) td.get("uri"), (String) td.get("text"));
                 projectStale = true;
+                refreshSettings();
                 lint((String) td.get("uri"));
                 if (isManifest((String) td.get("uri"))) checkManifest((String) td.get("uri"));
                 return null;
@@ -259,6 +326,8 @@ class Lsp {
             }
             case "workspace/didChangeWatchedFiles" -> {
                 projectStale = true;
+                settings = Map.of();
+                refreshSettings();
                 return null;
             }
             case JUDGED -> {
@@ -269,10 +338,12 @@ class Lsp {
                 String uri = uri(p);
                 projectStale = true;
                 String name = Path.of(URI.create(uri)).getFileName().toString();
-                if (name.equals("project.jsonc") || name.equals(Config.FILE) || uri.contains("/rules/")) {
+                if (name.equals("project.jsonc") || uri.contains("/rules/")) {
                     reload();
                     stale.clear();
                     for (String u : docs.keySet()) lint(u);
+                } else {
+                    refreshSettings();
                 }
                 if (isManifest(uri)) checkManifest(uri);
                 return null;
@@ -290,6 +361,7 @@ class Lsp {
                 return null;
             }
             case "textDocument/formatting" -> {
+                refreshSettings();
                 String uri = uri(p);
                 String text = docs.get(uri);
                 if (text == null || !formats(uri)) return List.of();
@@ -297,6 +369,7 @@ class Lsp {
                 return r.changed() ? List.of(edit(text, 0, text.length(), r.output())) : List.of();
             }
             case "textDocument/rangeFormatting" -> {
+                refreshSettings();
                 String uri = uri(p);
                 String text = docs.get(uri);
                 if (text == null || !isJava(uri)) return List.of();
@@ -308,11 +381,13 @@ class Lsp {
                 return outText.equals(text) ? List.of() : List.of(edit(text, 0, text.length(), outText));
             }
             case "textDocument/codeAction" -> {
+                refreshSettings();
                 String uri = uri(p);
                 lintIfStale(uri);
                 return codeActions(uri, (Map<String, Object>) p.get("range"), (Map<String, Object>) p.get("context"));
             }
             case "codeAction/resolve" -> {
+                refreshSettings();
                 return resolve(p);
             }
             default -> {
@@ -332,6 +407,8 @@ class Lsp {
     private void reload() {
         ws = Workspace.open(root, load(root), false, this::log);
         formatted.clear();
+        settings = Map.of();
+        refreshSettings();
     }
 
     /**
@@ -441,7 +518,11 @@ class Lsp {
 
     private void lint(String uri) {
         String text = docs.get(uri);
-        if (text == null || !formats(uri)) return;
+        if (text == null) return;
+        if (!formats(uri)) {
+            if (findings.remove(uri) != null) publish(uri, List.of(), text);
+            return;
+        }
         String rel = rel(uri);
         if (ws.config.ignored(rel)) {
             publish(uri, List.of(), text);
