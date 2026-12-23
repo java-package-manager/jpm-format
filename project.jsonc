@@ -5,7 +5,7 @@
 {
   "name": "jpm-format",
   "group": "dev.jpm",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "license": "MIT",
   "description": "Format and lint jpm projects: an opinionated formatter, built-in inspections and custom rules",
   "url": "https://github.com/java-package-manager/jpm-format",
