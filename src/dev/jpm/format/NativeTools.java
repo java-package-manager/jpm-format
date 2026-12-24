@@ -40,7 +40,8 @@ final class NativeTools {
      * One platform's release file: its name (after a path, if its folder differs from the others'), the SHA-256 of the file as downloaded, and the binary's path inside it, or
      * the file's own name when the file is the binary.
      */
-    record Asset(String archive, String sha256, String binary) {}
+    record Asset(String archive, String sha256, String binary) {
+    }
 
     /**
      * A tool: its name, the version pinned, the URL its release files are under, and the file of each platform
@@ -78,12 +79,14 @@ final class NativeTools {
      */
     static volatile String platform = platform(System.getProperty("os.name"), System.getProperty("os.arch"));
 
-    private record Failure(String message, long at) {}
+    private record Failure(String message, long at) {
+    }
 
     private static final Map<String, Path> FOUND = new ConcurrentHashMap<>();
     private static final Map<String, Failure> FAILED = new ConcurrentHashMap<>();
 
-    private NativeTools() {}
+    private NativeTools() {
+    }
 
     static Path defaultHome() {
         String own = System.getenv("JPM_FORMAT_TOOLS");
@@ -208,7 +211,10 @@ final class NativeTools {
         Matcher m = POSITION.matcher(out);
         if (m.find()) {
             throw new SpotlessSteps.SyntaxError(
-                    m.group(3).strip(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+                    m.group(3).strip(),
+                    Integer.parseInt(m.group(1)),
+                    Integer.parseInt(m.group(2))
+            );
         }
         throw new FormatException(tool + " failed on " + name + ": " + (out.isBlank() ? "no output" : out.strip()));
     }
@@ -244,10 +250,14 @@ final class NativeTools {
             if (m.find()) {
                 String column = m.namedGroups().containsKey("column") ? m.group("column") : "1";
                 throw new SpotlessSteps.SyntaxError(
-                        m.group("message").strip(), Integer.parseInt(m.group("line")), Integer.parseInt(column));
+                        m.group("message").strip(),
+                        Integer.parseInt(m.group("line")),
+                        Integer.parseInt(column)
+                );
             }
             throw new FormatException(
-                    tool + " failed on " + name + ": " + (errors.isBlank() ? "no output" : errors.strip()));
+                    tool + " failed on " + name + ": " + (errors.isBlank() ? "no output" : errors.strip())
+            );
         } finally {
             delete(dir);
         }
@@ -280,7 +290,8 @@ final class NativeTools {
                         .timeout(Duration.ofMinutes(2))
                         .header("User-Agent", "jpm-format/" + Main.VERSION)
                         .build(),
-                HttpResponse.BodyHandlers.ofFile(to));
+                HttpResponse.BodyHandlers.ofFile(to)
+        );
         if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode());
     }
 
@@ -354,6 +365,7 @@ final class NativeTools {
     private static void delete(Path dir) {
         try (Stream<Path> walk = Files.walk(dir)) {
             for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 }

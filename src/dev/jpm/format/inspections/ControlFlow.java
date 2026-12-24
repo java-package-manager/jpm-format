@@ -50,7 +50,8 @@ import java.util.function.Consumer;
  * {@code finally}.
  */
 final class ControlFlow {
-    private ControlFlow() {}
+    private ControlFlow() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -88,7 +89,8 @@ final class ControlFlow {
                 new CodeBlock2Expr(),
                 new TryWithIdenticalCatches(),
                 new RedundantExplicitClose(),
-                new InfiniteRecursion());
+                new InfiniteRecursion()
+        );
     }
 
     /**
@@ -130,7 +132,8 @@ final class ControlFlow {
                     "UnnecessaryReturn",
                     "complexity",
                     Types.NONE,
-                    "A `return;` as the last thing a `void` method, constructor or lambda does. The fix deletes it.");
+                    "A `return;` as the last thing a `void` method, constructor or lambda does. The fix deletes it."
+            );
         }
 
         @Override
@@ -157,7 +160,8 @@ final class ControlFlow {
                             s.report(
                                     r,
                                     "'return' is unnecessary as the last statement",
-                                    deleteStatement(s, "Delete the return", r));
+                                    deleteStatement(s, "Delete the return", r)
+                            );
                         }
                     });
                 }
@@ -171,7 +175,8 @@ final class ControlFlow {
                     "UnnecessaryContinue",
                     "complexity",
                     Types.NONE,
-                    "A `continue` as the last thing a loop's body does. The fix deletes it.");
+                    "A `continue` as the last thing a loop's body does. The fix deletes it."
+            );
         }
 
         @Override
@@ -185,7 +190,8 @@ final class ControlFlow {
                                 s.report(
                                         c,
                                         "'continue' is unnecessary as the last statement in a loop",
-                                        deleteStatement(s, "Delete the continue", c));
+                                        deleteStatement(s, "Delete the continue", c)
+                                );
                             }
                         });
                     }
@@ -208,7 +214,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "A `break` as the last statement of a `case ->` block, which never falls through. The fix deletes"
-                            + " it.");
+                            + " it."
+            );
         }
 
         @Override
@@ -224,7 +231,8 @@ final class ControlFlow {
                         s.report(
                                 br,
                                 "'break' is unnecessary in a 'case ->' block",
-                                deleteStatement(s, "Delete the break", br));
+                                deleteStatement(s, "Delete the break", br)
+                        );
                     }
                     return super.visitCase(c, v);
                 }
@@ -238,7 +246,8 @@ final class ControlFlow {
                     "UnusedLabel",
                     "complexity",
                     Types.NONE,
-                    "A label that no `break` or `continue` names. The fix removes the label.");
+                    "A label that no `break` or `continue` names. The fix removes the label."
+            );
         }
 
         @Override
@@ -256,7 +265,8 @@ final class ControlFlow {
                                 s.start(l),
                                 s.start(l) + name.length(),
                                 "Label '" + name + "' is not used",
-                                Fix.delete("Remove the label", s.start(l), s.start(l.getStatement())));
+                                Fix.delete("Remove the label", s.start(l), s.start(l.getStatement()))
+                        );
                     }
                     return super.visitLabeledStatement(l, v);
                 }
@@ -271,7 +281,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "`break label;` where the label names the loop or `switch` the `break` would leave anyway. The fix"
-                            + " removes the label.");
+                            + " removes the label."
+            );
         }
 
         @Override
@@ -294,7 +305,8 @@ final class ControlFlow {
                     "UnnecessaryLabelOnContinueStatement",
                     "complexity",
                     Types.NONE,
-                    "`continue label;` where the label names the innermost loop. The fix removes the label.");
+                    "`continue label;` where the label names the innermost loop. The fix removes the label."
+            );
         }
 
         @Override
@@ -332,7 +344,8 @@ final class ControlFlow {
                     "EmptyStatementBody",
                     "suspicious",
                     Types.NONE,
-                    "An `if`, loop or `switch` whose body is empty: `;` or `{}` with no comment in it.");
+                    "An `if`, loop or `switch` whose body is empty: `;` or `{}` with no comment in it."
+            );
         }
 
         @Override
@@ -353,7 +366,8 @@ final class ControlFlow {
                         check(
                                 t,
                                 Flow.body(t),
-                                t instanceof DoWhileLoopTree ? "do" : t instanceof WhileLoopTree ? "while" : "for");
+                                t instanceof DoWhileLoopTree ? "do" : t instanceof WhileLoopTree ? "while" : "for"
+                        );
                     }
                     return super.scan(t, v);
                 }
@@ -493,7 +507,8 @@ final class ControlFlow {
                     "ReturnFromFinallyBlock",
                     "suspicious",
                     Types.NONE,
-                    "A `return` inside a `finally` block, which discards any exception thrown in the `try`.");
+                    "A `return` inside a `finally` block, which discards any exception thrown in the `try`."
+            );
         }
 
         @Override
@@ -515,7 +530,8 @@ final class ControlFlow {
                     "suspicious",
                     Types.NONE,
                     "A `throw` inside a `finally` block, not caught there, which replaces any exception thrown in the"
-                            + " `try`.");
+                            + " `try`."
+            );
         }
 
         @Override
@@ -550,7 +566,8 @@ final class ControlFlow {
                     "suspicious",
                     Types.NONE,
                     "A `break` or `continue` that leaves a `finally` block, which discards any exception thrown in the"
-                            + " `try`.");
+                            + " `try`."
+            );
         }
 
         @Override
@@ -587,7 +604,8 @@ final class ControlFlow {
                     "suspicious",
                     Types.NONE,
                     "A `finally` block that always ends in a `return`, `throw`, `break` or `continue`, so the `try`"
-                            + " never completes as written.");
+                            + " never completes as written."
+            );
         }
 
         @Override
@@ -612,7 +630,7 @@ final class ControlFlow {
     static int[] keyword(Scan s, Tree loop) {
         String k = loop instanceof WhileLoopTree ? "while" : loop instanceof DoWhileLoopTree ? "do" : "for";
         int at = s.start(loop);
-        return new int[] {at, at + k.length()};
+        return new int[]{at, at + k.length()};
     }
 
     static final class InfiniteLoopStatement extends Inspection {
@@ -623,7 +641,8 @@ final class ControlFlow {
                     Types.NONE,
                     "A `while (true)`, `for (;;)` or `do ... while (true)` loop that nothing leaves: no `break` to it,"
                             + " `return`, `throw`, `System.exit` or `fail(...)`, so it can only end with an "
-                            + "exception.");
+                            + "exception."
+            );
         }
 
         @Override
@@ -649,7 +668,8 @@ final class ControlFlow {
                     Types.NONE,
                     "A loop whose body always ends in a `break`, `return` or `throw` and never `continue`s, so it runs "
                             + "at"
-                            + " most once.");
+                            + " most once."
+            );
         }
 
         @Override
@@ -680,7 +700,8 @@ final class ControlFlow {
                     "ConditionalBreakInInfiniteLoop",
                     "style",
                     Types.NONE,
-                    "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`.");
+                    "`while (true) { if (c) break; ... }`: the `if` can be the loop's condition, `while (!c)`."
+            );
         }
 
         @Override
@@ -714,7 +735,8 @@ final class ControlFlow {
                     "style",
                     Types.NONE,
                     "A `for` loop with a condition but neither initializer nor update, `for (; c; )`, which is a"
-                            + " `while` loop. The fix rewrites it.");
+                            + " `while` loop. The fix rewrites it."
+            );
         }
 
         @Override
@@ -728,8 +750,8 @@ final class ControlFlow {
                                 s.start(f),
                                 s.start(f) + 3,
                                 "'for' loop can be a 'while' loop",
-                                Fix.replace(
-                                        "Use while", s.start(f), s.start(f.getStatement()), "while (" + cond + ") "));
+                                Fix.replace("Use while", s.start(f), s.start(f.getStatement()), "while (" + cond + ") ")
+                        );
                     }
                     return super.visitForLoop(f, v);
                 }
@@ -743,7 +765,8 @@ final class ControlFlow {
                     "AssignmentUsedAsCondition",
                     "suspicious",
                     Types.NONE,
-                    "An assignment as the condition of an `if`, loop or `?:`, `if (a = b)`, usually a mistyped `==`.");
+                    "An assignment as the condition of an `if`, loop or `?:`, `if (a = b)`, usually a mistyped `==`."
+            );
         }
 
         @Override
@@ -794,7 +817,8 @@ final class ControlFlow {
                     "AssignmentToCatchBlockParameter",
                     "suspicious",
                     Types.NONE,
-                    "An assignment to the parameter of a `catch`, which hides the exception that was caught.");
+                    "An assignment to the parameter of a `catch`, which hides the exception that was caught."
+            );
         }
 
         @Override
@@ -840,7 +864,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "The last `catch` of a `try` that only rethrows what it caught, `catch (E e) { throw e; }`, which"
-                            + " changes nothing.");
+                            + " changes nothing."
+            );
         }
 
         @Override
@@ -872,7 +897,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "`if (c) return true; else return false;` (or `return false` after the `if`), and the same with an"
-                            + " assignment, which is `return c;`. The fix rewrites it.");
+                            + " assignment, which is `return c;`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -897,7 +923,8 @@ final class ControlFlow {
                                     s.start(i),
                                     s.start(i) + 2,
                                     "'if' statement can be simplified",
-                                    Fix.replace("Simplify", s.start(i), s.end(end), repl));
+                                    Fix.replace("Simplify", s.start(i), s.end(end), repl)
+                            );
                         }
                     }
                     return super.visitBlock(b, v);
@@ -934,7 +961,8 @@ final class ControlFlow {
                     "IfStatementWithIdenticalBranches",
                     "complexity",
                     Types.NONE,
-                    "An `if` whose `then` and `else` branches are the same code.");
+                    "An `if` whose `then` and `else` branches are the same code."
+            );
         }
 
         @Override
@@ -967,7 +995,8 @@ final class ControlFlow {
                     Types.NONE,
                     "A condition that appears twice in an `if` ... `else if` chain, or twice in a chain of `&&` or "
                             + "`||`;"
-                            + " the second time it decides nothing.");
+                            + " the second time it decides nothing."
+            );
         }
 
         @Override
@@ -1031,7 +1060,8 @@ final class ControlFlow {
                     "SwitchStatementWithTooFewBranches",
                     "style",
                     Types.NONE,
-                    "A `switch` statement with fewer than two `case` labels, which reads better as an `if`.");
+                    "A `switch` statement with fewer than two `case` labels, which reads better as an `if`."
+            );
         }
 
         @Override
@@ -1057,7 +1087,8 @@ final class ControlFlow {
                     "DefaultNotLastCaseInSwitch",
                     "style",
                     Types.NONE,
-                    "A `default` that is not the last branch of its `switch`.");
+                    "A `default` that is not the last branch of its `switch`."
+            );
         }
 
         @Override
@@ -1083,7 +1114,8 @@ final class ControlFlow {
                                     s.start(c),
                                     s.start(c) + 7,
                                     "'default' is not the last branch of the 'switch'",
-                                    null);
+                                    null
+                            );
                         }
                     }
                 }
@@ -1097,7 +1129,8 @@ final class ControlFlow {
                     "TextLabelInSwitchStatement",
                     "suspicious",
                     Types.NONE,
-                    "A label among the statements of a `switch` case, `case 1: foo: ...`, usually a mistyped `case`.");
+                    "A label among the statements of a `switch` case, `case 1: foo: ...`, usually a mistyped `case`."
+            );
         }
 
         @Override
@@ -1112,7 +1145,8 @@ final class ControlFlow {
                                         s.start(l),
                                         s.start(l) + l.getLabel().length(),
                                         "Label '" + l.getLabel() + "' in a 'switch'",
-                                        null);
+                                        null
+                                );
                             }
                         }
                     }
@@ -1129,7 +1163,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "Two branches of a `switch` with the same code, which can be merged into one with both labels"
-                            + " (not pattern labels, which cannot be merged).");
+                            + " (not pattern labels, which cannot be merged)."
+            );
         }
 
         @Override
@@ -1195,7 +1230,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "A `case ->` block with a single statement, `case 1 -> { f(); }` or `case 1 -> { yield x; }`, which"
-                            + " can be the statement or expression alone. The fix unwraps it.");
+                            + " can be the statement or expression alone. The fix unwraps it."
+            );
         }
 
         @Override
@@ -1234,7 +1270,8 @@ final class ControlFlow {
                     "suspicious",
                     Types.NONE,
                     "A statement indented as if it were in the body of the `if` or loop before it, which has no braces:"
-                            + " only the first statement is the body.");
+                            + " only the first statement is the body."
+            );
         }
 
         @Override
@@ -1252,7 +1289,8 @@ final class ControlFlow {
                             s.report(
                                     st.get(k + 1),
                                     "Suspicious indentation after the " + (t instanceof IfTree ? "'if'" : "loop")
-                                            + ": the statement is not in its body");
+                                            + ": the statement is not in its body"
+                            );
                         }
                     }
                     return super.visitBlock(b, v);
@@ -1283,7 +1321,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "A local variable that is returned or thrown right after it is declared, `T x = e; return x;`. The"
-                            + " fix returns the expression.");
+                            + " fix returns the expression."
+            );
         }
 
         @Override
@@ -1312,7 +1351,9 @@ final class ControlFlow {
                                             "Inline the variable",
                                             s.start(var),
                                             s.end(next),
-                                            kw + s.text(var.getInitializer()) + ";"));
+                                            kw + s.text(var.getInitializer()) + ";"
+                                    )
+                            );
                         }
                     }
                     return super.visitBlock(b, v);
@@ -1328,7 +1369,8 @@ final class ControlFlow {
                     "style",
                     Types.NONE,
                     "A lambda whose block body is a single `return x;` or expression statement, which can be the"
-                            + " expression alone: `x -> { return f(x); }` is `x -> f(x)`. The fix rewrites it.");
+                            + " expression alone: `x -> { return f(x); }` is `x -> f(x)`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -1343,7 +1385,8 @@ final class ControlFlow {
                             s.report(
                                     b,
                                     "Statement lambda can be an expression lambda",
-                                    s.replace("Use an expression lambda", b, s.text(e)));
+                                    s.replace("Use an expression lambda", b, s.text(e))
+                            );
                         }
                     }
                     return super.visitLambdaExpression(l, v);
@@ -1358,7 +1401,8 @@ final class ControlFlow {
                     "TryWithIdenticalCatches",
                     "complexity",
                     Types.NONE,
-                    "Two `catch` blocks with the same code, which can be one multi-catch, `catch (A | B e)`.");
+                    "Two `catch` blocks with the same code, which can be one multi-catch, `catch (A | B e)`."
+            );
         }
 
         @Override
@@ -1392,7 +1436,8 @@ final class ControlFlow {
                     "complexity",
                     Types.NONE,
                     "A `close()` at the end of a `try`-with-resources block on one of its resources, which the `try`"
-                            + " closes anyway. The fix deletes it.");
+                            + " closes anyway. The fix deletes it."
+            );
         }
 
         @Override
@@ -1414,7 +1459,8 @@ final class ControlFlow {
                                 s.report(
                                         m,
                                         "Redundant 'close()' of a resource",
-                                        deleteStatement(s, "Delete the call", st.getLast()));
+                                        deleteStatement(s, "Delete the call", st.getLast())
+                                );
                             }
                         }
                     }
@@ -1432,7 +1478,8 @@ final class ControlFlow {
                     Types.OPTIONAL,
                     "A method whose first statement calls the method itself, so it can only end with a"
                             + " `StackOverflowError`. Without types, only calls that pass the parameters on unchanged"
-                            + " are reported.");
+                            + " are reported."
+            );
         }
 
         @Override
@@ -1448,7 +1495,8 @@ final class ControlFlow {
                                     s.start(call),
                                     s.end(call),
                                     "Method '" + m.getName() + "' recurses infinitely",
-                                    null);
+                                    null
+                            );
                         }
                     }
                     return super.visitMethod(m, v);

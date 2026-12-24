@@ -54,7 +54,8 @@ import java.util.regex.Pattern;
  * IntelliJ's inspections about declarations: modifiers, literals, classes, methods and fields.
  */
 final class Declarations {
-    private Declarations() {}
+    private Declarations() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -86,7 +87,8 @@ final class Declarations {
                 new NewClassNamingConvention(),
                 new DuplicateThrows(),
                 new FieldMayBeFinal(),
-                new OptionalUsedAsFieldOrParameterType());
+                new OptionalUsedAsFieldOrParameterType()
+        );
     }
 
     /**
@@ -113,7 +115,7 @@ final class Declarations {
         Matcher m = Pattern.compile("\\b" + modifier + "\\b")
                 .matcher(s.source())
                 .region(s.start(mods), Math.max(s.start(mods), s.end(mods)));
-        return m.find() ? new int[] {m.start(), m.end()} : new int[] {s.start(mods), s.end(mods)};
+        return m.find() ? new int[]{m.start(), m.end()} : new int[]{s.start(mods), s.end(mods)};
     }
 
     static void reportModifier(Scan s, ModifiersTree mods, String modifier, String message) {
@@ -134,14 +136,15 @@ final class Declarations {
                     "A `;` that ends nothing: between members or imports, after a class, a lone `;` statement in a "
                             + "block,"
                             + " or after the last resource of a `try`. The fix deletes it, and `jpm format` applies "
-                            + "it.");
+                            + "it."
+            );
         }
 
         @Override
         protected void run(Scan s) {
             String src = s.source();
             List<int[]> comments = new ArrayList<>();
-            for (Comments.Comment c : s.comments()) comments.add(new int[] {c.start(), c.end()});
+            for (Comments.Comment c : s.comments()) comments.add(new int[]{c.start(), c.end()});
             CompilationUnitTree cu = s.root();
             int from = cu.getPackage() != null ? s.end(cu.getPackage()) : 0;
             List<Tree> top = new ArrayList<>();
@@ -324,7 +327,8 @@ final class Declarations {
                     "style",
                     Types.NONE,
                     "Array brackets after the name, `int a[]` or `int f()[]`, instead of after the type, `int[] a`. The"
-                            + " fix moves them.");
+                            + " fix moves them."
+            );
         }
 
         @Override
@@ -356,7 +360,9 @@ final class Declarations {
                                                 "Use a Java-style array declaration",
                                                 List.of(
                                                         new Fix.Edit(s.end(element), s.end(element), brackets),
-                                                        new Fix.Edit(after, end, "")));
+                                                        new Fix.Edit(after, end, "")
+                                                )
+                                        );
                                 s.report(name.start(), end, "C-style array declaration of '" + v.getName() + "'", fix);
                             }
                         }
@@ -377,7 +383,8 @@ final class Declarations {
                                     close + 1,
                                     close + 1 + d.group(0).stripTrailing().length(),
                                     "C-style array declaration of method '" + m.getName() + "'",
-                                    null);
+                                    null
+                            );
                         }
                     }
                     return super.visitMethod(m, x);
@@ -392,7 +399,8 @@ final class Declarations {
                     "LongLiteralsEndingWithLowercaseL",
                     "style",
                     Types.NONE,
-                    "A `long` literal ending in a lowercase `l`, which looks like `1`. The fix makes it `L`.");
+                    "A `long` literal ending in a lowercase `l`, which looks like `1`. The fix makes it `L`."
+            );
         }
 
         @Override
@@ -406,7 +414,8 @@ final class Declarations {
                             s.report(
                                     l,
                                     "'long' literal '" + s.text(l) + "' ends with lowercase 'l'",
-                                    Fix.replace("Use 'L'", e - 1, e, "L"));
+                                    Fix.replace("Use 'L'", e - 1, e, "L")
+                            );
                         }
                     }
                     return null;
@@ -421,7 +430,8 @@ final class Declarations {
                     "OctalLiteral",
                     "suspicious",
                     Types.NONE,
-                    "An integer literal with a leading zero, `010`, which is octal (8), often by mistake.");
+                    "An integer literal with a leading zero, `010`, which is octal (8), often by mistake."
+            );
         }
 
         @Override
@@ -447,7 +457,8 @@ final class Declarations {
                     "ExtendsObject",
                     "complexity",
                     Types.NONE,
-                    "`class A extends Object`, which every class does anyway. The fix removes it.");
+                    "`class A extends Object`, which every class does anyway. The fix removes it."
+            );
         }
 
         @Override
@@ -465,7 +476,9 @@ final class Declarations {
                                 Fix.delete(
                                         "Remove 'extends Object'",
                                         kw,
-                                        s.end(ext) + (s.source().charAt(s.end(ext)) == ' ' ? 1 : 0)));
+                                        s.end(ext) + (s.source().charAt(s.end(ext)) == ' ' ? 1 : 0)
+                                )
+                        );
                     }
                     return super.visitClass(c, v);
                 }
@@ -481,7 +494,8 @@ final class Declarations {
                     Types.NONE,
                     "A type parameter or wildcard bounded by `Object`, `<T extends Object>`, which every type is. The "
                             + "fix"
-                            + " removes the bound.");
+                            + " removes the bound."
+            );
         }
 
         @Override
@@ -496,7 +510,8 @@ final class Declarations {
                                 kw,
                                 s.end(t.getBounds().getFirst()),
                                 "Type parameter '" + t.getName() + "' explicitly extends 'Object'",
-                                Fix.delete("Remove the bound", from, s.end(t.getBounds().getFirst())));
+                                Fix.delete("Remove the bound", from, s.end(t.getBounds().getFirst()))
+                        );
                     }
                     return super.visitTypeParameter(t, v);
                 }
@@ -522,7 +537,8 @@ final class Declarations {
                     "FinalPrivateMethod",
                     "complexity",
                     Types.NONE,
-                    "`final` on a `private` method, which cannot be overridden anyway. The fix removes it.");
+                    "`final` on a `private` method, which cannot be overridden anyway. The fix removes it."
+            );
         }
 
         @Override
@@ -551,7 +567,8 @@ final class Declarations {
                     "FinalStaticMethod",
                     "complexity",
                     Types.NONE,
-                    "`final` on a `static` method, which cannot be overridden anyway. The fix removes it.");
+                    "`final` on a `static` method, which cannot be overridden anyway. The fix removes it."
+            );
         }
 
         @Override
@@ -577,7 +594,8 @@ final class Declarations {
                     Types.NONE,
                     "`final` on a method of a `final` class, or of an enum or record, which cannot be subclassed. The "
                             + "fix"
-                            + " removes it.");
+                            + " removes it."
+            );
         }
 
         @Override
@@ -607,7 +625,8 @@ final class Declarations {
                     "style",
                     Types.NONE,
                     "A `protected` field or method in a `final` class that extends nothing, which no subclass can use:"
-                            + " it is package-private in effect.");
+                            + " it is package-private in effect."
+            );
         }
 
         @Override
@@ -643,7 +662,8 @@ final class Declarations {
                     "MethodNameSameAsClassName",
                     "suspicious",
                     Types.NONE,
-                    "A method named like its class, which looks like a constructor but has a return type.");
+                    "A method named like its class, which looks like a constructor but has a return type."
+            );
         }
 
         @Override
@@ -659,7 +679,8 @@ final class Declarations {
                                 at,
                                 at + m.getName().length(),
                                 "Method '" + m.getName() + "' is named like its class",
-                                null);
+                                null
+                        );
                     }
                     return super.visitMethod(m, v);
                 }
@@ -674,7 +695,8 @@ final class Declarations {
                     "suspicious",
                     Types.NONE,
                     "A field of an enum that is not `final`: enum constants are shared, so their state should not"
-                            + " change.");
+                            + " change."
+            );
         }
 
         @Override
@@ -692,7 +714,8 @@ final class Declarations {
                                         at,
                                         at + f.getName().length(),
                                         "Non-final field '" + f.getName() + "' in an enum",
-                                        null);
+                                        null
+                                );
                             }
                         }
                     }
@@ -716,7 +739,8 @@ final class Declarations {
                     "correctness",
                     Types.NONE,
                     "A `serialVersionUID` field that is not `static final` (or not `long`), which serialization"
-                            + " ignores.");
+                            + " ignores."
+            );
         }
 
         @Override
@@ -747,7 +771,8 @@ final class Declarations {
                     "suspicious",
                     Types.OPTIONAL,
                     "A `serialVersionUID` in a class that is not `Serializable`, where it means nothing. Without types,"
-                            + " only classes that extend and implement nothing are reported.");
+                            + " only classes that extend and implement nothing are reported."
+            );
         }
 
         @Override
@@ -781,7 +806,8 @@ final class Declarations {
                     "FinalizeNotProtected",
                     "suspicious",
                     Types.NONE,
-                    "A `public` `finalize()` method, which lets any code call it; it should be `protected`.");
+                    "A `public` `finalize()` method, which lets any code call it; it should be `protected`."
+            );
         }
 
         @Override
@@ -797,7 +823,8 @@ final class Declarations {
                                 r[0],
                                 r[1],
                                 "'finalize()' should be 'protected', not 'public'",
-                                Fix.replace("Make it protected", r[0], r[1], "protected"));
+                                Fix.replace("Make it protected", r[0], r[1], "protected")
+                        );
                     }
                     return super.visitMethod(m, v);
                 }
@@ -811,7 +838,8 @@ final class Declarations {
                     "EmptyInitializer",
                     "complexity",
                     Types.NONE,
-                    "An empty initializer block, `{}` or `static {}`, in a class. The fix deletes it.");
+                    "An empty initializer block, `{}` or `static {}`, in a class. The fix deletes it."
+            );
         }
 
         @Override
@@ -824,7 +852,8 @@ final class Declarations {
                             s.report(
                                     b,
                                     "Empty " + (b.isStatic() ? "static " : "") + "initializer",
-                                    ControlFlow.deleteStatement(s, "Delete it", b));
+                                    ControlFlow.deleteStatement(s, "Delete it", b)
+                            );
                         }
                     }
                     return super.visitClass(c, v);
@@ -840,7 +869,8 @@ final class Declarations {
                     "suspicious",
                     Types.NONE,
                     "A method named `main` that is not `public static void main(String[])` in a class, so it is not the"
-                            + " program's entry point.");
+                            + " program's entry point."
+            );
         }
 
         @Override
@@ -874,7 +904,8 @@ final class Declarations {
                     "CloneableImplementsClone",
                     "suspicious",
                     Types.NONE,
-                    "A class that implements `Cloneable` without overriding `clone()`.");
+                    "A class that implements `Cloneable` without overriding `clone()`."
+            );
         }
 
         @Override
@@ -893,7 +924,8 @@ final class Declarations {
                                 at,
                                 at + c.getSimpleName().length(),
                                 "'" + c.getSimpleName() + "' is 'Cloneable' but does not define 'clone()'",
-                                null);
+                                null
+                        );
                     }
                     return super.visitClass(c, v);
                 }
@@ -909,7 +941,8 @@ final class Declarations {
                     Types.NONE,
                     "An `equals(Object)` that never checks the class of its argument (with `instanceof`, `getClass()` "
                             + "or"
-                            + " a cast in a `try`), so it can throw `ClassCastException`.");
+                            + " a cast in a `try`), so it can throw `ClassCastException`."
+            );
         }
 
         @Override
@@ -952,7 +985,8 @@ final class Declarations {
                     "IteratorHasNextCallsIteratorNext",
                     "correctness",
                     Types.NONE,
-                    "A `hasNext()` that calls `next()` on the same iterator, which moves it on.");
+                    "A `hasNext()` that calls `next()` on the same iterator, which moves it on."
+            );
         }
 
         @Override
@@ -989,7 +1023,8 @@ final class Declarations {
                     "ComparatorMethodParameterNotUsed",
                     "correctness",
                     Types.NONE,
-                    "A `compare(a, b)` that does not use one of its parameters, so it cannot be a valid ordering.");
+                    "A `compare(a, b)` that does not use one of its parameters, so it cannot be a valid ordering."
+            );
         }
 
         @Override
@@ -1010,7 +1045,8 @@ final class Declarations {
                                         at,
                                         at + param.getName().length(),
                                         "'compare()' parameter '" + param.getName() + "' is not used",
-                                        null);
+                                        null
+                                );
                             }
                         }
                     }
@@ -1044,7 +1080,8 @@ final class Declarations {
                     Types.REQUIRED,
                     "An `@Override` method that only calls the method it overrides with the same arguments,"
                             + " `return super.f(a);`, and changes nothing else: not its visibility, return type or"
-                            + " exceptions.");
+                            + " exceptions."
+            );
         }
 
         @Override
@@ -1080,7 +1117,8 @@ final class Declarations {
                                         at,
                                         at + m.getName().length(),
                                         "Method '" + m.getName() + "' only calls its super method",
-                                        null);
+                                        null
+                                );
                             }
                         }
                     }
@@ -1124,7 +1162,8 @@ final class Declarations {
                     "complexity",
                     Types.NONE,
                     "A record's compact constructor with nothing in it, or a canonical constructor that only assigns"
-                            + " each component to its field, which the record does anyway.");
+                            + " each component to its field, which the record does anyway."
+            );
         }
 
         @Override
@@ -1161,7 +1200,10 @@ final class Declarations {
                 }
 
                 private boolean assignsEach(
-                        List<? extends StatementTree> st, MethodTree ctor, List<String> components) {
+                        List<? extends StatementTree> st,
+                        MethodTree ctor,
+                        List<String> components
+                ) {
                     if (ctor.getParameters().size() != components.size() || st.size() != components.size())
                         return false;
                     for (int k = 0; k < components.size(); k++) {
@@ -1195,7 +1237,8 @@ final class Declarations {
                     "correctness",
                     Types.NONE,
                     "An error by default: a `package` declaration that does not match the folder the file is in,"
-                            + " which javac and build tools reject or misplace.");
+                            + " which javac and build tools reject or misplace."
+            );
         }
 
         @Override
@@ -1225,7 +1268,8 @@ final class Declarations {
                     "correctness",
                     Types.NONE,
                     "A `package-info.java` without a `package` declaration, so its Javadoc and annotations apply to"
-                            + " nothing.");
+                            + " nothing."
+            );
         }
 
         @Override
@@ -1246,7 +1290,8 @@ final class Declarations {
                     "style",
                     Types.NONE,
                     "A class, interface, enum, record or annotation whose name is not UpperCamelCase "
-                            + "(`[A-Z][A-Za-z\\d]*`).");
+                            + "(`[A-Z][A-Za-z\\d]*`)."
+            );
         }
 
         @Override
@@ -1271,7 +1316,8 @@ final class Declarations {
                     "DuplicateThrows",
                     "complexity",
                     Types.NONE,
-                    "An exception listed twice in a method's `throws` clause.");
+                    "An exception listed twice in a method's `throws` clause."
+            );
         }
 
         @Override
@@ -1297,7 +1343,8 @@ final class Declarations {
                     Types.NONE,
                     "A `private` field that is never assigned after it is initialized: in its declaration, or once at"
                             + " the top of every constructor (static fields: in a static initializer). It can be"
-                            + " `final`.");
+                            + " `final`."
+            );
         }
 
         @Override
@@ -1497,7 +1544,8 @@ final class Declarations {
                     "OptionalUsedAsFieldOrParameterType",
                     "style",
                     Types.NONE,
-                    "A field or method parameter of type `Optional`, which is meant for return values only.");
+                    "A field or method parameter of type `Optional`, which is meant for return values only."
+            );
         }
 
         @Override
@@ -1519,11 +1567,13 @@ final class Declarations {
                             && !(p instanceof MethodTree m2
                                     && m2.getModifiers().getAnnotations().stream()
                                             .anyMatch(
-                                                    a -> Scan.simpleName(a.getAnnotationType()).equals("Override")))) {
+                                                    a -> Scan.simpleName(a.getAnnotationType()).equals("Override")
+                                            ))) {
                         s.report(
                                 v.getType(),
                                 "'" + type + "' used as the type of " + (field ? "field" : "parameter")
-                                        + " '" + v.getName() + "'");
+                                        + " '" + v.getName() + "'"
+                        );
                     }
                     return super.visitVariable(v, x);
                 }

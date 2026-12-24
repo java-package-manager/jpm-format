@@ -102,7 +102,8 @@ final class NeedlessNullness {
                             e,
                             ((ExecutableElement) e).getReturnType(),
                             t.getModifiers().getAnnotations(),
-                            t.getReturnType());
+                            t.getReturnType()
+                    );
                 return super.visitMethod(t, v);
             }
 
@@ -158,7 +159,8 @@ final class NeedlessNullness {
                 report(
                         a,
                         "@" + type.getSimpleName()
-                                + " is redundant: everything that is not @Nullable is non-null in " + where);
+                                + " is redundant: everything that is not @Nullable is non-null in " + where
+                );
             }
 
             private void declared(Element e, TypeMirror type, List<? extends AnnotationTree> modifiers, Tree tree) {

@@ -45,7 +45,8 @@ import java.util.regex.PatternSyntaxException;
  * IntelliJ's inspections about what annotations promise: contracts, nullness, ranges and patterns.
  */
 final class Annotations {
-    private Annotations() {}
+    private Annotations() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -56,7 +57,8 @@ final class Annotations {
                 new PatternValidation(),
                 new PatternNotApplicable(),
                 new PatternOverriddenByNonAnnotatedMethod(),
-                new Uninitialized());
+                new Uninitialized()
+        );
     }
 
     static final class Contract extends Inspection {
@@ -82,7 +84,8 @@ final class Annotations {
                             + " So is a method that is `pure`, or says what it `mutates`, and assigns a field or an "
                             + "array element"
                             + " it may not change; a private field that only keeps a result (`if (hash == 0) hash = "
-                            + "…`) may.");
+                            + "…`) may."
+            );
         }
 
         @Override
@@ -142,7 +145,8 @@ final class Annotations {
                             s.report(
                                     m.getReturnType(),
                                     "May return null, but overrides '" + name(over) + "', whose contract is '" + never
-                                            + "'");
+                                            + "'"
+                            );
                         }
                     }
                     for (Clause c : Contracts.declared(Contracts.contract(e), e)) {
@@ -151,7 +155,8 @@ final class Annotations {
                         s.report(
                                 annotation(m),
                                 "The contract clause '" + c + "' contradicts '" + broken
-                                        + "' of the overridden '" + name(over) + "'");
+                                        + "' of the overridden '" + name(over) + "'"
+                        );
                         return;
                     }
                 }
@@ -184,7 +189,8 @@ final class Annotations {
                         s.report(
                                 c.at(),
                                 "The contract says that the method " + (pure ? "is pure" : "only changes " + mutates)
-                                        + ", but it changes '" + s.text(c.at()) + "'");
+                                        + ", but it changes '" + s.text(c.at()) + "'"
+                        );
                     }
                 }
 
@@ -316,7 +322,8 @@ final class Annotations {
                             + " overridden method's is `@Nullable`. Defaults such as `@NullMarked` count. Also a"
                             + " `List<@Nullable T>` that is passed, returned or assigned where a `List<T>` without "
                             + "`null` is"
-                            + " asked for, and other types with arguments.");
+                            + " asked for, and other types with arguments."
+            );
         }
 
         @Override
@@ -333,7 +340,8 @@ final class Annotations {
                             e,
                             "The type argument '" + s.typeUtils().asElement(m.argument()).getSimpleName()
                                     + "' of '" + s.text(e) + "' is @Nullable, but that of " + describe(target)
-                                    + " is " + m.why());
+                                    + " is " + m.why()
+                    );
                 }
 
                 private boolean isTyped(VariableTree v) {
@@ -369,7 +377,11 @@ final class Annotations {
                 }
 
                 private void annotations(
-                        Element e, TypeMirror type, List<? extends AnnotationTree> trees, Tree typeTree) {
+                        Element e,
+                        TypeMirror type,
+                        List<? extends AnnotationTree> trees,
+                        Tree typeTree
+                ) {
                     Tree at = typeTree;
                     List<AnnotationMirror> all = new ArrayList<>(e.getAnnotationMirrors());
                     if (type.getKind() != TypeKind.ARRAY) all.addAll(type.getAnnotationMirrors());
@@ -391,12 +403,13 @@ final class Annotations {
                         report(
                                 at,
                                 "A primitive type is never null: @"
-                                        + NullAnnotations.name(nullable != null ? nullable : nonNull)
-                                        + " says nothing");
+                                        + NullAnnotations.name(nullable != null ? nullable : nonNull) + " says nothing"
+                        );
                     } else if (nullable != null && nonNull != null) {
                         report(
                                 at,
-                                "Both @" + NullAnnotations.name(nullable) + " and @" + NullAnnotations.name(nonNull));
+                                "Both @" + NullAnnotations.name(nullable) + " and @" + NullAnnotations.name(nonNull)
+                        );
                     }
                 }
 
@@ -406,7 +419,8 @@ final class Annotations {
                     if (own.explicit() && own.value() == Null.MAYBE && over.value() == Null.NON_NULL) {
                         report(
                                 m.getReturnType(),
-                                "May return null, but overrides '" + name + "()', whose result is " + over.why());
+                                "May return null, but overrides '" + name + "()', whose result is " + over.why()
+                        );
                     }
                     for (int k = 0; k < m.getParameters().size(); k++) {
                         NullAnnotations.Declared p = NullAnnotations.of(e.getParameters().get(k));
@@ -415,7 +429,8 @@ final class Annotations {
                             report(
                                     m.getParameters().get(k),
                                     "Parameter '" + m.getParameters().get(k).getName() + "' is " + p.why()
-                                            + ", but in '" + name + "()' it is " + q.why());
+                                            + ", but in '" + name + "()' it is " + q.why()
+                            );
                         }
                     }
                 }
@@ -521,7 +536,8 @@ final class Annotations {
                             + "setSize(n)`)."
                             + " Also a parameter whose annotation allows a number for which the method always throws. "
                             + "Annotations"
-                            + " of Bean Validation, which are checked at run time, do not count.");
+                            + " of Bean Validation, which are checked at run time, do not count."
+            );
         }
 
         @Override
@@ -533,11 +549,11 @@ final class Annotations {
                     Limit limit = Limit.of(target);
                     if (limit == null || !(Constants.of(s.types(), e) instanceof Long n)) return;
                     if (n >= limit.range().from() && n <= limit.range().to()) return;
-                    reported.add(new int[] {s.start(e), s.end(e)});
+                    reported.add(new int[]{s.start(e), s.end(e)});
                     s.report(
                             e,
-                            "The value " + n + " is outside the range of " + describe(target) + ", "
-                                    + limit.describe());
+                            "The value " + n + " is outside the range of " + describe(target) + ", " + limit.describe()
+                    );
                 }
 
                 @Override
@@ -557,7 +573,8 @@ final class Annotations {
                         s.report(
                                 m.getParameters().get(f.param()),
                                 limit.annotation() + " allows '" + p.getSimpleName() + "' to be " + both.describe(all)
-                                        + ", but the method throws if it is " + f.when().describe(all));
+                                        + ", but the method throws if it is " + f.when().describe(all)
+                        );
                     }
                 }
             }.run();
@@ -576,9 +593,10 @@ final class Annotations {
                                     + is.describe(Range.of(
                                             e.target() instanceof ExecutableElement m
                                                     ? m.getReturnType()
-                                                    : e.target().asType()))
-                                    + ", outside the range of " + Values.describe(e.target()) + ", "
-                                    + limit.describe());
+                                                    : e.target().asType()
+                                    )) + ", outside the range of " + Values.describe(e.target())
+                                    + ", " + limit.describe()
+                    );
                 }
             }
         }
@@ -594,7 +612,8 @@ final class Annotations {
                             + "on the"
                             + " parameter, method, field or variable it goes to or on an annotation of it "
                             + "(`@Identifier`, or one of"
-                            + " the project's own), or that is no regular expression where `@RegExp` asks for one.");
+                            + " the project's own), or that is no regular expression where `@RegExp` asks for one."
+            );
         }
 
         @Override
@@ -620,8 +639,8 @@ final class Annotations {
                         if (p != null && !p.matcher(text).matches()) {
                             s.report(
                                     e,
-                                    "\"" + text + "\" does not match the pattern of " + describe(target) + ": "
-                                            + regex);
+                                    "\"" + text + "\" does not match the pattern of " + describe(target) + ": " + regex
+                            );
                             return;
                         }
                     }
@@ -664,7 +683,8 @@ final class Annotations {
                     "correctness",
                     Types.REQUIRED,
                     "JetBrains' `@Pattern`, or an annotation that has one, on something that is no `String`: nothing "
-                            + "checks it there.");
+                            + "checks it there."
+            );
         }
 
         @Override
@@ -709,7 +729,8 @@ final class Annotations {
                     Types.REQUIRED,
                     "A method without JetBrains' `@Pattern` that overrides one with it: what it returns is not checked "
                             + "against the"
-                            + " pattern, neither here nor when it runs.");
+                            + " pattern, neither here nor when it runs."
+            );
         }
 
         @Override
@@ -735,7 +756,8 @@ final class Annotations {
                                     m.getReturnType(),
                                     "Overrides '" + o.getEnclosingElement().getSimpleName() + "." + o.getSimpleName()
                                             + "()', whose result has the pattern " + regex
-                                            + ", but is not annotated with it");
+                                            + ", but is not annotated with it"
+                            );
                             break;
                         }
                     }

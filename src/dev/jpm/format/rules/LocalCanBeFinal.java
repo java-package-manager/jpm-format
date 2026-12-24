@@ -173,7 +173,8 @@ public final class LocalCanBeFinal implements Lint {
                                 at,
                                 at + v.getName().length(),
                                 "Variable '" + v.getName() + "' can be final",
-                                fix(ctx, v));
+                                fix(ctx, v)
+                        );
                 }
                 return;
             }
@@ -213,8 +214,10 @@ public final class LocalCanBeFinal implements Lint {
             public Void visitUnary(UnaryTree u, Void v) {
                 switch (u.getKind()) {
                     case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> add(
-                            u.getExpression());
-                    default -> {}
+                            u.getExpression()
+                    );
+                    default -> {
+                    }
                 }
                 return super.visitUnary(u, v);
             }

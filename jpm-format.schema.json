@@ -572,6 +572,15 @@
           ],
           "default": "error"
         },
+        "EmptyBodies": {
+          "description": "Empty bodies on two lines https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#emptybodies",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
         "MemberBlankLines": {
           "description": "A blank line around methods, classes and initializers https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#memberblanklines",
           "allOf": [
@@ -581,8 +590,26 @@
           ],
           "default": "error"
         },
+        "KeepBlankLines": {
+          "description": "Blank lines kept, up to `maxBlankLines` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#keepblanklines",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
         "JavadocLayout": {
-          "description": "Javadoc: spaces, and a blank line before the first tag https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#javadoclayout",
+          "description": "Javadoc: the order and columns of tags, blank lines, paragraphs and spaces https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#javadoclayout",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "error"
+        },
+        "LineCommentSpacing": {
+          "description": "`//comment` keeps its text right after the slashes https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#linecommentspacing",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

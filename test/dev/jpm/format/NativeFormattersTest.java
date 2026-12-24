@@ -56,7 +56,8 @@ class NativeFormattersTest {
                 "Dockerfile.native-micro",
                 "Containerfile",
                 "app.Dockerfile",
-                "docker/app.dockerfile")) {
+                "docker/app.dockerfile"
+        )) {
             assertEquals(List.of("dockerfile"), defaults(f), f);
         }
         for (String f : List.of(
@@ -69,7 +70,8 @@ class NativeFormattersTest {
                 "a.go",
                 "a.c",
                 "a.sql",
-                "a.ts")) {
+                "a.ts"
+        )) {
             assertEquals(List.of(), defaults(f), f);
         }
         assertEquals(List.of("oxfmt"), defaults("Dockerfile.md"));
@@ -86,7 +88,13 @@ class NativeFormattersTest {
         for (NativeTools.Tool t : List.of(Biome.TOOL, Ruff.TOOL, ClangFormat.TOOL))
             assertEquals(all, t.assets().keySet(), t.name());
         for (NativeTools.Tool t : List.of(
-                Dockerfmt.TOOL, Biome.TOOL, Ruff.TOOL, Gofumpt.TOOL, ClangFormat.TOOL, Sqruff.TOOL)) {
+                Dockerfmt.TOOL,
+                Biome.TOOL,
+                Ruff.TOOL,
+                Gofumpt.TOOL,
+                ClangFormat.TOOL,
+                Sqruff.TOOL
+        )) {
             for (NativeTools.Asset a : t.assets().values())
                 assertTrue(a.sha256().matches("[0-9a-f]{64}"), a.toString());
         }
@@ -110,7 +118,8 @@ class NativeFormattersTest {
         assertEquals(
                 "0 format --no-cache --config=" + dir.resolve("pyproject.toml").toAbsolutePath()
                         + " --stdin-filename=a.py -: x\n",
-                format("a.py", "x\n"));
+                format("a.py", "x\n")
+        );
 
         fake(Gofumpt.TOOL, echo);
         steps("\"gofumpt\"");
@@ -125,7 +134,8 @@ class NativeFormattersTest {
         steps("{ \"step\": \"biome\", \"options\": { \"formatter\": { \"lineWidth\": 100 } } }");
         assertEquals(
                 "{\"root\":true,\"formatter\":{\"lineWidth\":100}}x\n",
-                format("a.ts", "x\n").replaceAll("\\s+(?=[\"}{])", "").replace(": ", ":"));
+                format("a.ts", "x\n").replaceAll("\\s+(?=[\"}{])", "").replace(": ", ":")
+        );
 
         fake(Sqruff.TOOL, config);
         steps("{ \"step\": \"sqruff\", \"dialect\": \"postgres\", \"indent\": 2 }");
@@ -138,7 +148,8 @@ class NativeFormattersTest {
                 "{ \"step\": \"biome\", \"config\": \"biome.json\", \"options\": {} }",
                 "{ \"step\": \"clangFormat\", \"config\": \".clang-format\", \"style\": \"LLVM\" }",
                 "{ \"step\": \"sqruff\", \"config\": \".sqruff\", \"dialect\": \"mysql\" }",
-                "{ \"step\": \"sqruff\", \"dialect\": \"a\\nb\" }")) {
+                "{ \"step\": \"sqruff\", \"dialect\": \"a\\nb\" }"
+        )) {
             assertThrows(FormatException.class, () -> {
                 steps(step);
                 format("a.x", "x\n");
@@ -160,7 +171,8 @@ class NativeFormattersTest {
         fake(
                 Sqruff.TOOL,
                 fails("== [<string>] FAIL\nL:   1 | P:  10 | LT01 | Unexpected whitespace.\n"
-                        + "L:   3 | P:   1 | ???? | Unparsable section"));
+                        + "L:   3 | P:   1 | ???? | Unparsable section")
+        );
         steps("\"sqruff\"");
         assertSyntaxError("a.sql", 3, 1, "sqruff: Unparsable section");
     }
@@ -192,7 +204,8 @@ class NativeFormattersTest {
                         RUN apt-get update \\
                           &&   apt-get install -y curl
                         COPY --from=build  a   b
-                        """));
+                        """)
+        );
         steps("{ \"step\": \"biome\", \"options\": { \"formatter\": { \"indentStyle\": \"space\" } } }");
         assertEquals("function f(x) {\n  return x;\n}\n", format("a.ts", "function f( x ){return x}\n"));
         assertEquals("a {\n  b: c;\n}\n", format("a.css", "a{b:c}"));

@@ -65,7 +65,8 @@ public final class Main {
             // @formatter:off ... // @formatter:on.
             """;
 
-    private Main() {}
+    private Main() {
+    }
 
     @SuppressWarnings("ThrowablePrintStackTrace")
     public static void main(String[] argv) {
@@ -184,13 +185,15 @@ public final class Main {
                     System.getProperty("user.home"),
                     ".cache",
                     "jpm-format",
-                    VERSION + "-" + Hashing.sha256(classpath + java).substring(0, 12) + ".jsa");
+                    VERSION + "-" + Hashing.sha256(classpath + java).substring(0, 12) + ".jsa"
+            );
             try {
                 Files.createDirectories(cds.getParent());
                 cmd.add("-XX:+AutoCreateSharedArchive");
                 cmd.add("-XX:SharedArchiveFile=" + cds);
                 cmd.add("-Xlog:cds*=off");
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         }
         cmd.add("-Xshare:auto");
         boolean bundle = Main.class.getClassLoader() != ClassLoader.getSystemClassLoader()
@@ -238,7 +241,9 @@ public final class Main {
             boolean all,
             List<Lines.Range> lines,
             boolean changed,
-            String since) {}
+            String since
+    ) {
+    }
 
     static Options parse(List<String> args) {
         boolean check = false, debug = false, cache = true, all = false;
@@ -290,7 +295,8 @@ public final class Main {
                 all,
                 lines,
                 changed || since != null,
-                since);
+                since
+        );
     }
 
     private static String value(List<String> args, int i, String opt) {
@@ -322,7 +328,11 @@ public final class Main {
             if (!o.lines().isEmpty()) r = only(r, o.lines(), Engine.Mode.FORMAT);
             System.out.print(r.output());
             Reporter.named("pretty").report(
-                    List.of(r), new Reporter.Summary(1, r.changed() ? 1 : 0, false, 0), ws.registry, System.err);
+                    List.of(r),
+                    new Reporter.Summary(1, r.changed() ? 1 : 0, false, 0),
+                    ws.registry,
+                    System.err
+            );
             return r.syntaxError() ? 1 : 0;
         }
 
@@ -422,12 +432,24 @@ public final class Main {
         if (lines == null || r.syntaxError()) return r;
         if (mode == Engine.Mode.CHECK) {
             return new Engine.Result(
-                    r.path(), r.original(), r.output(), Lines.only(r.findings(), lines), false, r.partial());
+                    r.path(),
+                    r.original(),
+                    r.output(),
+                    Lines.only(r.findings(), lines),
+                    false,
+                    r.partial()
+            );
         }
         String output = Lines.apply(r.original(), r.output(), lines);
         if (r.path().endsWith(".java") && !new Source(r.path(), output).errors().isEmpty()) output = r.original();
         return new Engine.Result(
-                r.path(), r.original(), output, Lines.only(r.findings(), List.of()), false, r.partial());
+                r.path(),
+                r.original(),
+                output,
+                Lines.only(r.findings(), List.of()),
+                false,
+                r.partial()
+        );
     }
 
     private static boolean broken(List<Engine.Result> results) {
@@ -513,7 +535,12 @@ public final class Main {
     }
 
     private static Map<Path, Engine.Result> process(
-            Workspace ws, Cache cache, List<Path> chunk, Engine.Mode mode, Map<Path, List<Lines.Range>> lines) {
+            Workspace ws,
+            Cache cache,
+            List<Path> chunk,
+            Engine.Mode mode,
+            Map<Path, List<Lines.Range>> lines
+    ) {
         Map<Path, Engine.Result> out = new LinkedHashMap<>();
         List<Path> todo = new ArrayList<>();
         List<Map.Entry<String, String>> inputs = new ArrayList<>();
@@ -529,7 +556,8 @@ public final class Main {
                         0,
                         0,
                         "The file is not UTF-8, which is the only encoding jpm-format reads",
-                        null);
+                        null
+                );
                 out.put(file, new Engine.Result(rel, "", "", List.of(f), true));
                 continue;
             }
@@ -577,7 +605,7 @@ public final class Main {
             List<String> notes = new ArrayList<>();
             if (l.typeAware()) notes.add("needs types");
             if (!ws.registry.builtin(l)) notes.add("custom");
-            rows.add(new String[] {
+            rows.add(new String[]{
                 l.category(),
                 l.id(),
                 s.level(l, ws.registry.builtin(l)).toString(),

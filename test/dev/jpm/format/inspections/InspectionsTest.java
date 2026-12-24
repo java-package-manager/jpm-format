@@ -287,7 +287,10 @@ class InspectionsTest {
                 """
                         import java.util.Optional;
                         class A { Object f(String s) { Optional.ofNullable(s); Optional.ofNullable("x"); return »Optional.ofNullable(null); } }""".replace(
-                        "Optional.ofNullable(\"x\")", "»Optional.ofNullable(\"x\")"));
+                        "Optional.ofNullable(\"x\")",
+                        "»Optional.ofNullable(\"x\")"
+                )
+        );
         CASES.put("NumberEquality", """
                 typed:class A { boolean f(Integer a, Integer b, int c) { return »a == b || a == c; } }""");
         CASES.put("ArrayEquals", """
@@ -341,7 +344,10 @@ class InspectionsTest {
                 "UnnecessaryUnicodeEscape",
                 """
                         class A { String s = "»\\u0041b"; String q = "\\u0022"; }""".replace(
-                        "\\u0022", "\\\\u0022"));
+                        "\\u0022",
+                        "\\\\u0022"
+                )
+        );
         CASES.put("TrailingWhitespacesInTextBlock", "class A { String s = \"\"\"\n    one»   \n    two\n    \"\"\"; }");
         CASES.put("CharsetObjectCanBeUsed", """
                 class A { byte[] f(String s) throws Exception { return s.getBytes(»"UTF-8"); } }""");
@@ -672,12 +678,13 @@ class InspectionsTest {
                 fixed("MagicConstant", true, """
                         import java.util.Calendar;
                         class A { int f(Calendar c) { return c.get(2); } }
-                        """));
+                        """)
+        );
     }
 
     @Test
     void callsWithTheWrongArgumentAreFixed() {
-        for (String[] c : new String[][] {
+        for (String[] c : new String[][]{
             {"'\"'", "\"\\\"\""}, {"'\\''", "\"'\""}, {"'\\n'", "\"\\n\""}, {"c", "String.valueOf(c)"}
         }) {
             String in = "class A { Object f(char c) { return new StringBuilder(%s); } }\n";
@@ -686,10 +693,12 @@ class InspectionsTest {
         String in = "class A { boolean f(int[] a, int[][] b) { return %s; } }\n";
         assertEquals(
                 in.formatted("java.util.Arrays.equals(a, a)"),
-                fixed("ArrayObjectsEquals", true, in.formatted("java.util.Objects.equals(a, a)")));
+                fixed("ArrayObjectsEquals", true, in.formatted("java.util.Objects.equals(a, a)"))
+        );
         assertEquals(
                 in.formatted("java.util.Arrays.deepEquals(b, b)"),
-                fixed("ArrayObjectsEquals", true, in.formatted("java.util.Arrays.equals(b, b)")));
+                fixed("ArrayObjectsEquals", true, in.formatted("java.util.Arrays.equals(b, b)"))
+        );
     }
 
     @Test
@@ -715,7 +724,8 @@ class InspectionsTest {
                             }
                             void g(String s) {}
                         }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A {
@@ -742,7 +752,8 @@ class InspectionsTest {
                                 }
                             }
                         }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A {
@@ -766,42 +777,48 @@ class InspectionsTest {
                                 }
                             }
                         }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A { String f(String s) { return s.replace("a", "b"); } }
                         """,
                 fixed("ReplaceAllNonRegex", true, """
                         class A { String f(String s) { return s.replaceAll("a", "b"); } }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A { void f(java.util.List<String> l) { l.sort(null); } }
                         """,
                 fixed("Java8ListSort", true, """
                         class A { void f(java.util.List<String> l) { java.util.Collections.sort(l); } }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A { int f(int a, char b, boolean c) { return ("" + (a + 1) + b + (c ? 1 : 2)).length(); } }
                         """,
                 fixed("StringBufferReplaceableByString", true, """
                         class A { int f(int a, char b, boolean c) { return new StringBuilder(16).append(a + 1).append(b).append(c ? 1 : 2).toString().length(); } }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A { int f(String s) { return s.length(); } }
                         """,
                 fixed("RedundantCast", true, """
                         class A { int f(String s) { return ((String) s).length(); } }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A { int f(int[] xs) { int sum = 0; for (int x : xs) { sum += x; } return sum; } }
                         """,
                 fixed("ForCanBeForeach", false, """
                         class A { int f(int[] xs) { int sum = 0; for (int i = 0; i < xs.length; i++) { sum += xs[i]; } return sum; } }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         import java.util.List;
@@ -810,7 +827,8 @@ class InspectionsTest {
                 fixed("ForCanBeForeach", true, """
                         import java.util.List;
                         class A { void f(List<String> names) { for (int i = 0; i < names.size(); i++) { System.out.println(names.get(i)); } } }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         import java.util.*;
@@ -819,7 +837,8 @@ class InspectionsTest {
                 fixed("Convert2Diamond", true, """
                         import java.util.*;
                         class A { List<String> a = new ArrayList<String>(); }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         import java.util.Comparator;
@@ -828,7 +847,8 @@ class InspectionsTest {
                 fixed("Convert2Lambda", true, """
                         import java.util.Comparator;
                         class A { Comparator<String> c = new Comparator<String>() { public int compare(String a, String b) { return a.length() - b.length(); } }; Runnable r = () -> { f(); f(); }; void f() {} }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         import java.util.function.Function;
@@ -837,7 +857,8 @@ class InspectionsTest {
                 fixed("Convert2MethodRef", true, """
                         import java.util.function.Function;
                         class A { Function<String, String> f = s -> s.trim(); }
-                        """));
+                        """)
+        );
         assertEquals(
                 """
                         class A {
@@ -852,6 +873,7 @@ class InspectionsTest {
                         class A {
                             String s = "a\\n" + "  b \\n" + "\\"q\\"\\n";
                         }
-                        """));
+                        """)
+        );
     }
 }

@@ -72,17 +72,19 @@ public final class DeprecatedWithoutJavadoc implements Lint {
                             at[1],
                             "'" + name + "' is @Deprecated but its Javadoc has no @deprecated tag"
                                     + " saying what to use instead",
-                            null);
+                            null
+                    );
                 } else if (tag && !annotated) {
                     String indent = Trees2.indentAt(ctx.source(), start);
                     String insert = indent == null ? "@Deprecated " : "@Deprecated\n" + indent;
                     Matcher n = Pattern.compile("\\b" + Pattern.quote(name) + "\\b").matcher(ctx.source());
-                    int[] r = n.find(start) ? new int[] {n.start(), n.end()} : new int[] {start, start};
+                    int[] r = n.find(start) ? new int[]{n.start(), n.end()} : new int[]{start, start};
                     ctx.report(
                             r[0],
                             r[1],
                             "'" + name + "' has a @deprecated Javadoc tag but no @Deprecated",
-                            Fix.insert("Add @Deprecated", start, insert));
+                            Fix.insert("Add @Deprecated", start, insert)
+                    );
                 }
             }
 
@@ -90,10 +92,10 @@ public final class DeprecatedWithoutJavadoc implements Lint {
                 for (var a : mods.getAnnotations()) {
                     String t = a.getAnnotationType().toString();
                     if (t.equals("Deprecated") || t.equals("java.lang.Deprecated")) {
-                        return new int[] {ctx.start(a), ctx.end(a)};
+                        return new int[]{ctx.start(a), ctx.end(a)};
                     }
                 }
-                return new int[] {ctx.start(mods), ctx.end(mods)};
+                return new int[]{ctx.start(mods), ctx.end(mods)};
             }
         }.scan(ctx.tree(), null);
     }

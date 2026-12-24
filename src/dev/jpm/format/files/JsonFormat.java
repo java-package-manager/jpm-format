@@ -51,7 +51,8 @@ public final class JsonFormat {
         }
     }
 
-    private JsonFormat() {}
+    private JsonFormat() {
+    }
 
     public static String format(String text, int indent, int maxBlankLines) {
         return format(text, indent, maxBlankLines, Integer.MAX_VALUE);
@@ -161,7 +162,8 @@ public final class JsonFormat {
             boolean[] chopped,
             int[] lineOf,
             int indent,
-            int maxBlankLines) {
+            int maxBlankLines
+    ) {
         StringBuilder out = new StringBuilder(text.length());
         Deque<Integer> bases = new ArrayDeque<>();
         int line = 0;
@@ -281,7 +283,7 @@ public final class JsonFormat {
                 int column = out.length() - lineStart - 1;
                 boolean empty = close[i] == i + 1;
                 boolean fits = !pretty && inline[i] >= 0 && column + inline[i] <= width;
-                frames.push(new int[] {line, empty || fits ? 0 : 1, t.is('{') ? 1 : 0});
+                frames.push(new int[]{line, empty || fits ? 0 : 1, t.is('{') ? 1 : 0});
                 element = !empty && !fits;
             } else if (t.closes() && f != null) {
                 frames.pop();
@@ -353,7 +355,7 @@ public final class JsonFormat {
         List<int[]> out = new ArrayList<>();
         if (tokens == null || !balanced(tokens)) return out;
         for (Token t : tokens)
-            if (t.comment()) out.add(new int[] {t.start(), t.end()});
+            if (t.comment()) out.add(new int[]{t.start(), t.end()});
         return out;
     }
 

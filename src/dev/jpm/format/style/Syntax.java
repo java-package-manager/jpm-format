@@ -105,7 +105,8 @@ final class Syntax {
             "org.jspecify.annotations.Nullable",
             "org.jspecify.annotations.NonNull",
             "org.jetbrains.annotations.Nullable",
-            "org.jetbrains.annotations.NotNull");
+            "org.jetbrains.annotations.NotNull"
+    );
     private static final Set<String> MODIFIERS = Set.of(
             "public",
             "protected",
@@ -120,7 +121,8 @@ final class Syntax {
             "strictfp",
             "default",
             "sealed",
-            "non");
+            "non"
+    );
 
     final List<Tokens.Token> tokens;
     final byte[] role;
@@ -265,7 +267,8 @@ final class Syntax {
                         if (o > 0 && tokens.get(o - 1).op(".")) role[i] = TYPE_ARGS_CLOSE;
                     }
                 }
-                default -> {}
+                default -> {
+                }
             }
         }
     }

@@ -59,7 +59,8 @@ public enum Trait {
             "addFirst",
             "addLast",
             "removeFirst",
-            "removeLast");
+            "removeLast"
+    );
     private static final Set<String> NEEDS_ELEMENT = Set.of(
             "getFirst",
             "getLast",
@@ -71,7 +72,8 @@ public enum Trait {
             "last",
             "firstKey",
             "lastKey",
-            "pop");
+            "pop"
+    );
     private static final Set<String> EMPTY_ONES = Set.of("emptyList", "emptySet", "emptyMap");
     private static final Set<String> GETS = Set.of("get", "getAsInt", "getAsLong", "getAsDouble");
     private static final Set<String> CLOSABLE = Set.of(
@@ -86,7 +88,8 @@ public enum Trait {
             "java.io.RandomAccessFile",
             "java.util.Scanner",
             "java.util.zip.ZipFile",
-            "java.util.jar.JarFile");
+            "java.util.jar.JarFile"
+    );
     private static final Pattern USES =
             Pattern.compile("read\\w*|write\\w*|append|newLine|ready|skip|seek|next\\w*|hasNext\\w*|getEntry|entries");
 

@@ -50,7 +50,8 @@ public final class UnnecessaryFullyQualifiedName implements Lint {
                     c.start(),
                     c.end(),
                     "'" + c.qualified() + "' can be '" + c.simple() + "'",
-                    Fix.replace("Shorten to '" + c.simple() + "'", c.start(), c.end(), c.simple()));
+                    Fix.replace("Shorten to '" + c.simple() + "'", c.start(), c.end(), c.simple())
+            );
         }
     }
 }

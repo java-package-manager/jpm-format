@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The rules of the {@code jpm} style around the layout engine, as {@code jpm format} runs them.
@@ -50,7 +51,8 @@ class StyleRulesTest {
                  *
                  * @since 1
                  */
-                class A {}
+                class A {
+                }
                 """;
         jpm().assertFormats(javadoc, javadoc);
     }
@@ -83,7 +85,8 @@ class StyleRulesTest {
                         """,
                 """
                         public record R(int a) implements Runnable {
-                            public static final class Two {}
+                            public static final class Two {
+                            }
 
                             static final int A = 1, B = 2;
 
@@ -95,7 +98,8 @@ class StyleRulesTest {
                                 if (a < 0) throw new IllegalArgumentException();
                             }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -103,7 +107,8 @@ class StyleRulesTest {
         String code = """
                 class A {
                     /** Init. */
-                    static {}
+                    static {
+                    }
 
                     void m() {
                         Object o = new Object() {
@@ -111,7 +116,8 @@ class StyleRulesTest {
                              * Anonymous.
                              * @param a  the a
                              */
-                            void n(int a) {}
+                            void n(int a) {
+                            }
                         };
                         class Local {
                             /** Local. */
@@ -160,9 +166,11 @@ class StyleRulesTest {
                              * @param a the a
                              * @since 1
                              */
-                            void f(int a) {}
+                            void f(int a) {
+                            }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -185,12 +193,13 @@ class StyleRulesTest {
                             /**
                              * Text.
                              *
-                             *
                              * @since 1
                              */
-                            void f() {}
+                            void f() {
+                            }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -224,8 +233,10 @@ class StyleRulesTest {
 
                         import java.util.Map;
 
-                        class A {}
-                        """);
+                        class A {
+                        }
+                        """
+        );
     }
 
     @Test
@@ -253,8 +264,10 @@ class StyleRulesTest {
                         // Section
                         import org.Z;
 
-                        class A {}
-                        """);
+                        class A {
+                        }
+                        """
+        );
     }
 
     @Test
@@ -285,7 +298,7 @@ class StyleRulesTest {
                 """
                         class A {
                             /**
-                             * @param a the first
+                             * @param a   the first
                              * @param bcd as in
                              * <pre>
                              * if (x)
@@ -304,7 +317,8 @@ class StyleRulesTest {
                             //// @param x y
                             int c;
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -327,26 +341,31 @@ class StyleRulesTest {
                             /**
                              * Doc.
                              */
-                            void m() {}
+                            void m() {
+                            }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
     void blankLinesAtTheEndOfAFile() {
-        jpm().assertFormats("class A {\n}\n\n", "class A {}\n\n");
-        jpm().assertFormats("class A {\n}\n  \n\n\n\n", "class A {}\n\n");
+        jpm().assertFormats("class A {}\n\n", "class A {\n}\n\n");
+        jpm().assertFormats("class A {\n}\n  \n\n\n\n", "class A {\n}\n\n");
     }
 
     @Test
     void nonSealedStaysOneWord() {
         String code = """
-                sealed interface A permits B, C.X {}
+                sealed interface A permits B, C.X {
+                }
 
-                public non-sealed interface B extends A {}
+                public non-sealed interface B extends A {
+                }
 
                 class C {
-                    public static non-sealed class X implements A {}
+                    public static non-sealed class X implements A {
+                    }
 
                     int f(int non, int sealed) {
                         return non - sealed;
@@ -373,9 +392,11 @@ class StyleRulesTest {
                             void register( // why
                                     int a,
                                     int b
-                            ) {}
+                            ) {
+                            }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -383,10 +404,12 @@ class StyleRulesTest {
         String in = "class A {\n    int a;\n\n\n\n\n    int b;\n}\n";
         assertEquals(
                 "class A {\n    int a;\n\n    int b;\n}\n",
-                jpm().config("{\"java\": {\"maxBlankLines\": 1}}").format(in));
+                jpm().config("{\"java\": {\"maxBlankLines\": 1}}").format(in)
+        );
         assertEquals(
                 "class A {\n    int a;\n\n\n\n    int b;\n}\n",
-                jpm().config("{\"java\": {\"maxBlankLines\": 3}}").format(in));
+                jpm().config("{\"java\": {\"maxBlankLines\": 3}}").format(in)
+        );
     }
 
     @Test
@@ -412,34 +435,41 @@ class StyleRulesTest {
                             int a;
                             int b;
 
-                            void f() {}
+                            void f() {
+                            }
 
                             /** Docs. */
                             @Deprecated
-                            void g() {}
+                            void g() {
+                            }
 
                             // a comment
-                            class Inner {}
+                            class Inner {
+                            }
 
-                            static {}
+                            static {
+                            }
 
                             enum E {
                                 X, Y;
 
-                                void m() {}
+                                void m() {
+                                }
                             }
 
                             record R(int x, int y) {
-                                R {}
+                                R {
+                                }
                             }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
     void crlfFilesStayCrlf() {
         String out = jpm().format("class A {\r\n    void f() {}\r\n\r\n\r\n    int x;\r\n}\r\n");
-        assertEquals("class A {\r\n    void f() {}\r\n\r\n    int x;\r\n}\r\n", out);
+        assertEquals("class A {\r\n    void f() {\r\n    }\r\n\r\n    int x;\r\n}\r\n", out);
     }
 
     @Test
@@ -450,7 +480,7 @@ class StyleRulesTest {
     }
 
     @Test
-    void blankLinesBetweenJavadocTagsAreKept() {
+    void blankLinesBetweenJavadocTagsAreRemoved() {
         jpm().assertFormats(
                 """
                         class A {
@@ -475,17 +505,15 @@ class StyleRulesTest {
                              * Adds.
                              *
                              * @param a the first
-                             *
                              * @return the sum
-                             *
-                             *
                              * @since 1.0
                              */
                             int add(int a) {
                                 return a;
                             }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -501,11 +529,337 @@ class StyleRulesTest {
                         """,
                 """
                         class A {
-                            // TODO later
+                            //TODO later
                             int a = 1; //$NON-NLS-1$
                             // already spaced
                             int b;
                         }
-                        """);
+                        """
+        );
+    }
+
+    @Test
+    void emptyBodiesTakeTwoLinesExceptThoseOfArraysAndEnums() {
+        jpm().assertFormats(
+                """
+                        class A {
+                            static {}
+                            void f(boolean b) {
+
+                            }
+                            void g(boolean b) {
+                                if (b) {} else if (!b) {} else {}
+                                try {} catch (Exception e) {} finally {}
+                                Runnable r = () -> {};
+                                Object o = new Object() {};
+                                int[] none = {};
+                            }
+                            enum E {}
+                        }
+                        """,
+                """
+                        class A {
+                            static {
+                            }
+
+                            void f(boolean b) {
+                            }
+
+                            void g(boolean b) {
+                                if (b) {
+                                } else if (!b) {
+                                } else {
+                                }
+                                try {
+                                } catch (Exception e) {
+                                } finally {
+                                }
+                                Runnable r = () -> {
+                                };
+                                Object o = new Object() {
+                                };
+                                int[] none = {};
+                            }
+
+                            enum E {}
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void anEmptyBodyAfterAWrappedConditionClosesUnderItsStatement() {
+        String name = "aConditionWithALongName".repeat(3);
+        String in = "class A {\n    void f() {\n        if (%s && %s) {} else {}\n    }\n}\n".formatted(name, name);
+        String out =
+                "class A {\n    void f() {\n        if (%s\n                && %s) {\n        } else {\n        }\n    "
+                        + "}\n}\n";
+        jpm().assertFormats(in, out.formatted(name, name));
+    }
+
+    @Test
+    void blankLinesAtTheStartAndTheEndOfABlockStayAlsoNextToDividedText() {
+        String words = "some words of text ".repeat(8);
+        String in =
+                "class A {\n    void f() {\n\n\n        //%s\n        g(\"%s\");\n\n    }\n}\n".formatted(words, words);
+        String out = jpm().format(in);
+        assertEquals(out, jpm().format(out));
+        assertTrue(out.startsWith("class A {\n    void f() {\n\n        //some words"), out);
+        assertTrue(out.contains("\n        //") && !out.contains("// "), out);
+        assertTrue(out.contains("\" + \"") || out.contains("+ \""), out);
+        assertTrue(out.endsWith(";\n\n    }\n}\n"), out);
+        String more = "class A {\n    void f() {\n\n\n        g();\n    }\n}\n";
+        JpmStyleTest.jpm("{\"java\": {\"maxBlankLines\": 2}}").assertFormats(more, more);
+    }
+
+    @Test
+    void parametersAndArgumentsThatDoNotFitGetALineEach() {
+        jpm().assertFormats(
+                """
+                        class CharacterDamageEvent {
+                            public CharacterDamageEvent(final Character character, final Player viewer, final DamageSource source, final double damage) {
+                                Preconditions.checkArgument(points.stream().map(Location::getWorld).allMatch(Objects::nonNull), "World cannot be null");
+                            }
+                            <T> ClickAction<T> create(final ActionType<T> actionType, final EnumSet<ClickType> clickTypes, final T input, final Consumer<ClickAction<T>> configurator) throws IOException;
+                        }
+                        """,
+                """
+                        class CharacterDamageEvent {
+                            public CharacterDamageEvent(
+                                    final Character character,
+                                    final Player viewer,
+                                    final DamageSource source,
+                                    final double damage
+                            ) {
+                                Preconditions.checkArgument(
+                                        points.stream().map(Location::getWorld).allMatch(Objects::nonNull),
+                                        "World cannot be null"
+                                );
+                            }
+
+                            <T> ClickAction<T> create(
+                                    final ActionType<T> actionType,
+                                    final EnumSet<ClickType> clickTypes,
+                                    final T input,
+                                    final Consumer<ClickAction<T>> configurator
+                            ) throws IOException;
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void theValuesOfAFormatStringShareALineUpToThreeQuartersOfTheWidth() {
+        String message =
+                "\"Imported {} users from {} in {}, which is a message that is long enough to need its own line\"";
+        String code =
+                "class A {\n    void f() {\n        log.info(\n                %s,\n                %s\n        );\n   "
+                        + " }\n}\n";
+        String fits = "a".repeat(71) + ", b", over = "a".repeat(72) + ", b";
+        String together = code.formatted(message, fits);
+        jpm().assertFormats(together, together);
+        jpm().assertFormats(
+                code.formatted(message, over),
+                code.formatted(message, over.replace(", ", ",\n                "))
+        );
+    }
+
+    @Test
+    void descriptionsOfParametersAndExceptionsStartInOneColumnEach() {
+        jpm().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             * @param a  the first
+                             * @param total the sum, which goes on
+                             *   to the next line
+                             *
+                             *   and after a blank one
+                             * @param <T> one of
+                             *   <ul>
+                             *     <li>this
+                             *   </ul>
+                             * @param code <pre>
+                             *   int x;
+                             * </pre>
+                             * @param none
+                             * @return the result, also
+                             *     continued
+                             * @throws IllegalArgumentException if a is negative
+                             * @throws NullPointerException
+                             *     if total is null */
+                            <T> int add(int a, int total, T code, int none) {
+                                return a + total;
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Adds.
+                             *
+                             * @param a     the first
+                             * @param total the sum, which goes on
+                             *              to the next line
+                             *              <p>
+                             *              and after a blank one
+                             * @param <T>   one of
+                             *              <ul>
+                             *                <li>this
+                             *              </ul>
+                             * @param code  <pre>
+                             *   int x;
+                             * </pre>
+                             * @param none
+                             * @return the result, also
+                             * continued
+                             * @throws IllegalArgumentException if a is negative
+                             * @throws NullPointerException     if total is null */
+                            <T> int add(int a, int total, T code, int none) {
+                                return a + total;
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void aRecordsComponentsBreakBeforeWhatItImplements() {
+        jpm().assertFormats(
+                """
+                        public record SimpleNotification<T>(NotificationTrigger trigger, NotificationType<T> type, T input) implements Notification<T> {
+                            record Two(NotificationTrigger trigger, NotificationType<String> type, String input) implements Notification<String>, Comparable<Two> {}
+                            record Three(NotificationTrigger trigger, String input) implements Notification<String>, Comparable<Three>, java.io.Serializable, java.util.concurrent.Callable<String> {}
+                            record Fits(String input) implements Notification<String>, Comparable<Fits> {}
+                        }
+                        """,
+                """
+                        public record SimpleNotification<T>(
+                                NotificationTrigger trigger,
+                                NotificationType<T> type,
+                                T input
+                        ) implements Notification<T> {
+                            record Two(
+                                    NotificationTrigger trigger,
+                                    NotificationType<String> type,
+                                    String input
+                            ) implements Notification<String>, Comparable<Two> {
+                            }
+
+                            record Three(
+                                    NotificationTrigger trigger,
+                                    String input
+                            ) implements
+                                    Notification<String>,
+                                    Comparable<Three>,
+                                    java.io.Serializable,
+                                    java.util.concurrent.Callable<String> {
+                            }
+
+                            record Fits(String input) implements Notification<String>, Comparable<Fits> {
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void javadocTagsAreSortedAndParagraphsSeparated() {
+        jpm().assertFormats(
+                """
+                        class A {
+                            /**
+                             * Like {@link A#f(int,int)}.
+                             *
+                             *   More text.
+                             *
+                             * <pre>
+                             *   a
+                             *
+                             *     @Override
+                             * </pre>
+                             * @since 1
+                             *
+                             * @see A#f(int,String)
+                             * @exception F y
+                             *
+                             * @custom x
+                             *
+                             *   second paragraph
+                             * @return z, which is {@code a
+                             *     b}
+                             * @param a b {@code c
+                             *     d}
+                             * @throws Longer
+                             *     x
+                             */
+                            int f(int a) {
+                                return 1;
+                            }
+
+                            /** Like {@link A#f(int,int)}. */
+                            int g;
+
+                            /**
+                             * {@snippet :
+                             *
+                             *   @Override
+                             *   void a() {
+                             *
+                             *   }
+                             * }
+                             * @since 1
+                             */
+                            int[] h = new int[] {1, 2};
+                        }
+                        """,
+                """
+                        class A {
+                            /**
+                             * Like {@link A#f(int, int)}.
+                             * <p>
+                             * More text.
+                             *
+                             * <pre>
+                             *   a
+                             *
+                             *     @Override
+                             * </pre>
+                             *
+                             * @param a b {@code c
+                             *          d}
+                             * @return z, which is {@code a
+                             * b}
+                             * @throws F      y
+                             * @throws Longer x
+                             * @custom x
+                             * <p>
+                             * second paragraph
+                             * @see A#f(int, String)
+                             * @since 1
+                             */
+                            int f(int a) {
+                                return 1;
+                            }
+
+                            /** Like {@link A#f(int, int)}. */
+                            int g;
+
+                            /**
+                             * {@snippet :
+                             *
+                             *   @Override
+                             *   void a() {
+                             *
+                             *   }
+                             * }
+                             *
+                             * @since 1
+                             */
+                            int[] h = new int[]{1, 2};
+                        }
+                        """
+        );
     }
 }

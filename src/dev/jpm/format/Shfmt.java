@@ -36,9 +36,12 @@ final class Shfmt {
                     "macos-arm64",
                     asset("darwin_arm64", "f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9"),
                     "windows-x64",
-                    asset("windows_amd64.exe", "78a8d36b2e43fb791f47e34a8185f0252da0111dba89f86bc66482d0815859a5")));
+                    asset("windows_amd64.exe", "78a8d36b2e43fb791f47e34a8185f0252da0111dba89f86bc66482d0815859a5")
+            )
+    );
 
-    private Shfmt() {}
+    private Shfmt() {
+    }
 
     private static NativeTools.Asset asset(String platform, String sha256) {
         String file = "shfmt_v" + VERSION + "_" + platform;

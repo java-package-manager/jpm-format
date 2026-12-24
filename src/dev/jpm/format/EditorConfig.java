@@ -15,7 +15,7 @@ import java.util.regex.PatternSyntaxException;
  * {@code max_line_length}, IntelliJ's {@code ij_continuation_indent_size} and shfmt's {@code binary_next_line},
  * {@code switch_case_indent} and {@code space_redirects}. Other properties, and values that are not valid, are ignored.
  *
- * @param dir the folder of the file, which its patterns are relative to
+ * @param dir  the folder of the file, which its patterns are relative to
  * @param root true if the files in the folders above do not apply
  */
 record EditorConfig(Path dir, boolean root, List<Section> sections) {
@@ -24,7 +24,8 @@ record EditorConfig(Path dir, boolean root, List<Section> sections) {
     /**
      * A {@code [pattern]} and the properties under it; {@code files} is null for a pattern that is not valid.
      */
-    record Section(Pattern files, Map<String, String> properties) {}
+    record Section(Pattern files, Map<String, String> properties) {
+    }
 
     static EditorConfig parse(Path dir, String text) {
         boolean root = false;

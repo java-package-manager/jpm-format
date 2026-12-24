@@ -130,7 +130,8 @@ public final class Analysis {
             Range range,
             Set<Trait> traits,
             Size size,
-            End end) {
+            End end
+    ) {
         private Val(int id, Null n, Boolean bool, String origin, String why) {
             this(id, n, bool, origin, why, null, Set.of(), null, null);
         }
@@ -190,13 +191,15 @@ public final class Analysis {
      * {@code as}, unless that is 0. {@code rows} is the same for the arrays in an array, or null. It holds while the state's
      * {@link State#time} is {@code time}, or for good if that is 0.
      */
-    public record Size(Range range, int as, Size rows, int time) {}
+    public record Size(Range range, int as, Size rows, int time) {
+    }
 
     /**
      * How a number compares with the length of the object with the id {@code of}: one of {@link #EQUAL}, {@link #GREATER} and
      * both, or {@link #PAST}. It holds as long as a {@link Size} does.
      */
-    public record End(int of, int how, int time) {}
+    public record End(int of, int how, int time) {
+    }
 
     /**
      * A place in the code where it matters whether a value is null.
@@ -277,7 +280,8 @@ public final class Analysis {
      * is known there about the arguments, from their values at the start. {@code certain} is false if a method was called
      * that may have thrown because of the arguments the clause is about, so that this may never be reached.
      */
-    public record Return(ReturnTree tree, Val value, List<Val> arguments, boolean certain) {}
+    public record Return(ReturnTree tree, Val value, List<Val> arguments, boolean certain) {
+    }
 
     /**
      * Thrown when the code is too large, or has names that do not resolve.
@@ -322,7 +326,8 @@ public final class Analysis {
      */
     private static final int PAST = 8;
     private static final Pattern ASSERTS_NON_NULL = Pattern.compile(
-            "assertNotNull|assertNonNull|checkNotNull|requireNonNull|requireNotNull|notNull|verifyNotNull");
+            "assertNotNull|assertNonNull|checkNotNull|requireNonNull|requireNotNull|notNull|verifyNotNull"
+    );
     private static final Pattern ASSERTS_NULL = Pattern.compile("assertNull");
     private static final Pattern ASSERTS_TRUE =
             Pattern.compile("assertTrue|checkArgument|checkState|isTrue|verify|validState");
@@ -443,9 +448,11 @@ public final class Analysis {
         }
     }
 
-    private record Out(State s, Val v) {}
+    private record Out(State s, Val v) {
+    }
 
-    private record Args(State s, List<Val> values) {}
+    private record Args(State s, List<Val> values) {
+    }
 
     /**
      * The states in which a condition is true, and those in which it is false.
@@ -542,7 +549,8 @@ public final class Analysis {
                         Val v = parameter(
                                 method.getParameters().get(k),
                                 k + 1,
-                                when == null ? Clause.Arg.ANY : when.args().get(k));
+                                when == null ? Clause.Arg.ANY : when.args().get(k)
+                        );
                         if (when != null && when.args().get(k) != Clause.Arg.ANY)
                             constrained.add(p.getName().toString());
                         s = s.put(p.getName().toString(), v).put("#" + k, v);
@@ -624,7 +632,8 @@ public final class Analysis {
                         .orElse(null),
                 Set.of(),
                 null,
-                null);
+                null
+        );
     }
 
     private Val val(Null n) {
@@ -1039,7 +1048,8 @@ public final class Analysis {
                 switch (strip(e)) {
                     case IdentifierTree i -> out.add(i.getName().toString());
                     case MemberSelectTree m -> out.add(m.getIdentifier().toString());
-                    default -> {}
+                    default -> {
+                    }
                 }
             }
 
@@ -1093,7 +1103,8 @@ public final class Analysis {
                         add(b.getLeftOperand());
                         add(b.getRightOperand());
                     }
-                    default -> {}
+                    default -> {
+                    }
                 }
                 return super.visitBinary(b, v);
             }
@@ -1230,7 +1241,12 @@ public final class Analysis {
         for (State s : states)
             if (s.time() != time) time = 0;
         return new State(
-                vars, facts, states.stream().anyMatch(State::tainted), states.stream().anyMatch(State::joined), time);
+                vars,
+                facts,
+                states.stream().anyMatch(State::tainted),
+                states.stream().anyMatch(State::joined),
+                time
+        );
     }
 
     /**
@@ -1268,7 +1284,8 @@ public final class Analysis {
                         a.range().or(b.range()),
                         a.as() == b.as() ? a.as() : 0,
                         Objects.equals(a.rows(), b.rows()) ? a.rows() : null,
-                        a.time());
+                        a.time()
+                );
     }
 
     private List<Out> limitOuts(List<Out> outs) {
@@ -1342,7 +1359,8 @@ public final class Analysis {
                     s,
                     l.getKind() == Tree.Kind.NULL_LITERAL
                             ? val(Null.NULL)
-                            : l.getValue() instanceof Boolean b ? val(b) : number(Constants.plain(l.getValue())));
+                            : l.getValue() instanceof Boolean b ? val(b) : number(Constants.plain(l.getValue()))
+            );
             case IdentifierTree i -> {
                 if (i.getName().contentEquals("this")) yield one(s, val(Null.NON_NULL, "this"));
                 yield isValue(i) ? read(i, s) : one(s, val(Null.NON_NULL));
@@ -1424,7 +1442,13 @@ public final class Analysis {
                     for (Out x : number ? evalUnboxed(a.getExpression(), o.s()) : eval(a.getExpression(), o.s())) {
                         Val v = number
                                 ? calculated(
-                                        a.getKind(), a, a.getVariable(), x.s().now(o.v()), a.getExpression(), x.v())
+                                        a.getKind(),
+                                        a,
+                                        a.getVariable(),
+                                        x.s().now(o.v()),
+                                        a.getExpression(),
+                                        x.v()
+                                )
                                 : val(Null.NON_NULL);
                         out.add(new Out(assign(a.getVariable(), x.s(), v), v));
                     }
@@ -1713,7 +1737,8 @@ public final class Analysis {
                 d.value(),
                 null,
                 null,
-                d.value() == Null.MAYBE ? "the elements of '" + array.getSimpleName() + "' are " + d.why() : null);
+                d.value() == Null.MAYBE ? "the elements of '" + array.getSimpleName() + "' are " + d.why() : null
+        );
     }
 
     private List<Out> outcomes(ExpressionTree e, State s) {
@@ -1732,7 +1757,8 @@ public final class Analysis {
             case EQUAL_TO, NOT_EQUAL_TO -> {
                 if (isNull(b.getLeftOperand()) || isNull(b.getRightOperand())) return outcomes(b, s);
             }
-            default -> {}
+            default -> {
+            }
         }
         switch (b.getKind()) {
             case LESS_THAN, LESS_THAN_EQUAL, GREATER_THAN, GREATER_THAN_EQUAL, EQUAL_TO, NOT_EQUAL_TO -> {
@@ -1742,7 +1768,8 @@ public final class Analysis {
                         && Range.of(type(b.getRightOperand())) != null)
                     return outcomes(b, s);
             }
-            default -> {}
+            default -> {
+            }
         }
         boolean number = Range.of(type(b)) != null && isPrimitive(b);
         Object constant = number ? Constants.of(ti, b) : null;
@@ -1793,7 +1820,9 @@ public final class Analysis {
                                         b.getLeftOperand(),
                                         r.s().now(l.v()),
                                         b.getRightOperand(),
-                                        r.v())));
+                                        r.v()
+                                )
+                ));
             }
         }
         return limitOuts(out);
@@ -1848,7 +1877,9 @@ public final class Analysis {
                                             ? Boolean.valueOf(eq)
                                             : v.n() == Null.NON_NULL ? Boolean.valueOf(!eq) : null,
                                     null,
-                                    null));
+                                    null
+                            )
+                    );
                     if (v.n() != Null.NON_NULL) yes.add(refine(o.s(), v, Null.NULL));
                     if (v.n() != Null.NULL) no.add(refine(o.s(), v, Null.NON_NULL));
                 }
@@ -1915,11 +1946,15 @@ public final class Analysis {
                     List<State> t = new ArrayList<>(), f = new ArrayList<>();
                     opaque(e, o.s(), t, f);
                     for (State x : t)
-                        yes.add(asked(
-                                e, true, x.replace(v, new Val(v.id(), Null.NON_NULL, true, v.origin(), v.why()))));
+                        yes.add(
+                                asked(e, true, x.replace(v, new Val(v.id(), Null.NON_NULL, true, v.origin(), v.why())))
+                        );
                     for (State x : f)
                         no.add(asked(
-                                e, false, x.replace(v, new Val(v.id(), Null.NON_NULL, false, v.origin(), v.why()))));
+                                e,
+                                false,
+                                x.replace(v, new Val(v.id(), Null.NON_NULL, false, v.origin(), v.why()))
+                        ));
                 }
             }
         }
@@ -1975,7 +2010,8 @@ public final class Analysis {
                 b,
                 null,
                 null,
-                new Val(0, Null.NON_NULL, can && cannot ? null : Boolean.valueOf(can), null, null));
+                new Val(0, Null.NON_NULL, can && cannot ? null : Boolean.valueOf(can), null, null)
+        );
     }
 
     /**
@@ -2040,7 +2076,9 @@ public final class Analysis {
                 object.with(
                         size == null
                                 ? new Size(left, 0, null, end.time())
-                                : new Size(left, size.as(), size.rows(), size.time())));
+                                : new Size(left, size.as(), size.rows(), size.time())
+                )
+        );
     }
 
     /**
@@ -2090,7 +2128,8 @@ public final class Analysis {
             case LESS_THAN_EQUAL -> refine(
                     refine(s, l, x.and(new Range(Long.MIN_VALUE, y.to()))),
                     r,
-                    y.and(new Range(x.from(), Long.MAX_VALUE)));
+                    y.and(new Range(x.from(), Long.MAX_VALUE))
+            );
             case EQUAL_TO -> refine(refine(s, l, x.and(y)), r, x.and(y));
             case NOT_EQUAL_TO -> refine(refine(s, l, y.isOne() ? x.without(y) : x), r, x.isOne() ? y.without(x) : y);
             default -> s;
@@ -2137,7 +2176,8 @@ public final class Analysis {
                         String k = key(i);
                         ok[0] = k != null && local(k);
                     }
-                    case LiteralTree l -> {}
+                    case LiteralTree l -> {
+                    }
                     case ParenthesizedTree p -> super.scan(p, v);
                     case BinaryTree b -> super.scan(b, v);
                     default -> ok[0] = false;
@@ -2181,7 +2221,8 @@ public final class Analysis {
             Element e = element(p);
             in = in.put(
                     p.getName().toString(),
-                    e == null || mode == Mode.CERTAIN ? unknown() : val(e, NullAnnotations.of(e)));
+                    e == null || mode == Mode.CERTAIN ? unknown() : val(e, NullAnnotations.of(e))
+            );
         }
         if (l.getBody() instanceof ExpressionTree e) eval(e, in);
         else exec((StatementTree) l.getBody(), List.of(in));
@@ -2223,10 +2264,18 @@ public final class Analysis {
         for (Out r : n.getEnclosingExpression() == null ? one(s, unknown()) : eval(n.getEnclosingExpression(), s)) {
             for (Args a : arguments(n.getClassBody() == null ? e : null, n.getArguments(), r.s())) {
                 for (Out o : invoke(
-                        n, n.getArguments(), n.getClassBody() == null ? e : null, a.s(), unknown(), a.values(), null)) {
+                        n,
+                        n.getArguments(),
+                        n.getClassBody() == null ? e : null,
+                        a.s(),
+                        unknown(),
+                        a.values(),
+                        null
+                )) {
                     Val made = val(Null.NON_NULL, "new");
-                    out.add(new Out(
-                            o.s(), e == null || n.getClassBody() != null ? made : made.with(Trait.ofResult(e))));
+                    out.add(
+                            new Out(o.s(), e == null || n.getClassBody() != null ? made : made.with(Trait.ofResult(e)))
+                    );
                 }
             }
         }
@@ -2312,7 +2361,8 @@ public final class Analysis {
             State s,
             Val receiver,
             List<Val> args,
-            ExpressionTree receiverTree) {
+            ExpressionTree receiverTree
+    ) {
         Contracts.Known known = e == null ? Contracts.Known.NOTHING : contracts.of(e);
         String key = call instanceof MethodInvocationTree ? key(call) : null;
         Val before = key == null ? null : s.vars().get(key);
@@ -2404,7 +2454,8 @@ public final class Analysis {
             Val on,
             List<Val> args,
             List<? extends ExpressionTree> argTrees,
-            ExpressionTree receiver) {
+            ExpressionTree receiver
+    ) {
         for (Library.Index i : lengths.indexes()) {
             Val of = lengths.array() < 0 ? on : s.now(args.get(lengths.array()));
             if (of == null) return null;
@@ -2420,7 +2471,12 @@ public final class Analysis {
      * condition on the way here rules it out.
      */
     private Val fromLibrary(
-            ExecutableElement e, Val v, List<? extends ExpressionTree> args, State s, ExpressionTree receiver) {
+            ExecutableElement e,
+            Val v,
+            List<? extends ExpressionTree> args,
+            State s,
+            ExpressionTree receiver
+    ) {
         if (mode != Mode.LENIENT) return v;
         boolean lookup = Library.looksUp(e);
         boolean end = Library.returnsNullIfEmpty(e);
@@ -2436,7 +2492,8 @@ public final class Analysis {
                 Null.MAYBE,
                 null,
                 null,
-                lookup ? MISSING_KEY : end ? NO_ELEMENT : "'" + e.getSimpleName() + "' may return null");
+                lookup ? MISSING_KEY : end ? NO_ELEMENT : "'" + e.getSimpleName() + "' may return null"
+        );
     }
 
     private boolean isArrayOrNull(ExpressionTree e) {
@@ -2506,7 +2563,8 @@ public final class Analysis {
             List<Out> out,
             ExpressionTree receiverTree,
             boolean[] fails,
-            boolean spread) {
+            boolean spread
+    ) {
         State x = s;
         boolean guessed = false;
         for (Clause c : clauses) {
@@ -2577,7 +2635,8 @@ public final class Analysis {
             Val receiver,
             List<Val> args,
             ExpressionTree receiverTree,
-            Val undecided) {
+            Val undecided
+    ) {
         return switch (c.effect()) {
             case NULL -> undecided == null
                     ? val(Null.NULL)
@@ -2586,7 +2645,8 @@ public final class Analysis {
                             undecided.n() == Null.MAYBE ? Null.MAYBE : Null.UNKNOWN,
                             null,
                             null,
-                            undecided.why());
+                            undecided.why()
+                    );
             case NOT_NULL -> val(Null.NON_NULL);
             case NEW -> val(Null.NON_NULL, "new");
             case TRUE -> val(true);
@@ -2617,7 +2677,12 @@ public final class Analysis {
             Declared arg = NullAnnotations.ofType(Written.result(ti, receiver, e));
             if (arg.value() == Null.MAYBE) {
                 return new Val(
-                        ++ids, Null.MAYBE, null, null, "the type argument of '" + receiver + "' is " + arg.why());
+                        ++ids,
+                        Null.MAYBE,
+                        null,
+                        null,
+                        "the type argument of '" + receiver + "' is " + arg.why()
+                );
             }
         }
         return val(e, d);
@@ -2631,7 +2696,8 @@ public final class Analysis {
             State s,
             List<Val> args,
             List<? extends ExpressionTree> argTrees,
-            ExpressionTree receiver) {
+            ExpressionTree receiver
+    ) {
         String name = e.getSimpleName().toString();
         if (isStatic(e)) {
             if (name.equals("fail")
@@ -3036,14 +3102,24 @@ public final class Analysis {
                 Declared arg = NullAnnotations.ofType(d.getTypeArguments().getFirst());
                 if (arg.value() == Null.MAYBE)
                     return new Val(
-                            ++ids, Null.MAYBE, null, null, "the type argument of '" + from + "' is " + arg.why());
+                            ++ids,
+                            Null.MAYBE,
+                            null,
+                            null,
+                            "the type argument of '" + from + "' is " + arg.why()
+                    );
             }
         }
         return unknown();
     }
 
     private List<State> cases(
-            ExpressionTree selector, List<? extends CaseTree> cases, boolean expression, Frame f, List<State> states) {
+            ExpressionTree selector,
+            List<? extends CaseTree> cases,
+            boolean expression,
+            Frame f,
+            List<State> states
+    ) {
         boolean takesNull = false, complete = expression, isDefault = false;
         for (CaseTree c : cases) {
             for (CaseLabelTree l : c.getLabels()) {
@@ -3152,7 +3228,8 @@ public final class Analysis {
                     c.getBlock(),
                     caught.stream()
                             .map(s -> forget(s, List.of(name)).put(name, val(Null.NON_NULL)))
-                            .toList()));
+                            .toList()
+            ));
         }
         tries.pop();
         if (t.getFinallyBlock() == null) return out;

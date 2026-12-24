@@ -20,9 +20,11 @@ public final class Keys {
     /**
      * A key the same mapping has before it: where it is and its name.
      */
-    public record Duplicate(int start, int end, String key) {}
+    public record Duplicate(int start, int end, String key) {
+    }
 
-    private Keys() {}
+    private Keys() {
+    }
 
     /**
      * True for the files {@link #duplicates} reads.
@@ -67,7 +69,7 @@ public final class Keys {
             int nl = text.indexOf('\n', start);
             int end = nl < 0 ? text.length() : nl;
             int content = end > start && text.charAt(end - 1) == '\r' ? end - 1 : end;
-            out.add(new int[] {start, content});
+            out.add(new int[]{start, content});
             if (nl < 0) break;
             start = nl + 1;
         }
@@ -76,7 +78,8 @@ public final class Keys {
 
     private static final Pattern YAML_KEY = Pattern.compile(
             "(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^']|'')*'|[^\\s#\\[\\]{},&*!|>'\"%@`?:\\-][^#]*?|-[^\\s#][^#]*?)[ "
-                    + "\\t]*:(?=[ \\t]|$)");
+                    + "\\t]*:(?=[ \\t]|$)"
+    );
 
     /**
      * The keys a YAML block mapping has twice. A mapping is the keys at one column under the same parent; each
@@ -199,7 +202,8 @@ public final class Keys {
             Pattern.compile("^[ \\t]*(\\[\\[?)[ \\t]*([^\\[\\]]+?)[ \\t]*(]]?)[ \\t]*(#.*)?$");
     private static final Pattern TOML_KEY = Pattern.compile(
             "^[ \\t]*((?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*')(?:[ \\t]*\\.[ "
-                    + "\\t]*(?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'))*)[ \\t]*=");
+                    + "\\t]*(?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'))*)[ \\t]*="
+    );
 
     /**
      * The keys a TOML table defines twice, and the tables ({@code [a]}) a file has twice. Each array-of-tables entry
@@ -252,7 +256,7 @@ public final class Keys {
                 out.add(new Duplicate(at, at + k.group(1).length(), key));
             }
             String value = l.substring(k.end()).strip();
-            for (String q : new String[] {"\"\"\"", "'''"}) {
+            for (String q : new String[]{"\"\"\"", "'''"}) {
                 if (value.startsWith(q) && value.indexOf(q, 3) < 0) multiline = q;
             }
             if (multiline == null) depth = brackets(value);

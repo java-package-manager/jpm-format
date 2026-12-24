@@ -135,11 +135,14 @@ class B {
             });
         for (int i = 0; i < 3; i++) x.y().z();
         for (var x : list)
-            for (var y : x) {}
+            for (var y : x) {
+            }
         for (var x : list)
-            for (var y : x) {}
+            for (var y : x) {
+            }
         for (var x : list)
-            for (var y : x) {}
+            for (var y : x) {
+            }
         for (var x : list)
             while (a)
                 if (b) {
@@ -175,7 +178,7 @@ class B {
                 foo();
             }
         for (var x : list)
-            int_ = new int[] {
+            int_ = new int[]{
                 1, 2
             };
         for (var x : list)
@@ -251,7 +254,12 @@ class C {
         if (a) b();
         else
             callSomethingWithLongName(
-                    argumentNumberOne, argumentTwo, argumentNumberThree, argumentNumberFour, fiveeeeeeeeeeeeee);
+                    argumentNumberOne,
+                    argumentTwo,
+                    argumentNumberThree,
+                    argumentNumberFour,
+                    fiveeeeeeeeeeeeee
+            );
         for (var someLongVariable : someLongListName)
             for (var anotherLongVariable : someLongVariable) {
                 callSomething(someLongVariable, a);
@@ -293,17 +301,25 @@ class C {
 
 class D {
     void a() {
-        for (var x : y) foo(() -> {});
-        for (var x : y) new A() {};
+        for (var x : y) foo(() -> {
+        });
+        for (var x : y) new A() {
+        };
         for (var x : y)
-            if (x) {} else foo();
+            if (x) {
+            } else foo();
         for (var x : y)
-            try {} finally {}
+            try {
+            } finally {
+            }
         for (var x : y)
-            synchronized (x) {}
+            synchronized (x) {
+            }
         for (var x : y)
-            do {} while (x);
+            do {
+            } while (x);
         for (var x : y)
-            while (x) {}
+            while (x) {
+            }
     }
 }

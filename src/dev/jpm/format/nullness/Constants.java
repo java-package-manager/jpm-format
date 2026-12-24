@@ -19,7 +19,8 @@ import javax.lang.model.type.TypeMirror;
  * The values of constant expressions: literals, constant variables, signs, and sums, differences and products.
  */
 public final class Constants {
-    private Constants() {}
+    private Constants() {
+    }
 
     /**
      * The value of {@code expression} in {@code ti}'s file, a {@link Long} for integers and characters or a {@link String};

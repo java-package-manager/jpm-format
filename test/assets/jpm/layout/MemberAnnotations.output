@@ -12,11 +12,13 @@ class Members {
     };
     @Deprecated /* c */ int d;
 
-    @Deprecated /* c */ public void e() {}
+    @Deprecated /* c */ public void e() {
+    }
 
     @Deprecated /* c */
     @A(1)
-    static class F {}
+    static class F {
+    }
 
     /** Doc. */
     @Deprecated // c
@@ -24,7 +26,8 @@ class Members {
     /*a*/ int h;
     /*a*/ private int i;
 
-    /*a*/ class J {}
+    /*a*/ class J {
+    }
 
     /*a*/ void k() {
         /*b*/
@@ -41,11 +44,14 @@ class Members {
     void n(@A
             int a, @A // c
             int b, @A /* c */
-            int c) {}
+            int c) {
+    }
 
-    void o(@A int a, int b) {}
+    void o(@A int a, int b) {
+    }
 
-    record P(@A int a, @A int b) {}
+    record P(@A int a, @A int b) {
+    }
 
     enum Q {
         /** Doc. */
@@ -53,7 +59,8 @@ class Members {
         A,
         @Deprecated /* c */
         B(1) {
-            void f() {}
+            void f() {
+            }
         }, @Deprecated // c
         C;
         int x;
@@ -74,10 +81,12 @@ class Members {
         // c
         ;
 
-        T(int... x) {}
+        T(int... x) {
+        }
     }
 
-    void u() {}
+    void u() {
+    }
 
     ;
 
@@ -88,7 +97,8 @@ class Members {
     int w;
     ;
 
-    void x() {}
+    void x() {
+    }
 
     ;
 

@@ -79,12 +79,14 @@ class Lsp {
     /**
      * What the project-wide rules found in an open file when its text was {@code text}.
      */
-    private record Placed(String text, List<Finding> findings) {}
+    private record Placed(String text, List<Finding> findings) {
+    }
 
     /**
      * What the project-wide rules found in the open files, by path, when these had the {@code texts}, by URI.
      */
-    private record Judged(Workspace ws, Map<String, String> texts, Map<String, List<Finding>> found) {}
+    private record Judged(Workspace ws, Map<String, String> texts, Map<String, List<Finding>> found) {
+    }
 
     /**
      * The method of the message with which a finished run of the project-wide rules ({@link Judged}) joins the inbox.
@@ -288,14 +290,20 @@ class Lsp {
                 Map<String, Object> caps = new LinkedHashMap<>();
                 caps.put(
                         "textDocumentSync",
-                        Map.of("openClose", true, "change", 1, "save", Map.of("includeText", false)));
+                        Map.of("openClose", true, "change", 1, "save", Map.of("includeText", false))
+                );
                 caps.put("documentFormattingProvider", true);
                 caps.put("documentRangeFormattingProvider", true);
                 caps.put(
                         "codeActionProvider",
-                        Map.of("codeActionKinds", List.of("quickfix", FIX_ALL), "resolveProvider", resolvesEdits));
+                        Map.of("codeActionKinds", List.of("quickfix", FIX_ALL), "resolveProvider", resolvesEdits)
+                );
                 return Map.of(
-                        "capabilities", caps, "serverInfo", Map.of("name", "jpm-format", "version", Main.VERSION));
+                        "capabilities",
+                        caps,
+                        "serverInfo",
+                        Map.of("name", "jpm-format", "version", Main.VERSION)
+                );
             }
             case "initialized", "$/cancelRequest", "$/setTrace", "workspace/didChangeConfiguration", "exit" -> {
                 return null;
@@ -631,7 +639,8 @@ class Lsp {
                                 f.fix().description(),
                                 edits.stream()
                                         .map(e -> new Fix.Edit(e.start() + delta, e.end() + delta, e.replacement()))
-                                        .toList());
+                                        .toList()
+                        );
                 int start = f.start() + delta, end = f.end() + delta;
                 out.add(new Finding(
                         f.rule(),
@@ -645,7 +654,8 @@ class Lsp {
                         src.line(end),
                         src.column(end),
                         f.message(),
-                        fix));
+                        fix
+                ));
             }
         }
         return new Placed(text, out);
@@ -832,6 +842,7 @@ class Lsp {
             out.write(("Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             out.write(body);
             out.flush();
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 }

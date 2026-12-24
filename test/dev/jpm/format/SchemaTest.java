@@ -118,7 +118,9 @@ class SchemaTest {
                             "properties",
                             c.getValue(),
                             "additionalProperties",
-                            obj("$ref", "#/definitions/rule")));
+                            obj("$ref", "#/definitions/rule")
+                    )
+            );
         }
         Map<String, Object> rules = obj(
                 "description",
@@ -132,7 +134,8 @@ class SchemaTest {
                 "properties",
                 categories,
                 "additionalProperties",
-                obj("$ref", "#/definitions/category"));
+                obj("$ref", "#/definitions/category")
+        );
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map.Entry<String, Object> d : map(schema.get("definitions")).entrySet()) {
             if (d.getKey().startsWith("rules.")) continue;
@@ -183,7 +186,8 @@ class SchemaTest {
                 "imports",
                 "linter",
                 "override",
-                "files")) {
+                "files"
+        )) {
             assertEquals(Boolean.FALSE, def(s, d).get("additionalProperties"), d + " takes no other keys");
         }
     }
@@ -195,12 +199,14 @@ class SchemaTest {
         List<Object> forms = (List<Object>) def(s, "step").get("anyOf");
         assertEquals(
                 new TreeSet<>(SpotlessSteps.STEPS.keySet()),
-                new TreeSet<>((List<String>) map(forms.getFirst()).get("enum")));
+                new TreeSet<>((List<String>) map(forms.getFirst()).get("enum"))
+        );
         Set<String> versioned = new TreeSet<>(SpotlessSteps.STEPS.keySet());
         versioned.removeAll(SpotlessSteps.NO_VERSION);
         assertEquals(
                 "^(" + String.join("|", versioned) + ")@\\S+$",
-                sortedPattern((String) map(forms.get(1)).get("pattern")));
+                sortedPattern((String) map(forms.get(1)).get("pattern"))
+        );
         Set<String> refs = new TreeSet<>();
         for (Object f : forms.subList(2, forms.size())) refs.add((String) map(f).get("$ref"));
         Set<String> want = new TreeSet<>();
@@ -239,7 +245,9 @@ class SchemaTest {
         Map<String, Object> schema = schema();
         String readme = Files.readString(Path.of("README.md"));
         assertTrue(
-                readme.contains("\"$schema\": \"" + schema.get("$id") + "\""), "the README's example names the schema");
+                readme.contains("\"$schema\": \"" + schema.get("$id") + "\""),
+                "the README's example names the schema"
+        );
         Matcher m = Pattern.compile("```jsonc\\n(.*?)```", Pattern.DOTALL).matcher(readme);
         List<String> examples = new ArrayList<>();
         while (m.find()) examples.add(m.group(1).strip().startsWith("\"") ? "{" + m.group(1) + "}" : m.group(1));
@@ -247,7 +255,10 @@ class SchemaTest {
         String own = Files.readString(Path.of(Config.FILE));
         examples.add(own);
         assertEquals(
-                SCHEMA.toString(), Json.object(own, Config.FILE).get("$schema"), "jpm-format.jsonc names the schema");
+                SCHEMA.toString(),
+                Json.object(own, Config.FILE).get("$schema"),
+                "jpm-format.jsonc names the schema"
+        );
         Files.createDirectories(dir.resolve("config"));
         Files.writeString(dir.resolve("config/format.jsonc"), "{}");
         Files.writeString(dir.resolve("LICENSE_HEADER"), "/* (c) */");
@@ -282,7 +293,8 @@ class SchemaTest {
                 "{ \"files\": [{ \"include\": [\"*.kt\"], \"steps\": [\"kotlinfmt\"] }] }",
                 "{ \"files\": [{ \"include\": [\"*.kt\"], \"steps\": [\"trimTrailingWhitespace@1\"] }] }",
                 "{ \"files\": [{ \"include\": [\"*.json\"], \"steps\": [{ \"step\": \"jsonSimple\", \"width\": 2 }] }] "
-                        + "}")) {
+                        + "}"
+        )) {
             Map<String, Object> config = Json.object(bad, "test");
             assertFalse(validate(schema, schema, config, "").isEmpty(), "the schema accepts " + bad);
             assertThrows(FormatException.class, () -> {
@@ -315,7 +327,8 @@ class SchemaTest {
             "propertyNames",
             "required",
             "items",
-            "minItems");
+            "minItems"
+    );
     private static final Set<String> ANNOTATIONS =
             Set.of("$schema", "$id", "title", "description", "default", "definitions");
 
@@ -337,7 +350,8 @@ class SchemaTest {
                 case "additionalProperties" -> {
                     if (e.getValue() instanceof Map<?, ?> m) keywords(map(m), at + "/" + k, unknown);
                 }
-                default -> {}
+                default -> {
+                }
             }
         }
     }
@@ -350,7 +364,11 @@ class SchemaTest {
         List<String> errors = new ArrayList<>();
         if (s.get("$ref") instanceof String ref) {
             return validate(
-                    root, map(map(root.get("definitions")).get(ref.substring("#/definitions/".length()))), v, at);
+                    root,
+                    map(map(root.get("definitions")).get(ref.substring("#/definitions/".length()))),
+                    v,
+                    at
+            );
         }
         if (s.containsKey("allOf")) {
             for (Object o : (List<Object>) s.get("allOf")) errors.addAll(validate(root, map(o), v, at));
@@ -422,6 +440,7 @@ class SchemaTest {
 
     private record Custom(String id) implements Lint {
         @Override
-        public void check(Context ctx) {}
+        public void check(Context ctx) {
+        }
     }
 }

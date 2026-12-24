@@ -20,7 +20,8 @@ class EditorConfigTest {
     Path dir;
 
     private Workspace open() {
-        return Workspace.open(dir, Project.untyped(dir, "test"), false, w -> {});
+        return Workspace.open(dir, Project.untyped(dir, "test"), false, w -> {
+        });
     }
 
     private void write(String rel, String text) throws IOException {
@@ -36,14 +37,14 @@ class EditorConfigTest {
 
     @Test
     void patternsMatchAsTheSpecificationSays() {
-        for (String[] hit : new String[][] {
+        for (String[] hit : new String[][]{
             {"*", "a/b.java"}, {"*.java", "a/b/C.java"}, {"*.{java,kt}", "C.kt"}, {"src/**.java", "src/a/B.java"},
             {"/src/*.java", "src/B.java"}, {"src/**/x.sh", "src/x.sh"}, {"[ab].sh", "x/a.sh"}, {"[!ab].sh", "c.sh"},
             {"v{1..3}.sh", "v2.sh"}, {"{a,b{c,d}}.sh", "bd.sh"}, {"{Makefile,**.mk}", "Makefile"}, {"a?.sh", "ab.sh"},
         }) {
             assertEquals(Map.of("indentWidth", 3L), of(hit[0], hit[1]), hit[0] + " matches " + hit[1]);
         }
-        for (String[] miss : new String[][] {
+        for (String[] miss : new String[][]{
             {"*.java", "a.kt"}, {"src/*.java", "src/a/B.java"}, {"[!ab].sh", "a.sh"}, {"v{1..3}.sh", "v4.sh"},
             {"a.sh", "aXsh"}, {"{a}.sh", "a.sh"}, {"[", "a"},
         }) {
@@ -55,7 +56,8 @@ class EditorConfigTest {
     void theInnermostFileAndTheLastSectionWinAndRootStopsTheSearch() throws IOException {
         write(
                 ".editorconfig",
-                "[*]\nindent_size = 2\nindent_style = tab\nmax_line_length = 90\n[*.java]\nINDENT_SIZE = 3 \n");
+                "[*]\nindent_size = 2\nindent_style = tab\nmax_line_length = 90\n[*.java]\nINDENT_SIZE = 3 \n"
+        );
         write("a/.editorconfig", "# inner\n[*.java]\nmax_line_length = off\nindent_size = tab\ntab_width = 8\n");
         write("b/.editorconfig", "root = true\n; nothing\n[*]\nij_continuation_indent_size = 6\nindent_size = many\n");
         Config c = open().config;

@@ -5,7 +5,7 @@ class Comments {
     private int f;
     @Deprecated
     int g;
-    int a = 1; // aligned comment
+    int a = 1;     // aligned comment
     int bb = 2;  /* inline */
     int c = 3;
 
@@ -30,9 +30,10 @@ class Comments {
         x = - -b;
         x = "a" + "b" + c;
         Supplier<int[]> s = int[]::new;
-        for (; ; ) {}
+        for (; ; ) {
+        }
         while (x) ;
-        int[] v = new int[] {1, 2,};
+        int[] v = new int[]{1, 2,};
         do x++; while (x < 3);
         switch (x) {
             case 1, 2 -> foo();
@@ -54,5 +55,6 @@ class Comments {
         return a ? b : c ? d : e;
     }
 
-    /*public*/ void n() {}
+    /*public*/ void n() {
+    }
 }

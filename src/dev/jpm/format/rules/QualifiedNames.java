@@ -34,9 +34,11 @@ final class QualifiedNames {
     /**
      * A package-qualified name of a type: where it is, its simple name and the type's qualified name.
      */
-    record Candidate(int start, int end, String simple, String qualified) {}
+    record Candidate(int start, int end, String simple, String qualified) {
+    }
 
-    private QualifiedNames() {}
+    private QualifiedNames() {
+    }
 
     /**
      * The package-qualified type names in code, in order, written without spaces or comments in them; a name javac
@@ -73,8 +75,9 @@ final class QualifiedNames {
                             && end > start
                             && end <= source.length()
                             && source.substring(start, end).equals(m.toString())) {
-                        out.add(new Candidate(
-                                start, end, m.getIdentifier().toString(), t.getQualifiedName().toString()));
+                        out.add(
+                                new Candidate(start, end, m.getIdentifier().toString(), t.getQualifiedName().toString())
+                        );
                     }
                     return null;
                 }

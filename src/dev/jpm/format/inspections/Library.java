@@ -36,7 +36,8 @@ import java.util.regex.Pattern;
  * IntelliJ's inspections about test assertions, logging calls and the JDK's own classes.
  */
 final class Library {
-    private Library() {}
+    private Library() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -46,7 +47,8 @@ final class Library {
                 new LoggingPlaceholderCountMatchesArgumentCount(),
                 new StringConcatenationArgumentToLogCall(),
                 new ResultOfMethodCallIgnored(),
-                new MismatchedCollections());
+                new MismatchedCollections()
+        );
     }
 
     /**
@@ -87,7 +89,8 @@ final class Library {
                             + "so"
                             + " failure messages come out backwards. TestNG, which takes it second, is recognized by "
                             + "its"
-                            + " imports.");
+                            + " imports."
+            );
         }
 
         @Override
@@ -131,7 +134,8 @@ final class Library {
                     Types.NONE,
                     "An assertion a more specific one says better: `assertTrue(a.equals(b))` is `assertEquals`,"
                             + " `assertTrue(!x)` is `assertFalse(x)`, `assertTrue(x == null)` is `assertNull(x)`,"
-                            + " `assertEquals(true, x)` is `assertTrue(x)`. The fix rewrites it.");
+                            + " `assertEquals(true, x)` is `assertTrue(x)`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -173,7 +177,8 @@ final class Library {
                         s.report(
                                 m,
                                 "Assertion can be '" + repl.substring(0, repl.indexOf('(')) + "()'",
-                                s.replace("Simplify the assertion", m, prefix + repl));
+                                s.replace("Simplify the assertion", m, prefix + repl)
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -195,7 +200,8 @@ final class Library {
                     "suspicious",
                     Types.NONE,
                     "A logger created with another class, `LoggerFactory.getLogger(Other.class)`, usually copied from"
-                            + " another file: its messages are logged under the wrong name.");
+                            + " another file: its messages are logged under the wrong name."
+            );
         }
 
         @Override
@@ -243,7 +249,8 @@ final class Library {
                     "An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has"
                             + " arguments (a last exception argument does not count). Without types, loggers are "
                             + "recognized"
-                            + " by the names `log` and `logger`.");
+                            + " by the names `log` and `logger`."
+            );
         }
 
         @Override
@@ -273,7 +280,8 @@ final class Library {
                                 s.report(
                                         a.get(f),
                                         "Message has " + holes + " placeholder" + (holes == 1 ? "" : "s") + " but " + n
-                                                + " argument" + (n == 1 ? "" : "s"));
+                                                + " argument" + (n == 1 ? "" : "s")
+                                );
                             }
                         }
                     }
@@ -307,7 +315,8 @@ final class Library {
                     Types.OPTIONAL,
                     "A `trace`, `debug` or `info` message built by concatenation, `log.debug(\"x = \" + x)`, which "
                             + "builds"
-                            + " the string even when the level is off; `log.debug(\"x = {}\", x)` does not.");
+                            + " the string even when the level is off; `log.debug(\"x = {}\", x)` does not."
+            );
         }
 
         @Override
@@ -356,7 +365,8 @@ final class Library {
                 "java.time.Period",
                 "java.time.Year",
                 "java.time.YearMonth",
-                "java.time.ZonedDateTime");
+                "java.time.ZonedDateTime"
+        );
 
         /**
          * Methods of {@code Optional} that only compute their result.
@@ -382,7 +392,8 @@ final class Library {
                             + "cannot be"
                             + " overridden and whose body only computes its result; not those that fail by their "
                             + "contract,"
-                            + " which are called to check an argument.");
+                            + " which are called to check an argument."
+            );
         }
 
         @Override
@@ -412,7 +423,8 @@ final class Library {
                             end - name.length(),
                             end,
                             "Result of '" + owner.getSimpleName() + "." + name + "()' is ignored",
-                            null);
+                            null
+                    );
                 }
 
                 /**

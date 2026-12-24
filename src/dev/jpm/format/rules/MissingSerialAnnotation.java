@@ -86,7 +86,8 @@ public final class MissingSerialAnnotation implements Lint {
                     at,
                     Math.max(at, ctx.end(mods)) == at ? at + 1 : ctx.end(mods),
                     "'" + name + "' is a serialization member without @Serial",
-                    new Fix("Add @Serial", edits));
+                    new Fix("Add @Serial", edits)
+            );
         }
     }
 
@@ -175,7 +176,10 @@ public final class MissingSerialAnnotation implements Lint {
         List<? extends ImportTree> imports = ctx.tree().getImports();
         if (!imports.isEmpty()) {
             return new Fix.Edit(
-                    ctx.start(imports.getFirst()), ctx.start(imports.getFirst()), "import java.io.Serial;\n");
+                    ctx.start(imports.getFirst()),
+                    ctx.start(imports.getFirst()),
+                    "import java.io.Serial;\n"
+            );
         }
         if (ctx.tree().getPackage() != null) {
             int end = ctx.end(ctx.tree().getPackage());

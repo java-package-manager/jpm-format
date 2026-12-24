@@ -23,7 +23,8 @@ import java.util.Set;
  * records, and {@code private} on enum constructors.
  */
 public final class UnnecessaryModifier implements Formatter {
-    record Problem(int start, int end, String message) {}
+    record Problem(int start, int end, String message) {
+    }
 
     @Override
     public String id() {
@@ -47,7 +48,8 @@ public final class UnnecessaryModifier implements Formatter {
                     p.start(),
                     p.end(),
                     p.message(),
-                    Fix.delete("Remove the modifier", p.start(), removalEnd(ctx.source(), p.end())));
+                    Fix.delete("Remove the modifier", p.start(), removalEnd(ctx.source(), p.end()))
+            );
         }
     }
 
@@ -78,7 +80,8 @@ public final class UnnecessaryModifier implements Formatter {
                                 t.getModifiers(),
                                 Set.of(Modifier.PUBLIC, Modifier.STATIC),
                                 "inside an interface",
-                                out);
+                                out
+                        );
                     else if (kind != Tree.Kind.CLASS)
                         flag(ctx, t.getModifiers(), Set.of(Modifier.STATIC), "on a nested " + name(kind), out);
                 }
@@ -96,14 +99,16 @@ public final class UnnecessaryModifier implements Formatter {
                                     mt.getModifiers(),
                                     isAbstract ? Set.of(Modifier.PUBLIC, Modifier.ABSTRACT) : Set.of(Modifier.PUBLIC),
                                     "on an interface method",
-                                    out);
+                                    out
+                            );
                         } else if (m instanceof VariableTree vt) {
                             flag(
                                     ctx,
                                     vt.getModifiers(),
                                     Set.of(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL),
                                     "on an interface field",
-                                    out);
+                                    out
+                            );
                         }
                     } else if (kind == Tree.Kind.ENUM
                             && m instanceof MethodTree mt
@@ -143,13 +148,18 @@ public final class UnnecessaryModifier implements Formatter {
      * Adds a problem for each of {@code redundant} that appears among the modifiers' keywords.
      */
     private static void flag(
-            Context ctx, ModifiersTree mods, Set<Modifier> redundant, String where, List<Problem> out) {
+            Context ctx,
+            ModifiersTree mods,
+            Set<Modifier> redundant,
+            String where,
+            List<Problem> out
+    ) {
         if (mods == null || mods.getFlags().stream().noneMatch(redundant::contains)) return;
         int s = ctx.start(mods), e = ctx.end(mods);
         if (s < 0 || e <= s) return;
         String src = ctx.source();
         List<int[]> skip = new ArrayList<>();
-        for (AnnotationTree a : mods.getAnnotations()) skip.add(new int[] {ctx.start(a), ctx.end(a)});
+        for (AnnotationTree a : mods.getAnnotations()) skip.add(new int[]{ctx.start(a), ctx.end(a)});
         int i = s;
         while (i < e) {
             int at = i;

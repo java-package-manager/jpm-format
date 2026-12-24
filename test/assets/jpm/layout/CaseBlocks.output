@@ -50,5 +50,6 @@ public class CaseBlocks {
         }
     }
 
-    void g() {}
+    void g() {
+    }
 }

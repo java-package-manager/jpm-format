@@ -19,7 +19,8 @@ public interface Reporter {
     /**
      * Totals of a run.
      */
-    record Summary(int files, int changed, boolean check, long millis) {}
+    record Summary(int files, int changed, boolean check, long millis) {
+    }
 
     void report(List<Engine.Result> results, Summary summary, Registry registry, PrintStream out);
 
@@ -93,7 +94,8 @@ public interface Reporter {
                 i(m.get("endLine")),
                 i(m.get("endColumn")),
                 (String) m.get("message"),
-                fix);
+                fix
+        );
     }
 
     private static int i(Object o) {

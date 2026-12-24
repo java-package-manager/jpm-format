@@ -34,9 +34,12 @@ final class Buf {
                     "windows-x64",
                     asset("Windows-x86_64.exe", "afa9d3ec29d0cfe48b6e93470b77391fe2416c24ed6428a39840fe55f1361a74"),
                     "windows-arm64",
-                    asset("Windows-arm64.exe", "69fdda804a9d1cd350a40aaa7e5a946ccc8f0745057e10b22c2fcdb72909982b")));
+                    asset("Windows-arm64.exe", "69fdda804a9d1cd350a40aaa7e5a946ccc8f0745057e10b22c2fcdb72909982b")
+            )
+    );
 
-    private Buf() {}
+    private Buf() {
+    }
 
     private static NativeTools.Asset asset(String platform, String sha256) {
         return new NativeTools.Asset("buf-" + platform, sha256, "buf-" + platform);
@@ -55,7 +58,10 @@ final class Buf {
         try {
             Files.writeString(file, text, StandardCharsets.UTF_8);
             return NativeTools.output(
-                    "buf", new ProcessBuilder(binary.toString(), "format", name).directory(dir.toFile()), name);
+                    "buf",
+                    new ProcessBuilder(binary.toString(), "format", name).directory(dir.toFile()),
+                    name
+            );
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(dir);

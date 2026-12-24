@@ -21,21 +21,26 @@ class Misc {
     void l() {
         a:
         // c
-        for (; ; ) {}
+        for (; ; ) {
+        }
         b: /* c */
-        for (; ; ) {}
+        for (; ; ) {
+        }
         c:
         // c
         f();
-        do {} while (x);
+        do {
+        } while (x);
         if (a
                 // c
                 && b
                 // d
-        ) {}
+        ) {
+        }
         if (a
                 // c
-        ) {}
+        ) {
+        }
         foo(a,
                 // c
                 b
@@ -62,7 +67,8 @@ class Misc {
 }
 
 @A(1) // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-class L1 {}
+class L1 {
+}
 
 @A(1)
 // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -77,7 +83,8 @@ public class L2 {
     public int y;
 
     @A(1) // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-    class I {}
+    class I {
+    }
 
     @A(1) // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
     enum J {
@@ -90,12 +97,14 @@ record L3(int a,
         // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
         int b
         // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-) {}
+) {
+}
 
 record L4(int a,
         Map<Enchantment, Integer> enchantments
         // ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-) {}
+) {
+}
 
 class M1 {
     // Paper start

@@ -80,10 +80,13 @@ public final class Nullability implements Lint {
                     case ARGUMENT -> target(
                             e,
                             "Argument '" + operand + "' may be null, but parameter '" + e.target().getSimpleName()
-                                    + "' is ");
+                                    + "' is "
+                    );
                     case RETURN -> target(e, "'" + operand + "' may be null, but the method's result is ");
                     case ASSIGNMENT -> target(
-                            e, "'" + operand + "' may be null, but '" + e.target().getSimpleName() + "' is ");
+                            e,
+                            "'" + operand + "' may be null, but '" + e.target().getSimpleName() + "' is "
+                    );
                     default -> null;
                 };
                 if (problem == null) continue;
@@ -94,7 +97,8 @@ public final class Nullability implements Lint {
                         (int) at.getStartPosition(ti.tree(), where),
                         (int) at.getEndPosition(ti.tree(), where),
                         problem + why,
-                        null);
+                        null
+                );
             }
         }
     }

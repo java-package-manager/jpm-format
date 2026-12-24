@@ -72,7 +72,8 @@ final class ProjectRules {
             "readObject",
             "readObjectNoData",
             "writeReplace",
-            "readResolve");
+            "readResolve"
+    );
 
     /**
      * JUnit's annotations that name methods or fields in strings, by qualified name, and whether they name fields: the
@@ -87,11 +88,13 @@ final class ProjectRules {
             "org.junit.jupiter.api.condition.EnabledIf",
             false,
             "org.junit.jupiter.api.condition.DisabledIf",
-            false);
+            false
+    );
 
     private static final Pattern ACCESS = Pattern.compile("\\b(public|protected)\\b\\s*");
 
-    private ProjectRules() {}
+    private ProjectRules() {
+    }
 
     enum Access {
         PRIVATE,
@@ -118,7 +121,8 @@ final class ProjectRules {
             int from,
             int to,
             int modifiers,
-            boolean removable) {
+            boolean removable
+    ) {
         /**
          * This declaration, not removable.
          */
@@ -130,7 +134,8 @@ final class ProjectRules {
     /**
      * A use of {@code key} from the top-level class {@code topLevel} in the package {@code pkg}.
      */
-    record Use(String key, String topLevel, String pkg) {}
+    record Use(String key, String topLevel, String pkg) {
+    }
 
     /**
      * One file's part: its declarations, its uses, the methods that override another (by their keys), those that
@@ -138,12 +143,19 @@ final class ProjectRules {
      * of types that are named like one of the project's count.
      */
     record Facts(
-            List<Decl> decls, Set<Use> uses, Set<String> overriding, Set<String> overridden, Set<String> reflected) {}
+            List<Decl> decls,
+            Set<Use> uses,
+            Set<String> overriding,
+            Set<String> overridden,
+            Set<String> reflected
+    ) {
+    }
 
     /**
      * What a declaration can become: {@code unused}, or the weaker {@code access}.
      */
-    record Verdict(Decl decl, boolean unused, Access access) {}
+    record Verdict(Decl decl, boolean unused, Access access) {
+    }
 
     /**
      * The key of a method or field, the same in every javac task: its class's binary name, then {@code #name(params)}
@@ -216,7 +228,8 @@ final class ProjectRules {
                         add(w.getSuperBound(), depth + 1);
                     }
                     case IntersectionType i -> i.getBounds().forEach(b -> add(b, depth + 1));
-                    case null, default -> {}
+                    case null, default -> {
+                    }
                 }
             }
         }.scan(ti.tree(), null);
@@ -320,7 +333,8 @@ final class ProjectRules {
                                         true,
                                         x,
                                         m.getReturnType(),
-                                        true);
+                                        true
+                                );
                         case VariableTree f
                                 when e instanceof VariableElement x
                                         && x.getKind() == ElementKind.FIELD
@@ -331,7 +345,8 @@ final class ProjectRules {
                                 false,
                                 x,
                                 f.getType(),
-                                pure(f.getInitializer()));
+                                pure(f.getInitializer())
+                        );
                         default -> null;
                     };
                     if (d != null && !(api && d.access().compareTo(Access.PROTECTED) >= 0)) decls.add(d);
@@ -345,7 +360,8 @@ final class ProjectRules {
                     boolean method,
                     Element e,
                     Tree type,
-                    boolean removable) {
+                    boolean removable
+            ) {
                 Set<Modifier> flags = e.getModifiers();
                 if (flags.contains(Modifier.PRIVATE) || !plain(e)) return null;
                 Access access = flags.contains(Modifier.PUBLIC)
@@ -373,7 +389,8 @@ final class ProjectRules {
                         javadocStart(text, from),
                         to,
                         modsAt,
-                        removable);
+                        removable
+                );
             }
         }.scan(cu, null);
         return new Facts(decls, uses, overriding, overridden, reflected);
@@ -513,7 +530,12 @@ final class ProjectRules {
      * overrides or implements there.
      */
     private static void overrides(
-            TypeInfo ti, TypeElement te, Set<String> ours, Set<String> overriding, Set<String> overridden) {
+            TypeInfo ti,
+            TypeElement te,
+            Set<String> ours,
+            Set<String> overriding,
+            Set<String> overridden
+    ) {
         Map<String, List<ExecutableElement>> above = new HashMap<>();
         for (TypeElement s : supertypes(ti, te)) {
             for (Element e : s.getEnclosedElements()) {

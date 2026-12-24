@@ -64,7 +64,8 @@ final class MismatchedCollections extends Inspection {
             "putIfAbsent",
             "set",
             "setElementAt",
-            "setSize");
+            "setSize"
+    );
     /**
      * Methods that change the collection, but add nothing to an empty one.
      */
@@ -88,7 +89,8 @@ final class MismatchedCollections extends Inspection {
             "removeLastOccurrence",
             "replace",
             "retainAll",
-            "trimToSize");
+            "trimToSize"
+    );
     /**
      * Methods that read the contents, or hand them to a function, and add nothing to an empty collection.
      */
@@ -147,7 +149,8 @@ final class MismatchedCollections extends Inspection {
             "spliterator",
             "stream",
             "toArray",
-            "toString");
+            "toString"
+    );
     /**
      * Views that things can be removed through, but not added.
      */
@@ -166,7 +169,8 @@ final class MismatchedCollections extends Inspection {
             "subMap",
             "subSet",
             "tailMap",
-            "tailSet");
+            "tailSet"
+    );
     private static final Set<String> COLLECTION_PACKAGES = Set.of("java.util", "java.util.concurrent");
     /**
      * Classes whose methods {@code merge} is given to add values up: calling them does nothing else.
@@ -179,7 +183,8 @@ final class MismatchedCollections extends Inspection {
             "java.lang.Math",
             "java.lang.String",
             "java.math.BigInteger",
-            "java.math.BigDecimal");
+            "java.math.BigDecimal"
+    );
     /**
      * Annotations that do not say that something else uses the element.
      */
@@ -199,7 +204,8 @@ final class MismatchedCollections extends Inspection {
             "Experimental",
             "VisibleForTesting",
             "GuardedBy",
-            "ThreadSafe");
+            "ThreadSafe"
+    );
     /**
      * Packages of libraries that read and write private fields.
      */
@@ -216,7 +222,8 @@ final class MismatchedCollections extends Inspection {
             "com.thoughtworks.xstream",
             "com.esotericsoftware",
             "org.simpleframework.xml",
-            "lombok");
+            "lombok"
+    );
     /**
      * Methods that look a field up by its name.
      */
@@ -228,7 +235,8 @@ final class MismatchedCollections extends Inspection {
             "findStaticVarHandle",
             "findVarHandle",
             "getDeclaredField",
-            "newUpdater");
+            "newUpdater"
+    );
 
     MismatchedCollections() {
         super(
@@ -244,7 +252,8 @@ final class MismatchedCollections extends Inspection {
                         + " have an annotation, or the class is a record, `Serializable` or looks like data for a"
                         + " serializer; and collections that are only filled in files that use weak references. Another"
                         + " field that only keeps objects from being garbage collected is reported: suppress it "
-                        + "there.");
+                        + "there."
+        );
     }
 
     /**
@@ -307,7 +316,8 @@ final class MismatchedCollections extends Inspection {
                     at + u.tree.getName().length(),
                     "Contents of collection '" + u.tree.getName()
                             + "' are " + (filled ? "updated, but never queried" : "queried, but never updated"),
-                    null);
+                    null
+            );
         });
     }
 
@@ -340,7 +350,8 @@ final class MismatchedCollections extends Inspection {
         return type instanceof DeclaredType d
                 && type.getKind() == TypeKind.DECLARED
                 && COLLECTION_PACKAGES.contains(
-                        s.elementUtils().getPackageOf(d.asElement()).getQualifiedName().toString())
+                        s.elementUtils().getPackageOf(d.asElement()).getQualifiedName().toString()
+                )
                 && (s.isA(type, "java.util.Collection") || s.isA(type, "java.util.Map"))
                 && !s.isA(type, "java.util.concurrent.BlockingQueue");
     }
@@ -399,7 +410,8 @@ final class MismatchedCollections extends Inspection {
             super(s);
             this.usages = usages;
             usages.forEach(
-                    (e, u) -> byName.computeIfAbsent(e.getSimpleName().toString(), k -> new ArrayList<>()).add(u));
+                    (e, u) -> byName.computeIfAbsent(e.getSimpleName().toString(), k -> new ArrayList<>()).add(u)
+            );
         }
 
         @Override

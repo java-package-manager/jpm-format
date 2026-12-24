@@ -7,7 +7,8 @@ class G {
     /**
      * Docs.
      */
-    G() {}
+    G() {
+    }
 
     void m(Object in, int c) throws java.io.IOException, IllegalStateException {
         @SuppressWarnings("unchecked") final String s = (String) in;

@@ -38,7 +38,8 @@ class Js {
                 if (x) return;
                 // c
             case 12:
-                for (; ; ) {}
+                for (; ; ) {
+                }
                 // c
             case 13: {
                 f();
@@ -61,7 +62,9 @@ class Js {
                 }
                 // c
             case 17:
-                try {} finally {}
+                try {
+                } finally {
+                }
                 // c
             case 18:
                 switch (y) {
@@ -143,7 +146,8 @@ class Js {
         }
         switch (x) {
             case 1:
-                for (; ; ) {}
+                for (; ; ) {
+                }
                 // c
         }
         switch (x) {
@@ -176,7 +180,9 @@ class Js {
         }
         switch (x) {
             case 1:
-                try {} finally {}
+                try {
+                } finally {
+                }
                 // c
         }
         switch (x) {

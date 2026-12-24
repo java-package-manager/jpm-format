@@ -57,7 +57,13 @@ public final class Engine {
      * so the result is not cached.
      */
     public record Result(
-            String path, String original, String output, List<Finding> findings, boolean syntaxError, boolean partial) {
+            String path,
+            String original,
+            String output,
+            List<Finding> findings,
+            boolean syntaxError,
+            boolean partial
+    ) {
         public Result(String path, String original, String output, List<Finding> findings, boolean syntaxError) {
             this(path, original, output, findings, syntaxError, false);
         }
@@ -95,7 +101,8 @@ public final class Engine {
     /**
      * The rules that run on a file at their levels, formatters in order.
      */
-    private record Active(Lint rule, Severity level) {}
+    private record Active(Lint rule, Severity level) {
+    }
 
     /**
      * The level {@code r} runs at for a file in {@code mode}, with {@link #all}.
@@ -224,7 +231,8 @@ public final class Engine {
             List<Active> rules,
             List<Finding> findings,
             Pipeline formatted,
-            boolean clean) {
+            boolean clean
+    ) {
         static Pending done(Result r) {
             return new Pending(r.path(), r.original(), null, r, null, null, null, null, null, null, false);
         }
@@ -239,7 +247,15 @@ public final class Engine {
         if (!src.errors().isEmpty()) {
             for (Source.SyntaxError e : src.errors()) {
                 findings.add(FileContext.finding(
-                        src, Registry.PARSE_ERROR, "syntax", Severity.ERROR, e.start(), e.end(), e.message(), null));
+                        src,
+                        Registry.PARSE_ERROR,
+                        "syntax",
+                        Severity.ERROR,
+                        e.start(),
+                        e.end(),
+                        e.message(),
+                        null
+                ));
             }
             return Pending.done(new Result(rel, text, text, findings, true));
         }
@@ -267,7 +283,13 @@ public final class Engine {
                 && level(settings, comma, mode) != Severity.OFF
                 && (all || settings.quickFix(TrailingComma.ID));
         Result formatted = SpotlessSteps.run(
-                config.root, steps, rel, removeCommas ? TrailingComma.remove(text) : text, mode, warn);
+                config.root,
+                steps,
+                rel,
+                removeCommas ? TrailingComma.remove(text) : text,
+                mode,
+                warn
+        );
         String linted = mode == Mode.FORMAT ? formatted.output() : text;
         List<Finding> findings = new ArrayList<>(formatted.findings());
         if (!formatted.syntaxError()) findings.addAll(fileLints(rel, linted, settings, mode));
@@ -278,7 +300,8 @@ public final class Engine {
                 mode == Mode.FORMAT ? formatted.output() : text,
                 findings,
                 formatted.syntaxError(),
-                formatted.partial());
+                formatted.partial()
+        );
     }
 
     /**
@@ -320,7 +343,8 @@ public final class Engine {
                         end[0],
                         end[1],
                         p.message(),
-                        p.fix()));
+                        p.fix()
+                ));
             }
         }
         if (ran.isEmpty()) return out;
@@ -369,14 +393,14 @@ public final class Engine {
             try {
                 if (a.rule() instanceof Formatter f && defaultCheck(f)) {
                     Source at = cur;
-                    wrap(f, () -> apply(f, at, settings, findings)).check(ctx);
+                    wrap(f, () -> apply(f, at, null, settings, findings)).check(ctx);
                 } else {
                     a.rule().check(ctx);
                     if (a.rule() instanceof Formatter f) {
                         if (protectedRegions == null) protectedRegions = Regions.find(cur);
                         List<int[]> pr = protectedRegions;
                         sink.removeIf(fd -> pr.stream().anyMatch(r -> fd.start() < r[1] && fd.end() > r[0]));
-                        if (debug) apply(f, cur, settings, findings);
+                        if (debug) apply(f, cur, null, settings, findings);
                     }
                 }
             } catch (RuntimeException | StackOverflowError e) {
@@ -393,14 +417,16 @@ public final class Engine {
     /**
      * The result of running every formatter in order, and the last one that changed the text.
      */
-    private record Pipeline(Source out, Formatter lastChange) {}
+    private record Pipeline(Source out, Formatter lastChange) {
+    }
 
     private Pipeline pipeline(Source src, Config.Settings settings, List<Active> rules, List<Finding> findings) {
-        Source cur = src;
+        Source cur = src, layoutInput = null;
         Formatter last = null;
         for (Active a : rules) {
             if (!(a.rule() instanceof Formatter f)) continue;
-            String out = apply(f, cur, settings, findings);
+            if (f instanceof JavaFormat) layoutInput = cur;
+            String out = apply(f, cur, layoutInput, settings, findings);
             if (out.equals(cur.text)) continue;
             Source next = new Source(src.path, out);
             if (!next.errors().isEmpty()) {
@@ -408,7 +434,8 @@ public final class Engine {
                         cur,
                         Registry.RULE_CRASH,
                         f.id() + " produced code that does not parse (" + next.errors().getFirst().message()
-                                + "); its changes were dropped"));
+                                + "); its changes were dropped"
+                ));
                 continue;
             }
             cur = next;
@@ -467,7 +494,8 @@ public final class Engine {
                     d.endLine(),
                     d.endColumn(),
                     d.message(),
-                    d.fix()));
+                    d.fix()
+            ));
         }
         return out;
     }
@@ -507,7 +535,7 @@ public final class Engine {
         Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
         Severity w = weaker == null ? Severity.OFF : level(settings, weaker, mode);
         Severity u = unused == null ? Severity.OFF : level(settings, unused, mode);
-        return w == Severity.OFF && u == Severity.OFF ? null : new Severity[] {w, u};
+        return w == Severity.OFF && u == Severity.OFF ? null : new Severity[]{w, u};
     }
 
     /**
@@ -526,7 +554,11 @@ public final class Engine {
      * may be missing. A change to {@code private} is checked with javac in its file. Fixes are offered, never applied.
      */
     Map<String, List<Finding>> projectFindings(
-            List<String> report, Mode mode, ProjectIndex index, Map<Path, String> open) {
+            List<String> report,
+            Mode mode,
+            ProjectIndex index,
+            Map<Path, String> open
+    ) {
         Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
         Map<String, Severity[]> levels = new HashMap<>();
         for (String rel : report) {
@@ -567,7 +599,8 @@ public final class Engine {
         int size = Math.clamp(
                 todo.values().stream().mapToInt(List::size).sum() / Runtime.getRuntime().availableProcessors(),
                 MIN_BATCH,
-                MAX_BATCH);
+                MAX_BATCH
+        );
         List<List<String>> chunks = new ArrayList<>();
         for (List<String> g : todo.values())
             for (int k = 0; k < g.size(); k += size) chunks.add(g.subList(k, Math.min(g.size(), k + size)));
@@ -617,7 +650,8 @@ public final class Engine {
                             d.start(),
                             d.end(),
                             what + " is never used",
-                            fix);
+                            fix
+                    );
                 } else {
                     if (lv[0] == Severity.OFF
                             || v.access() == ProjectRules.Access.PRIVATE && !compiles.contains(d.key()))
@@ -631,7 +665,8 @@ public final class Engine {
                             d.start(),
                             d.end(),
                             what + " can be " + to,
-                            new Fix("Make " + d.name() + " " + to, ProjectRules.access(text, d, v.access())));
+                            new Fix("Make " + d.name() + " " + to, ProjectRules.access(text, d, v.access()))
+                    );
                 }
                 if (!sup.suppressed(f, registry.rules.get(f.rule()))) found.add(f);
             }
@@ -680,7 +715,8 @@ public final class Engine {
                 } catch (IOException | UncheckedIOException e) {
                     warn.accept(
                             "project-wide rules skipped, and results of files that did not change may be out of date: "
-                                    + "could not list " + dir + ": " + e.getMessage());
+                                    + "could not list " + dir + ": " + e.getMessage()
+                    );
                     return null;
                 }
             }
@@ -698,7 +734,8 @@ public final class Engine {
             List<String> rels,
             Map<String, Path> files,
             Map<String, String> texts,
-            Map<String, ProjectIndex.Entry> out) {
+            Map<String, ProjectIndex.Entry> out
+    ) {
         Map<Path, String> in = new LinkedHashMap<>();
         for (String rel : rels) in.put(files.get(rel), texts.get(rel));
         Project.Attributed a = snapshot.attributeWithErrors(in);
@@ -732,7 +769,12 @@ public final class Engine {
      * all of them if it compiles with all, else each that does on its own (at most 16). {@code index} keeps the answer.
      */
     private Set<String> privateCompiles(
-            Project snapshot, ProjectIndex index, String rel, String text, List<ProjectRules.Verdict> verdicts) {
+            Project snapshot,
+            ProjectIndex index,
+            String rel,
+            String text,
+            List<ProjectRules.Verdict> verdicts
+    ) {
         List<ProjectRules.Verdict> todo = verdicts.stream()
                 .filter(v -> !v.unused() && v.access() == ProjectRules.Access.PRIVATE)
                 .toList();
@@ -786,10 +828,19 @@ public final class Engine {
 
     /**
      * Runs one formatter on {@code cur}, keeping protected regions; in debug mode, checks idempotence.
+     * {@code layoutInput}: what the layout engine received, once it has run in this pipeline, else null.
      */
     @SuppressWarnings({"SynchronizationOnLocalVariableOrMethodParameter", "ThrowablePrintStackTrace"})
-    private String apply(Formatter f, Source cur, Config.Settings settings, List<Finding> findings) {
-        FileContext ctx = new FileContext(cur, f, Severity.ERROR, settings, typesFor(cur), new ArrayList<>());
+    private String apply(
+            Formatter f,
+            Source cur,
+            Source layoutInput,
+            Config.Settings settings,
+            List<Finding> findings
+    ) {
+        FileContext ctx =
+                new FileContext(cur, f, Severity.ERROR, settings, typesFor(cur), new ArrayList<>())
+                        .layoutInput(layoutInput);
         String out;
         try {
             out = f.format(ctx);
@@ -805,7 +856,9 @@ public final class Engine {
         if (debug && !out.equals(cur.text)) {
             Source once = new Source(cur.path, out);
             if (once.errors().isEmpty()) {
-                FileContext c2 = new FileContext(once, f, Severity.ERROR, settings, typesFor(once), new ArrayList<>());
+                FileContext c2 =
+                        new FileContext(once, f, Severity.ERROR, settings, typesFor(once), new ArrayList<>())
+                                .layoutInput(layoutInput);
                 String twice;
                 try {
                     twice = Regions.restore(once, f.format(c2));
@@ -817,7 +870,8 @@ public final class Engine {
                         findings.add(internal(
                                 cur,
                                 Registry.NOT_IDEMPOTENT,
-                                f.id() + " is not idempotent: formatting its output again changes it"));
+                                f.id() + " is not idempotent: formatting its output again changes it"
+                        ));
                     }
                 }
             }

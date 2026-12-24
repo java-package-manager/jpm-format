@@ -23,7 +23,8 @@ import java.util.Set;
  * Small helpers on javac trees shared by the built-in rules.
  */
 final class Trees2 {
-    private Trees2() {}
+    private Trees2() {
+    }
 
     /**
      * Every simple name referred to under {@code root} (identifiers, member selects, method references).
@@ -123,7 +124,7 @@ final class Trees2 {
         int ls = src.lastIndexOf('\n', start - 1) + 1;
         int le = src.indexOf('\n', end);
         le = le < 0 ? src.length() : le + 1;
-        if (src.substring(ls, start).isBlank() && src.substring(end, le).isBlank()) return new int[] {ls, le};
-        return new int[] {start, end};
+        if (src.substring(ls, start).isBlank() && src.substring(end, le).isBlank()) return new int[]{ls, le};
+        return new int[]{start, end};
     }
 }

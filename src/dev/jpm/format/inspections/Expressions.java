@@ -42,7 +42,8 @@ import java.util.Set;
  * IntelliJ's inspections about expressions: pointless and constant ones, comparisons, numbers, objects and threads.
  */
 final class Expressions {
-    private Expressions() {}
+    private Expressions() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -96,7 +97,8 @@ final class Expressions {
                 new ComparisonOfShortAndChar(),
                 new LossyConversionCompoundAssignment(),
                 new AccessStaticViaInstance(),
-                new BigDecimalMethodWithoutRoundingCalled());
+                new BigDecimalMethodWithoutRoundingCalled()
+        );
     }
 
     /**
@@ -131,7 +133,8 @@ final class Expressions {
                     "complexity",
                     Types.NONE,
                     "A `?:` with a `boolean` literal branch: `c ? true : false` is `c`, `c ? false : true` is `!c`,"
-                            + " `c ? x : false` is `c && x`, `c ? true : x` is `c || x`. The fix rewrites it.");
+                            + " `c ? x : false` is `c && x`, `c ? true : x` is `c || x`. The fix rewrites it."
+            );
         }
 
         @Override
@@ -151,7 +154,8 @@ final class Expressions {
                         s.report(
                                 c,
                                 "'" + s.text(c) + "' can be simplified to '" + repl + "'",
-                                s.replace("Simplify", c, repl));
+                                s.replace("Simplify", c, repl)
+                        );
                     return super.visitConditionalExpression(c, v);
                 }
             }.run();
@@ -165,7 +169,8 @@ final class Expressions {
                     "complexity",
                     Types.NONE,
                     "A `?:` whose condition is a `boolean` literal, `true ? a : b`. The fix keeps the branch it "
-                            + "picks.");
+                            + "picks."
+            );
         }
 
         @Override
@@ -190,7 +195,8 @@ final class Expressions {
                     "ConditionalExpressionWithIdenticalBranches",
                     "complexity",
                     Types.NONE,
-                    "A `?:` whose two branches are the same expression, `c ? x : x`. The fix keeps one.");
+                    "A `?:` whose two branches are the same expression, `c ? x : x`. The fix keeps one."
+            );
         }
 
         @Override
@@ -204,7 +210,8 @@ final class Expressions {
                                 "Conditional expression has identical branches",
                                 Scan.pure(c.getCondition())
                                         ? s.replace("Simplify", c, s.text(c.getTrueExpression()))
-                                        : null);
+                                        : null
+                        );
                     }
                     return super.visitConditionalExpression(c, v);
                 }
@@ -218,7 +225,8 @@ final class Expressions {
                     "ManualMinMaxCalculation",
                     "style",
                     Types.NONE,
-                    "`a > b ? a : b` and the like, which is `Math.max(a, b)` or `Math.min(a, b)`.");
+                    "`a > b ? a : b` and the like, which is `Math.max(a, b)` or `Math.min(a, b)`."
+            );
         }
 
         @Override
@@ -243,7 +251,9 @@ final class Expressions {
                                             "Use Math." + fn,
                                             c,
                                             "Math." + fn + "(" + s.text(Scan.strip(l)) + ", " + s.text(Scan.strip(r))
-                                                    + ")"));
+                                                    + ")"
+                                    )
+                            );
                         }
                     }
                     return super.visitConditionalExpression(c, v);
@@ -258,7 +268,8 @@ final class Expressions {
                     "DoubleNegation",
                     "complexity",
                     Types.NONE,
-                    "A negation of a negation, `!!x` or `!(a != b)`. The fix removes both.");
+                    "A negation of a negation, `!!x` or `!(a != b)`. The fix removes both."
+            );
         }
 
         @Override
@@ -272,7 +283,8 @@ final class Expressions {
                             s.report(
                                     u,
                                     "Double negation",
-                                    s.replace("Remove both negations", u, s.text(in.getExpression())));
+                                    s.replace("Remove both negations", u, s.text(in.getExpression()))
+                            );
                             return null;
                         }
                         if (x instanceof BinaryTree b && b.getKind() == Tree.Kind.NOT_EQUAL_TO) {
@@ -282,7 +294,9 @@ final class Expressions {
                                     s.replace(
                                             "Use ==",
                                             u,
-                                            s.text(b.getLeftOperand()) + " == " + s.text(b.getRightOperand())));
+                                            s.text(b.getLeftOperand()) + " == " + s.text(b.getRightOperand())
+                                    )
+                            );
                         }
                     }
                     return super.visitUnary(u, v);
@@ -297,7 +311,8 @@ final class Expressions {
                     "UnaryPlus",
                     "suspicious",
                     Types.NONE,
-                    "A unary `+`, which does nothing to a number and often hides a mistyped `+=` or `++`.");
+                    "A unary `+`, which does nothing to a number and often hides a mistyped `+=` or `++`."
+            );
         }
 
         @Override
@@ -310,7 +325,8 @@ final class Expressions {
                                 s.start(u),
                                 s.start(u) + 1,
                                 "Unary '+' operator",
-                                Fix.delete("Remove the '+'", s.start(u), s.start(u) + 1));
+                                Fix.delete("Remove the '+'", s.start(u), s.start(u) + 1)
+                        );
                     }
                     return super.visitUnary(u, v);
                 }
@@ -325,7 +341,8 @@ final class Expressions {
                     "complexity",
                     Types.NONE,
                     "A unary minus that another operator could absorb: `-(-x)`, `a + -b` (`a - b`), `a - -b`"
-                            + " (`a + b`), `a += -b` (`a -= b`).");
+                            + " (`a + b`), `a += -b` (`a -= b`)."
+            );
         }
 
         @Override
@@ -391,7 +408,8 @@ final class Expressions {
                     "complexity",
                     Types.OPTIONAL,
                     "Arithmetic that does nothing: `x * 1`, `x / 1`, `x - 0`, `x + 0`, or is always zero, `x * 0`."
-                            + " `x + 0` is reported only when types show it is not a `String` concatenation.");
+                            + " `x + 0` is reported only when types show it is not a `String` concatenation."
+            );
         }
 
         @Override
@@ -436,7 +454,8 @@ final class Expressions {
                                 else if (numericLiteral(l, 0)) keep = s.text(r);
                             }
                         }
-                        default -> {}
+                        default -> {
+                        }
                     }
                     if (keep != null
                             && !(parent() instanceof BinaryTree p && Scan.string(p.getLeftOperand()) != null)) {
@@ -447,7 +466,8 @@ final class Expressions {
                         s.report(
                                 b,
                                 "'" + s.text(b) + "' can be replaced with '" + keep + "'",
-                                s.replace("Simplify", b, keep));
+                                s.replace("Simplify", b, keep)
+                        );
                     }
                     return super.visitBinary(b, v);
                 }
@@ -472,7 +492,8 @@ final class Expressions {
                     "complexity",
                     Types.NONE,
                     "Bitwise operations that do nothing, `x | 0`, `x ^ 0`, `x & -1`, `x << 0`, or are always zero,"
-                            + " `x & 0`.");
+                            + " `x & 0`."
+            );
         }
 
         @Override
@@ -495,13 +516,15 @@ final class Expressions {
                         case LEFT_SHIFT, RIGHT_SHIFT, UNSIGNED_RIGHT_SHIFT -> {
                             if (integral(r, 0)) keep = s.text(l);
                         }
-                        default -> {}
+                        default -> {
+                        }
                     }
                     if (keep != null) {
                         s.report(
                                 b,
                                 "'" + s.text(b) + "' can be replaced with '" + keep + "'",
-                                s.replace("Simplify", b, keep));
+                                s.replace("Simplify", b, keep)
+                        );
                     }
                     return super.visitBinary(b, v);
                 }
@@ -524,7 +547,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "A comparison with `Double.NaN` or `Float.NaN`, which is always false (`!=`: always true); use"
-                            + " `isNaN()`.");
+                            + " `isNaN()`."
+            );
         }
 
         @Override
@@ -547,7 +571,8 @@ final class Expressions {
                         s.report(
                                 b,
                                 "Comparison with NaN is always " + (b.getKind() == Tree.Kind.NOT_EQUAL_TO),
-                                repl == null ? null : s.replace("Use isNaN()", b, repl));
+                                repl == null ? null : s.replace("Use isNaN()", b, repl)
+                        );
                     }
                     return super.visitBinary(b, v);
                 }
@@ -562,7 +587,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "Division or remainder by the integer literal zero, `x / 0` or `x %= 0`, which throws"
-                            + " `ArithmeticException`.");
+                            + " `ArithmeticException`."
+            );
         }
 
         @Override
@@ -597,7 +623,8 @@ final class Expressions {
                     Types.OPTIONAL,
                     "A shift by a constant outside 0 to 31 for an `int` (0 to 63 for a `long`), which Java takes modulo"
                             + " 32 (64). Without types, shifts of `int` literals and shifts by 64 or more are "
-                            + "reported.");
+                            + "reported."
+            );
         }
 
         @Override
@@ -625,7 +652,8 @@ final class Expressions {
                                 s.report(
                                         b,
                                         "Shift by " + n + " is out of range for "
-                                                + (isLong ? "'long'" : isInt ? "'int'" : "this type"));
+                                                + (isLong ? "'long'" : isInt ? "'int'" : "this type")
+                                );
                         }
                     }
                     return super.visitBinary(b, v);
@@ -669,7 +697,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "A constant expression of integer literals that overflows its type, `24 * 60 * 60 * 1000 * 1000`;"
-                            + " an `L` on one literal makes it `long`.");
+                            + " an `L` on one literal makes it `long`."
+            );
         }
 
         @Override
@@ -707,7 +736,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "`(x & a) == b` where `b` has bits that `a` lacks, or `(x | a) == b` where `a` has bits `b` lacks:"
-                            + " always false (`!=`: always true).");
+                            + " always false (`!=`: always true)."
+            );
         }
 
         @Override
@@ -744,7 +774,8 @@ final class Expressions {
                     "SillyAssignment",
                     "suspicious",
                     Types.NONE,
-                    "A variable assigned to itself, `x = x`, often a missing `this.` in `this.x = x`.");
+                    "A variable assigned to itself, `x = x`, often a missing `this.` in `this.x = x`."
+            );
         }
 
         @Override
@@ -768,7 +799,8 @@ final class Expressions {
                     "suspicious",
                     Types.OPTIONAL,
                     "An expression compared with itself, `a == a` or `a < a`, which is constant. With types, `x != x`"
-                            + " on a `double` or `float` (the NaN test) is not reported.");
+                            + " on a `double` or `float` (the NaN test) is not reported."
+            );
         }
 
         @Override
@@ -796,7 +828,8 @@ final class Expressions {
                     "EqualsWithItself",
                     "suspicious",
                     Types.NONE,
-                    "`a.equals(a)`, `a.compareTo(a)` or `Objects.equals(a, a)`: an object compared with itself.");
+                    "`a.equals(a)`, `a.compareTo(a)` or `Objects.equals(a, a)`: an object compared with itself."
+            );
         }
 
         @Override
@@ -835,7 +868,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "The result of `compare()` or `compareTo()` compared with `1` or `-1`; only its sign is specified."
-                            + " The fix compares with `0`.");
+                            + " The fix compares with `0`."
+            );
         }
 
         @Override
@@ -862,7 +896,8 @@ final class Expressions {
                             s.report(
                                     b,
                                     "Result of '" + Scan.name(m) + "()' compared with " + n,
-                                    s.replace("Compare with 0", b, s.text(m) + op));
+                                    s.replace("Compare with 0", b, s.text(m) + op)
+                            );
                         }
                     }
                     return super.visitBinary(b, v);
@@ -878,7 +913,8 @@ final class Expressions {
                     "complexity",
                     Types.NONE,
                     "A null check next to an `instanceof` of the same value, `x != null && x instanceof T`:"
-                            + " `instanceof` is false for `null` anyway. The fix removes the null check.");
+                            + " `instanceof` is false for `null` anyway. The fix removes the null check."
+            );
         }
 
         @Override
@@ -897,7 +933,8 @@ final class Expressions {
                             s.report(
                                     n,
                                     "Unnecessary null check before 'instanceof'",
-                                    s.replace("Remove the null check", b, s.text(b.getRightOperand())));
+                                    s.replace("Remove the null check", b, s.text(b.getRightOperand()))
+                            );
                         }
                     }
                     return super.visitBinary(b, v);
@@ -913,7 +950,8 @@ final class Expressions {
                     "suspicious",
                     Types.NONE,
                     "An `assert` whose condition assigns or increments something, which only happens when assertions"
-                            + " are enabled.");
+                            + " are enabled."
+            );
         }
 
         @Override
@@ -941,7 +979,8 @@ final class Expressions {
                     "MathRandomCastToInt",
                     "correctness",
                     Types.NONE,
-                    "`(int) Math.random()`, which is always 0: the cast comes before any multiplication.");
+                    "`(int) Math.random()`, which is always 0: the cast comes before any multiplication."
+            );
         }
 
         @Override
@@ -971,7 +1010,8 @@ final class Expressions {
                     "NewObjectEquality",
                     "correctness",
                     Types.NONE,
-                    "`x == new T(...)`, which is always false: a new object is never identical to an existing one.");
+                    "`x == new T(...)`, which is always false: a new object is never identical to an existing one."
+            );
         }
 
         @Override
@@ -984,7 +1024,8 @@ final class Expressions {
                                     || Scan.strip(b.getRightOperand()) instanceof NewClassTree)) {
                         s.report(
                                 b,
-                                "New object compared with '" + (b.getKind() == Tree.Kind.EQUAL_TO ? "==" : "!=") + "'");
+                                "New object compared with '" + (b.getKind() == Tree.Kind.EQUAL_TO ? "==" : "!=") + "'"
+                        );
                     }
                     return super.visitBinary(b, v);
                 }
@@ -998,7 +1039,8 @@ final class Expressions {
                     "TrivialStringConcatenation",
                     "style",
                     Types.NONE,
-                    "Concatenation with the empty string to convert a value, `\"\" + x`; `String.valueOf(x)` says so.");
+                    "Concatenation with the empty string to convert a value, `\"\" + x`; `String.valueOf(x)` says so."
+            );
         }
 
         @Override
@@ -1019,7 +1061,9 @@ final class Expressions {
                                     s.replace(
                                             "Use String.valueOf()",
                                             b,
-                                            "String.valueOf(" + s.text(Scan.strip(other)) + ")"));
+                                            "String.valueOf(" + s.text(Scan.strip(other)) + ")"
+                                    )
+                            );
                         }
                     }
                     return super.visitBinary(b, v);
@@ -1035,7 +1079,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "A collection added to itself, `list.add(list)` or `map.put(map, v)`, which makes `hashCode()` and"
-                            + " `toString()` recurse forever.");
+                            + " `toString()` recurse forever."
+            );
         }
 
         @Override
@@ -1071,7 +1116,8 @@ final class Expressions {
                     "performance",
                     Types.NONE,
                     "`new T().getClass()`, which creates an object only to get `T.class`. The fix uses the class "
-                            + "literal.");
+                            + "literal."
+            );
         }
 
         @Override
@@ -1086,7 +1132,8 @@ final class Expressions {
                         s.report(
                                 m,
                                 "Object created only to get its class",
-                                s.replace("Use " + type + ".class", m, type + ".class"));
+                                s.replace("Use " + type + ".class", m, type + ".class")
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -1100,7 +1147,8 @@ final class Expressions {
                     "ClassGetClass",
                     "suspicious",
                     Types.NONE,
-                    "`T.class.getClass()`, which is `Class.class`, not `T.class`.");
+                    "`T.class.getClass()`, which is `Class.class`, not `T.class`."
+            );
         }
 
         @Override
@@ -1127,7 +1175,8 @@ final class Expressions {
                     "style",
                     Types.NONE,
                     "`T.class.isInstance(x)` and `T.class.cast(x)` on a class literal, which are `x instanceof T` and"
-                            + " `(T) x`. The fix rewrites them.");
+                            + " `(T) x`. The fix rewrites them."
+            );
         }
 
         @Override
@@ -1145,7 +1194,8 @@ final class Expressions {
                             s.report(
                                     m,
                                     "Redundant 'isInstance()' call",
-                                    s.replace("Use instanceof", m, arg + " instanceof " + type));
+                                    s.replace("Use instanceof", m, arg + " instanceof " + type)
+                            );
                         } else if (Scan.name(m).equals("cast") && !(parent() instanceof MemberSelectTree)) {
                             s.report(m, "Redundant 'cast()' call", s.replace("Use a cast", m, "(" + type + ") " + arg));
                         }
@@ -1168,7 +1218,8 @@ final class Expressions {
                     Types.OPTIONAL,
                     "An exception created and thrown away, `new IllegalStateException(\"...\");` without `throw`."
                             + " Without types, classes named `...Exception`, `...Error` or `Throwable` are taken as"
-                            + " exceptions.");
+                            + " exceptions."
+            );
         }
 
         @Override
@@ -1183,7 +1234,8 @@ final class Expressions {
                         if (isThrowable)
                             s.report(
                                     n,
-                                    "Exception '" + Scan.simpleName(n.getIdentifier()) + "' is created but not thrown");
+                                    "Exception '" + Scan.simpleName(n.getIdentifier()) + "' is created but not thrown"
+                            );
                     }
                     return super.visitExpressionStatement(e, v);
                 }
@@ -1197,7 +1249,8 @@ final class Expressions {
                     "ThrowablePrintStackTrace",
                     "style",
                     Types.NONE,
-                    "`e.printStackTrace()`, which writes to standard error instead of a log.");
+                    "`e.printStackTrace()`, which writes to standard error instead of a log."
+            );
         }
 
         @Override
@@ -1222,7 +1275,8 @@ final class Expressions {
                     Types.OPTIONAL,
                     "An exception printed with `System.out.println(e)` or `System.err.println(e)`, which loses its "
                             + "stack"
-                            + " trace. Without types, only `catch` parameters are recognized.");
+                            + " trace. Without types, only `catch` parameters are recognized."
+            );
         }
 
         @Override
@@ -1262,7 +1316,8 @@ final class Expressions {
                     "suspicious",
                     Types.NONE,
                     "A call to `finalize()`, which only the garbage collector should make (`super.finalize()` inside"
-                            + " `finalize()` is fine).");
+                            + " `finalize()` is fine)."
+            );
         }
 
         @Override
@@ -1288,7 +1343,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "A call to `System.runFinalizersOnExit()` or `Runtime.runFinalizersOnExit()`, which is unsafe and"
-                            + " removed since Java 11.");
+                            + " removed since Java 11."
+            );
         }
 
         @Override
@@ -1310,7 +1366,8 @@ final class Expressions {
                     "correctness",
                     Types.OPTIONAL,
                     "`thread.run()`, which runs the thread's code on the calling thread; `start()` runs it on the new"
-                            + " one. Without types, only `new Thread(...).run()` is recognized.");
+                            + " one. Without types, only `new Thread(...).run()` is recognized."
+            );
         }
 
         @Override
@@ -1340,7 +1397,8 @@ final class Expressions {
                     Types.NONE,
                     "`Thread.sleep()` in a loop, which waits by polling; a lock, condition or blocking queue waits for "
                             + "the"
-                            + " event.");
+                            + " event."
+            );
         }
 
         @Override
@@ -1417,7 +1475,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "`synchronized (field)` on a field that is not `final`: when it changes, threads lock different"
-                            + " objects.");
+                            + " objects."
+            );
         }
 
         @Override
@@ -1450,7 +1509,8 @@ final class Expressions {
                     "suspicious",
                     Types.NONE,
                     "`synchronized` on a local variable that holds a new object, or on a method parameter, which other"
-                            + " threads are unlikely to lock.");
+                            + " threads are unlikely to lock."
+            );
         }
 
         @Override
@@ -1467,7 +1527,8 @@ final class Expressions {
                                 s.report(
                                         i,
                                         "Synchronization on " + (param ? "method parameter" : "local variable")
-                                                + " '" + i.getName() + "'");
+                                                + " '" + i.getName() + "'"
+                                );
                             }
                         }
                     }
@@ -1490,7 +1551,8 @@ final class Expressions {
                     "SynchronizationOnGetClass",
                     "correctness",
                     Types.NONE,
-                    "`synchronized (getClass())`, which locks a different object in each subclass; lock `T.class`.");
+                    "`synchronized (getClass())`, which locks a different object in each subclass; lock `T.class`."
+            );
         }
 
         @Override
@@ -1517,7 +1579,8 @@ final class Expressions {
                     Types.NONE,
                     "`v++`, `v += x` or `v = v + x` on a `volatile` field outside `synchronized`: the read and the "
                             + "write"
-                            + " are separate, so updates from other threads can be lost.");
+                            + " are separate, so updates from other threads can be lost."
+            );
         }
 
         @Override
@@ -1543,7 +1606,9 @@ final class Expressions {
                 @Override
                 public Void visitAssignment(AssignmentTree a, Void v) {
                     if (Flow.contains(
-                            a.getExpression(), t -> t instanceof ExpressionTree e && Scan.same(e, a.getVariable()))) {
+                            a.getExpression(),
+                            t -> t instanceof ExpressionTree e && Scan.same(e, a.getVariable())
+                    )) {
                         check(a.getVariable(), a);
                     }
                     return super.visitAssignment(a, v);
@@ -1589,7 +1654,8 @@ final class Expressions {
                     "correctness",
                     Types.NONE,
                     "`null` assigned to a variable of type `Optional`, or returned from a method that returns one; use"
-                            + " `Optional.empty()`.");
+                            + " `Optional.empty()`."
+            );
         }
 
         @Override
@@ -1629,7 +1695,8 @@ final class Expressions {
                     Types.NONE,
                     "`Optional.ofNullable(null)`, which is `Optional.empty()`, or `Optional.ofNullable` of a literal "
                             + "or new"
-                            + " object, which is never null: `Optional.of`.");
+                            + " object, which is never null: `Optional.of`."
+            );
         }
 
         @Override
@@ -1643,13 +1710,15 @@ final class Expressions {
                             s.report(
                                     m,
                                     "'Optional.ofNullable(null)' is 'Optional.empty()'",
-                                    s.replace("Use Optional.empty()", m, "Optional.empty()"));
+                                    s.replace("Use Optional.empty()", m, "Optional.empty()")
+                            );
                         } else if (a instanceof LiteralTree || a instanceof NewClassTree) {
                             int at = s.source().indexOf("ofNullable", s.start(m));
                             s.report(
                                     m,
                                     "Argument is never null: use 'Optional.of()'",
-                                    at < 0 ? null : Fix.replace("Use Optional.of()", at, at + 10, "of"));
+                                    at < 0 ? null : Fix.replace("Use Optional.of()", at, at + 10, "of")
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -1672,13 +1741,15 @@ final class Expressions {
                         "BigInteger",
                         "BigDecimal",
                         "AtomicInteger",
-                        "AtomicLong")
+                        "AtomicLong"
+                )
                         .stream()
                         .anyMatch(n -> s.is(
                                 e,
                                 (n.startsWith("Big")
                                         ? "java.math."
-                                        : n.startsWith("Atomic") ? "java.util.concurrent.atomic." : "java.lang.") + n));
+                                        : n.startsWith("Atomic") ? "java.util.concurrent.atomic." : "java.lang.") + n
+                        ));
     }
 
     static final class NumberEquality extends Inspection {
@@ -1688,7 +1759,8 @@ final class Expressions {
                     "correctness",
                     Types.REQUIRED,
                     "Two boxed numbers (`Integer`, `Long`, `BigDecimal` ...) compared with `==` or `!=`, which compares"
-                            + " identity; use `equals()`.");
+                            + " identity; use `equals()`."
+            );
         }
 
         @Override
@@ -1700,7 +1772,9 @@ final class Expressions {
                             && boxedNumber(s, b.getLeftOperand())
                             && boxedNumber(s, b.getRightOperand())) {
                         s.report(
-                                b, "Numbers compared with '" + (b.getKind() == Tree.Kind.EQUAL_TO ? "==" : "!=") + "'");
+                                b,
+                                "Numbers compared with '" + (b.getKind() == Tree.Kind.EQUAL_TO ? "==" : "!=") + "'"
+                        );
                     }
                     return super.visitBinary(b, v);
                 }
@@ -1715,7 +1789,8 @@ final class Expressions {
                     "correctness",
                     Types.REQUIRED,
                     "`a.equals(b)` on an array, which compares identity; use `Arrays.equals(a, b)`. The fix rewrites "
-                            + "it.");
+                            + "it."
+            );
         }
 
         @Override
@@ -1732,7 +1807,9 @@ final class Expressions {
                                         "Use Arrays.equals()",
                                         m,
                                         "java.util.Arrays.equals(" + s.text(r)
-                                                + ", " + s.text(m.getArguments().getFirst()) + ")"));
+                                                + ", " + s.text(m.getArguments().getFirst()) + ")"
+                                )
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -1746,7 +1823,8 @@ final class Expressions {
                     "ArrayHashCode",
                     "correctness",
                     Types.REQUIRED,
-                    "`a.hashCode()` on an array, which hashes its identity; use `Arrays.hashCode(a)`.");
+                    "`a.hashCode()` on an array, which hashes its identity; use `Arrays.hashCode(a)`."
+            );
         }
 
         @Override
@@ -1759,7 +1837,8 @@ final class Expressions {
                         s.report(
                                 m,
                                 "'hashCode()' on an array",
-                                s.replace("Use Arrays.hashCode()", m, "java.util.Arrays.hashCode(" + s.text(r) + ")"));
+                                s.replace("Use Arrays.hashCode()", m, "java.util.Arrays.hashCode(" + s.text(r) + ")")
+                        );
                     }
                     return super.visitMethodInvocation(m, v);
                 }
@@ -1775,7 +1854,8 @@ final class Expressions {
                     Types.REQUIRED,
                     "An array converted to text by concatenation, `print`/`println`, `append` or `String.valueOf`, "
                             + "which"
-                            + " gives `[I@1b6d3586`; use `Arrays.toString()`.");
+                            + " gives `[I@1b6d3586`; use `Arrays.toString()`."
+            );
         }
 
         @Override
@@ -1811,7 +1891,8 @@ final class Expressions {
                     s.report(
                             e,
                             "Implicit call to 'toString()' on array '" + s.text(e) + "'",
-                            s.replace("Use Arrays.toString()", e, "java.util.Arrays.toString(" + s.text(e) + ")"));
+                            s.replace("Use Arrays.toString()", e, "java.util.Arrays.toString(" + s.text(e) + ")")
+                    );
                 }
             }.run();
         }
@@ -1837,7 +1918,8 @@ final class Expressions {
                     "suspicious",
                     Types.REQUIRED,
                     "An integer division whose result is used as a `float` or `double`, `double d = a / b`, which drops"
-                            + " the fraction before it is converted.");
+                            + " the fraction before it is converted."
+            );
         }
 
         @Override
@@ -1882,7 +1964,8 @@ final class Expressions {
                     Types.REQUIRED,
                     "An `int` multiplication (or left shift) whose result is used as a `long`, `long ms = days * "
                             + "86400000`,"
-                            + " which overflows before it is widened.");
+                            + " which overflows before it is widened."
+            );
         }
 
         @Override
@@ -1939,7 +2022,8 @@ final class Expressions {
                     "suspicious",
                     Types.REQUIRED,
                     "`Math.round()`, `ceil()`, `floor()` or `rint()` of an integer, which is already whole: probably an"
-                            + " integer division that should not be one.");
+                            + " integer division that should not be one."
+            );
         }
 
         @Override
@@ -1967,7 +2051,8 @@ final class Expressions {
                     "suspicious",
                     Types.REQUIRED,
                     "A `short` compared with a `char` with `==` or `!=`, which can differ for values above"
-                            + " `Short.MAX_VALUE`.");
+                            + " `Short.MAX_VALUE`."
+            );
         }
 
         @Override
@@ -2006,7 +2091,8 @@ final class Expressions {
                     "suspicious",
                     Types.REQUIRED,
                     "A compound assignment that narrows silently, `int i; i += 1.5;`: the result is cast back to the"
-                            + " variable's type.");
+                            + " variable's type."
+            );
         }
 
         @Override
@@ -2029,7 +2115,8 @@ final class Expressions {
                         s.report(
                                 c,
                                 "Implicit cast from '" + r.name().toLowerCase() + "' to '" + l.name().toLowerCase()
-                                        + "' in compound assignment");
+                                        + "' in compound assignment"
+                        );
                     }
                     return super.visitCompoundAssignment(c, v);
                 }
@@ -2044,7 +2131,8 @@ final class Expressions {
                     "style",
                     Types.REQUIRED,
                     "A static field or method used through an instance, `obj.staticMethod()`, which reads as if it"
-                            + " depended on `obj`. The fix uses the class.");
+                            + " depended on `obj`. The fix uses the class."
+            );
         }
 
         @Override
@@ -2071,7 +2159,8 @@ final class Expressions {
                                     "Static member '" + owner + "." + m.getIdentifier() + "' accessed via an instance",
                                     Scan.pure(m.getExpression())
                                             ? s.replace("Use the class", m.getExpression(), owner)
-                                            : null);
+                                            : null
+                            );
                         }
                     }
                     return super.visitMemberSelect(m, v);
@@ -2088,7 +2177,8 @@ final class Expressions {
                     Types.REQUIRED,
                     "`BigDecimal.divide(x)` or `setScale(n)` without a rounding mode, which throws "
                             + "`ArithmeticException`"
-                            + " when the result does not fit.");
+                            + " when the result does not fit."
+            );
         }
 
         @Override

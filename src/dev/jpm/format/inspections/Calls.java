@@ -32,7 +32,8 @@ import java.util.Set;
  * Inspections of calls that compile although an argument cannot be what the method needs.
  */
 final class Calls {
-    private Calls() {}
+    private Calls() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -42,7 +43,8 @@ final class Calls {
                 new NewStringBufferWithCharArgument(),
                 new NullArgumentToVariableArgMethod(),
                 new ReflectionForUnavailableAnnotation(),
-                new ThreadWithDefaultRunMethod());
+                new ThreadWithDefaultRunMethod()
+        );
     }
 
     /**
@@ -129,7 +131,8 @@ final class Calls {
                 && ElementFilter.methodsIn(d.asElement().getEnclosedElements()).stream().anyMatch(
                         m -> m.getSimpleName().contentEquals("equals")
                                 && m.getParameters().size() == 1
-                                && takesObject(s, m));
+                                && takesObject(s, m)
+                );
     }
 
     /**
@@ -149,7 +152,8 @@ final class Calls {
                             + "and an `int`,"
                             + " so that they are never equal. Not reported: types with a common supertype that defines "
                             + "`equals`, such as"
-                            + " two kinds of `List`, and the argument of `assertFalse`.");
+                            + " two kinds of `List`, and the argument of `assertFalse`."
+            );
         }
 
         @Override
@@ -171,7 +175,8 @@ final class Calls {
                             s.report(
                                     m,
                                     "'equals()' between '" + shown(x) + "' and '" + shown(y)
-                                            + "', which are never equal");
+                                            + "', which are never equal"
+                            );
                         }
                     }
                     return super.visitMethodInvocation(m, v);
@@ -197,7 +202,8 @@ final class Calls {
                             + " type and that of the elements or keys exclude each other: `longs.contains(1)` for a "
                             + "`List<Long>`. These"
                             + " methods take any `Object`, so that it compiles. The argument of `assertFalse` is not "
-                            + "reported.");
+                            + "reported."
+            );
         }
 
         @Override
@@ -249,7 +255,8 @@ final class Calls {
                     "`Objects.equals(a, b)` on arrays, which compares identity, and `Arrays.equals` and "
                             + "`Arrays.hashCode` on arrays"
                             + " of arrays, which do so for the inner ones. The fix calls the method that looks at the "
-                            + "elements.");
+                            + "elements."
+            );
         }
 
         @Override
@@ -285,8 +292,12 @@ final class Calls {
                                     + " by identity",
                             fits
                                     ? s.replace(
-                                            "Use Arrays." + use + "()", m, "java.util.Arrays." + use + "(" + all + ")")
-                                    : null);
+                                            "Use Arrays." + use + "()",
+                                            m,
+                                            "java.util.Arrays." + use + "(" + all + ")"
+                                    )
+                                    : null
+                    );
                 }
             }.run();
         }
@@ -300,7 +311,8 @@ final class Calls {
                     Types.REQUIRED,
                     "`new StringBuilder('(')` or `new StringBuffer(c)` with a `char`, which is taken as the initial "
                             + "capacity and not as"
-                            + " text. The fix passes a string.");
+                            + " text. The fix passes a string."
+            );
         }
 
         @Override
@@ -316,7 +328,8 @@ final class Calls {
                         s.report(
                                 arg,
                                 "'char' is taken as the initial capacity",
-                                s.replace("Pass a string", arg, string(arg)));
+                                s.replace("Pass a string", arg, string(arg))
+                        );
                     }
                     return super.visitNewClass(n, v);
                 }
@@ -341,7 +354,8 @@ final class Calls {
                             + "with one `null`."
                             + " Cast it to the type that is meant. Not reported: a parameter such as `char...`, where "
                             + "only the array can be"
-                            + " `null`, and reflection (`getMethod(name, null)`), where `null` stands for none.");
+                            + " `null`, and reflection (`getMethod(name, null)`), where `null` stands for none."
+            );
         }
 
         @Override
@@ -373,7 +387,8 @@ final class Calls {
                     s.report(
                             args.getLast(),
                             "'null' is passed as the whole array of '"
-                                    + method.getParameters().getLast().getSimpleName() + "'");
+                                    + method.getParameters().getLast().getSimpleName() + "'"
+                    );
                 }
 
                 private boolean reflective(ExecutableElement method) {
@@ -393,7 +408,8 @@ final class Calls {
                 "getAnnotation",
                 "getAnnotationsByType",
                 "getDeclaredAnnotation",
-                "getDeclaredAnnotationsByType");
+                "getDeclaredAnnotationsByType"
+        );
 
         ReflectionForUnavailableAnnotation() {
             super(
@@ -401,7 +417,8 @@ final class Calls {
                     "correctness",
                     Types.REQUIRED,
                     "`isAnnotationPresent(X.class)`, `getAnnotation(X.class)` and the like for an annotation without"
-                            + " `@Retention(RetentionPolicy.RUNTIME)`, which reflection never finds.");
+                            + " `@Retention(RetentionPolicy.RUNTIME)`, which reflection never finds."
+            );
         }
 
         @Override
@@ -443,7 +460,8 @@ final class Calls {
                     "suspicious",
                     Types.REQUIRED,
                     "`new Thread()` without a `Runnable` and without overriding `run()`, which does nothing when it is "
-                            + "started.");
+                            + "started."
+            );
         }
 
         @Override

@@ -17,7 +17,8 @@ final class Library {
     /**
      * Two parameters of which the first may not be greater than the second, or not equal to it either.
      */
-    record Order(int first, int second, boolean mayBeEqual) {}
+    record Order(int first, int second, boolean mayBeEqual) {
+    }
 
     /**
      * What a method returns that has to do with a length: that of its receiver, or a list with as many elements as the call has
@@ -33,13 +34,15 @@ final class Library {
     /**
      * A parameter that has to be less than a length, or may also be the length itself.
      */
-    record Index(int param, boolean mayBeLength) {}
+    record Index(int param, boolean mayBeLength) {
+    }
 
     /**
      * What a method has to do with the length, called {@code name}, of its receiver, or of its parameter {@code array} if that is
      * not -1. {@code lasts} if that length never changes.
      */
-    record Lengths(Returned returned, List<Index> indexes, int array, String name, boolean lasts) {}
+    record Lengths(Returned returned, List<Index> indexes, int array, String name, boolean lasts) {
+    }
 
     /**
      * What the length of an array, a string or a collection may be.
@@ -82,7 +85,10 @@ final class Library {
                     "java.lang.Thread.setPriority/1",
                     List.of(
                             new Contracts.Failure(0, NOT_POSITIVE),
-                            new Contracts.Failure(0, new Range(11, Long.MAX_VALUE)))));
+                            new Contracts.Failure(0, new Range(11, Long.MAX_VALUE))
+                    )
+            )
+    );
 
     private static final Map<String, Order> ORDERS = Map.of(
             "java.lang.String.substring/2",
@@ -94,7 +100,8 @@ final class Library {
             "java.lang.Math.clamp/3",
             new Order(1, 2, true),
             "java.util.concurrent.ThreadLocalRandom.nextInt/2",
-            new Order(0, 1, false));
+            new Order(0, 1, false)
+    );
 
     private static final Set<String> NULLABLE = Set.of(
             "java.lang.System.getProperty/1",
@@ -110,13 +117,15 @@ final class Library {
             "java.lang.Class.getResource/1",
             "java.lang.Class.getResourceAsStream/1",
             "java.lang.ClassLoader.getResource/1",
-            "java.lang.ClassLoader.getResourceAsStream/1");
+            "java.lang.ClassLoader.getResourceAsStream/1"
+    );
 
     /**
      * Methods that return null when a collection is empty.
      */
     private static final Pattern NULL_IF_EMPTY = Pattern.compile(
-            "java\\.util\\.(Queue|Deque|ArrayDeque|LinkedList|PriorityQueue)\\.(poll|peek)(First|Last)?/0");
+            "java\\.util\\.(Queue|Deque|ArrayDeque|LinkedList|PriorityQueue)\\.(poll|peek)(First|Last)?/0"
+    );
     private static final Pattern MAP_GET = Pattern.compile("java\\.util\\.\\w*Map\\.get/1");
 
     /**
@@ -131,12 +140,14 @@ final class Library {
             "java.lang.CharSequence",
             "java.lang.AbstractStringBuilder",
             "java.lang.StringBuilder",
-            "java.lang.StringBuffer");
+            "java.lang.StringBuffer"
+    );
 
     private static final Set<String> READING = Set.of("get", "size", "length", "charAt", "isEmpty");
     private static final Set<String> FILLING = Set.of("add", "put", "append", "addFirst", "addLast", "push");
 
-    private Library() {}
+    private Library() {
+    }
 
     /**
      * What {@code m} has to do with lengths, or null.
@@ -160,9 +171,16 @@ final class Library {
         if (owner.equals("java.lang.String") || TEXTS.contains(owner)) {
             return switch (call) {
                 case "length/0" -> new Lengths(
-                        Returned.LENGTH, List.of(), -1, "length", owner.equals("java.lang.String"));
+                        Returned.LENGTH,
+                        List.of(),
+                        -1,
+                        "length",
+                        owner.equals("java.lang.String")
+                );
                 case "charAt/1", "codePointAt/1", "setCharAt/2", "deleteCharAt/1" -> indexes(
-                        "length", new Index(0, false));
+                        "length",
+                        new Index(0, false)
+                );
                 case "substring/1" -> indexes("length", new Index(0, true));
                 case "substring/2" -> indexes("length", new Index(0, true), new Index(1, true));
                 default -> null;
@@ -170,10 +188,20 @@ final class Library {
         }
         return switch (owner + "." + call) {
             case "java.util.Arrays.asList/1", "java.util.Collections.singletonList/1" -> new Lengths(
-                    Returned.LIST_OF_ARGUMENTS, List.of(), -1, "size", true);
+                    Returned.LIST_OF_ARGUMENTS,
+                    List.of(),
+                    -1,
+                    "size",
+                    true
+            );
             case "java.util.Collections.nCopies/2" -> new Lengths(Returned.LIST_OF_FIRST, List.of(), -1, "size", true);
             case "java.util.Arrays.copyOfRange/3" -> new Lengths(
-                    Returned.OTHER, List.of(new Index(1, true)), 0, "length", true);
+                    Returned.OTHER,
+                    List.of(new Index(1, true)),
+                    0,
+                    "length",
+                    true
+            );
             default -> null;
         };
     }

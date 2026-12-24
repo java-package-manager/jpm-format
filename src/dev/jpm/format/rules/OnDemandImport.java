@@ -168,7 +168,9 @@ public final class OnDemandImport implements Lint {
             if (e.getKey() > end && !e.getValue().equals(after.get(e.getKey() + delta))) return null;
         }
         return new Fix(
-                used.isEmpty() ? "Remove the unused import" : "Replace with single-static imports", List.of(edit));
+                used.isEmpty() ? "Remove the unused import" : "Replace with single-static imports",
+                List.of(edit)
+        );
     }
 
     /**

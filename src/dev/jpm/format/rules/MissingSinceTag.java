@@ -100,7 +100,8 @@ public final class MissingSinceTag implements Lint {
                                 mt,
                                 mt.getModifiers(),
                                 init ? c.getSimpleName().toString() : mt.getName().toString(),
-                                open);
+                                open
+                        );
                     }
                 }
                 if (!c.getSimpleName().isEmpty()) check(c, c.getModifiers(), c.getSimpleName().toString(), member);

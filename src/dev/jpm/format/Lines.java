@@ -33,7 +33,8 @@ final class Lines {
     private static final Pattern HUNK = Pattern.compile("@@ -\\S+ \\+(\\d+)(?:,(\\d+))? @@.*");
     private static final Range ALL = new Range(1, Integer.MAX_VALUE);
 
-    private Lines() {}
+    private Lines() {
+    }
 
     /**
      * The value of {@code --lines}: {@code 3:8}, or {@code 5} for one line.
@@ -72,10 +73,11 @@ final class Lines {
                     "--dst-prefix=b/",
                     "-U0",
                     base,
-                    "--");
+                    "--"
+            );
             diff(root, diff, out);
         }
-        String[] kinds = base == null ? new String[] {"--cached", "--others"} : new String[] {"--others"};
+        String[] kinds = base == null ? new String[]{"--cached", "--others"} : new String[]{"--others"};
         for (String kind : kinds) {
             for (String f : git(root, "ls-files", kind, "--exclude-standard", "-z").split("\0")) {
                 if (!f.isEmpty()) out.put(root.resolve(f).normalize(), List.of(ALL));
@@ -189,7 +191,9 @@ final class Lines {
                 .filter(f -> f.category().equals("internal")
                         || f.category().equals("syntax")
                         || lines.stream().anyMatch(r -> r.touches(
-                                f.line(), Math.max(f.line(), f.endColumn() == 1 ? f.endLine() - 1 : f.endLine()))))
+                                f.line(),
+                                Math.max(f.line(), f.endColumn() == 1 ? f.endLine() - 1 : f.endLine())
+                        )))
                 .toList();
     }
 }
