@@ -15,7 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
@@ -35,7 +37,7 @@ import java.util.zip.ZipInputStream;
  */
 final class NativeTools {
     /**
-     * One platform's release file: its name, the SHA-256 of the file as downloaded, and the binary's path inside it, or
+     * One platform's release file: its name (after a path, if its folder differs from the others'), the SHA-256 of the file as downloaded, and the binary's path inside it, or
      * the file's own name when the file is the binary.
      */
     record Asset(String archive, String sha256, String binary) {}
@@ -166,7 +168,7 @@ final class NativeTools {
         try {
             Files.createDirectories(dir);
             tmp = Files.createTempDirectory(dir, ".download-");
-            Path archive = tmp.resolve(asset.archive());
+            Path archive = tmp.resolve(asset.archive().substring(asset.archive().lastIndexOf('/') + 1));
             fetch(url, archive);
             String actual = Hashing.sha256(Files.readAllBytes(archive));
             if (!actual.equalsIgnoreCase(asset.sha256())) {
@@ -211,6 +213,51 @@ final class NativeTools {
         throw new FormatException(tool + " failed on " + name + ": " + (out.isBlank() ? "no output" : out.strip()));
     }
 
+    /**
+     * What a tool that formats its standard input prints for {@code text}. It runs in an empty temporary folder, so it
+     * finds no config of the project by itself. When it fails, the first match of {@code error} in what it printed as
+     * errors ({@code line}, {@code message} and, if it has one, {@code column}) is a syntax error there. A program the
+     * system cannot start, such as one built for another libc, is {@link Unavailable}.
+     */
+    static String filter(String tool, Path binary, List<String> args, String text, String name, Pattern error)
+            throws IOException, InterruptedException {
+        Path dir = Files.createTempDirectory("jpm-format-" + tool + "-");
+        try {
+            Path in = Files.writeString(dir.resolve("in"), text, StandardCharsets.UTF_8);
+            Path err = dir.resolve("err");
+            List<String> command = new ArrayList<>(List.of(binary.toString()));
+            command.addAll(args);
+            Process process;
+            try {
+                process = new ProcessBuilder(command)
+                        .directory(Files.createDirectory(dir.resolve("work")).toFile())
+                        .redirectInput(in.toFile())
+                        .redirectError(err.toFile())
+                        .start();
+            } catch (IOException e) {
+                throw new Unavailable("cannot run " + binary + ": " + describe(e));
+            }
+            String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (process.waitFor() == 0) return out;
+            String errors = new String(Files.readAllBytes(err), StandardCharsets.UTF_8);
+            Matcher m = error.matcher(errors);
+            if (m.find()) {
+                String column = m.namedGroups().containsKey("column") ? m.group("column") : "1";
+                throw new SpotlessSteps.SyntaxError(
+                        m.group("message").strip(), Integer.parseInt(m.group("line")), Integer.parseInt(column));
+            }
+            throw new FormatException(
+                    tool + " failed on " + name + ": " + (errors.isBlank() ? "no output" : errors.strip()));
+        } finally {
+            delete(dir);
+        }
+    }
+
+    /**
+     * {@code file:line:column: message}, as most tools report an error.
+     */
+    static final Pattern AT_FILE = Pattern.compile(":(?<line>\\d+):(?<column>\\d+): ?(?<message>.+)");
+
     private static String describe(Exception e) {
         if (e instanceof FileSystemException f)
             return "cannot write " + f.getFile() + (f.getReason() == null ? "" : " (" + f.getReason() + ")");
@@ -238,7 +285,7 @@ final class NativeTools {
     }
 
     /**
-     * Copies the entry {@code name} of a {@code .zip} or {@code .tar.gz} file, or the file itself if that is its name,
+     * Copies the entry {@code name} of a {@code .zip}, {@code .whl} (a Python wheel) or {@code .tar.gz} file, or the file itself if that is its name,
      * to {@code to}.
      */
     static void extract(Path archive, String name, Path to) throws IOException {
@@ -248,7 +295,7 @@ final class NativeTools {
             return;
         }
         try (InputStream in = Files.newInputStream(archive)) {
-            if (file.endsWith(".zip")) {
+            if (file.endsWith(".zip") || file.endsWith(".whl")) {
                 try (ZipInputStream zip = new ZipInputStream(in)) {
                     for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
                         if (!e.isDirectory() && strip(e.getName()).equals(name)) {

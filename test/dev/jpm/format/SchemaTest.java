@@ -179,6 +179,7 @@ class SchemaTest {
                 "toml",
                 "yaml",
                 "shell",
+                "dockerfile",
                 "imports",
                 "linter",
                 "override",
