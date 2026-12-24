@@ -64,7 +64,9 @@ import java.util.regex.Pattern;
  *   <li>A chain of calls has every call on a line of its own, or none. It is broken when it does not fit, or when its last
  *       dot is more than {@link #CHAIN} characters into the statement.</li>
  *   <li>A lambda, an anonymous class or a {@code switch} stays on the line of the call it is an argument of.</li>
- *   <li>Arguments and parameters that do not fit move to the next line together, or else each to a line of its own.</li>
+ *   <li>Parameters, record components and arguments that do not fit each go on a line of their own, and so does the
+ *       {@code )} after them. The values of a format string share a line that ends within
+ *       {@link #SHARED} percent of the width.</li>
  *   <li>A condition is broken before every {@code &&} or {@code ||} of its outermost level, a {@code ? :} before both of its
  *       signs, and other operators where the line is full.</li>
  * </ul>
@@ -77,6 +79,12 @@ final class Breaks {
      * How far into its statement the last dot of a chain on one line may be.
      */
     static final int CHAIN = 80;
+
+    /**
+     * How much of the line width, in percent, a line may take that the values of a format string share, or the interfaces of a
+     * record.
+     */
+    private static final int SHARED = 75;
 
     private static final int NEVER = 1_000_000;
 
@@ -99,7 +107,8 @@ final class Breaks {
             "withCause",
             "withStackTrace",
             "log",
-            "logVarargs");
+            "logVarargs"
+    );
     /**
      * A place for a value in a format string: {@code %s}, {@code %,.2f} or {@code {}}.
      */
@@ -335,9 +344,11 @@ final class Breaks {
                 if (m instanceof VariableTree v && known(v) && first(v) > paren && last(v) < syn.match[paren])
                     components.add(v);
             }
-            int next = syn.match[paren] + 1;
-            boolean fits = next < open && in + flat(head, next - 1) <= width;
-            if (!fits) parameters(components, paren, in + flat(head, paren), in, flat(syn.match[paren], open - 1) + 2);
+            if (!components.isEmpty()) {
+                parameters(components, paren, in + flat(head, paren), in, NEVER);
+                interfaces(c.getImplementsClause(), syn.match[paren], open, in);
+                return;
+            }
             k = syn.match[paren];
             if (syn.match[paren] + 1 == open) return;
         }
@@ -359,6 +370,16 @@ final class Breaks {
             } else column += space(k);
             column += t.text().length();
         }
+    }
+
+    /**
+     * The breaks of what a record implements, after the {@code )} that starts a line: on that line while it ends within
+     * {@link #SHARED} percent of the width, or if it is one that fits, else each on a line of its own.
+     */
+    private void interfaces(List<? extends Tree> all, int close, int open, int in) {
+        int end = in + flat(close, open - 1) + 2;
+        if (end <= (all.size() > 1 ? width * SHARED / 100 : width)) return;
+        for (Tree t : all) line(first(t), in + continuation);
     }
 
     private boolean inTypeArguments(int k, int from) {
@@ -401,7 +422,8 @@ final class Breaks {
                 case VariableTree v
                         when c.getKind() != Tree.Kind.RECORD || v.getModifiers().getFlags().contains(Modifier.STATIC) ->
                         in(first(m), at, () -> variable(v, at, 1));
-                default -> {}
+                default -> {
+                }
             }
         }
     }
@@ -441,26 +463,14 @@ final class Breaks {
         int rest = m.getThrows().isEmpty() ? flat(close, code) + tail : 1;
         parameters(m.getParameters(), name, in + flat(head, name), in, rest);
         if (m.getThrows().isEmpty()) return;
-        int column = lines[name + 1] == 0 ? in + flat(head, close) : lineEnd(m.getParameters(), in + continuation) + 1;
+        int column = lines[close] == 0 ? in + flat(head, close) : in + 1;
         if (column + 1 + flat(close + 1, code) + tail > width) line(close + 1, in + continuation);
-    }
-
-    private int lineEnd(List<? extends Tree> items, int at) {
-        if (items.isEmpty()) return at;
-        int from = first(items.getLast());
-        for (Tree t : items.reversed()) {
-            from = first(t);
-            if (lines[from] > 0) break;
-        }
-        return at + flat(from, last(items.getLast()));
     }
 
     private void parameters(List<? extends Tree> items, int open, int column, int in, int rest) {
         if (items.isEmpty() || column + flat(open + 1, syn.match[open] - 1) + rest <= width) return;
-        line(first(items.getFirst()), in + continuation);
-        int all = flat(open + 1, syn.match[open] - 1);
-        if (in + continuation + all + rest <= width) return;
         for (Tree t : items) line(first(t), in + continuation);
+        line(syn.match[open], in);
     }
 
     private void block(BlockTree b, int in) {
@@ -860,9 +870,17 @@ final class Breaks {
             case ConditionalExpressionTree c -> conditional(c, column, in, rest);
             case MethodInvocationTree m -> calls(m, column, in, rest);
             case MemberSelectTree s -> expression(
-                    s.getExpression(), column, in, rest + flat(last(s.getExpression()) + 1, last(s)));
+                    s.getExpression(),
+                    column,
+                    in,
+                    rest + flat(last(s.getExpression()) + 1, last(s))
+            );
             case ArrayAccessTree a -> expression(
-                    a.getExpression(), column, in, rest + flat(last(a.getExpression()) + 1, last(a)));
+                    a.getExpression(),
+                    column,
+                    in,
+                    rest + flat(last(a.getExpression()) + 1, last(a))
+            );
             case NewClassTree n -> created(n, column, in, rest);
             case NewArrayTree n -> array(n, in);
             case LambdaExpressionTree l -> lambda(l, column, in, rest);
@@ -871,19 +889,44 @@ final class Breaks {
                 cases(s.getCases(), in);
             }
             case AssignmentTree a -> assigned(
-                    a.getExpression(), column + flat(first(a), first(a.getExpression()) - 1) + 1, in, rest);
+                    a.getExpression(),
+                    column + flat(first(a), first(a.getExpression()) - 1) + 1,
+                    in,
+                    rest
+            );
             case CompoundAssignmentTree a -> assigned(
-                    a.getExpression(), column + flat(first(a), first(a.getExpression()) - 1) + 1, in, rest);
+                    a.getExpression(),
+                    column + flat(first(a), first(a.getExpression()) - 1) + 1,
+                    in,
+                    rest
+            );
             case TypeCastTree c -> expression(
-                    c.getExpression(), column + flat(first(c), first(c.getExpression()) - 1) + 1, in, rest);
+                    c.getExpression(),
+                    column + flat(first(c), first(c.getExpression()) - 1) + 1,
+                    in,
+                    rest
+            );
             case UnaryTree u -> expression(
-                    u.getExpression(), column + Math.max(0, first(u.getExpression()) - first(u)), in, rest);
+                    u.getExpression(),
+                    column + Math.max(0, first(u.getExpression()) - first(u)),
+                    in,
+                    rest
+            );
             case InstanceOfTree o -> expression(
-                    o.getExpression(), column, in, rest + flat(last(o.getExpression()) + 1, last(o)) + 1);
+                    o.getExpression(),
+                    column,
+                    in,
+                    rest + flat(last(o.getExpression()) + 1, last(o)) + 1
+            );
             case MemberReferenceTree r -> expression(
-                    r.getQualifierExpression(), column, in, rest + flat(last(r.getQualifierExpression()) + 1, last(r)));
+                    r.getQualifierExpression(),
+                    column,
+                    in,
+                    rest + flat(last(r.getQualifierExpression()) + 1, last(r))
+            );
             case AnnotationTree a -> annotation(a, column);
-            default -> {}
+            default -> {
+            }
         }
     }
 
@@ -903,7 +946,8 @@ final class Breaks {
      * An operand from token {@code from} to {@code to}; javac makes one literal of {@code "a" + "b"}, whose parts have no
      * {@code tree}.
      */
-    private record Operand(int from, int to, ExpressionTree tree) {}
+    private record Operand(int from, int to, ExpressionTree tree) {
+    }
 
     private List<Operand> operands(BinaryTree b) {
         List<Operand> out = new ArrayList<>();
@@ -1032,12 +1076,14 @@ final class Breaks {
     /**
      * A call after a dot: the {@code .}, the name, and the arguments' <code>(</code>.
      */
-    private record Call(int dot, int name, int open, List<? extends ExpressionTree> arguments) {}
+    private record Call(int dot, int name, int open, List<? extends ExpressionTree> arguments) {
+    }
 
     /**
      * {@code calls}: those that can start a line; the {@code head} before them ends right before the first one's dot.
      */
-    private record Chain(ExpressionTree root, List<Call> start, List<Call> calls, boolean phrase) {}
+    private record Chain(ExpressionTree root, List<Call> start, List<Call> calls, boolean phrase) {
+    }
 
     private Chain chain(MethodInvocationTree m) {
         List<Call> all = new ArrayList<>();
@@ -1237,27 +1283,18 @@ final class Breaks {
                 || stays instanceof MethodInvocationTree m && !isDeep(chain(m), next, next);
         if (moves
                 && flat(stays) < NEVER
-                && (next + w + 1 + rest <= width
-                        || all.size() > 1 && all.stream().allMatch(a -> next + flat(a) + 1 + rest <= width)))
+                && (next + w <= width || all.size() > 1 && all.stream().allMatch(a -> next + flat(a) + 1 <= width)))
             stays = null;
         if (stays != null) {
             int at = column + (stays == all.getFirst() ? 0 : flat(open + 1, first(stays) - 1) + 1);
             expression(stays, at, in, stays == all.getLast() ? 1 + rest : flat(last(stays) + 1, close));
             return;
         }
-        line(first(all.getFirst()), next);
-        if (next + w + 1 + rest <= width) {
-            int at = next;
-            for (ExpressionTree a : all) {
-                deep(a, at, next, 1 + rest);
-                at += flat(a) + 2;
-            }
-            return;
-        }
+        line(close, in);
         int format = format(all);
         if (format >= 0) {
             int others = flat(first(all.get(format + 1)), close - 1);
-            if (next + others + 1 + rest <= width) {
+            if (next + others <= width * SHARED / 100) {
                 for (int k = 0; k <= format; k++) {
                     line(first(all.get(k)), next);
                     expression(all.get(k), next, next, 1);
@@ -1268,7 +1305,7 @@ final class Breaks {
         }
         for (ExpressionTree a : all) {
             line(first(a), next);
-            expression(a, next, next, a == all.getLast() ? 1 + rest : 1);
+            expression(a, next, next, a == all.getLast() ? 0 : 1);
         }
     }
 

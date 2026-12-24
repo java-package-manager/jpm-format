@@ -54,7 +54,8 @@ public final class PointlessBooleanExpression implements Lint {
                         ctx.report(
                                 b,
                                 "'" + Trees2.text(ctx, b) + "' can be simplified to '" + repl + "'",
-                                Fix.replace("Simplify", ctx.start(b), ctx.end(b), repl));
+                                Fix.replace("Simplify", ctx.start(b), ctx.end(b), repl)
+                        );
                     }
                 }
                 return super.visitBinary(b, v);

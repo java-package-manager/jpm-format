@@ -38,7 +38,8 @@ public final class NullnessAnnotations implements Lint {
     /**
      * A library's package, and its annotations for "may be null" and "is not null".
      */
-    record Family(String name, String pkg, String nullable, String nonNull, Set<String> others) {}
+    record Family(String name, String pkg, String nullable, String nonNull, Set<String> others) {
+    }
 
     static final List<Family> FAMILIES = List.of(
             new Family(
@@ -46,27 +47,31 @@ public final class NullnessAnnotations implements Lint {
                     "org.jspecify.annotations",
                     "Nullable",
                     "NonNull",
-                    Set.of("NullMarked", "NullUnmarked")),
+                    Set.of("NullMarked", "NullUnmarked")
+            ),
             new Family("jetbrains", "org.jetbrains.annotations", "Nullable", "NotNull", Set.of("UnknownNullability")),
             new Family(
                     "jsr305",
                     "javax.annotation",
                     "Nullable",
                     "Nonnull",
-                    Set.of("CheckForNull", "ParametersAreNonnullByDefault", "ParametersAreNullableByDefault")),
+                    Set.of("CheckForNull", "ParametersAreNonnullByDefault", "ParametersAreNullableByDefault")
+            ),
             new Family("jakarta", "jakarta.annotation", "Nullable", "Nonnull", Set.of()),
             new Family(
                     "spotbugs",
                     "edu.umd.cs.findbugs.annotations",
                     "Nullable",
                     "NonNull",
-                    Set.of("CheckForNull", "PossiblyNull", "UnknownNullness")),
+                    Set.of("CheckForNull", "PossiblyNull", "UnknownNullness")
+            ),
             new Family(
                     "checker",
                     "org.checkerframework.checker.nullness.qual",
                     "Nullable",
                     "NonNull",
-                    Set.of("MonotonicNonNull", "PolyNull")),
+                    Set.of("MonotonicNonNull", "PolyNull")
+            ),
             new Family("android", "androidx.annotation", "Nullable", "NonNull", Set.of()),
             new Family("android-support", "android.support.annotation", "Nullable", "NonNull", Set.of()),
             new Family("eclipse", "org.eclipse.jdt.annotation", "Nullable", "NonNull", Set.of("NonNullByDefault")),
@@ -75,7 +80,9 @@ public final class NullnessAnnotations implements Lint {
                     "org.springframework.lang",
                     "Nullable",
                     "NonNull",
-                    Set.of("NonNullApi", "NonNullFields")));
+                    Set.of("NonNullApi", "NonNullFields")
+            )
+    );
 
     @Override
     public String id() {
@@ -101,7 +108,8 @@ public final class NullnessAnnotations implements Lint {
      * An annotation of a library in the file, and whether the fix can move it: its kind is {@code nullable} or
      * {@code nonNull}, and it stands where both kinds of annotation mean the same.
      */
-    private record Use(AnnotationTree tree, Family family, String simple, boolean movable) {}
+    private record Use(AnnotationTree tree, Family family, String simple, boolean movable) {
+    }
 
     @Override
     public void check(Context ctx) {
@@ -164,7 +172,8 @@ public final class NullnessAnnotations implements Lint {
                             ctx.end(u.tree()),
                             "Nullness annotation from " + u.family().pkg()
                                     + " in a file that also uses " + firstFamily.pkg(),
-                            null);
+                            null
+                    );
                 }
             }
             return;
@@ -181,7 +190,8 @@ public final class NullnessAnnotations implements Lint {
                     ctx.end(u.tree()),
                     "@" + u.simple() + " is from " + u.family().pkg() + "; the project uses " + preferred.pkg()
                             + (target == null ? "" : " (@" + target + ")"),
-                    fix);
+                    fix
+            );
         }
     }
 
@@ -225,7 +235,8 @@ public final class NullnessAnnotations implements Lint {
             Family to,
             List<Use> uses,
             Map<String, Family> single,
-            Map<String, ImportTree> importOf) {
+            Map<String, ImportTree> importOf
+    ) {
         List<Fix.Edit> edits = new ArrayList<>();
         Set<String> needed = new TreeSet<>();
         for (Use u : uses) {
@@ -262,7 +273,8 @@ public final class NullnessAnnotations implements Lint {
                 edits.add(
                         src.substring(ls, s).isBlank() && (le < 0 || src.substring(e, le).isBlank())
                                 ? new Fix.Edit(ls, le < 0 ? src.length() : le + 1, "")
-                                : new Fix.Edit(s, e, ""));
+                                : new Fix.Edit(s, e, "")
+                );
             }
         }
         return new Fix("Use " + to.pkg(), edits);

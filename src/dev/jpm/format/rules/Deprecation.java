@@ -81,7 +81,8 @@ public final class Deprecation implements Lint {
          * Where an element is used: javac's tree may have one use twice, as a record's components are also the
          * parameters of its constructor.
          */
-        private record Use(int start, Element element) {}
+        private record Use(int start, Element element) {
+        }
 
         private final Context ctx;
         private final TypeInfo ti;
@@ -170,7 +171,8 @@ public final class Deprecation implements Lint {
                             name[0],
                             name[1],
                             "Overrides '" + other.getEnclosingElement().getSimpleName() + "." + label(other)
-                                    + "', which is deprecated");
+                                    + "', which is deprecated"
+                    );
                 }
             }
             return super.visitMethod(t, v);
@@ -256,7 +258,7 @@ public final class Deprecation implements Lint {
                 int[] at = null;
                 if (name.isEmpty()) {
                     if (p.getParentPath().getLeaf() instanceof NewClassTree n) {
-                        at = new int[] {start(n.getIdentifier()), end(n.getIdentifier())};
+                        at = new int[]{start(n.getIdentifier()), end(n.getIdentifier())};
                     }
                 } else if (constructor != null) {
                     Element declared = ti.trees().getElement(TreePath.getPath(p, constructor));
@@ -282,8 +284,8 @@ public final class Deprecation implements Lint {
             String pattern = "\\b" + Pattern.quote(name) + (t instanceof MethodTree ? "\\s*\\(" : "\\b");
             Matcher m = Pattern.compile(pattern).matcher(ctx.source());
             return m.find(Math.max(from, modifiers))
-                    ? new int[] {m.start(), m.start() + name.length()}
-                    : new int[] {from, from};
+                    ? new int[]{m.start(), m.start() + name.length()}
+                    : new int[]{from, from};
         }
 
         /**

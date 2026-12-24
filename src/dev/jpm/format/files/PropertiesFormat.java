@@ -18,7 +18,8 @@ package dev.jpm.format.files;
  * files, and {@code "UTF-8"} writes those escapes as the characters, for files read as UTF-8.
  */
 public final class PropertiesFormat {
-    private PropertiesFormat() {}
+    private PropertiesFormat() {
+    }
 
     public static String format(String text, int maxBlankLines) {
         return format(text, maxBlankLines, 0, 4, null);

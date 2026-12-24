@@ -36,7 +36,8 @@ public final class Workspace {
             Config config,
             String custom,
             boolean debug,
-            Consumer<String> warn) {
+            Consumer<String> warn
+    ) {
         this.root = root;
         this.project = project;
         this.registry = registry;

@@ -3,18 +3,21 @@ package p;
 import java.util.List;
 
 class A extends Base implements One, Two {
-    public static final int X = 1; // why
+    public static final int X = 1;   // why
     private static final Pattern VERY = Pattern.compile(
-            "some very long expression that is too long " + "for a line " + "and goes on and on and on and on");
+            "some very long expression that is too long " + "for a line " + "and goes on and on and on and on"
+    );
 
     @Override
     public final synchronized String toString() {
         return "";
     }
 
-    void empty() {}
+    void empty() {
+    }
 
     List<String> f(List<User> users) {
+
         return users.stream()
                 .filter(u -> u.active())
                 .map(User::name)
@@ -22,6 +25,7 @@ class A extends Base implements One, Two {
                 .sorted()
                 .distinct()
                 .toList();
+
     }
 
     void g(String a, int b) {
@@ -36,9 +40,11 @@ class A extends Base implements One, Two {
         });
         log.info(
                 "Something that happened with a long message {} and {} of {} in {}",
-                a, b, another, somethingElse, more);
+                a, b, another, somethingElse, more
+        );
         throw new IllegalArgumentException(
-                String.format("The value %s of %s is not allowed here, use %s", a, b, somethingElse));
+                String.format("The value %s of %s is not allowed here, use %s", a, b, somethingElse)
+        );
     }
 
     String h(boolean ready, String first, String second) {
@@ -54,7 +60,8 @@ class A extends Base implements One, Two {
                 ready,
                 firstArgumentThatIsLong,
                 secondArgumentThatIsLong,
-                thirdArgumentThatIsLong);
+                thirdArgumentThatIsLong
+        );
         call(
                 first.toLowerCase(),
                 second.toUpperCase(),
@@ -63,16 +70,20 @@ class A extends Base implements One, Two {
                 secondArgumentThatIsLong,
                 thirdArgument,
                 another,
-                andAnother);
+                andAnother
+        );
         // a comment that is much longer than the line may be, so that it has to be wrapped at a space somewhere near
         // its end
         throw new IllegalStateException(
-                "A long message that does not fit on the line it is on because it is " + ready + " and " + first);
+                "A long message that does not fit on the line it is on because it is " + ready + " and " + first
+        );
     }
 
     record Point(
             @Nullable String first,
             @Nullable String second,
             List<String> theThirdComponent,
-            Map<String, Integer> fourth) {}
+            Map<String, Integer> fourth
+    ) {
+    }
 }

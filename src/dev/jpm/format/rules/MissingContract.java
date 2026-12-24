@@ -99,7 +99,8 @@ public final class MissingContract implements Lint {
                         start,
                         end,
                         "The contract '" + text + "' can be written as @Contract, so that callers know it",
-                        fix(start, annotation));
+                        fix(start, annotation)
+                );
             }
 
             private Fix fix(int start, String annotation) {

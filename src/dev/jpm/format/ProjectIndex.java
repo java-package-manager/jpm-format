@@ -53,7 +53,8 @@ final class ProjectIndex {
             String contracts,
             Set<String> called,
             String pack,
-            Set<String> qualified) {
+            Set<String> qualified
+    ) {
         private Outline withContracts() {
             return new Outline(text, contracts, types, called, contracts, called, pack, qualified);
         }
@@ -64,7 +65,8 @@ final class ProjectIndex {
      * not; {@code facts} is null if javac reported an error in it. Of the members {@code asked}, the file compiles with
      * those in {@code compiles} made {@code private}; both are null until that has been asked.
      */
-    record Entry(String key, Set<String> seen, ProjectRules.Facts facts, Set<String> asked, Set<String> compiles) {}
+    record Entry(String key, Set<String> seen, ProjectRules.Facts facts, Set<String> asked, Set<String> compiles) {
+    }
 
     private static final int FORMAT = 3;
 
@@ -229,7 +231,8 @@ final class ProjectIndex {
          */
         String key(String rel, Set<String> seen) {
             return Hashing.sha256(
-                    base.apply(rel) + "\n" + rel + "\n" + outlines.get(rel).text() + "\n" + reached(rel, seen));
+                    base.apply(rel) + "\n" + rel + "\n" + outlines.get(rel).text() + "\n" + reached(rel, seen)
+            );
         }
 
         private String uses(String rel) {
@@ -289,7 +292,8 @@ final class ProjectIndex {
                 hash(contracts),
                 called,
                 pack == null ? "" : pack.toString(),
-                qualified(text));
+                qualified(text)
+        );
     }
 
     private static String hash(String declarations) {
@@ -463,7 +467,8 @@ final class ProjectIndex {
                 write(out);
             }
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 
     /**
@@ -523,7 +528,9 @@ final class ProjectIndex {
                                 r.string(),
                                 r.strings(),
                                 r.string(),
-                                r.strings()));
+                                r.strings()
+                        )
+                );
             for (int n = in.readInt(); n > 0; n--) entries.put(r.string(), r.entry());
         } catch (IOException | RuntimeException e) {
             outlines.clear();
@@ -566,7 +573,7 @@ final class ProjectIndex {
                 for (String s : List.of(d.key(), d.rel(), d.name(), d.topLevel(), d.pkg())) string(s);
                 out.writeBoolean(d.method());
                 out.writeByte(d.access().ordinal());
-                for (int i : new int[] {d.start(), d.end(), d.from(), d.to(), d.modifiers()}) out.writeInt(i);
+                for (int i : new int[]{d.start(), d.end(), d.from(), d.to(), d.modifiers()}) out.writeInt(i);
                 out.writeBoolean(d.removable());
             }
             out.writeInt(f.uses().size());
@@ -619,7 +626,8 @@ final class ProjectIndex {
                         in.readInt(),
                         in.readInt(),
                         in.readInt(),
-                        in.readBoolean()));
+                        in.readBoolean()
+                ));
             }
             Set<ProjectRules.Use> uses = new HashSet<>();
             for (int n = in.readInt(); n > 0; n--) uses.add(new ProjectRules.Use(string(), string(), string()));

@@ -49,7 +49,8 @@ import java.util.Set;
  * outcome is known.
  */
 final class Nullness {
-    private Nullness() {}
+    private Nullness() {
+    }
 
     static List<Inspection> all() {
         return List.of(new DataFlowIssue(), new ConstantValue(), new OptionalGetWithoutIsPresent());
@@ -270,7 +271,8 @@ final class Nullness {
                             + "list or a string: `a[a.length]`, `list.get(list.size())`, `List.of(a, b).get(2)`, or "
                             + "`a[i]` in the last round of `for (int i = 0; i <= a.length; i++)`, if nothing in the "
                             + "loop ends it before. Also suppressed by"
-                            + " `ConstantConditions`, its old name.");
+                            + " `ConstantConditions`, its old name."
+            );
         }
 
         @Override
@@ -354,7 +356,8 @@ final class Nullness {
                         if (why != null) {
                             report(
                                     args.get(k),
-                                    "Passing 'null' argument to parameter '" + p.getSimpleName() + "' " + why);
+                                    "Passing 'null' argument to parameter '" + p.getSimpleName() + "' " + why
+                            );
                         }
                     }
                 }
@@ -482,7 +485,8 @@ final class Nullness {
                             + "the way there"
                             + " checked, so it may throw. `orElseThrow()` says so and is not reported, nor is `get()` "
                             + "on the"
-                            + " parameter of a lambda, as in `filter(o -> o.isPresent()).map(o -> o.get())`.");
+                            + " parameter of a lambda, as in `filter(o -> o.isPresent()).map(o -> o.get())`."
+            );
         }
 
         @Override
@@ -494,7 +498,8 @@ final class Nullness {
                     if (Bodies.expectedToThrow(s.root(), e.tree())) continue;
                     s.report(
                             e.tree(),
-                            "'" + e.target().getSimpleName() + "()' without a check that the Optional has a value");
+                            "'" + e.target().getSimpleName() + "()' without a check that the Optional has a value"
+                    );
                 }
             }
         }
@@ -520,7 +525,8 @@ final class Nullness {
                             + " (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`) and "
                             + "boolean variables, but"
                             + " not those of two constants, which may be settings. Reported only. Also suppressed"
-                            + " by `ConstantConditions`.");
+                            + " by `ConstantConditions`."
+            );
         }
 
         @Override

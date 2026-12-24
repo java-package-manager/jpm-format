@@ -40,7 +40,8 @@ final class Uninitialized extends Inspection {
      * Annotations of classes whose fields a framework or a generated constructor sets.
      */
     private static final Pattern FILLED = Pattern.compile(
-            "Entity|Embeddable|MappedSuperclass|Document|Data|Value|Builder|\\w*Constructor|\\w*Properties|\\w*Config\\w*");
+            "Entity|Embeddable|MappedSuperclass|Document|Data|Value|Builder|\\w*Constructor|\\w*Properties|\\w*Config\\w*"
+    );
     private static final Set<String> SAYS_NOTHING =
             Set.of("Override", "SuppressWarnings", "Deprecated", "Contract", "ApiStatus");
 
@@ -58,7 +59,8 @@ final class Uninitialized extends Inspection {
                         + " (`@Inject`, `@Mock`); those that a method assigns which is called from outside, as it "
                         + "overrides"
                         + " one (`onEnable()`) or has an annotation (`@BeforeEach`); and constructors that pass `this` "
-                        + "on.");
+                        + "on."
+        );
     }
 
     @Override
@@ -108,7 +110,8 @@ final class Uninitialized extends Inspection {
                                                 || s.start(m) == s.start(c)
                                                 || m.getParameters().isEmpty() && constructors.size() == 1
                                                 ? "is never initialized"
-                                                : "a constructor does not initialize it"));
+                                                : "a constructor does not initialize it")
+                        );
                         break;
                     }
                 }

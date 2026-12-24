@@ -33,7 +33,8 @@ public final class DuplicateKey implements Lint {
     }
 
     @Override
-    public void check(Context ctx) {}
+    public void check(Context ctx) {
+    }
 
     public static boolean applies(String path) {
         return Keys.applies(path);
@@ -47,7 +48,12 @@ public final class DuplicateKey implements Lint {
         List<TrailingComma.Problem> out = new ArrayList<>();
         for (Keys.Duplicate d : Keys.duplicates(path, text)) {
             out.add(new TrailingComma.Problem(
-                    d.start(), d.end() - d.start(), severity, "Duplicate key '" + d.key() + "'", null));
+                    d.start(),
+                    d.end() - d.start(),
+                    severity,
+                    "Duplicate key '" + d.key() + "'",
+                    null
+            ));
         }
         return out;
     }

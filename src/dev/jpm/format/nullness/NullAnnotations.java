@@ -28,7 +28,8 @@ public final class NullAnnotations {
             "NullableDecl",
             "NullableType",
             "RecentlyNullable",
-            "MonotonicNonNull");
+            "MonotonicNonNull"
+    );
     private static final Set<String> UNKNOWN =
             Set.of("UnknownNullability", "UnknownNullness", "PolyNull", "NullnessUnspecified");
 
@@ -40,7 +41,8 @@ public final class NullAnnotations {
         static final Declared NOTHING = new Declared(Null.UNKNOWN, null, false);
     }
 
-    private NullAnnotations() {}
+    private NullAnnotations() {
+    }
 
     /**
      * What the annotations say about the variable {@code e}, or about what the method {@code e} returns. No default makes a
@@ -165,7 +167,8 @@ public final class NullAnnotations {
                     case "NullUnmarked" -> {
                         return null;
                     }
-                    default -> {}
+                    default -> {
+                    }
                 }
             }
         }

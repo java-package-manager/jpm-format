@@ -18,9 +18,13 @@ class JpmStyleTest {
         return RuleTester.of(
                 new ModifierOrder(),
                 new JavaFormat(),
+                new EmptyBodies(),
                 new MemberBlankLines(),
+                new KeepBlankLines(),
                 new JavadocLayout(),
-                new ImportBlankLines())
+                new LineCommentSpacing(),
+                new ImportBlankLines()
+        )
                 .config(config);
     }
 
@@ -71,7 +75,8 @@ class JpmStyleTest {
                             // @formatter:on
                             int b = 1;
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -92,13 +97,14 @@ class JpmStyleTest {
                         ///usr/bin/env jbang "$0" "$@" ; exit $?
                         //DEPS info.picocli:picocli:4.7.6
                         class A {
-                            // why
+                            //why
                             int a = f(1, // one
                                     2);
                             //noinspection unused
                             int b;
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -150,8 +156,12 @@ class JpmStyleTest {
     @Test
     void tabsAndIndentsAreTheConfigs() {
         jpm("{\"java\": {\"useTabs\": true}}").assertFormats(
-                "class A {\n  void f() {\n    g();\n  }\n}\n", "class A {\n\tvoid f() {\n\t\tg();\n\t}\n}\n");
+                "class A {\n  void f() {\n    g();\n  }\n}\n",
+                "class A {\n\tvoid f() {\n\t\tg();\n\t}\n}\n"
+        );
         jpm("{\"java\": {\"indentWidth\": 2}}").assertFormats(
-                "class A {\n    void f() {\n        g();\n    }\n}\n", "class A {\n  void f() {\n    g();\n  }\n}\n");
+                "class A {\n    void f() {\n        g();\n    }\n}\n",
+                "class A {\n  void f() {\n    g();\n  }\n}\n"
+        );
     }
 }

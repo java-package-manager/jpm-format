@@ -58,7 +58,8 @@ public final class StringEquality implements Lint {
                             e,
                             "String compared with '" + (b.getKind() == Tree.Kind.EQUAL_TO ? "==" : "!=")
                                     + "' instead of equals()",
-                            Fix.replace("Use equals()", s, e, repl));
+                            Fix.replace("Use equals()", s, e, repl)
+                    );
                 }
                 return super.visitBinary(b, v);
             }

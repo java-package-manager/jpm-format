@@ -92,7 +92,9 @@ class NativeToolsTest {
                         "linux-x64",
                         new NativeTools.Asset("fmt-linux.tar.gz", Hashing.sha256(tarGz), "fmt-linux"),
                         "windows-x64",
-                        new NativeTools.Asset("fmt-windows.zip", Hashing.sha256(zip), "fmt-windows.exe")));
+                        new NativeTools.Asset("fmt-windows.zip", Hashing.sha256(zip), "fmt-windows.exe")
+                )
+        );
     }
 
     @Test
@@ -145,7 +147,8 @@ class NativeToolsTest {
                 assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, home, "linux-x64"));
         assertTrue(
                 e.getMessage().contains("not the " + Hashing.sha256(tgz) + " jpm-format pins for fmt 1.2.3"),
-                e.getMessage());
+                e.getMessage()
+        );
         assertFalse(Files.exists(home.resolve("fmt/1.2.3-linux-x64/fmt")));
         try (var files = Files.list(home.resolve("fmt/1.2.3-linux-x64"))) {
             assertEquals(0, files.count(), "nothing of the download is left");
@@ -160,7 +163,8 @@ class NativeToolsTest {
         assertTrue(
                 none.getMessage().contains("fmt 1.2.3 has no binary for ")
                         && none.getMessage().endsWith("(only for linux-x64, windows-x64)"),
-                none.getMessage());
+                none.getMessage()
+        );
         NativeTools.Unavailable missing =
                 assertThrows(NativeTools.Unavailable.class, () -> NativeTools.install(tool, dir, "linux-x64"));
         assertTrue(missing.getMessage().startsWith("could not download fmt 1.2.3 from "), missing.getMessage());
@@ -207,7 +211,8 @@ class NativeToolsTest {
     void oxfmtPinsABinaryForEveryCommonPlatform() {
         assertEquals(
                 Set.of("linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "windows-x64", "windows-arm64"),
-                Oxfmt.TOOL.assets().keySet());
+                Oxfmt.TOOL.assets().keySet()
+        );
         for (NativeTools.Asset a : Oxfmt.TOOL.assets().values()) {
             assertTrue(a.sha256().matches("[0-9a-f]{64}"), a.toString());
             assertTrue(a.archive().startsWith(a.binary().replace(".exe", "")), a.toString());

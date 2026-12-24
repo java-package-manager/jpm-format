@@ -42,6 +42,7 @@ public final class FileContext implements Context {
     private final List<Finding> sink;
     private final Javac javac;
     private final boolean everywhere;
+    private Source layoutInput;
 
     FileContext(
             Source src,
@@ -49,7 +50,8 @@ public final class FileContext implements Context {
             Severity level,
             Config.Settings settings,
             Supplier<TypeInfo> types,
-            List<Finding> sink) {
+            List<Finding> sink
+    ) {
         this(src, rule, level, settings, types, sink, null, false);
     }
 
@@ -61,7 +63,8 @@ public final class FileContext implements Context {
             Supplier<TypeInfo> types,
             List<Finding> sink,
             Javac javac,
-            boolean everywhere) {
+            boolean everywhere
+    ) {
         this.javac = javac;
         this.everywhere = everywhere;
         this.src = src;
@@ -76,7 +79,24 @@ public final class FileContext implements Context {
      * This context for another version of the file.
      */
     public FileContext with(String text) {
-        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, javac, everywhere);
+        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, javac, everywhere)
+                .layoutInput(layoutInput);
+    }
+
+    /**
+     * Sets what {@link #layoutInput()} gives; null if the layout engine has not run.
+     */
+    FileContext layoutInput(Source input) {
+        layoutInput = input;
+        return this;
+    }
+
+    /**
+     * The file as the layout engine ({@code JavaFormat}) received it, for the rules that put back a part of it; the
+     * current source if the layout engine has not run.
+     */
+    public Source layoutInput() {
+        return layoutInput != null ? layoutInput : src;
     }
 
     /**
@@ -197,7 +217,15 @@ public final class FileContext implements Context {
     }
 
     static Finding finding(
-            Source src, String rule, String category, Severity level, int s, int e, String message, Fix fix) {
+            Source src,
+            String rule,
+            String category,
+            Severity level,
+            int s,
+            int e,
+            String message,
+            Fix fix
+    ) {
         return new Finding(
                 rule,
                 category,
@@ -210,6 +238,7 @@ public final class FileContext implements Context {
                 src.line(e),
                 src.column(e),
                 message,
-                fix);
+                fix
+        );
     }
 }

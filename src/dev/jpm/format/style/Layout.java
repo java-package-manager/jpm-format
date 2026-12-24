@@ -30,7 +30,8 @@ public final class Layout {
 
     private static final int PASSES = 2;
 
-    private Layout() {}
+    private Layout() {
+    }
 
     /**
      * The file formatted, with {@code \n} or {@code \r\n} as the file has them.
@@ -71,7 +72,8 @@ public final class Layout {
                 s.maxBlankLines(),
                 s.lineWidth(),
                 from,
-                to);
+                to
+        );
         String out = run.format();
         if (start > 0 || end < text.length()) return out;
         String texts = LongText.format(out, s.lineWidth(), s.continuationIndentWidth());
@@ -121,7 +123,8 @@ public final class Layout {
                 int maxBlank,
                 int width,
                 int from,
-                int to) {
+                int to
+        ) {
             this.ctx = ctx;
             this.from = from;
             this.to = to;
@@ -404,7 +407,8 @@ public final class Layout {
                     case "}" -> close(BLOCK, SWITCH, ARRAY);
                     case ")" -> close(PAREN, PAREN, PAREN);
                     case "]" -> close(BRACKET, BRACKET, BRACKET);
-                    default -> {}
+                    default -> {
+                    }
                 }
             }
             prevCode = i;
@@ -759,8 +763,7 @@ public final class Layout {
             if (rb == Syntax.CASE_COLON || rb == Syntax.LABEL_COLON) return 0;
             if (bop && y.equals("{")) {
                 if (syn.brace[ib] == Syntax.ARRAY) {
-                    if (x.equals("]")) return 1;
-                    if (aop && (x.equals("(") || x.equals("{"))) return 0;
+                    if (aop && (x.equals("]") || x.equals("(") || x.equals("{"))) return 0;
                 }
                 return 1;
             }
@@ -918,6 +921,7 @@ public final class Layout {
                 "while",
                 "yield",
                 "sealed",
-                "permits");
+                "permits"
+        );
     }
 }

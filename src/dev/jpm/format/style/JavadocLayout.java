@@ -9,6 +9,7 @@ import dev.jpm.format.Source;
 import dev.jpm.format.api.Context;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,9 +17,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Javadoc keeps its text and its lines; only the spaces after each {@code *} and around the name of a {@code @param} are set, and
- * the blank line between the description and the first block tag. Comments that do not have a {@code *} at the start of every
- * line are left as they are.
+ * Javadoc keeps its text and its line breaks. One space goes after each {@code *}, one blank line between the description and the
+ * first block tag and none between tags, which are sorted; the descriptions of the {@code @param} tags start in one column, and so
+ * do those of the {@code @throws} tags; paragraphs are separated by a {@code <p>}. Comments that do not have a {@code *} at the
+ * start of every line are left as they are, and so is code in them.
  */
 public final class JavadocLayout implements StyleRule {
     public static final String ID = "JavadocLayout";
@@ -55,7 +57,7 @@ public final class JavadocLayout implements StyleRule {
                         && !src.startsWith("/**/", i)
                         && (owners == null || owners.contains(nextCode(src, end)))) {
                     String comment = src.substring(i, end);
-                    String formatted = plain(comment, nl);
+                    String formatted = javadoc(comment, nl);
                     if (formatted != null) {
                         out.append(src, copied, i).append(formatted);
                         copied = end;
@@ -184,60 +186,264 @@ public final class JavadocLayout implements StyleRule {
     }
 
     /**
-     * A comment that keeps its text and its lines: a space after each {@code *}, one before
-     * and after the name of a {@code @param}, and a blank line between the description and the first block tag. Null if it
-     * is so already.
+     * The comment {@code text} formatted, or null if it stays as it is: because it is so already, or because it has lines
+     * that do not start with a {@code *}.
      */
-    private static String plain(String text, String nl) {
+    private static String javadoc(String text, String nl) {
         String[] lines = text.split("\\r?\\n", -1);
-        if (lines.length == 1) return null;
-        List<String> out = new ArrayList<>(List.of(lines[0]));
-        int pre = 0;
-        boolean tagged = false, padded = false;
+        if (lines.length == 1) return changed(text, spaced(LINK, text));
+        String second = lines[1], margin = second.substring(0, second.length() - second.stripLeading().length());
+        String first = lines[0].substring(3), last = lines[lines.length - 1].strip();
+        if (first.startsWith("*")) return null;
+        boolean ends = last.equals("*/") || last.equals("**/");
+        if (!ends && last.endsWith("**/")) return null;
+        List<String> raw = new ArrayList<>();
+        if (!first.isBlank()) raw.add(" " + first.strip());
         for (int k = 1; k < lines.length; k++) {
-            String l = lines[k], margin = l.substring(0, l.length() - l.stripLeading().length()) + "*";
-            if (!l.startsWith(margin)) return null;
-            String rest = l.substring(margin.length());
-            if (k == lines.length - 1 && rest.startsWith("/")) {
-                out.add(l);
-                break;
-            }
-            if (pre == 0) {
-                if (!rest.isEmpty() && rest.charAt(0) != ' ' && rest.charAt(0) != '*' && rest.charAt(0) != '\t')
-                    rest = " " + rest;
-                String line = rest.strip();
-                if (line.startsWith("@") && !line.startsWith("@ ")) {
-                    String single = PADDED.matcher(WIDE_TAG.matcher(line).replaceFirst("$1 ")).replaceFirst("$1 ");
-                    padded = !rest.equals(" " + single);
-                    rest = " " + single;
-                    boolean blank = out.getLast().strip().equals("*") || out.getLast().strip().equals("/**");
-                    if (!tagged && !blank) out.add(margin);
-                    tagged = true;
-                } else if (tagged && padded && rest.startsWith("      ")) {
-                    rest = "     " + line;
-                }
-            }
-            pre = Math.max(0, pre + preDepth(rest));
-            out.add((margin + rest).stripTrailing());
+            String l = lines[k].strip();
+            if (!l.startsWith("*")) return null;
+            if (k < lines.length - 1) raw.add(l.substring(1));
+            else if (!ends) raw.add(l.substring(1, l.length() - 2).stripTrailing());
         }
-        return changed(text, String.join(nl, out));
+        List<String> body = body(raw);
+        if (body.stream().allMatch(String::isBlank)) return null;
+        StringBuilder out = new StringBuilder("/**");
+        for (int k = 0; k < body.size(); k++) {
+            String l = body.get(k);
+            if (k > 0 || first.isBlank()) out.append(nl).append(margin).append("*");
+            if (!l.isEmpty()) out.append(l.charAt(0) == TIGHT ? l.substring(1) : " " + l);
+        }
+        out.append(ends ? nl + margin + last : " */");
+        return changed(text, out.toString());
     }
 
-    private static final Pattern PADDED = Pattern.compile("^(@(?:param|throws|exception)\\s+\\S+)\\s{2,}");
+    /**
+     * The lines of a comment, from what comes after the {@code *} of each.
+     */
+    private static List<String> body(List<String> raw) {
+        List<String> description = new ArrayList<>(), end = new ArrayList<>();
+        List<List<String>> tags = new ArrayList<>();
+        Code code = new Code();
+        for (String r : raw) {
+            String l = r.startsWith(" ") ? r.substring(1) : code.kept() && !r.isEmpty() ? TIGHT + r : r;
+            if (!code.open() && BLOCK_TAG.matcher(l.strip()).lookingAt()) {
+                l = WIDE_TAG.matcher(l.strip()).replaceFirst("$1 ");
+                tags.add(new ArrayList<>());
+            }
+            (tags.isEmpty() ? description : tags.getLast()).add(l);
+            code.read(l);
+        }
+        List<String> tail = tags.isEmpty() ? description : tags.getLast();
+        while (!tail.isEmpty() && tail.getLast().isBlank()) end.add(tail.removeLast());
+        indents(description, 0);
+        paragraphs(description);
+        references(description);
+        for (List<String> tag : tags) {
+            while (tag.getLast().isBlank()) tag.removeLast();
+            if (tag.getFirst().startsWith("@exception ")) tag.set(0, "@throws " + tag.getFirst().substring(11));
+            join(tag);
+            indents(tag, 1);
+            paragraphs(tag);
+            references(tag);
+        }
+        tags.sort(Comparator.comparingInt(t -> rank(t.getFirst())));
+        align(tags, "param");
+        align(tags, "throws");
+        if (!tags.isEmpty() && !description.stream().allMatch(String::isBlank)) {
+            while (description.getLast().isBlank()) description.removeLast();
+            description.add("");
+        }
+        List<String> out = new ArrayList<>(description);
+        tags.forEach(out::addAll);
+        out.addAll(end);
+        return out;
+    }
+
+    private static int rank(String tag) {
+        int space = tag.indexOf(' ');
+        return switch (space < 0 ? tag : tag.substring(0, space)) {
+            case "@param" -> 0;
+            case "@return" -> 1;
+            case "@throws" -> 2;
+            case "@see" -> 4;
+            case "@since" -> 5;
+            case "@deprecated" -> 6;
+            default -> 3;
+        };
+    }
+
+    /**
+     * Moves a description that starts on the line after its tag up to it.
+     */
+    private static void join(List<String> tag) {
+        Matcher named = NAMED.matcher(tag.getFirst());
+        boolean empty = named.matches() ? named.group(3) == null : tag.getFirst().indexOf(' ') < 0;
+        if (!empty || tag.size() < 2) return;
+        String next = tag.get(1).strip();
+        if (next.isEmpty()
+                || LIST.matcher(next).find()
+                || PRE_START.matcher(next).find()
+                || next.startsWith("{@snippet"))
+            return;
+        tag.set(0, tag.getFirst().stripTrailing() + " " + next);
+        tag.remove(1);
+    }
+
+    /**
+     * Starts the descriptions of the tags {@code name} in one column, after the longest name, and the lines that go on with
+     * them, too, unless there is code among them.
+     */
+    private static void align(List<List<String>> tags, String name) {
+        int column = 0;
+        for (List<String> tag : tags) {
+            Matcher m = NAMED.matcher(tag.getFirst());
+            if (m.matches() && m.group(2).equals(name)) column = Math.max(column, m.group(1).length() + 1);
+        }
+        for (List<String> tag : tags) {
+            Matcher m = NAMED.matcher(tag.getFirst());
+            if (!m.matches() || !m.group(2).equals(name)) continue;
+            String head = m.group(1);
+            if (m.group(3) != null) tag.set(0, head + " ".repeat(column - head.length()) + m.group(3));
+            if (tag.stream().anyMatch(l -> PRE_START.matcher(l).find() || l.contains("{@snippet"))) continue;
+            for (int k = 1; k < tag.size(); k++)
+                if (!tag.get(k).isEmpty()) tag.set(k, " ".repeat(column) + tag.get(k));
+        }
+    }
+
+    /**
+     * Takes the indentation of the lines from {@code from} on away, but not that of code; the lines from a list or a table on
+     * keep theirs to each other.
+     */
+    private static void indents(List<String> lines, int from) {
+        Code code = new Code();
+        int list = lines.size(), least = Integer.MAX_VALUE;
+        for (int k = 0; k < lines.size(); k++) {
+            String l = lines.get(k);
+            Matcher named = NAMED.matcher(l);
+            String text = k >= from
+                    ? l.strip()
+                    : named.matches() && named.group(3) != null ? named.group(3) : l.substring(l.indexOf(' ') + 1);
+            if (!code.open() && LIST.matcher(text).find()) list = Math.min(list, Math.max(k, from));
+            if (k >= from && k >= list && !l.isBlank()) least = Math.min(least, l.length() - l.stripLeading().length());
+            if (k >= from && k < list && (!code.kept() || l.isBlank())) lines.set(k, l.strip());
+            code.read(l);
+        }
+        for (int k = list; k < lines.size(); k++) {
+            String l = lines.get(k);
+            lines.set(k, l.isBlank() ? "" : l.substring(least).stripTrailing());
+        }
+    }
+
+    /**
+     * Writes a {@code <p>} on the empty lines between two paragraphs.
+     */
+    private static void paragraphs(List<String> lines) {
+        Code code = new Code();
+        String before = "";
+        for (int k = 0; k < lines.size(); k++) {
+            String l = lines.get(k);
+            if (!code.open()) {
+                String next = k + 1 < lines.size() ? lines.get(k + 1).strip() : "";
+                if (l.equalsIgnoreCase("<p>")
+                        || l.isEmpty()
+                                && !before.isEmpty()
+                                && !before.equals("<p>")
+                                && !next.isEmpty()
+                                && !next.startsWith("<")) {
+                    l = "<p>";
+                    lines.set(k, l);
+                }
+            }
+            if (!l.isBlank()) before = l;
+            code.read(l);
+        }
+    }
+
+    /**
+     * Puts a space after the commas between the parameter types of a method that is linked to.
+     */
+    private static void references(List<String> lines) {
+        Code code = new Code();
+        for (int k = 0; k < lines.size(); k++) {
+            String l = lines.get(k);
+            if (!code.open()) lines.set(k, spaced(SEE, spaced(LINK, l)));
+            code.read(l);
+        }
+    }
+
+    private static String spaced(Pattern p, String l) {
+        return p.matcher(l).replaceAll(
+                m -> Matcher.quoteReplacement(m.group(1) + m.group(2).replaceAll(",\\s*", ", ") + m.group(3))
+        );
+    }
 
     private static String changed(String text, String formatted) {
         return formatted.equals(text) ? null : formatted;
     }
 
-    private static final Pattern WIDE_TAG = Pattern.compile("^(@\\w+)\\s{2,}");
-    private static final Pattern PRE_START = Pattern.compile("<pre\\s*(\\w+\\s*=.*)?>");
+    /**
+     * Whether the next line of a comment starts in a {@code <pre>}, or in an inline tag of code that is still open: such lines
+     * stay as they are, and an {@code @} in them does not start a block tag.
+     */
+    private static final class Code {
+        private boolean pre;
+        private int braces;
+        private boolean snippet;
 
-    private static int preDepth(String l) {
-        Matcher m = PRE_START.matcher(l);
-        int open = -1;
-        while (m.find()) open = m.start();
-        int close = l.lastIndexOf("</pre>");
-        if (open >= 0 && close < open) return 1;
-        return close >= 0 && open < 0 ? -1 : 0;
+        boolean open() {
+            return pre || braces > 0;
+        }
+
+        /**
+         * Whether the indentation of the next line means something, too, which it does not in a {@code {@code}} tag.
+         */
+        boolean kept() {
+            return pre || braces > 0 && snippet;
+        }
+
+        void read(String line) {
+            Matcher m = PRE_START.matcher(line);
+            int start = -1;
+            while (m.find()) start = m.start();
+            int end = line.lastIndexOf("</pre>");
+            if (end >= 0 && end > start) {
+                pre = false;
+                braces = 0;
+                return;
+            }
+            if (start >= 0) pre = true;
+            Matcher inline = INLINE_CODE.matcher(line);
+            int at = braces > 0 ? 0 : -1;
+            while (true) {
+                if (at < 0) {
+                    if (!inline.find()) return;
+                    at = inline.start();
+                    snippet = inline.group().equals("{@snippet");
+                }
+                for (; at < line.length(); at++) {
+                    if (line.charAt(at) == '{') braces++;
+                    else if (line.charAt(at) == '}' && --braces == 0) break;
+                }
+                if (at >= line.length()) return;
+                inline.region(at, line.length());
+                at = -1;
+            }
+        }
     }
+
+    /**
+     * Marks a line of code that had no space after its {@code *}.
+     */
+    private static final char TIGHT = '\0';
+    private static final Pattern BLOCK_TAG = Pattern.compile("@\\w");
+    private static final Pattern WIDE_TAG = Pattern.compile("^(@\\w+)\\s{2,}");
+    /**
+     * A tag with a name, and its description.
+     */
+    private static final Pattern NAMED = Pattern.compile("(@(param|throws)\\s+\\S+)(?:\\s+(.*))?");
+    private static final Pattern LIST = Pattern.compile("^<(?:table|ol|ul|div|dl)[\\s>/]");
+    private static final Pattern PRE_START = Pattern.compile("<pre\\s*(\\w+\\s*=.*)?>");
+    private static final Pattern INLINE_CODE = Pattern.compile("\\{@(?:snippet|code|literal)\\b");
+    private static final Pattern LINK = Pattern.compile("(\\{@link(?:plain)?\\s+[^}\\s(]*\\()([^)}]*)(\\))");
+    private static final Pattern SEE = Pattern.compile("^(@see\\s+[^\\s(\"<]*\\()([^)]*)(\\))");
 }

@@ -48,7 +48,9 @@ class InspectionsDocsTest {
                         `UnusedReturnValue`, `EmptyMethod`) or the project's language level; and IntelliJ-specific ones (injected
                         languages, IntelliJ's own APIs).
                         """.formatted(
-                        all.size()));
+                        all.size()
+                )
+        );
         for (Map.Entry<String, String> cat : CATEGORIES.entrySet()) {
             List<Inspection> in = all.stream()
                     .filter(i -> i.category().equals(cat.getKey()))
@@ -75,6 +77,7 @@ class InspectionsDocsTest {
         assertEquals(
                 want,
                 Files.exists(DOC) ? Files.readString(DOC) : "",
-                "docs/inspections.md is stale: run UPDATE_DOCS=1 jpm test");
+                "docs/inspections.md is stale: run UPDATE_DOCS=1 jpm test"
+        );
     }
 }

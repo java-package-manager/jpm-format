@@ -29,7 +29,8 @@ public final class Source {
     /**
      * A syntax error at an offset.
      */
-    public record SyntaxError(int start, int end, String message) {}
+    public record SyntaxError(int start, int end, String message) {
+    }
 
     static final JavaCompiler JAVAC = ToolProvider.getSystemJavaCompiler();
 
@@ -147,7 +148,13 @@ public final class Source {
         if (JAVAC == null) throw new FormatException("jpm-format needs a JDK (with javac), not a JRE");
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         JavacTask task = (JavacTask) JAVAC.getTask(
-                quiet(), null, diags, List.of("-proc:none", "-Xlint:none"), null, List.of(fileObject(path, text)));
+                quiet(),
+                null,
+                diags,
+                List.of("-proc:none", "-Xlint:none"),
+                null,
+                List.of(fileObject(path, text))
+        );
         List<SyntaxError> errs = new ArrayList<>();
         CompilationUnitTree cu = null;
         try {
@@ -159,8 +166,9 @@ public final class Source {
             if (d.getKind() != Diagnostic.Kind.ERROR) continue;
             int st = (int) Math.max(0, d.getStartPosition());
             int en = (int) Math.max(st, d.getEndPosition());
-            errs.add(new SyntaxError(
-                    Math.min(st, text.length()), Math.min(en, text.length()), d.getMessage(Locale.ROOT)));
+            errs.add(
+                    new SyntaxError(Math.min(st, text.length()), Math.min(en, text.length()), d.getMessage(Locale.ROOT))
+            );
         }
         errors = errs;
         if (errs.isEmpty()) {

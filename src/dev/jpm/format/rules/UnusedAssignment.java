@@ -98,7 +98,8 @@ public final class UnusedAssignment implements Lint {
                     ctx.report(
                             init,
                             "Initializer of '" + name + "' is never used: it is assigned again before it is read",
-                            fix);
+                            fix
+                    );
                     return;
                 }
                 ExpressionTree e = ((ExpressionStatementTree) s).getExpression();
@@ -112,7 +113,8 @@ public final class UnusedAssignment implements Lint {
                         e,
                         "The value assigned to '" + name
                                 + "' is never used" + (overwritten ? ": it is assigned again before it is read" : ""),
-                        fix);
+                        fix
+                );
             }
         }.scan(ctx.tree(), null);
     }

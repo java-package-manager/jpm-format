@@ -25,16 +25,19 @@ class Expressions {
                 .projectName(plugin.getName())
                 .scheduler(
                         (task, initialDelay, period, unit) ->
-                                server.getScheduler().schedule(plugin, task, toTicks(initialDelay, unit), true)::cancel)
+                                server.getScheduler().schedule(plugin, task, toTicks(initialDelay, unit), true)::cancel
+                )
                 .scheduler(
                         (task, initialDelay, period, unit) ->
                                 Sponge.asyncScheduler()
-                                        .submit(Task.builder().delay(initialDelay, unit).execute(task).build())::cancel)
+                                        .submit(Task.builder().delay(initialDelay, unit).execute(task).build())::cancel
+                )
                 .build();
     }
 
     void anonymous() {
-        add(new List<Empty>(minecraft, this.width, height - 2, HEIGHT, 1) {});
+        add(new List<Empty>(minecraft, this.width, height - 2, HEIGHT, 1) {
+        });
         add(a, new List<Empty>(b) {
             int f;
         });

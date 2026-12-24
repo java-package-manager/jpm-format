@@ -72,7 +72,8 @@ final class Migrations {
      */
     static final int SINGLE_CHECKS = 16;
 
-    private Migrations() {}
+    private Migrations() {
+    }
 
     static List<Inspection> all() {
         return List.of(
@@ -82,14 +83,16 @@ final class Migrations {
                 new Convert2Diamond(),
                 new Convert2Lambda(),
                 new Convert2MethodRef(),
-                new TextBlockMigration());
+                new TextBlockMigration()
+        );
     }
 
     /**
      * One change to check with javac: {@code node} becomes {@code replacement}, which must have the type
      * {@code type} (its {@code toString()}).
      */
-    record Change(Tree node, String replacement, String type, Tree report, String message, String description) {}
+    record Change(Tree node, String replacement, String type, Tree report, String message, String description) {
+    }
 
     /**
      * The changes javac confirms: the file with them has no errors, each replacement has the type it should, and a
@@ -238,8 +241,10 @@ final class Migrations {
             public Void visitUnary(UnaryTree u, Void v) {
                 switch (u.getKind()) {
                     case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> check(
-                            u.getExpression());
-                    default -> {}
+                            u.getExpression()
+                    );
+                    default -> {
+                    }
                 }
                 return super.visitUnary(u, v);
             }
@@ -305,7 +310,8 @@ final class Migrations {
                     "`if (o instanceof String) { String s = (String) o; ... }`, where `s` can be a pattern variable:"
                             + " `if (o instanceof String s)`. Only when `o` is a name that the `if` never assigns, the"
                             + " cast is to the same type as the test, and no other variable in the method has the name."
-                            + " The fix moves the name into the test and deletes the declaration.");
+                            + " The fix moves the name into the test and deletes the declaration."
+            );
         }
 
         @Override
@@ -354,7 +360,8 @@ final class Migrations {
                                 at,
                                 at + name.length(),
                                 "Variable '" + name + "' can be replaced with a pattern variable",
-                                new Fix("Use a pattern variable", edits));
+                                new Fix("Use a pattern variable", edits)
+                        );
                         return;
                     }
                 }
@@ -405,13 +412,15 @@ final class Migrations {
                             + " `->` cases, `return switch (x) { case A -> 1; default -> 2; };`. Cases that only"
                             + " `throw` are kept as they are; cases that fall through, have more statements, patterns "
                             + "or"
-                            + " guards, and switches with comments are left alone. The fix rewrites it.");
+                            + " guards, and switches with comments are left alone. The fix rewrites it."
+            );
         }
 
         /**
          * The labels of one group of cases and the statements they run.
          */
-        private record Group(List<String> labels, boolean isDefault, List<? extends StatementTree> statements) {}
+        private record Group(List<String> labels, boolean isDefault, List<? extends StatementTree> statements) {
+        }
 
         @Override
         protected void run(Scan s) {
@@ -478,7 +487,8 @@ final class Migrations {
                             at,
                             at + "switch".length(),
                             "'switch' statement can be " + what + " with '->' cases",
-                            Fix.replace("Use a switch expression", s.start(sw), s.end(sw), sb.toString()));
+                            Fix.replace("Use a switch expression", s.start(sw), s.end(sw), sb.toString())
+                    );
                 }
             }.run();
         }
@@ -522,7 +532,8 @@ final class Migrations {
                     Types.OPTIONAL,
                     "`for (int i = 0; i < a.length; i++)` whose body only reads `a[i]` (or, with types, a `List`'s"
                             + " `list.get(i)`), never assigns `i`, `a` or an element of `a`, and does not use `i`"
-                            + " otherwise: an enhanced `for`, `for (T x : a)`. The fix rewrites the loop.");
+                            + " otherwise: an enhanced `for`, `for (T x : a)`. The fix rewrites the loop."
+            );
         }
 
         @Override
@@ -613,14 +624,18 @@ final class Migrations {
                     if (close < s.start(f)) return;
                     List<Fix.Edit> edits = new ArrayList<>();
                     edits.add(new Fix.Edit(
-                            s.start(f), close + 1, "for (" + type + " " + element + " : " + s.text(coll) + ")"));
+                            s.start(f),
+                            close + 1,
+                            "for (" + type + " " + element + " : " + s.text(coll) + ")"
+                    ));
                     for (Tree u : uses) edits.add(new Fix.Edit(s.start(u), s.end(u), element));
                     int at = s.start(f);
                     s.report(
                             at,
                             at + "for".length(),
                             "'for' loop can be replaced with enhanced 'for'",
-                            new Fix("Use an enhanced for", edits));
+                            new Fix("Use an enhanced for", edits)
+                    );
                 }
 
                 private boolean commentInHeader(ForLoopTree f) {
@@ -755,7 +770,8 @@ final class Migrations {
                     "`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments."
                             + " With types, javac confirms it for any `new` with type arguments; without, only a"
                             + " variable's initializer that names the variable's own type with the same arguments. The"
-                            + " fix replaces the arguments with `<>`.");
+                            + " fix replaces the arguments with `<>`."
+            );
         }
 
         @Override
@@ -781,7 +797,13 @@ final class Migrations {
                     String text =
                             src.substring(s.start(nc), s.end(p.getType())) + "<>" + src.substring(s.end(p), s.end(nc));
                     Change c = new Change(
-                            nc, text, null, p, "Explicit type arguments can be replaced with <>", "Use the diamond");
+                            nc,
+                            text,
+                            null,
+                            p,
+                            "Explicit type arguments can be replaced with <>",
+                            "Use the diamond"
+                    );
                     if (!s.typed()) {
                         if (parent() instanceof VariableTree var
                                 && var.getInitializer() == nc
@@ -804,7 +826,8 @@ final class Migrations {
                     return parent() instanceof VariableTree var
                             && var.getInitializer() == nc
                             && s.source().substring(s.start(var), s.start(nc)).matches(
-                                    "(?s).*\\bvar\\s+" + Pattern.quote(var.getName().toString()) + "\\s*=\\s*");
+                                    "(?s).*\\bvar\\s+" + Pattern.quote(var.getName().toString()) + "\\s*=\\s*"
+                            );
                 }
             }.run();
             for (Change c : confirmed(s, changes)) report(s, c);
@@ -888,7 +911,8 @@ final class Migrations {
                     "An anonymous class of a functional interface whose only member is the method it implements, and"
                             + " whose body does not use `this`, `super` or the members of the class it would no longer"
                             + " be in: a lambda. javac confirms that the lambda has the same type and that a call it is"
-                            + " passed to calls the same method. The fix rewrites it.");
+                            + " passed to calls the same method. The fix rewrites it."
+            );
         }
 
         @Override
@@ -936,7 +960,8 @@ final class Migrations {
                             t.toString(),
                             nc.getIdentifier(),
                             "Anonymous " + te.getSimpleName() + " can be replaced with a lambda",
-                            "Replace with a lambda"));
+                            "Replace with a lambda"
+                    ));
                 }
             }.run();
             for (Change c : confirmed(s, changes)) report(s, c);
@@ -986,7 +1011,8 @@ final class Migrations {
                             + " A()` as `A::new`. Only when the receiver is `this`, `super`, a type or a local "
                             + "variable,"
                             + " so that nothing is evaluated earlier than before, and javac confirms that the"
-                            + " reference has the lambda's type. The fix rewrites it.");
+                            + " reference has the lambda's type. The fix rewrites it."
+            );
         }
 
         @Override
@@ -1014,7 +1040,8 @@ final class Migrations {
                             t.toString(),
                             l,
                             "Lambda can be replaced with method reference '" + ref + "'",
-                            "Replace with a method reference"));
+                            "Replace with a method reference"
+                    ));
                 }
 
                 private String reference(LambdaExpressionTree l, ExpressionTree e, List<String> params) {
@@ -1123,7 +1150,8 @@ final class Migrations {
                     Types.NONE,
                     "A concatenation of three or more string literals, each but the last ending in `\\n`, with no other"
                             + " line break: a text block reads better. The fix writes the text block, escaping what"
-                            + " needs it, such as trailing spaces as `\\s`.");
+                            + " needs it, such as trailing spaces as `\\s`."
+            );
         }
 
         @Override
@@ -1156,7 +1184,8 @@ final class Migrations {
                             s.start(l),
                             s.source().indexOf('"', s.start(l) + 1) + 1,
                             "String concatenation can be a text block",
-                            s.replace("Use a text block", l, textBlock(value.toString(), indent)));
+                            s.replace("Use a text block", l, textBlock(value.toString(), indent))
+                    );
                 }
             }.run();
         }

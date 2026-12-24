@@ -52,7 +52,8 @@ public final class ExternalFormatter {
      * A style name, the Maven key jpm resolves, the version asked for, the project whose jpm resolves it, and for
      * {@code eclipse} the profile to format with (null for Eclipse's defaults).
      */
-    public record Spec(String name, String key, String version, Path root, Path config) {}
+    public record Spec(String name, String key, String version, Path root, Path config) {
+    }
 
     static final String SPOTLESS = "4.12.0";
 
@@ -74,10 +75,12 @@ public final class ExternalFormatter {
             "google-java-format",
             "com.google.googlejavaformat:google-java-format",
             "eclipse",
-            "com.diffplug.spotless:spotless-lib-extra");
+            "com.diffplug.spotless:spotless-lib-extra"
+    );
     private static final Map<String, Object> FORMATTERS = new ConcurrentHashMap<>();
 
-    private ExternalFormatter() {}
+    private ExternalFormatter() {
+    }
 
     /**
      * The formatter a {@code java.style} value names, or null for the built-in {@code jpm}. {@code config} is
@@ -140,7 +143,9 @@ public final class ExternalFormatter {
         var s = stub;
         if (s != null) return s.apply(spec, source);
         Object f = FORMATTERS.computeIfAbsent(
-                spec.name() + "@" + spec.key() + "@" + spec.version() + "@" + spec.config(), k -> create(spec));
+                spec.name() + "@" + spec.key() + "@" + spec.version() + "@" + spec.config(),
+                k -> create(spec)
+        );
         if (f instanceof RuleSetFormatters rs) return rs.format(ctx);
         try {
             if (spec.name().equals("eclipse")) {
@@ -195,7 +200,13 @@ public final class ExternalFormatter {
             String cur = ctx.source();
             for (dev.jpm.format.api.Formatter f : formatters) {
                 cur = f.format(new FileContext(
-                        new Source(ctx.path(), cur), f, Severity.ERROR, ctx.settings(), null, new ArrayList<>()));
+                        new Source(ctx.path(), cur),
+                        f,
+                        Severity.ERROR,
+                        ctx.settings(),
+                        null,
+                        new ArrayList<>()
+                ));
             }
             return cur;
         }
@@ -222,7 +233,9 @@ public final class ExternalFormatter {
             }
         } catch (InvocationTargetException e) {
             throw new FormatException(
-                    "could not start the formatter of " + spec.key() + ": " + e.getCause(), e.getCause());
+                    "could not start the formatter of " + spec.key() + ": " + e.getCause(),
+                    e.getCause()
+            );
         } catch (ReflectiveOperationException | LinkageError e) {
             throw new FormatException("could not start the formatter of " + spec.key() + ": " + e, e);
         }
@@ -236,7 +249,9 @@ public final class ExternalFormatter {
                 rs.register(rules);
             } catch (RuntimeException | LinkageError e) {
                 throw new FormatException(
-                        spec.key() + ": " + rs.getClass().getName() + " could not register its rules: " + e, e);
+                        spec.key() + ": " + rs.getClass().getName() + " could not register its rules: " + e,
+                        e
+                );
             }
         }
         List<dev.jpm.format.api.Formatter> formatters = new ArrayList<>();
@@ -274,11 +289,13 @@ public final class ExternalFormatter {
                             .build();
                     HttpResponse<Path> r = http.send(
                             HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "jpm-format").build(),
-                            HttpResponse.BodyHandlers.ofFile(part));
+                            HttpResponse.BodyHandlers.ofFile(part)
+                    );
                     if (r.statusCode() != 200) {
                         Files.deleteIfExists(part);
                         throw new FormatException(
-                                "could not download the formatter " + url + ": HTTP " + r.statusCode());
+                                "could not download the formatter " + url + ": HTTP " + r.statusCode()
+                        );
                     }
                 }
                 Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
@@ -349,7 +366,7 @@ public final class ExternalFormatter {
         } catch (ClassNotFoundException e) {
             throw new FormatException("Spotless has no Provisioner: " + e, e);
         }
-        return Proxy.newProxyInstance(loader, new Class<?>[] {provisionerType}, (proxy, method, args) -> {
+        return Proxy.newProxyInstance(loader, new Class<?>[]{provisionerType}, (proxy, method, args) -> {
             if (method.getName().equals("provisionWithTransitives")) {
                 boolean transitives = (Boolean) args[0];
                 Collection<?> coordinates = args[1] instanceof Collection<?> c ? c : List.of((Object[]) args[1]);
@@ -370,7 +387,8 @@ public final class ExternalFormatter {
      */
     static ClassLoader spotless(Path root) {
         return SPOTLESS_LOADERS.computeIfAbsent(root, r -> loader(
-                resolve(r, Map.of("com.diffplug.spotless:spotless-lib", SPOTLESS, "org.slf4j:slf4j-api", "^2.0"))));
+                resolve(r, Map.of("com.diffplug.spotless:spotless-lib", SPOTLESS, "org.slf4j:slf4j-api", "^2.0"))
+        ));
     }
 
     private static final Map<Path, ClassLoader> SPOTLESS_EXTRA_LOADERS = new ConcurrentHashMap<>();
@@ -379,8 +397,9 @@ public final class ExternalFormatter {
      * The same with {@code spotless-lib-extra}, whose Eclipse-based steps download Eclipse: only those steps use it.
      */
     static ClassLoader spotlessExtra(Path root) {
-        return SPOTLESS_EXTRA_LOADERS.computeIfAbsent(root, r -> loader(resolve(
-                r, Map.of("com.diffplug.spotless:spotless-lib-extra", SPOTLESS, "org.slf4j:slf4j-api", "^2.0"))));
+        return SPOTLESS_EXTRA_LOADERS.computeIfAbsent(root, r -> loader(
+                resolve(r, Map.of("com.diffplug.spotless:spotless-lib-extra", SPOTLESS, "org.slf4j:slf4j-api", "^2.0"))
+        ));
     }
 
     private static void call(Object target, String name, Class<?> type, Object arg)
@@ -442,7 +461,8 @@ public final class ExternalFormatter {
             throw new FormatException(
                     "a java.style that names a formatter release needs jpm to download it, and " + jpm
                             + " could not run",
-                    e);
+                    e
+            );
         } catch (JpmError e) {
             throw new FormatException("jpm could not resolve " + dependencies + ": " + e.getMessage(), e);
         }

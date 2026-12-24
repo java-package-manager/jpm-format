@@ -61,7 +61,8 @@ class FileFormatsTest {
                               line two \\
                           line three
                         key.with.equals=a=b
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -88,7 +89,8 @@ class FileFormatsTest {
                           "e": [],
                           "f": "x", "g": { "h": true }, "i": ["j"], "k": { "l": 1 }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -121,7 +123,8 @@ class FileFormatsTest {
                             ]
                           }
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -147,7 +150,8 @@ class FileFormatsTest {
                             "c": { "d": 1 }
                           }
                         }]
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -176,7 +180,8 @@ class FileFormatsTest {
                           "list": ["a", "b",
                             "c"]
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -206,7 +211,8 @@ class FileFormatsTest {
                           "e":
                           "a long string on a line of its own"
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -234,12 +240,13 @@ class FileFormatsTest {
 
                           "s": "with \\"quote\\" and // not comment"
                         }
-                        """);
+                        """
+        );
     }
 
     @Test
     void jsonThatDoesNotLexIsLeftAlone() {
-        for (String bad : new String[] {"{\"a\": [1, 2}\n", "{\"a\": \"open\n", "/* open\n"}) {
+        for (String bad : new String[]{"{\"a\": [1, 2}\n", "{\"a\": \"open\n", "/* open\n"}) {
             assertEquals(bad, JsonFormat.format(bad, 2, 2));
         }
     }
@@ -281,7 +288,8 @@ class FileFormatsTest {
                                 </e>
                             </b>
                         </project>
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -310,7 +318,8 @@ class FileFormatsTest {
                             <empty>  </empty>
                             <url>https://example.com/a/very/long/url/that/a/formatter/would/wrap/at/the/right/margin/but/that/changes/the/value</url>
                         </root>
-                        """);
+                        """
+        );
     }
 
     @Test
@@ -335,12 +344,13 @@ class FileFormatsTest {
                                  two
                                  three -->
                         </a>
-                        """);
+                        """
+        );
     }
 
     @Test
     void xmlThatDoesNotParseIsLeftAlone() {
-        for (String bad : new String[] {"<a><b></a>\n", "<a>\n", "text <a/>\n", "<a x=\"1></a>\n"}) {
+        for (String bad : new String[]{"<a><b></a>\n", "<a>\n", "text <a/>\n", "<a x=\"1></a>\n"}) {
             assertEquals(bad, XmlFormat.format(bad, 4, 2));
         }
     }
@@ -451,7 +461,7 @@ class FileFormatsTest {
                     .append("\"tags\":[\"a\",\"b\"]}");
         }
         in.append("]");
-        for (String style : new String[] {"keep", "compact", "pretty"}) {
+        for (String style : new String[]{"keep", "compact", "pretty"}) {
             String out = assertTimeout(Duration.ofSeconds(5), () -> JsonFormat.format(in.toString(), style, 2, 2, 100));
             assertTrue(out.lines().count() > 20000, style);
         }
@@ -464,9 +474,11 @@ class FileFormatsTest {
         assertEquals(wrapped, PropertiesFormat.format(wrapped, 2, 20, 4, null), "idempotent");
         assertEquals(
                 "a=Gr\\u00FC\\u00DFe\n# K\\u00F6ln\n",
-                PropertiesFormat.format("a=Grüße\n# Köln\n", 2, 0, 4, "ISO-8859-1"));
+                PropertiesFormat.format("a=Grüße\n# Köln\n", 2, 0, 4, "ISO-8859-1")
+        );
         assertEquals(
                 "a=Grüße \\u0041 \\\\u00FC 😀\n",
-                PropertiesFormat.format("a=Gr\\u00fc\\u00DFe \\u0041 \\\\u00FC \\uD83D\\uDE00\n", 2, 0, 4, "UTF-8"));
+                PropertiesFormat.format("a=Gr\\u00fc\\u00DFe \\u0041 \\\\u00FC \\uD83D\\uDE00\n", 2, 0, 4, "UTF-8")
+        );
     }
 }

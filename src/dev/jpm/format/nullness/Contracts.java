@@ -68,7 +68,8 @@ public final class Contracts {
             boolean pure,
             List<Failure> failures,
             boolean ends,
-            Library.Lengths lengths) {
+            Library.Lengths lengths
+    ) {
         static final Known NOTHING = new Known(List.of(), false, false, List.of(), false, null);
 
         /**
@@ -114,10 +115,12 @@ public final class Contracts {
             Map.entry("java.util.Objects.requireNonNull/2", "null, _ -> fail; _, _ -> param1"),
             Map.entry(
                     "java.util.Objects.requireNonNullElse/2",
-                    "!null, _ -> param1; null, !null -> param2; null, null -> fail"),
+                    "!null, _ -> param1; null, !null -> param2; null, null -> fail"
+            ),
             Map.entry(
                     "java.util.Objects.requireNonNullElseGet/2",
-                    "!null, _ -> param1; null, null -> fail; _, _ -> !null"),
+                    "!null, _ -> param1; null, null -> fail; _, _ -> !null"
+            ),
             Map.entry("java.util.Objects.isNull/1", "null -> true; !null -> false"),
             Map.entry("java.util.Objects.nonNull/1", "null -> false; !null -> true"),
             Map.entry("java.util.Objects.equals/2", "null, null -> true; null, !null -> false; !null, null -> false"),
@@ -127,7 +130,8 @@ public final class Contracts {
             Map.entry("java.util.Optional.empty/0", "-> !null"),
             Map.entry("java.lang.System.exit/1", "_ -> fail"),
             Map.entry("java.lang.String.equalsIgnoreCase/1", "null -> false"),
-            Map.entry("java.lang.Boolean.parseBoolean/1", "null -> false"));
+            Map.entry("java.lang.Boolean.parseBoolean/1", "null -> false")
+    );
 
     /**
      * Classes whose methods only compute their result, except those that are called to check an argument
@@ -151,10 +155,19 @@ public final class Contracts {
             "java.time.Duration",
             "java.time.Period",
             "java.lang.Record",
-            "java.lang.Enum");
+            "java.lang.Enum"
+    );
 
     private static final Set<String> READS = Set.of(
-            "size", "isEmpty", "contains", "containsKey", "containsValue", "containsAll", "indexOf", "lastIndexOf");
+            "size",
+            "isEmpty",
+            "contains",
+            "containsKey",
+            "containsValue",
+            "containsAll",
+            "indexOf",
+            "lastIndexOf"
+    );
 
     private static final Set<String> READ_CLASSES = Set.of(
             "java.util.Collection",
@@ -165,10 +178,12 @@ public final class Contracts {
             "java.util.HashMap",
             "java.util.HashSet",
             "java.util.LinkedHashMap",
-            "java.util.LinkedHashSet");
+            "java.util.LinkedHashSet"
+    );
 
     private static final Pattern CHECKING = Pattern.compile(
-            "parse\\w*|valueOf|decode|check\\w*|require\\w*|\\w+Exact|random|getChars|getBytes|copyValueOf|between|of\\w*");
+            "parse\\w*|valueOf|decode|check\\w*|require\\w*|\\w+Exact|random|getChars|getBytes|copyValueOf|between|of\\w*"
+    );
 
     /**
      * Longer bodies are not looked into, and neither are the conditions of more parameters than this.
@@ -366,7 +381,8 @@ public final class Contracts {
                 explicitlyPure(m) || pure(m, new HashSet<>()),
                 failures,
                 ends,
-                path == null ? Library.lengths(m) : null);
+                path == null ? Library.lengths(m) : null
+        );
     }
 
     private List<Clause> jdkOrExplicit(ExecutableElement m) {
@@ -402,7 +418,8 @@ public final class Contracts {
     /**
      * The clauses of the {@code @Contract} on {@code method}, which another method overrides.
      */
-    public record Inherited(ExecutableElement method, List<Clause> clauses) {}
+    public record Inherited(ExecutableElement method, List<Clause> clauses) {
+    }
 
     /**
      * The contract of the nearest method that {@code m} overrides and that has one, or null.
@@ -508,7 +525,10 @@ public final class Contracts {
                 && !m.getReturnType().getKind().isPrimitive()
                 && m.getKind() == ElementKind.METHOD) {
             return List.of(new Clause(
-                    Collections.nCopies(m.getParameters().size(), Clause.Arg.ANY), Clause.Effect.NOT_NULL, -1));
+                    Collections.nCopies(m.getParameters().size(), Clause.Arg.ANY),
+                    Clause.Effect.NOT_NULL,
+                    -1
+            ));
         }
         return List.of();
     }
@@ -620,7 +640,8 @@ public final class Contracts {
         return path == null ? List.of() : failures(path, m);
     }
 
-    private record Numbers(ExecutableElement method, List<Range> args) {}
+    private record Numbers(ExecutableElement method, List<Range> args) {
+    }
 
     /**
      * True if whether {@code m} throws may depend on how two of its numbers compare.
@@ -745,7 +766,8 @@ public final class Contracts {
                         if (is(b.getLeftOperand())) add(b.getRightOperand());
                         else if (is(b.getRightOperand())) add(b.getLeftOperand());
                     }
-                    default -> {}
+                    default -> {
+                    }
                 }
                 return super.visitBinary(b, v);
             }
@@ -893,8 +915,10 @@ public final class Contracts {
             public Void visitUnary(UnaryTree t, Void v) {
                 switch (t.getKind()) {
                     case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> assigned(
-                            t.getExpression());
-                    default -> {}
+                            t.getExpression()
+                    );
+                    default -> {
+                    }
                 }
                 return super.visitUnary(t, v);
             }

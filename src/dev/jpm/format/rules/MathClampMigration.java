@@ -71,7 +71,8 @@ public final class MathClampMigration implements Lint {
      * A {@code clamp} found: the operands in the order {@code Math.clamp} takes them, and in the order the calls
      * evaluated them.
      */
-    private record Clamp(ExpressionTree value, ExpressionTree lo, ExpressionTree hi, List<ExpressionTree> order) {}
+    private record Clamp(ExpressionTree value, ExpressionTree lo, ExpressionTree hi, List<ExpressionTree> order) {
+    }
 
     @Override
     public void check(Context ctx) {
@@ -97,7 +98,8 @@ public final class MathClampMigration implements Lint {
                         end,
                         "'" + oneLine(ctx.source().substring(start, end)) + "' can be replaced with '" + oneLine(after)
                                 + "'",
-                        fix);
+                        fix
+                );
                 scan(c.order(), v);
                 return null;
             }
@@ -240,7 +242,8 @@ public final class MathClampMigration implements Lint {
             public Void visitUnary(UnaryTree t, Void v) {
                 switch (t.getKind()) {
                     case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> found[0] = true;
-                    default -> {}
+                    default -> {
+                    }
                 }
                 return super.visitUnary(t, v);
             }

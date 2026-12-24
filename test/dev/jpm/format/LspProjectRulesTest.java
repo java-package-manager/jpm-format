@@ -37,14 +37,17 @@ class LspProjectRulesTest {
         Files.createDirectories(dir.resolve("src/a"));
         Files.writeString(
                 dir.resolve("jpm-format.jsonc"),
-                "{ \"linter\": { \"rules\": { \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }");
+                "{ \"linter\": { \"rules\": { \"correctness\": { \"UnusedDeclaration\": \"warn\" } } } }"
+        );
         Files.writeString(
                 dir.resolve("src/a/Shape.java"),
-                "package a;\n\nclass Shape {\n    int sides() {\n        return 3;\n    }\n}\n");
+                "package a;\n\nclass Shape {\n    int sides() {\n        return 3;\n    }\n}\n"
+        );
         Files.writeString(
                 dir.resolve("src/a/User.java"),
                 "package a;\n\nclass User {\n    static final int N = new Shape().sides();\n\n    int used() {\n       "
-                        + " return N;\n    }\n}\n");
+                        + " return N;\n    }\n}\n"
+        );
         shape = dir.resolve("src/a/Shape.java").toUri().toString();
         user = dir.resolve("src/a/User.java").toUri().toString();
         PipedOutputStream out = new PipedOutputStream();
@@ -125,7 +128,8 @@ class LspProjectRulesTest {
                 "didChange",
                 shape,
                 "package a;\n\nclass Shape {\n    int sides() {\n        return 3;\n    }\n\n    int more() {\n        "
-                        + "return 4;\n    }\n}\n");
+                        + "return 4;\n    }\n}\n"
+        );
         await(shape, "7 Method 'more()' is never used");
     }
 
@@ -136,7 +140,8 @@ class LspProjectRulesTest {
         send(
                 "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/codeAction\",\"params\":{\"textDocument\":{\"uri\":"
                         + Json.quote(user)
-                        + "},\"range\":{\"start\":{\"line\":5,\"character\":0},\"end\":{\"line\":5,\"character\":20}}}}");
+                        + "},\"range\":{\"start\":{\"line\":5,\"character\":0},\"end\":{\"line\":5,\"character\":20}}}}"
+        );
         StringBuilder seen = new StringBuilder();
         while (!seen.toString().contains("\"id\":2,")) seen.append((char) fromServer.read());
         while (!seen.toString().endsWith("(UnusedDeclaration)\"")) seen.append((char) fromServer.read());

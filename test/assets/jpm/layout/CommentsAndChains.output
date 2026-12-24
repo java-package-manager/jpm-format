@@ -3,7 +3,7 @@ class F {
         {"a", "b"}, // c
         {"d", "e"},
     };
-    int y; // two spaces
+    int y;  // two spaces
 
     void m() {
         //        commented(out);
@@ -14,7 +14,7 @@ class F {
                 y();
             }
         switch (c) {
-            case 1: // fall
+            case 1:// fall
                 z();
                 // fall through
             case 2:

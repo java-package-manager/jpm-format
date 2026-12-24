@@ -21,16 +21,19 @@ import java.util.regex.Pattern;
 public final class TodoComment implements Lint {
     private static final Pattern MARKER = Pattern.compile(
             "(?<!\\p{javaJavaIdentifierPart})(?:todo|fixme)(?!\\p{javaJavaIdentifierPart})[^\\r\\n]*",
-            Pattern.CASE_INSENSITIVE);
+            Pattern.CASE_INSENSITIVE
+    );
     private static final Pattern INLINE_TAG = Pattern.compile("\\{@(?:code|literal|link|linkplain|snippet|value)\\b");
     private static final Pattern NOT_TEXT = Pattern.compile(
             "<(code|pre)\\b[^<>]*>.*?</\\1\\s*>|</?[a-z][^<>]*>|`[^`\\r\\n]+`|@(?:param|see)\\s+\\S+",
-            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL
+    );
 
     /**
      * A marker and the text after it on its line, at an offset into the comment.
      */
-    private record Marker(int start, int length, String text) {}
+    private record Marker(int start, int length, String text) {
+    }
 
     @Override
     public String id() {

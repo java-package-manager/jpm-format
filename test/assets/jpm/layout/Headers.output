@@ -32,17 +32,28 @@ class Hdr {
         try (x.y) {
             f();
         }
-        for (I i = m.e(); i.h(); ) {}
-        for (I i = m.e(); i.h(); ) {}
-        for (I i = m(a, b); i.h(a, b); i++, j++) {}
-        for (I i = m(b); a && b; i++, j++) {}
-        for (I i = 0, j = 1; a && b; i++, j++) {}
-        for (I i = 0; a && b; i++) {}
-        for (i = m.e(); a; ) {}
-        for (X x : y) {}
-        for (X x : y) {}
-        for (X x : y.z()) {}
-        for (X x : y(a, z)) {}
+        for (I i = m.e(); i.h(); ) {
+        }
+        for (I i = m.e(); i.h(); ) {
+        }
+        for (I i = m(a, b); i.h(a, b); i++, j++) {
+        }
+        for (I i = m(b); a && b; i++, j++) {
+        }
+        for (I i = 0, j = 1; a && b; i++, j++) {
+        }
+        for (I i = 0; a && b; i++) {
+        }
+        for (i = m.e(); a; ) {
+        }
+        for (X x : y) {
+        }
+        for (X x : y) {
+        }
+        for (X x : y.z()) {
+        }
+        for (X x : y(a, z)) {
+        }
     }
 }
 

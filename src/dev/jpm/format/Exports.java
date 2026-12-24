@@ -20,7 +20,8 @@ public final class Exports {
 
     private static volatile boolean open;
 
-    private Exports() {}
+    private Exports() {
+    }
 
     /**
      * True if javac's internals are exported to unnamed modules.
@@ -53,7 +54,10 @@ public final class Exports {
                     (MethodHandles.Lookup) unsafeClass.getMethod("getObject", Object.class, long.class)
                             .invoke(unsafe, base, offset);
             MethodHandle add = lookup.findVirtual(
-                    Module.class, "implAddExportsToAllUnnamed", MethodType.methodType(void.class, String.class));
+                    Module.class,
+                    "implAddExportsToAllUnnamed",
+                    MethodType.methodType(void.class, String.class)
+            );
             Module javac = ModuleLayer.boot().findModule("jdk.compiler").orElseThrow();
             for (String p : PACKAGES) add.invoke(javac, p);
             return exported();

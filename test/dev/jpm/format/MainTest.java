@@ -18,11 +18,12 @@ class MainTest {
     Path dir;
 
     private static final List<String[]> ROWS = List.of(
-            new String[] {"format", "ImportOrder", "error", "formatter", ""},
-            new String[] {"style", "SequencedCollectionMethodCanBeUsed", "warn", "lint", "needs types"},
-            new String[] {"style", "LocalCanBeFinal", "off", "lint", ""},
-            new String[] {"format", "JavaFormat", "error", "formatter", ""},
-            new String[] {"style", "MyRule", "warn", "lint", "needs types, custom"});
+            new String[]{"format", "ImportOrder", "error", "formatter", ""},
+            new String[]{"style", "SequencedCollectionMethodCanBeUsed", "warn", "lint", "needs types"},
+            new String[]{"style", "LocalCanBeFinal", "off", "lint", ""},
+            new String[]{"format", "JavaFormat", "error", "formatter", ""},
+            new String[]{"style", "MyRule", "warn", "lint", "needs types, custom"}
+    );
 
     @Test
     void rulesLineUpInColumns() {
@@ -51,7 +52,8 @@ class MainTest {
         Files.createDirectories(dir.resolve("src"));
         Project typed =
                 new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
-        Workspace ws = Workspace.open(dir, typed, false, w -> {});
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
         List<Path> files = new ArrayList<>();
         for (int i = 0; i < 2000; i++) files.add(dir.resolve("src/F" + i + ".java"));
         assertEquals(List.of(25, 25, 25, 25), sizes(Main.chunks(ws, files.subList(1900, 2000), 20)));

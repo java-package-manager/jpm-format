@@ -72,7 +72,8 @@ public final class MissingOverrideAnnotation implements Lint {
                                 name[0],
                                 name[1],
                                 "Method '" + m.getName() + "' overrides a supertype method but has no @Override",
-                                Fix.insert("Add @Override", start, insert));
+                                Fix.insert("Add @Override", start, insert)
+                        );
                     }
                 }
                 return super.visitMethod(m, v);
@@ -82,8 +83,8 @@ public final class MissingOverrideAnnotation implements Lint {
 
     static int[] nameRange(String src, String name, int from) {
         Matcher mt = Pattern.compile("\\b" + Pattern.quote(name) + "\\s*\\(").matcher(src);
-        if (mt.find(Math.max(0, from))) return new int[] {mt.start(), mt.start() + name.length()};
-        return new int[] {from, from};
+        if (mt.find(Math.max(0, from))) return new int[]{mt.start(), mt.start() + name.length()};
+        return new int[]{from, from};
     }
 
     private static boolean overrides(TypeInfo ti, ExecutableElement m) {

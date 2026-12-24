@@ -27,7 +27,7 @@ class Doc {
      *
      *
      * Text.
-     * <P>
+     * <p>
      * More.
      * <P>More.
      * <BR>
@@ -42,9 +42,9 @@ class Doc {
      * Text.
      *
      * @see #a
-     *
+     * <p>
      * new Auto.
-     *
+     * <p>
      * more
      */
     int j;
@@ -52,10 +52,10 @@ class Doc {
      * Text.
      *
      * @return a
-     *
+     * <p>
      * new Auto.
      * @since 1
-     *
+     * <p>
      * more
      */
     int k;
@@ -77,18 +77,18 @@ class Doc {
      * More. */
     int q;
     /**
-     * @param a the:
-     *     <ul>
-     *       <li>x</li>
-     *     </ul>
+     * @param a   the:
+     *            <ul>
+     *              <li>x</li>
+     *            </ul>
      * @param bcd x
-     *   <pre>
+     * <pre>
      *    y
      *   </pre>
      * @return the:
-     *     <ul>
-     *       <li>x</li>
-     *     </ul>
+     * <ul>
+     *   <li>x</li>
+     * </ul>
      */
     int v;
     /// Text.

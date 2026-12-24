@@ -55,12 +55,14 @@ final class SpotlessSteps {
     /**
      * A step: its name, the version of the formatter it runs (null for Spotless's default) and its options.
      */
-    record Step(String name, String version, Map<String, Object> options) {}
+    record Step(String name, String version, Map<String, Object> options) {
+    }
 
     /**
      * Files and the steps that format them.
      */
-    record Entry(List<String> include, List<PathMatcher> matchers, List<Step> steps) {}
+    record Entry(List<String> include, List<PathMatcher> matchers, List<Step> steps) {
+    }
 
     /**
      * The steps jpm-format knows, with the options each takes besides {@code step} and {@code version}.
@@ -98,7 +100,9 @@ final class SpotlessSteps {
                             "sortPlugins",
                             "sortProperties",
                             "sortModules",
-                            "sortExecutions")),
+                            "sortExecutions"
+                    )
+            ),
             Map.entry("trimTrailingWhitespace", Set.of()),
             Map.entry("endWithNewline", Set.of()),
             Map.entry("removeSemicolons", Set.of()),
@@ -108,7 +112,8 @@ final class SpotlessSteps {
             Map.entry("xml", Set.of("indent", "maxBlankLines")),
             Map.entry("toml", Set.of("indent", "lineWidth", "useTabs")),
             Map.entry("yaml", Set.of("indent", "lineWidth", "useTabs")),
-            Map.entry("shell", Set.of("indent", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects")));
+            Map.entry("shell", Set.of("indent", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"))
+    );
 
     /**
      * The options of jpm-format's own formats in their config sections ({@code "json": {"indentWidth": 2}}), with
@@ -126,7 +131,8 @@ final class SpotlessSteps {
             "yaml",
             Set.of("indentWidth", "lineWidth", "useTabs"),
             "shell",
-            Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"));
+            Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects")
+    );
 
     /**
      * The built-in steps files get by their extension when no {@code "files"} entry includes them.
@@ -148,7 +154,8 @@ final class SpotlessSteps {
             Map.entry("markdown", "oxfmt"),
             Map.entry("sh", "shell"),
             Map.entry("bash", "shell"),
-            Map.entry("feature", "gherkinUtils"));
+            Map.entry("feature", "gherkinUtils")
+    );
 
     static final Set<String> NO_VERSION = Set.of(
             "jsonSimple",
@@ -166,7 +173,8 @@ final class SpotlessSteps {
             "yaml",
             "oxfmt",
             "shell",
-            "buf");
+            "buf"
+    );
 
     /**
      * Formats text with one step; the plugin's steps run Spotless, tests replace them.
@@ -238,7 +246,8 @@ final class SpotlessSteps {
     private static final Map<String, Fn> MADE = new ConcurrentHashMap<>();
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
-    private SpotlessSteps() {}
+    private SpotlessSteps() {
+    }
 
     /**
      * The {@code "files"} entries of a config.
@@ -296,7 +305,8 @@ final class SpotlessSteps {
             }
         } else {
             throw new FormatException(
-                    "files.steps entries are a step's name (\"ktfmt\", \"ktfmt@0.53\") or {\"step\": \"...\", ...}");
+                    "files.steps entries are a step's name (\"ktfmt\", \"ktfmt@0.53\") or {\"step\": \"...\", ...}"
+            );
         }
         Set<String> allowed = STEPS.get(name);
         if (allowed == null) {
@@ -360,7 +370,13 @@ final class SpotlessSteps {
      * left as it is, with a syntax error.
      */
     static Engine.Result run(
-            Path root, List<Step> steps, String rel, String text, Engine.Mode mode, Consumer<String> warn) {
+            Path root,
+            List<Step> steps,
+            String rel,
+            String text,
+            Engine.Mode mode,
+            Consumer<String> warn
+    ) {
         boolean crlf = text.contains("\r\n");
         String cur = crlf ? text.replace("\r\n", "\n") : text;
         File file = root.resolve(rel).toAbsolutePath().toFile();
@@ -375,8 +391,9 @@ final class SpotlessSteps {
             } catch (NativeTools.Unavailable e) {
                 partial = true;
                 if (WARNED.add(s.name() + "\n" + e.getMessage()))
-                    warn.accept(s.name()
-                            + " is not available, so files it formats are left as they are: " + e.getMessage());
+                    warn.accept(
+                            s.name() + " is not available, so files it formats are left as they are: " + e.getMessage()
+                    );
             } catch (SyntaxError e) {
                 int start = offset(cur, e.line, e.column);
                 int[] at = position(cur, start);
@@ -392,7 +409,8 @@ final class SpotlessSteps {
                         at[0],
                         at[1],
                         s.name() + ": " + e.getMessage(),
-                        null);
+                        null
+                );
                 return new Engine.Result(rel, text, text, List.of(f), true);
             } catch (FormatException e) {
                 throw e;
@@ -423,7 +441,8 @@ final class SpotlessSteps {
                         end[0],
                         end[1],
                         message,
-                        Fix.replace("Format", h.start(), h.end(), h.replacement())));
+                        Fix.replace("Format", h.start(), h.end(), h.replacement())
+                ));
             }
         }
         return new Engine.Result(rel, text, mode == Engine.Mode.FORMAT ? out : text, findings, false, partial);
@@ -455,7 +474,8 @@ final class SpotlessSteps {
                     at[0],
                     at[1],
                     step + ": " + m.group(3),
-                    null));
+                    null
+            ));
         }
         if (out.isEmpty()) {
             out.add(new Finding(
@@ -470,7 +490,8 @@ final class SpotlessSteps {
                     1,
                     1,
                     "the " + step + " step failed: " + message.strip(),
-                    null));
+                    null
+            ));
         }
         return out;
     }
@@ -502,7 +523,7 @@ final class SpotlessSteps {
                 col++;
             }
         }
-        return new int[] {line, col};
+        return new int[]{line, col};
     }
 
     /**
@@ -552,7 +573,8 @@ final class SpotlessSteps {
                 return Oxfmt.fn(
                         root,
                         new Step("oxfmt", null, Map.of("options", oxfmtOptions(s))),
-                        () -> NativeTools.binary(Oxfmt.TOOL));
+                        () -> NativeTools.binary(Oxfmt.TOOL)
+                );
             }
             case "shell" -> {
                 return Shfmt.fn(shfmtFlags(s), () -> NativeTools.binary(Shfmt.TOOL));
@@ -563,7 +585,8 @@ final class SpotlessSteps {
             case "oxfmt" -> {
                 return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));
             }
-            default -> {}
+            default -> {
+            }
         }
         if (NativeImage.active()) return SpotlessWorker.fn(root, s);
         ClassLoader loader =
@@ -581,21 +604,23 @@ final class SpotlessSteps {
                     yield c.getMethod("create", String.class, prov, File.class)
                             .invoke(null, v, provisioner, file(root, s, "config"));
                 }
-                case "jacksonJson" -> staticCall(loader, "json.JacksonJsonStep", new Class<?>[] {prov}, provisioner);
-                case "jacksonYaml" -> staticCall(loader, "yaml.JacksonYamlStep", new Class<?>[] {prov}, provisioner);
+                case "jacksonJson" -> staticCall(loader, "json.JacksonJsonStep", new Class<?>[]{prov}, provisioner);
+                case "jacksonYaml" -> staticCall(loader, "yaml.JacksonYamlStep", new Class<?>[]{prov}, provisioner);
                 case "jsonSimple" -> staticCall(
                         loader,
                         "json.JsonSimpleStep",
-                        new Class<?>[] {int.class, prov},
+                        new Class<?>[]{int.class, prov},
                         number(s, "indent", 4),
-                        provisioner);
+                        provisioner
+                );
                 case "dbeaverSql" -> {
                     File config = file(root, s, "config");
                     yield staticCall(
                             loader,
                             "sql.DBeaverSQLFormatterStep",
-                            new Class<?>[] {Iterable.class},
-                            config == null ? List.of() : List.of(config));
+                            new Class<?>[]{Iterable.class},
+                            config == null ? List.of() : List.of(config)
+                    );
                 }
                 case "gherkinUtils" -> {
                     Class<?> c = loader.loadClass("com.diffplug.spotless.gherkin.GherkinUtilsConfig");
@@ -626,10 +651,13 @@ final class SpotlessSteps {
                     c.getField("quiet").setBoolean(config, true);
                     for (Map.Entry<String, Object> o : s.options().entrySet())
                         sortPomOption(root, c.getField(o.getKey()), config, o.getValue());
-                    yield staticCall(loader, "pom.SortPomStep", new Class<?>[] {c, prov}, config, provisioner);
+                    yield staticCall(loader, "pom.SortPomStep", new Class<?>[]{c, prov}, config, provisioner);
                 }
                 case "trimTrailingWhitespace" -> staticCall(
-                        loader, "generic.TrimTrailingWhitespaceStep", new Class<?>[0]);
+                        loader,
+                        "generic.TrimTrailingWhitespaceStep",
+                        new Class<?>[0]
+                );
                 case "endWithNewline" -> staticCall(loader, "generic.EndWithNewlineStep", new Class<?>[0]);
                 case "removeSemicolons" -> staticCall(loader, "groovy.RemoveSemicolonsStep", new Class<?>[0]);
                 case "indent" -> {
@@ -638,7 +666,12 @@ final class SpotlessSteps {
                             ? type.getField("TAB").get(null)
                             : type.getField("SPACE").get(null);
                     yield staticCall(
-                            loader, "generic.IndentStep", new Class<?>[] {type, int.class}, t, number(s, "width", 4));
+                            loader,
+                            "generic.IndentStep",
+                            new Class<?>[]{type, int.class},
+                            t,
+                            number(s, "width", 4)
+                    );
                 }
                 default -> throw new FormatException("no step named " + s.name());
             };
@@ -682,8 +715,8 @@ final class SpotlessSteps {
     private static Object versioned(ClassLoader loader, String cls, Step s, Class<?> prov, Object provisioner)
             throws ReflectiveOperationException {
         return s.version() == null
-                ? staticCall(loader, cls, new Class<?>[] {prov}, provisioner)
-                : staticCall(loader, cls, new Class<?>[] {String.class, prov}, s.version(), provisioner);
+                ? staticCall(loader, cls, new Class<?>[]{prov}, provisioner)
+                : staticCall(loader, cls, new Class<?>[]{String.class, prov}, s.version(), provisioner);
     }
 
     private static Object staticCall(ClassLoader loader, String cls, Class<?>[] types, Object... args)
@@ -730,7 +763,8 @@ final class SpotlessSteps {
         if (v == null) return fallback;
         if (!(v instanceof Number n) || n.intValue() < 0 || n.intValue() > 16) {
             throw new FormatException(
-                    "files.steps: \"" + option + "\" of " + s.name() + " must be a number from 0 to 16");
+                    "files.steps: \"" + option + "\" of " + s.name() + " must be a number from 0 to 16"
+            );
         }
         return n.intValue();
     }

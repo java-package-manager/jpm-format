@@ -29,11 +29,13 @@ public final class Bodies {
     /**
      * The last file a thread analyzed, for the rules that ask for the same one after another.
      */
-    private record Last(CompilationUnitTree tree, Map<Analysis.Mode, List<Analysis>> analyses) {}
+    private record Last(CompilationUnitTree tree, Map<Analysis.Mode, List<Analysis>> analyses) {
+    }
 
     private static final ThreadLocal<WeakReference<Last>> LAST = new ThreadLocal<>();
 
-    private Bodies() {}
+    private Bodies() {
+    }
 
     public static List<Analysis> of(TypeInfo ti, Analysis.Mode mode) {
         WeakReference<Last> ref = LAST.get();

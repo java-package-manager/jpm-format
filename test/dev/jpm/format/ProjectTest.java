@@ -53,7 +53,8 @@ class ProjectTest {
                         "ALL-MODULE-PATH",
                         "--enable-preview",
                         "--source",
-                        java),
+                        java
+                ),
                 Project.resolvingArgs(List.of(
                         "-Xlint:all",
                         "-Werror",
@@ -67,7 +68,9 @@ class ProjectTest {
                         "--add-modules",
                         "ALL-MODULE-PATH",
                         "-d",
-                        "out")));
+                        "out"
+                ))
+        );
     }
 
     @Test
@@ -93,8 +96,10 @@ class ProjectTest {
                         dir,
                         srcs,
                         List.of(),
-                        List.of("-Werror", "--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED"))),
-                null);
+                        List.of("-Werror", "--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED")
+                )),
+                null
+        );
         assertTrue(with.attributeAll(Map.of(file, text), true).containsKey(file.toAbsolutePath().normalize()));
         assertNotEquals(without.batchKey(file), with.batchKey(file));
         assertNotEquals(without.classpathKey(), with.classpathKey());
@@ -181,8 +186,10 @@ class ProjectTest {
                         dir,
                         List.of(dir.resolve("src"), dir.resolve("test")),
                         List.of(),
-                        List.of("--add-reads", "com.acme=ALL-UNNAMED", "--add-modules", "jdk.httpserver"))),
-                null);
+                        List.of("--add-reads", "com.acme=ALL-UNNAMED", "--add-modules", "jdk.httpserver")
+                )),
+                null
+        );
         assertTrue(p.attributeAll(Map.of(test, Files.readString(test)), true)
                 .containsKey(test.toAbsolutePath().normalize()));
     }
@@ -196,7 +203,8 @@ class ProjectTest {
         for (Map.Entry<String, String> e : sources.entrySet())
             args.add(
                     write(dir.relativize(src.resolve(e.getKey().replace('.', '/') + ".java")).toString(), e.getValue())
-                            .toString());
+                            .toString()
+            );
         assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new)));
         Path jar = dir.resolve(rel);
         try (OutputStream os = Files.newOutputStream(jar);
@@ -232,8 +240,14 @@ class ProjectTest {
         Project split = new Project(
                 dir,
                 List.of(new Project.Module(
-                        dir, srcs, List.of(lib, one, two), List.of(), new Project.Split("com.acme", List.of(lib)))),
-                null);
+                        dir,
+                        srcs,
+                        List.of(lib, one, two),
+                        List.of(),
+                        new Project.Split("com.acme", List.of(lib))
+                )),
+                null
+        );
         assertTrue(split.attributeAll(texts, true).containsKey(file.toAbsolutePath().normalize()));
     }
 
@@ -243,7 +257,10 @@ class ProjectTest {
         Path file = write("src/a/A.java", "package a;\n\nclass A {\n    int n = lib.Lib.renamed();\n}\n");
         String text = Files.readString(file);
         Project p = new Project(
-                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(jar, classes))), null);
+                dir,
+                List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(jar, classes))),
+                null
+        );
         String before = p.classpathKey();
         Project.classpath(before);
         assertTrue(p.check(file, text).errors());
@@ -269,7 +286,9 @@ class ProjectTest {
                 Map.of(
                         "lib.Lib",
                         "package lib;\n\npublic class Lib {\n    public static int " + name
-                                + "() {\n        return 1;\n    }\n}\n"));
+                                + "() {\n        return 1;\n    }\n}\n"
+                )
+        );
         return Files.setLastModifiedTime(jar, FileTime.fromMillis(time));
     }
 }

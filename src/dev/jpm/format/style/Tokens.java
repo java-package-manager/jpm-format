@@ -56,7 +56,8 @@ final class Tokens {
         }
     }
 
-    private Tokens() {}
+    private Tokens() {
+    }
 
     private static boolean isWordPart(char c) {
         return c < 128 ? WORD_PART[c] : Character.isJavaIdentifierPart(c);

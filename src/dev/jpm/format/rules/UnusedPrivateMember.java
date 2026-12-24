@@ -25,7 +25,8 @@ public final class UnusedPrivateMember implements Lint {
             "readObject",
             "readObjectNoData",
             "writeReplace",
-            "readResolve");
+            "readResolve"
+    );
 
     @Override
     public String id() {

@@ -20,7 +20,8 @@ public final class Jdks {
 
     private static volatile Boolean supported;
 
-    private Jdks() {}
+    private Jdks() {
+    }
 
     /**
      * True if the running JDK's javac has what the formatter needs.
@@ -30,7 +31,10 @@ public final class Jdks {
         if (s == null) {
             try {
                 Class<?> unit = Class.forName(
-                        "com.sun.tools.javac.tree.JCTree$JCCompilationUnit", false, ClassLoader.getSystemClassLoader());
+                        "com.sun.tools.javac.tree.JCTree$JCCompilationUnit",
+                        false,
+                        ClassLoader.getSystemClassLoader()
+                );
                 unit.getField("endPositions");
                 s = true;
             } catch (ReflectiveOperationException | LinkageError e) {
