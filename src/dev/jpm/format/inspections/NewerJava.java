@@ -47,6 +47,8 @@ import java.util.Set;
  * for an older one ({@link Inspection#since()}).
  */
 final class NewerJava {
+    private static final String STREAM = "java.util.stream.Stream", OPTIONAL = "java.util.Optional";
+
     private NewerJava() {
     }
 
@@ -56,6 +58,9 @@ final class NewerJava {
                 new TryFinallyCanBeTryWithResources(),
                 new Java8MapApi(),
                 new Java8CollectionRemoveIf(),
+                new Java8ListReplaceAll(),
+                new SimplifyStreamApiCallChains(),
+                new SimplifyOptionalCallChains(),
                 new ComparatorCombinators(),
                 new Java9CollectionFactory(),
                 new StringRepeatCanBeUsed(),
@@ -97,6 +102,21 @@ final class NewerJava {
         String changed = Fix.apply(s.source(), edits);
         Project.Checked c = s.check(changed);
         return c != null && !c.errors() && s.flows(changed);
+    }
+
+    /**
+     * How often {@code t} mentions {@code name}.
+     */
+    private static int uses(Tree t, String name) {
+        int[] n = {0};
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void visitIdentifier(IdentifierTree i, Void v) {
+                if (i.getName().contentEquals(name)) n[0]++;
+                return null;
+            }
+        }.scan(t, null);
+        return n[0];
     }
 
     private static StatementTree only(StatementTree t) {
@@ -515,6 +535,296 @@ final class NewerJava {
                             && i.getName().contentEquals(name);
                 }
             }.run();
+        }
+    }
+
+    static final class Java8ListReplaceAll extends Inspection {
+        Java8ListReplaceAll() {
+            super(
+                    "Java8ListReplaceAll",
+                    "style",
+                    Types.REQUIRED,
+                    "`for (int i = 0; i < list.size(); i++) list.set(i, f(list.get(i)));`, which is"
+                            + " `list.replaceAll(x -> f(x))`, if the index and the list are used for nothing else."
+                            + " The fix rewrites it."
+            );
+        }
+
+        @Override
+        public int since() {
+            return 8;
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Visitor(s) {
+                @Override
+                public Void visitForLoop(ForLoopTree f, Void v) {
+                    check(f);
+                    return super.visitForLoop(f, v);
+                }
+
+                private void check(ForLoopTree f) {
+                    if (f.getInitializer().size() != 1
+                            || !(f.getInitializer().getFirst() instanceof VariableTree i)
+                            || i.getInitializer() == null
+                            || !(Scan.integer(i.getInitializer()) instanceof Long from)
+                            || from != 0
+                            || f.getCondition() == null
+                            || !(Scan.strip(f.getCondition()) instanceof BinaryTree c)
+                            || c.getKind() != Tree.Kind.LESS_THAN
+                            || !isName(c.getLeftOperand(), i.getName().toString())
+                            || f.getUpdate().size() != 1
+                            || !Migrations.ForCanBeForeach.increments(
+                                    f.getUpdate().getFirst().getExpression(),
+                                    i.getName().toString()
+                            )
+                            || !(Scan.expression(only(f.getStatement())) instanceof MethodInvocationTree set)
+                            || !calls(s, set, "java.util.List", "set", 2)
+                            || !(Scan.receiver(set) instanceof IdentifierTree list)
+                            || !isName(set.getArguments().getFirst(), i.getName().toString())
+                            || !calls(s, Scan.strip(c.getRightOperand()), "java.util.List", "size", 0)
+                            || !isName(
+                                    Scan.receiver((MethodInvocationTree) Scan.strip(c.getRightOperand())),
+                                    list.getName().toString()
+                            )
+                            || s.hasComment(f))
+                        return;
+                    ExpressionTree value = set.getArguments().get(1);
+                    List<ExpressionTree> gets = new ArrayList<>();
+                    new TreeScanner<Void, Void>() {
+                        @Override
+                        public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                            if (calls(s, m, "java.util.List", "get", 1)
+                                    && isName(Scan.receiver(m), list.getName().toString())
+                                    && isName(m.getArguments().getFirst(), i.getName().toString())) {
+                                gets.add(m);
+                                return null;
+                            }
+                            return super.visitMethodInvocation(m, v);
+                        }
+                    }.scan(value, null);
+                    if (gets.isEmpty()
+                            || uses(value, list.getName().toString()) != gets.size()
+                            || uses(value, i.getName().toString()) != gets.size())
+                        return;
+                    Tree body = Migrations.enclosingBody(getCurrentPath());
+                    String name = List.of("x", "e", "element")
+                            .stream()
+                            .filter(n -> !Migrations.mentions(body, n) && !Migrations.declared(body).contains(n))
+                            .findFirst()
+                            .orElse(null);
+                    if (name == null) return;
+                    StringBuilder to = new StringBuilder(s.text(value));
+                    for (ExpressionTree g : gets.reversed())
+                        to.replace(s.start(g) - s.start(value), s.end(g) - s.start(value), name);
+                    List<Fix.Edit> edits = List.of(new Fix.Edit(
+                            s.start(f),
+                            s.end(f),
+                            list.getName() + ".replaceAll(" + name + " -> " + to + ");"
+                    ));
+                    if (!compiles(s, edits)) return;
+                    int at = s.start(f);
+                    s.report(
+                            at,
+                            at + "for".length(),
+                            "The loop can be replaced with 'List.replaceAll()'",
+                            new Fix("Use List.replaceAll()", edits)
+                    );
+                }
+
+                private boolean isName(ExpressionTree e, String name) {
+                    return e != null && Scan.strip(e) instanceof IdentifierTree i && i.getName().contentEquals(name);
+                }
+            }.run();
+        }
+    }
+
+    /**
+     * Collects calls that a shorter chain of calls can replace.
+     */
+    private abstract static class Chains extends Inspection.Visitor {
+        private final List<Migrations.Change> found = new ArrayList<>();
+
+        Chains(Scan s) {
+            super(s);
+        }
+
+        void shorter(ExpressionTree e, String to, String was, String is) {
+            shorter(e, to, String.valueOf(s.type(e)), was, is);
+        }
+
+        /**
+         * Notes that {@code to}, whose type is {@code type}, does the same as {@code e}.
+         */
+        void shorter(ExpressionTree e, String to, String type, String was, String is) {
+            if (s.hasComment(e)) return;
+            found.add(new Migrations.Change(
+                    e,
+                    to,
+                    type,
+                    e,
+                    "'" + was + "' can be replaced with '" + is + "'",
+                    "Use " + is
+            ));
+        }
+
+        void report() {
+            run();
+            if (found.isEmpty()) return;
+            for (Migrations.Change c : Migrations.confirmed(s, found)) Migrations.report(s, c);
+        }
+
+        /**
+         * The text up to the end of {@code on} and then {@code call}.
+         */
+        String then(ExpressionTree on, String call) {
+            return s.text(on) + "." + call;
+        }
+
+        /**
+         * What {@code e} negates, or null.
+         */
+        static ExpressionTree negated(UnaryTree e) {
+            return e.getKind() == Tree.Kind.LOGICAL_COMPLEMENT ? Scan.strip(e.getExpression()) : null;
+        }
+    }
+
+    static final class SimplifyStreamApiCallChains extends Inspection {
+        SimplifyStreamApiCallChains() {
+            super(
+                    "SimplifyStreamApiCallChains",
+                    "style",
+                    Types.REQUIRED,
+                    "Calls on a stream that a shorter chain does: `list.stream().forEach(f)` (`list.forEach(f)`),"
+                            + " `filter(p).findFirst().isPresent()` (`anyMatch(p)`), `!s.anyMatch(p)` "
+                            + "(`s.noneMatch(p)`),"
+                            + " `collect(Collectors.counting())` (`count()`), `list.stream().toArray()`"
+                            + " (`list.toArray()`) and `Arrays.asList(a, b).stream()` (`Stream.of(a, b)`)."
+                            + " The fix rewrites it."
+            );
+        }
+
+        @Override
+        public int since() {
+            return 8;
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Chains(s) {
+                @Override
+                public Void visitUnary(UnaryTree u, Void v) {
+                    ExpressionTree e = negated(u);
+                    boolean any = e != null && calls(s, e, STREAM, "anyMatch", 1);
+                    if (any || e != null && calls(s, e, STREAM, "noneMatch", 1)) {
+                        MethodInvocationTree m = (MethodInvocationTree) e;
+                        String is = any ? "noneMatch" : "anyMatch";
+                        shorter(
+                                u,
+                                then(Scan.receiver(m), is + "(" + s.text(m.getArguments().getFirst()) + ")"),
+                                "!" + Scan.name(m) + "()",
+                                is + "()"
+                        );
+                    }
+                    return super.visitUnary(u, v);
+                }
+
+                @Override
+                public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                    ExpressionTree on = Scan.receiver(m) == null ? null : Scan.strip(Scan.receiver(m));
+                    if (on instanceof MethodInvocationTree of) chain(m, of, Scan.receiver(of));
+                    if (calls(s, m, STREAM, "collect", 1)
+                            && calls(s, m.getArguments().getFirst(), "java.util.stream.Collectors", "counting", 0))
+                        shorter(m, then(on, "count()"), "long", "collect(counting())", "count()");
+                    return super.visitMethodInvocation(m, v);
+                }
+
+                private void chain(MethodInvocationTree m, MethodInvocationTree of, ExpressionTree first) {
+                    if (first != null && calls(s, of, "java.util.Collection", "stream", 0)) {
+                        if (calls(s, m, STREAM, "forEach", 1))
+                            shorter(
+                                    m,
+                                    then(first, "forEach(" + s.text(m.getArguments().getFirst()) + ")"),
+                                    "stream().forEach()",
+                                    "forEach()"
+                            );
+                        if (calls(s, m, STREAM, "toArray", 0))
+                            shorter(m, then(first, "toArray()"), "stream().toArray()", "toArray()");
+                    }
+                    if (calls(s, m, "java.util.Collection", "stream", 0)
+                            && of.getArguments().size() > 1
+                            && calls(s, of, "java.util.Arrays", "asList", of.getArguments().size())) {
+                        List<String> args = of.getArguments().stream().<String>map(s::text).toList();
+                        shorter(
+                                m,
+                                named(s, STREAM) + ".of(" + String.join(", ", args) + ")",
+                                "Arrays.asList().stream()",
+                                "Stream.of()"
+                        );
+                    }
+                    boolean present = calls(s, m, OPTIONAL, "isPresent", 0);
+                    if ((present || calls(s, m, OPTIONAL, "isEmpty", 0))
+                            && (calls(s, of, STREAM, "findFirst", 0) || calls(s, of, STREAM, "findAny", 0))
+                            && first != null
+                            && Scan.strip(first) instanceof MethodInvocationTree filter
+                            && Scan.receiver(filter) != null
+                            && calls(s, filter, STREAM, "filter", 1)) {
+                        String is = present ? "anyMatch" : "noneMatch";
+                        shorter(
+                                m,
+                                then(Scan.receiver(filter), is + "(" + s.text(filter.getArguments().getFirst()) + ")"),
+                                "filter()." + Scan.name(of) + "()." + Scan.name(m) + "()",
+                                is + "()"
+                        );
+                    }
+                }
+            }.report();
+        }
+    }
+
+    static final class SimplifyOptionalCallChains extends Inspection {
+        SimplifyOptionalCallChains() {
+            super(
+                    "SimplifyOptionalCallChains",
+                    "style",
+                    Types.REQUIRED,
+                    "Calls on an `Optional` that a shorter one does: `!o.isPresent()` (`o.isEmpty()`), `!o.isEmpty()`"
+                            + " (`o.isPresent()`) and `o.orElseGet(() -> null)` (`o.orElse(null)`). The fix rewrites "
+                            + "it."
+            );
+        }
+
+        @Override
+        public int since() {
+            return 11;
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Chains(s) {
+                @Override
+                public Void visitUnary(UnaryTree u, Void v) {
+                    ExpressionTree e = negated(u);
+                    boolean present = e != null && calls(s, e, OPTIONAL, "isPresent", 0);
+                    if (present || e != null && calls(s, e, OPTIONAL, "isEmpty", 0)) {
+                        ExpressionTree on = Scan.receiver((MethodInvocationTree) e);
+                        String is = present ? "isEmpty()" : "isPresent()";
+                        shorter(u, then(on, is), "!" + (present ? "isPresent()" : "isEmpty()"), is);
+                    }
+                    return super.visitUnary(u, v);
+                }
+
+                @Override
+                public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                    if (calls(s, m, OPTIONAL, "orElseGet", 1)
+                            && Scan.strip(m.getArguments().getFirst()) instanceof LambdaExpressionTree l
+                            && l.getBody() instanceof ExpressionTree e
+                            && Scan.isNull(Scan.strip(e)))
+                        shorter(m, then(Scan.receiver(m), "orElse(null)"), "orElseGet(() -> null)", "orElse(null)");
+                    return super.visitMethodInvocation(m, v);
+                }
+            }.report();
         }
     }
 
@@ -958,7 +1268,9 @@ final class NewerJava {
                         parts[k] = s.source().substring(s.start(x), Migrations.nameAt(s, x) + x.getName().length());
                         edits.add(Migrations.deleteLine(s.source(), s.start(x), s.end(x)));
                     }
-                    if (edits.size() < names.size() || uses(name) != names.size()) return;
+                    if (edits.size() < names.size()
+                            || uses(Migrations.enclosingBody(getCurrentPath()), name) != names.size())
+                        return;
                     int end = Migrations.nameAt(s, p) + name.length();
                     edits.addFirst(
                             new Fix.Edit(s.start(p), end, s.text(p.getType()) + "(" + String.join(", ", parts) + ")")
@@ -969,21 +1281,6 @@ final class NewerJava {
                                 "The variable '" + name + "' can be replaced with a record pattern",
                                 new Fix("Use a record pattern", edits)
                         );
-                }
-
-                /**
-                 * How often the method around mentions {@code name}.
-                 */
-                private int uses(String name) {
-                    int[] n = {0};
-                    new TreeScanner<Void, Void>() {
-                        @Override
-                        public Void visitIdentifier(IdentifierTree i, Void v) {
-                            if (i.getName().contentEquals(name)) n[0]++;
-                            return null;
-                        }
-                    }.scan(Migrations.enclosingBody(getCurrentPath()), null);
-                    return n[0];
                 }
             }.run();
         }

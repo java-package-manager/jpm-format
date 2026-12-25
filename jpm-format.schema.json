@@ -1115,6 +1115,33 @@
           ],
           "default": "warn"
         },
+        "Java8ListReplaceAll": {
+          "description": "`for (int i = 0; i < list.size(); i++) list.set(i, f(list.get(i)));`, which is `list.replaceAll(x -> f(x))`, if the index and the list are used for nothing else. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#java8listreplaceall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SimplifyStreamApiCallChains": {
+          "description": "Calls on a stream that a shorter chain does: `list.stream().forEach(f)` (`list.forEach(f)`), `filter(p).findFirst().isPresent()` (`anyMatch(p)`), `!s.anyMatch(p)` (`s.noneMatch(p)`), `collect(Collectors.counting())` (`count()`), `list.stream().toArray()` (`list.toArray()`) and `Arrays.asList(a, b).stream()` (`Stream.of(a, b)`). The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#simplifystreamapicallchains",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SimplifyOptionalCallChains": {
+          "description": "Calls on an `Optional` that a shorter one does: `!o.isPresent()` (`o.isEmpty()`), `!o.isEmpty()` (`o.isPresent()`) and `o.orElseGet(() -> null)` (`o.orElse(null)`). The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#simplifyoptionalcallchains",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "ComparatorCombinators": {
           "description": "A comparator `(a, b) -> a.f().compareTo(b.f())`, which is `Comparator.comparing(T::f)`, or `(a, b) -> Integer.compare(a.f(), b.f())`, which is `Comparator.comparingInt(T::f)` (and the same for `Long` and `Double`). The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#comparatorcombinators",
           "allOf": [
