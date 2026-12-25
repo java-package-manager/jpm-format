@@ -644,8 +644,8 @@ public final class Analysis {
         return new Val(++ids, Null.NON_NULL, b, null, null);
     }
 
-    private Val val(Null n, String origin) {
-        return new Val(++ids, n, null, origin, null);
+    private Val nonNull(String origin) {
+        return new Val(++ids, Null.NON_NULL, null, origin, null);
     }
 
     /**
@@ -1362,7 +1362,7 @@ public final class Analysis {
                             : l.getValue() instanceof Boolean b ? val(b) : number(Constants.plain(l.getValue()))
             );
             case IdentifierTree i -> {
-                if (i.getName().contentEquals("this")) yield one(s, val(Null.NON_NULL, "this"));
+                if (i.getName().contentEquals("this")) yield one(s, nonNull("this"));
                 yield isValue(i) ? read(i, s) : one(s, val(Null.NON_NULL));
             }
             case MemberSelectTree m -> select(m, s);
@@ -1377,9 +1377,7 @@ public final class Analysis {
                     for (ExpressionTree x : n.getInitializers()) states = after(states, y -> eval(x, y));
                 Size size =
                         mode == Mode.CERTAIN && n.getInitializers() != null ? sized(n.getInitializers().size()) : null;
-                yield states.stream()
-                        .map(x -> new Out(x, val(Null.NON_NULL, "new").with(size)))
-                        .toList();
+                yield states.stream().map(x -> new Out(x, nonNull("new").with(size))).toList();
             }
             case LambdaExpressionTree l -> {
                 lambda(l, s);
@@ -1581,7 +1579,7 @@ public final class Analysis {
                 for (State x : states) {
                     State in = r == o ? x : timed(x);
                     Size inner = r == o ? null : new Size(length(r.v()), 0, null, in.time());
-                    out.add(new Out(in, val(Null.NON_NULL, "new").with(new Size(length(o.v()), o.v().id(), inner, 0))));
+                    out.add(new Out(in, nonNull("new").with(new Size(length(o.v()), o.v().id(), inner, 0))));
                 }
             }
         }
@@ -2247,7 +2245,7 @@ public final class Analysis {
                 ? select.getExpression()
                 : null;
         List<Out> out = new ArrayList<>();
-        for (Out r : receiver == null ? one(s, val(Null.NON_NULL, "this")) : eval(receiver, s)) {
+        for (Out r : receiver == null ? one(s, nonNull("this")) : eval(receiver, s)) {
             for (Args a : arguments(e, m.getArguments(), r.s())) {
                 State x = a.s();
                 if (receiver != null && !isStatic(e))
@@ -2272,7 +2270,7 @@ public final class Analysis {
                         a.values(),
                         null
                 )) {
-                    Val made = val(Null.NON_NULL, "new");
+                    Val made = nonNull("new");
                     out.add(
                             new Out(o.s(), e == null || n.getClassBody() != null ? made : made.with(Trait.ofResult(e)))
                     );
@@ -2648,7 +2646,7 @@ public final class Analysis {
                             undecided.why()
                     );
             case NOT_NULL -> val(Null.NON_NULL);
-            case NEW -> val(Null.NON_NULL, "new");
+            case NEW -> nonNull("new");
             case TRUE -> val(true);
             case FALSE -> val(false);
             case THIS -> receiver;

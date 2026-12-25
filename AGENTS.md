@@ -29,14 +29,15 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   need from each file; `ProjectIndex.java`: keeps it between runs (ADR 0011).
 - `src/dev/jpm/format/SpotlessSteps.java`: the steps of files other than Java and their defaults by extension.
   `NativeTools.java`: native formatters downloaded from their releases, pinned by SHA-256 and cached in
-  `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. `Shfmt.java`: the `shell` step; `Buf.java`: the `buf` step.
+  `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. `Shfmt.java`: the `shell` step; `Dockerfmt.java`: the
+  `dockerfile` step; `Buf.java`, `Biome.java`, `Ruff.java`, `Gofumpt.java`, `ClangFormat.java` and `Sqruff.java`: steps that are not defaults.
   `EditorConfig.java`: the project's `.editorconfig` files (ADR 0013). `Lines.java`: `--lines`, `--changed` and `--since`. Tests never download:
   those that do are tagged `live` and need `JPM_FORMAT_LIVE=1`.
 - `src/dev/jpm/format/style/`: the `jpm` style (ADR 0012). `Layout`, with `Tokens` and `Syntax`: spacing and indents; `Breaks` and
   `LongText`: the line breaks; the rules before and after them are in `JpmStyle`. `src/dev/jpm/format/rules/`:
   lint rules. `src/dev/jpm/format/inspections/`: IntelliJ's default inspections, one nested class each, named by
   IntelliJ's short name; each has a case in `InspectionsTest` and its summary generates `docs/inspections.md`
-  (`UPDATE_DOCS=1 jpm test`). `src/dev/jpm/format/api/`: the rule API for custom rules.
+  (`UPDATE_DOCS=1 jpm test`). Those of `ProjectWide` run in `ProjectRules`, and `ProjectWideTest` has their cases. `src/dev/jpm/format/api/`: the rule API for custom rules.
 - `test/assets/jpm`: unformatted code and its output, which `JpmStyleTest` and `LayoutTest` run; `UPDATE_DOCS=1 jpm test` writes the
   outputs of `layout/` anew. Read their diff.
 - `jpm-format.schema.json`: the JSON Schema of `jpm-format.jsonc`, attached to every release. A new key goes into

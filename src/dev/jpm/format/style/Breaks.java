@@ -421,7 +421,7 @@ final class Breaks {
                 case VariableTree v when isConstant(v) -> in(first(m), at, () -> constant(v, at));
                 case VariableTree v
                         when c.getKind() != Tree.Kind.RECORD || v.getModifiers().getFlags().contains(Modifier.STATIC) ->
-                        in(first(m), at, () -> variable(v, at, 1));
+                        in(first(m), at, () -> variable(v, at));
                 default -> {
                 }
             }
@@ -497,7 +497,7 @@ final class Breaks {
                     else line(first(a.getDetail()) - 1, in + continuation);
                 } else inside(a);
             }
-            case VariableTree v -> variable(v, in, 1);
+            case VariableTree v -> variable(v, in);
             case ClassTree c -> type(c, in);
             case BlockTree b -> block(b, in);
             case IfTree f -> {
@@ -632,7 +632,7 @@ final class Breaks {
         }
     }
 
-    private void variable(VariableTree v, int in, int rest) {
+    private void variable(VariableTree v, int in) {
         annotations(v.getModifiers(), in);
         int start = afterAnnotations(v.getModifiers(), first(v));
         if (declared.contains(start)) return;
@@ -644,7 +644,7 @@ final class Breaks {
             return;
         }
         int at = lines[start] > 0 || start == first(v) ? in : in + flat(first(v), start - 1) + 1;
-        value(v, start, at, in, rest);
+        value(v, start, at, in, 1);
     }
 
     /**

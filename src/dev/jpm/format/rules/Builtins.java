@@ -3,6 +3,7 @@ package dev.jpm.format.rules;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.inspections.Inspection;
 import dev.jpm.format.inspections.Inspections;
+import dev.jpm.format.inspections.ProjectWide;
 import dev.jpm.format.style.JpmStyle;
 
 import java.util.Locale;
@@ -34,7 +35,13 @@ public final class Builtins {
     /**
      * The rules the engine runs over every file of the project at once ({@code ProjectRules}), not file by file.
      */
-    public static final Set<String> PROJECT = Set.of(WeakerAccess.ID, UnusedDeclaration.ID);
+    public static final Set<String> PROJECT = Set.of(
+            WeakerAccess.ID,
+            UnusedDeclaration.ID,
+            ProjectWide.SAME_PARAMETER_VALUE,
+            ProjectWide.UNUSED_RETURN_VALUE,
+            ProjectWide.EMPTY_METHOD
+    );
 
     static final String DOCS = "https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#";
 

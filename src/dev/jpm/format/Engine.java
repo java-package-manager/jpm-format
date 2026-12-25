@@ -523,19 +523,23 @@ public final class Engine {
      * True if one of the project-wide rules is on in the file {@code rel}.
      */
     boolean projectWide(String rel, Mode mode) {
-        return projectLevels(rel, mode) != null;
+        return !projectLevels(rel, mode).isEmpty();
     }
 
     /**
-     * The levels of {@link WeakerAccess} and {@link UnusedDeclaration} in the file {@code rel}, or null if both are off.
+     * The levels of the project-wide rules ({@link Builtins#PROJECT}) that are on in the file {@code rel}, by id; empty if
+     * none is.
      */
-    private Severity[] projectLevels(String rel, Mode mode) {
-        if (!rel.endsWith(".java") || !project.typed()) return null;
+    private Map<String, Severity> projectLevels(String rel, Mode mode) {
+        if (!rel.endsWith(".java") || !project.typed()) return Map.of();
         Config.Settings settings = config.settings(rel);
-        Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
-        Severity w = weaker == null ? Severity.OFF : level(settings, weaker, mode);
-        Severity u = unused == null ? Severity.OFF : level(settings, unused, mode);
-        return w == Severity.OFF && u == Severity.OFF ? null : new Severity[]{w, u};
+        Map<String, Severity> out = new HashMap<>();
+        for (String id : Builtins.PROJECT) {
+            Lint rule = registry.rules.get(id);
+            Severity level = rule == null ? Severity.OFF : level(settings, rule, mode);
+            if (level != Severity.OFF) out.put(id, level);
+        }
+        return out;
     }
 
     /**
@@ -546,7 +550,7 @@ public final class Engine {
     }
 
     /**
-     * The findings of the project-wide rules ({@link WeakerAccess}, {@link UnusedDeclaration}) in the files
+     * The findings of the project-wide rules ({@link Builtins#PROJECT}) in the files
      * {@code report}, by path, for those files that have one of them on. Every Java file of the project's modules is
      * read from disk, unless {@code open} has its text by absolute path, and those that {@code index} has no entry for that
      * still holds are attributed, in as many javac tasks as {@link Project#batchKey} and the threads allow, in
@@ -559,11 +563,10 @@ public final class Engine {
             ProjectIndex index,
             Map<Path, String> open
     ) {
-        Lint weaker = registry.rules.get(WeakerAccess.ID), unused = registry.rules.get(UnusedDeclaration.ID);
-        Map<String, Severity[]> levels = new HashMap<>();
+        Map<String, Map<String, Severity>> levels = new HashMap<>();
         for (String rel : report) {
-            Severity[] of = projectLevels(rel, mode);
-            if (of != null) levels.put(rel, of);
+            Map<String, Severity> of = projectLevels(rel, mode);
+            if (!of.isEmpty()) levels.put(rel, of);
         }
         if (levels.isEmpty()) return Map.of();
         String classpath = project.classpathKey();
@@ -625,54 +628,73 @@ public final class Engine {
         Map<String, List<ProjectRules.Verdict>> byFile = new LinkedHashMap<>();
         for (ProjectRules.Verdict v : ProjectRules.judge(facts, levels.keySet()))
             byFile.computeIfAbsent(v.decl().rel(), k -> new ArrayList<>()).add(v);
+        Map<String, List<ProjectRules.Problem>> problems = new LinkedHashMap<>();
+        for (ProjectRules.Problem p : ProjectRules.problems(facts, levels.keySet()))
+            if (levels.get(p.rel()).containsKey(p.rule()))
+                problems.computeIfAbsent(p.rel(), k -> new ArrayList<>()).add(p);
+        Set<String> judged = new LinkedHashSet<>(byFile.keySet());
+        judged.addAll(problems.keySet());
         Map<String, List<Finding>> out = new LinkedHashMap<>();
-        for (Map.Entry<String, List<ProjectRules.Verdict>> e : byFile.entrySet()) {
-            String rel = e.getKey(), text = texts.get(rel);
-            Severity[] lv = levels.get(rel);
+        for (String rel : judged) {
+            String text = texts.get(rel);
+            Map<String, Severity> lv = levels.get(rel);
+            List<ProjectRules.Verdict> verdicts = byFile.getOrDefault(rel, List.of())
+                    .stream()
+                    .filter(v -> lv.containsKey(v.unused() ? UnusedDeclaration.ID : WeakerAccess.ID))
+                    .toList();
             Source src = new Source(rel, text);
-            Set<String> compiles = privateCompiles(snapshot, known, rel, text, e.getValue());
+            Set<String> compiles = privateCompiles(snapshot, known, rel, text, verdicts);
             Suppressions sup = Suppressions.of(src, registry);
             List<Finding> found = new ArrayList<>();
-            for (ProjectRules.Verdict v : e.getValue()) {
+            for (ProjectRules.Verdict v : verdicts) {
                 ProjectRules.Decl d = v.decl();
                 String what = (d.method() ? "Method '" + d.name() + "()'" : "Field '" + d.name() + "'");
-                Finding f;
                 if (v.unused()) {
-                    if (lv[1] == Severity.OFF) continue;
                     Fix fix = d.removable()
                             ? new Fix("Delete " + d.name(), List.of(deletion(text, d.from(), d.to())))
                             : null;
-                    f = FileContext.finding(
+                    found.add(projectFinding(
                             src,
                             UnusedDeclaration.ID,
-                            unused.category(),
-                            lv[1],
+                            lv,
                             d.start(),
                             d.end(),
                             what + " is never used",
                             fix
-                    );
-                } else {
-                    if (lv[0] == Severity.OFF
-                            || v.access() == ProjectRules.Access.PRIVATE && !compiles.contains(d.key()))
-                        continue;
+                    ));
+                } else if (v.access() != ProjectRules.Access.PRIVATE || compiles.contains(d.key())) {
                     String to = v.access() == ProjectRules.Access.PRIVATE ? "private" : "package-private";
-                    f = FileContext.finding(
+                    found.add(projectFinding(
                             src,
                             WeakerAccess.ID,
-                            weaker.category(),
-                            lv[0],
+                            lv,
                             d.start(),
                             d.end(),
                             what + " can be " + to,
                             new Fix("Make " + d.name() + " " + to, ProjectRules.access(text, d, v.access()))
-                    );
+                    ));
                 }
-                if (!sup.suppressed(f, registry.rules.get(f.rule()))) found.add(f);
             }
+            for (ProjectRules.Problem p : problems.getOrDefault(rel, List.of()))
+                found.add(projectFinding(src, p.rule(), lv, p.start(), p.end(), p.message(), null));
+            found.removeIf(f -> sup.suppressed(f, registry.rules.get(f.rule())));
+            found.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
             if (!found.isEmpty()) out.put(rel, found);
         }
         return out;
+    }
+
+    private Finding projectFinding(
+            Source src,
+            String rule,
+            Map<String, Severity> levels,
+            int start,
+            int end,
+            String message,
+            Fix fix
+    ) {
+        String category = registry.rules.get(rule).category();
+        return FileContext.finding(src, rule, category, levels.get(rule), start, end, message, fix);
     }
 
     /**
@@ -757,7 +779,7 @@ public final class Engine {
      */
     private Map<String, List<Finding>> unjudged(Path file) {
         if (warnedProject.compareAndSet(false, true)) {
-            warn.accept("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in "
+            warn.accept("project-wide rules (UnusedDeclaration and others) skipped: javac reported errors in "
                     + (file == null ? "the project's sources" : Config.rel(config.root, file))
                     + ", or could not read them");
         }

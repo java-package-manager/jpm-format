@@ -118,9 +118,9 @@ final class Declarations {
         return m.find() ? new int[]{m.start(), m.end()} : new int[]{s.start(mods), s.end(mods)};
     }
 
-    static void reportModifier(Scan s, ModifiersTree mods, String modifier, String message) {
-        int[] r = modifierRange(s, mods, modifier);
-        s.report(r[0], r[1], message, removeModifier(s, mods, modifier));
+    static void reportFinal(Scan s, ModifiersTree mods, String message) {
+        int[] r = modifierRange(s, mods, "final");
+        s.report(r[0], r[1], message, removeModifier(s, mods, "final"));
     }
 
     static boolean isVoid(Tree type) {
@@ -548,7 +548,7 @@ final class Declarations {
                 public Void visitMethod(MethodTree m, Void v) {
                     Set<Modifier> f = m.getModifiers().getFlags();
                     if (f.contains(Modifier.PRIVATE) && f.contains(Modifier.FINAL) && !hasSafeVarargs(m)) {
-                        reportModifier(s, m.getModifiers(), "final", "'private' method declared 'final'");
+                        reportFinal(s, m.getModifiers(), "'private' method declared 'final'");
                     }
                     return super.visitMethod(m, v);
                 }
@@ -578,7 +578,7 @@ final class Declarations {
                 public Void visitMethod(MethodTree m, Void v) {
                     Set<Modifier> f = m.getModifiers().getFlags();
                     if (f.contains(Modifier.STATIC) && f.contains(Modifier.FINAL) && !hasSafeVarargs(m)) {
-                        reportModifier(s, m.getModifiers(), "final", "'static' method declared 'final'");
+                        reportFinal(s, m.getModifiers(), "'static' method declared 'final'");
                     }
                     return super.visitMethod(m, v);
                 }
@@ -610,7 +610,7 @@ final class Declarations {
                             && !hasSafeVarargs(m)
                             && (c.getModifiers().getFlags().contains(Modifier.FINAL)
                                     || c.getKind() == Tree.Kind.RECORD)) {
-                        reportModifier(s, m.getModifiers(), "final", "Method declared 'final' in a 'final' class");
+                        reportFinal(s, m.getModifiers(), "Method declared 'final' in a 'final' class");
                     }
                     return super.visitMethod(m, v);
                 }

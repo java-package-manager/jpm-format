@@ -44,8 +44,7 @@ class InspectionsDocsTest {
                         Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
                         `UnusedDeclaration` and others, see [rules.md](rules.md)).
 
-                        Not reimplemented: some inspections that need the whole project (`SameParameterValue`,
-                        `UnusedReturnValue`, `EmptyMethod`) or the project's language level; and IntelliJ-specific ones (injected
+                        Not reimplemented: inspections that depend on the project's language level, and IntelliJ-specific ones (injected
                         languages, IntelliJ's own APIs).
                         """.formatted(
                         all.size()

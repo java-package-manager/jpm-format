@@ -94,11 +94,11 @@ public final class JsonFormat {
             if (!tokens.get(i).is(',') || owner[i] < 0) continue;
             int o = owner[i];
             Token first = tokens.get(o + 1);
-            boolean firstOnItsLine = count(text.substring(tokens.get(o).end(), first.start()), '\n') == 0;
-            boolean broken = count(text.substring(tokens.get(i).end(), tokens.get(i + 1).start()), '\n') > 0
-                    || count(text.substring(tokens.get(i - 1).end(), tokens.get(i).start()), '\n') > 0;
+            boolean firstOnItsLine = lineBreaks(text.substring(tokens.get(o).end(), first.start())) == 0;
+            boolean broken = lineBreaks(text.substring(tokens.get(i).end(), tokens.get(i + 1).start())) > 0
+                    || lineBreaks(text.substring(tokens.get(i - 1).end(), tokens.get(i).start())) > 0;
             boolean lastOnItsLine =
-                    count(text.substring(tokens.get(close[o] - 1).end(), tokens.get(close[o]).start()), '\n') == 0;
+                    lineBreaks(text.substring(tokens.get(close[o] - 1).end(), tokens.get(close[o]).start())) == 0;
             if (tokens.get(o).is('{') && firstOnItsLine && lastOnItsLine && broken) chopped[o] = true;
         }
         int[] lineOf = new int[n];
@@ -144,10 +144,10 @@ public final class JsonFormat {
             Token before = tokens.get(i - 2);
             Token value = tokens.get(i + 1);
             if (!colon.is(':') || !value.opens() || before.comment() || key.kind() != Kind.STRING) continue;
-            if (count(text.substring(colon.end(), value.start()), '\n') == 0) continue;
+            if (lineBreaks(text.substring(colon.end(), value.start())) == 0) continue;
             out.append(text, at, before.end());
             String gap = text.substring(before.end(), key.start());
-            out.append(count(gap, '\n') > 0 ? gap : "\n");
+            out.append(lineBreaks(gap) > 0 ? gap : "\n");
             out.append(text, key.start(), colon.end()).append(' ');
             at = value.start();
         }
@@ -174,7 +174,7 @@ public final class JsonFormat {
             Token t = tokens.get(i);
             Token prev = i == 0 ? null : tokens.get(i - 1);
             String gap = prev == null ? "" : text.substring(prev.end(), t.start());
-            int newlines = prev == null ? 0 : Math.min(count(gap, '\n'), maxBlankLines + 1);
+            int newlines = prev == null ? 0 : Math.min(lineBreaks(gap), maxBlankLines + 1);
             if (prev != null && prev.kind() == Kind.LINE_COMMENT) newlines = Math.max(newlines, 1);
             boolean trailing = t.comment() && newlines == 0;
             if (pending && !trailing) newlines = Math.max(newlines, 1);
@@ -182,7 +182,7 @@ public final class JsonFormat {
                     && prev.opens()
                     && !t.closes()
                     && !trailing
-                    && count(text.substring(tokens.get(close[i - 1] - 1).end(), tokens.get(close[i - 1]).start()), '\n')
+                    && lineBreaks(text.substring(tokens.get(close[i - 1] - 1).end(), tokens.get(close[i - 1]).start()))
                             > 0) {
                 newlines = Math.max(newlines, 1);
             }
@@ -214,7 +214,7 @@ public final class JsonFormat {
             out.append(written);
             int nl = written.lastIndexOf('\n');
             if (nl >= 0) lineStart = out.length() - written.length() + nl + 1;
-            row += count(written, '\n');
+            row += lineBreaks(written);
             if (t.opens()) bases.push(line);
             if (t.opens() && chopped[i] && close[i] != i + 1 || t.is(',') && owner[i] >= 0 && chopped[owner[i]]) {
                 pending = true;
@@ -261,7 +261,7 @@ public final class JsonFormat {
             int[] f = frames.peek();
             boolean expanded = f != null && f[1] == 1;
             boolean closing = t.closes() && f != null;
-            boolean sameLine = prev != null && count(text.substring(prev.end(), t.start()), '\n') == 0;
+            boolean sameLine = prev != null && lineBreaks(text.substring(prev.end(), t.start())) == 0;
             if (prev == null) {
                 line = 0;
             } else if (t.comment() && sameLine && prev.kind() != Kind.LINE_COMMENT) {
@@ -469,10 +469,10 @@ public final class JsonFormat {
         return offset - text.lastIndexOf('\n', offset - 1) - 1;
     }
 
-    private static int count(String s, char c) {
+    private static int lineBreaks(String s) {
         int n = 0;
         for (int k = 0; k < s.length(); k++)
-            if (s.charAt(k) == c) n++;
+            if (s.charAt(k) == '\n') n++;
         return n;
     }
 

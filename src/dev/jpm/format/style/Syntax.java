@@ -377,7 +377,7 @@ final class Syntax {
                 }
             }
             for (Tree t : top) {
-                statement(t, true);
+                statement(t);
                 if (t instanceof ClassTree) leadingComments(t);
                 boolean imports =
                         previous != null && previous.getKind() == Tree.Kind.IMPORT && t.getKind() == Tree.Kind.IMPORT;
@@ -394,7 +394,7 @@ final class Syntax {
                 if (t instanceof ModuleTree m) {
                     int b = braceAfter(s(m));
                     if (b >= 0) brace(b, CLASS);
-                    for (Tree d : m.getDirectives()) statement(d, true);
+                    for (Tree d : m.getDirectives()) statement(d);
                 }
             }
             scan(cu, null);
@@ -458,7 +458,7 @@ final class Syntax {
             return t == null ? -1 : ctx.end(t);
         }
 
-        private void statement(Tree t, boolean breakLine) {
+        private void statement(Tree t) {
             int p = s(t);
             if (p < 0) return;
             int i = code(p);
@@ -468,7 +468,7 @@ final class Syntax {
             if (t instanceof BlockTree && prev >= 0 && tokens.get(prev).word("static")) i = prev;
             int at = at(i);
             if (start[index[at]] == 0 || start[index[at]] == ANNOTATED) start[index[at]] = STATEMENT;
-            if (breakLine) breakBefore[index[at]] = true;
+            breakBefore[index[at]] = true;
         }
 
         private void mark(int i, byte r) {
@@ -692,14 +692,14 @@ final class Syntax {
                     && start[index[at(code(s(t)))]] == STATEMENT) {
                 breakBefore[index[at(i + 1)]] = true;
             }
-            if (start[index[at(code(s(t.getStatement())))]] != LABELED) statement(t.getStatement(), true);
+            if (start[index[at(code(s(t.getStatement())))]] != LABELED) statement(t.getStatement());
             return super.visitLabeledStatement(t, v);
         }
 
         @Override
         public Void visitBlock(BlockTree t, Void v) {
             brace(code(s(t)), CODE);
-            for (StatementTree st : t.getStatements()) statement(st, true);
+            for (StatementTree st : t.getStatements()) statement(st);
             return super.visitBlock(t, v);
         }
 
@@ -774,7 +774,7 @@ final class Syntax {
                     lastConstant = m;
                     continue;
                 }
-                statement(m, true);
+                statement(m);
                 leadingComments(m);
                 members.add(m);
                 if (m instanceof BlockTree b && b.getStatements().isEmpty()) {

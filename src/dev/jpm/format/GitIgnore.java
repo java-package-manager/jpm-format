@@ -35,14 +35,14 @@ final class GitIgnore {
     }
 
     /**
-     * True if git ignores the file or folder (relative to the project root).
+     * True if git ignores the file (relative to the project root).
      */
-    boolean ignored(String rel, boolean dir) {
+    boolean ignored(String rel) {
         Path abs = root.resolve(rel).normalize();
         if (!abs.startsWith(top)) return false;
         Path parent = abs.getParent();
         if (parent != null && !parent.equals(top) && parent.startsWith(top) && ignoredDir(parent)) return true;
-        return matches(abs, dir);
+        return matches(abs, false);
     }
 
     private boolean ignoredDir(Path dir) {
