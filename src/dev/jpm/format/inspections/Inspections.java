@@ -16,7 +16,12 @@ public final class Inspections {
         out.addAll(Declarations.all());
         out.addAll(Expressions.all());
         out.addAll(Calls.all());
+        out.addAll(Values.all());
+        out.addAll(Contents.all());
+        out.addAll(Loops.all());
+        out.addAll(Concurrency.all());
         out.addAll(Strings.all());
+        out.addAll(Patterns.all());
         out.addAll(Migrations.all());
         out.addAll(NewerJava.all());
         out.addAll(Library.all());

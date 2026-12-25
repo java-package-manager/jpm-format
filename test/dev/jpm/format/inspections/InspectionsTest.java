@@ -651,6 +651,368 @@ class InspectionsTest {
                         // A plain comment, about why.
                     }
                 }""");
+        CASES.put("OverwrittenKey", """
+                typed:import java.util.*;
+                class A {
+                    static final String K = "a";
+                    enum E { X, Y }
+                    void f(Map<String, Integer> m, Set<E> s, int[] a, int i) {
+                        m.put("a", 1);
+                        m.put("b", 2);
+                        m.put(»K, 3);
+                        s.add(E.X);
+                        s.add(E.Y);
+                        s.add(»E.X);
+                        a[0] = 1;
+                        a[i] = 2;
+                        a[»0] = 3;
+                        a[0] = a[0] * 2;
+                        i++;
+                        a[i] = 2;
+                    }
+                    void g(Map<String, Integer> m, List<String> l) {
+                        m.put("a", 1);
+                        m.put("a", m.get("a") + 1);
+                        m.remove("a");
+                        m.put("a", 1);
+                        l.add("a");
+                        l.add("a");
+                    }
+                    Object o = Map.of("a", 1, »"a", 2), p = Set.of(1, 2, »1), q = Map.ofEntries(Map.entry(1, 2), Map.entry(»1, 3)), r = List.of(1, 1);
+                }""");
+        CASES.put("MismatchedStringBuilderQueryUpdate", """
+                typed:import java.util.*;
+                class A {
+                    private final StringBuilder »log = new StringBuilder();
+                    private final StringBuilder kept = new StringBuilder();
+                    void f(int x) {
+                        StringBuilder »a = new StringBuilder();
+                        a.append(x).append("b");
+                        StringBuilder »b = new StringBuilder(16);
+                        System.out.println(b.toString());
+                        StringJoiner »c = new StringJoiner(",");
+                        c.add("x");
+                        StringBuilder d = new StringBuilder("x");
+                        System.out.println(d.length());
+                        StringBuilder e = new StringBuilder();
+                        g(e);
+                        String h = new StringBuilder().append(x).toString();
+                        StringBuilder i = new StringBuilder();
+                        System.out.println(i.append(x).toString());
+                        StringBuilder j = new StringBuilder();
+                        j.append(x);
+                        System.out.println("" + j);
+                        log.append(x);
+                        kept.append(x);
+                    }
+                    StringBuilder g(StringBuilder b) { return b == kept ? b : kept; }
+                }""");
+        CASES.put("MismatchedArrayReadWrite", """
+                typed:import java.util.*;
+                class A {
+                    private final int[] »counts = new int[3];
+                    void f(int n, int[] in) {
+                        counts[n]++;
+                        int[] »a = new int[n];
+                        for (int i = 0; i < a.length; i++) a[i] = i;
+                        int[] »b = new int[n];
+                        System.out.println(b[0]);
+                        int[] c = {1, 2};
+                        System.out.println(c[0]);
+                        int[][] d = new int[n][n];
+                        d[0][1] = 2;
+                        for (int[] row : d) System.out.println(row[1]);
+                        int[][] »e = new int[n][n];
+                        e[0][1] = 2;
+                        int[] g = new int[n];
+                        System.arraycopy(in, 0, g, 0, n);
+                        System.out.println(Arrays.toString(g));
+                        int[] »h = new int[n];
+                        Arrays.fill(h, 1);
+                        int[] k = new int[n];
+                        k[0] = 1;
+                        Arrays.sort(k);
+                        int[] zeros = new int[n];
+                        System.arraycopy(zeros, 0, in, 0, n);
+                        int[] l = new int[1];
+                        System.out.println(l[0]++);
+                    }
+                }""");
+        CASES.put("SuspiciousListRemoveInLoop", """
+                typed:import java.util.*;
+                class A {
+                    void f(List<String> l, Map<Integer, String> m) {
+                        for (int i = 0; i < l.size(); i++) if (l.get(i).isEmpty()) »l.remove(i);
+                        for (int i = 0; i < l.size(); i++) if (l.get(i).isEmpty()) { l.remove(i); break; }
+                        for (int i = 0; i < l.size(); i++) if (l.get(i).isEmpty()) { »l.remove(i); continue; }
+                        for (int i = 0; i < l.size(); i++) if (l.get(i).isEmpty()) l.remove(i--);
+                        for (int i = 0; i < l.size(); i++) if (l.get(i).isEmpty()) { l.remove(i); i--; }
+                        for (int i = l.size() - 1; i >= 0; i--) l.remove(i);
+                        for (int i = 0; i < 3; i++) { l.remove(i); l.add(i, "x"); }
+                        for (int i = 0; i < 3; i++) m.remove(i);
+                    }
+                    String g(List<String> l) {
+                        for (int i = 0; i < l.size(); i++) if (l.get(i).isEmpty()) return l.remove(i);
+                        return null;
+                    }
+                }""");
+        CASES.put("SuspiciousSystemArraycopy", """
+                typed:import java.util.*;
+                class A {
+                    <T> void f(String s, int[] a, long[] b, String[] c, Integer[] d, Object[] o, T[] t, Object x) {
+                        System.arraycopy(»s, 0, a, 0, 1);
+                        System.arraycopy(a, 0, »b, 0, 1);
+                        System.arraycopy(c, 0, »d, 0, 1);
+                        System.arraycopy(o, 0, c, 0, 1);
+                        System.arraycopy(t, 0, o, 0, 1);
+                        System.arraycopy(x, 0, o, 0, 1);
+                        int[] e = new int[3], g = {1, 2, 3, 4};
+                        System.arraycopy(a, 0, e, 1, »3);
+                        System.arraycopy(g, 2, a, 0, »3);
+                        System.arraycopy(g, 1, e, 0, 3);
+                        System.arraycopy(g, 0, g, 1, 2);
+                    }
+                }""");
+        CASES.put("SuspiciousArrayMethodCall", """
+                typed:import java.util.*;
+                class A {
+                    void f(String[] a, Object[] o, Long[] l, Integer[] n, CharSequence[] s) {
+                        Arrays.binarySearch(a, »1);
+                        Arrays.fill(l, »1);
+                        Arrays.fill(l, 0, 1, »1);
+                        Arrays.fill(l, 1L);
+                        Arrays.fill(o, 1);
+                        Arrays.fill(a, null);
+                        boolean b = Arrays.equals(l, »n) || Arrays.equals(a, s) || Arrays.equals(o, a);
+                    }
+                }""");
+        CASES.put("SortedCollectionWithNonComparableKeys", """
+                typed:import java.util.*;
+                class A<T> {
+                    record P(int x) {}
+                    Set<P> a = »new TreeSet<>(), b = new TreeSet<>(Comparator.comparing(P::x));
+                    Map<P, String> c = »new TreeMap<P, String>();
+                    Map<String, P> d = new TreeMap<>();
+                    Queue<P> e = »new PriorityQueue<>(10);
+                    Set<Object> f = new TreeSet<>();
+                    Set<T> g = new TreeSet<>();
+                    Set<Thread.State> h = new TreeSet<>();
+                }""");
+        CASES.put("CopyConstructorMissesField", """
+                typed:class A {
+                    private int x, y;
+                    private final int z = 1;
+                    private transient int hash;
+                    static int count;
+                    A(int x) { this.x = x; }
+                    »A(A other) { this.x = other.x; }
+                }
+                class B { int x; Object cache = null; »B(B other) {} }
+                class C { int x, y; C(C other) { x = other.x; y = other.y; } }
+                class D { int x; D parent; D(D parent) { this.parent = parent; } }
+                class E { int x; E(E other) { set(other.x); } void set(int x) { this.x = x; } }
+                class F { int x; F(F other) { this(other.x); } F(int x) { this.x = x; } }
+                class G { final java.util.List<String> l; G(G g) { this.l = new java.util.ArrayList<>(); this.l.addAll(g.l); } }
+                class H extends C { int z; H(C c) { super(c); } H(H h) { super(h); } }
+                class I extends C { int z; public »I(I h) { super(h); int k = h.x; } }""");
+        CASES.put("SuspiciousIntegerDivAssignment", """
+                typed:class A { void f(int x, int a, int b, double d) { x *= »3 / 2; x *= (»a / b); x *= 4 / 2; x *= 3.0 / 2; x /= 3 / 2; x *= a * b / 2; d *= d / 2; } }""");
+        CASES.put("SuspiciousNameCombination", """
+                typed:class A {
+                    int x, y, maxWidth;
+                    A(int x, int y) { this.x = x; this.y = »x; }
+                    A() { this(0, 0); }
+                    void f(int left, int top, int n) {
+                        int height = »maxWidth;
+                        int width = maxWidth, bottom = top, xy = left, x2 = left;
+                        new A(left, top);
+                        g(y, n);
+                        if (n == 0) h(left, top); else h(top, left);
+                        int t = left; left = top; top = t;
+                        double a = Math.atan2(y, x);
+                    }
+                    void h(int x, int y) {}
+                    void k(int left, int top, int n) { new A(»top, »left); f(»top, »left, n); }
+                    int g(int width, int y) { return y == 0 ? width : g(y, width % y); }
+                }""");
+        MORE_CASES.put("SuspiciousNameCombination/untyped", """
+                class A { void f(int x) { int y = »x; } }""");
+        CASES.put("StringEqualsCharSequence", """
+                typed:class A { boolean f(String s, CharSequence c, Object o) { return »s.equals(c) || c.equals(s) || s.equals(o) || s.equals("a") || s.contentEquals(c); } }""");
+        CASES.put("EqualsOnSuspiciousObject", """
+                typed:import java.util.concurrent.atomic.*;
+                class A {
+                    boolean f(StringBuilder a, StringBuilder b, AtomicInteger i, AtomicInteger j, AtomicReference<String> r, String s) {
+                        return »a.equals(b) || !»i.equals(j) || »r.equals(r) || s.equals("") || a.equals(s) || a.toString().equals(s);
+                    }
+                }""");
+        CASES.put("InvalidComparatorMethodReference", """
+                typed:import java.util.*;
+                class A {
+                    void f(List<Integer> l) { l.sort(»Math::min); l.sort(»Integer::max); l.sort(Integer::compare); int a = l.stream().reduce(0, Math::max); }
+                }""");
+        CASES.put("PrimitiveArrayArgumentToVariableArgMethod", """
+                typed:import java.util.*;
+                class A {
+                    void v(int... a) {}
+                    void w(int[]... a) {}
+                    void f(int[] a, Integer[] b, java.lang.reflect.Method m) throws Exception {
+                        String.format("%s", »a);
+                        String.format("%s", (Object) a);
+                        String.format("%s %s", 1, a);
+                        String.format("%s %s", a, 1);
+                        Arrays.asList(»a);
+                        Arrays.asList(b);
+                        v(a);
+                        w(a);
+                        m.invoke(this, a);
+                    }
+                }""");
+        CASES.put("SuspiciousReturnByteInputStream", """
+                typed:import java.io.*;
+                class A extends InputStream {
+                    byte[] data; int pos;
+                    @Override public int read() {
+                        if (pos == 9) return -1;
+                        if (pos == 8) return data[pos++] & 0xFF;
+                        if (pos == 7) return pos < 3 ? »data[pos++] : -1;
+                        return »data[pos++];
+                    }
+                    byte first() { return data[0]; }
+                }
+                class B { byte b; int read() { return b; } }""");
+        CASES.put("LoopConditionNotUpdatedInsideLoop", """
+                typed:class A {
+                    boolean stop;
+                    void f(boolean b, int n, Object o) {
+                        while (»b) { System.out.println(); }
+                        while (b) { System.out.println(); break; }
+                        while (!stop && b) { System.out.println(); }
+                        while (n > 0) { n--; }
+                        for (int i = 0; »n < 3; i++) { System.out.println(i); }
+                        for (int i = 0; i < n; i++) { System.out.println(i); }
+                        do { System.out.println(); } while (»o != null && n == 1);
+                        while (o != null) { o = o.toString().isEmpty() ? null : o; }
+                    }
+                }""");
+        CASES.put("OverflowingLoopIndex", """
+                typed:class A {
+                    void f(int n, int[] a) {
+                        for (int i = n; i > 12; »i++) { System.out.println(i); }
+                        for (int i = 0; i < a.length; »i--) { System.out.println(i); }
+                        for (int i = n; 0 <= i; »i += 2) { System.out.println(i); }
+                        for (int i = n; i > 12; i--) { System.out.println(i); }
+                        for (int i = n; i > 12; i++) { if (a[i] == 0) break; }
+                        for (int i = n; i > 12; i++) { i -= 2; }
+                        for (int i = 1; i > n; i++) { n += 2; }
+                        for (byte b = 0; b >= 0; b++) { System.out.println(b); }
+                        for (int i = 1; i > 0; i <<= 1) { System.out.println(i); }
+                    }
+                }""");
+        CASES.put("UnreachableCatch", """
+                typed:import java.io.*;
+                import java.util.concurrent.Callable;
+                class A {
+                    void open() throws FileNotFoundException {}
+                    void read() throws IOException {}
+                    <X extends Exception> void any(X x) throws X {}
+                    void f(Callable<String> c) {
+                        try { open(); } catch (FileNotFoundException e) {} catch (»IOException e) {}
+                        try { throw new FileNotFoundException(); } catch (FileNotFoundException e) {} catch (»IOException e) {}
+                        try { open(); read(); } catch (FileNotFoundException e) {} catch (IOException e) {}
+                        try { open(); } catch (FileNotFoundException e) {} catch (Exception e) {}
+                        try { any(new FileNotFoundException()); } catch (FileNotFoundException e) {} catch (»IOException e) {}
+                        try { c.call(); } catch (FileNotFoundException e) {} catch (IOException e) {} catch (Exception e) {}
+                        try (Reader r = new StringReader("")) { open(); } catch (FileNotFoundException e) {} catch (IOException e) {}
+                        try { open(); } catch (RuntimeException | FileNotFoundException e) {} catch (Error | »IOException e) {}
+                    }
+                }""");
+        CASES.put("DoubleCheckedLocking", """
+                class A {
+                    private Object a;
+                    private volatile Object b;
+                    private boolean ready;
+                    Object f() {
+                        if (»a == null) synchronized (this) { if (a == null) a = new Object(); }
+                        if (b == null) { synchronized (this) { if (b == null) { b = new Object(); } } }
+                        if (»!ready) { synchronized (this) { if (!ready) { a = null; this.ready = true; } } }
+                        if (a == null) { synchronized (this) { a = new Object(); } }
+                        return a;
+                    }
+                    void g() { Object a = null; if (a == null) { synchronized (this) { if (a == null) a = b; } } }
+                }""");
+        CASES.put("SynchronizeOnValueBasedClass", """
+                typed:class A { void f(Integer i, java.util.Optional<String> o, java.time.LocalDate d, Object x) { synchronized (»i) {} synchronized (»o) {} synchronized (»d) {} synchronized (x) {} synchronized (this) {} } }""");
+        CASES.put("AtomicFieldUpdaterIssues", """
+                typed:import java.util.concurrent.atomic.*;
+                class A {
+                    volatile int good; static volatile int shared; int plain; volatile long wide; volatile String text;
+                    Object a = AtomicIntegerFieldUpdater.newUpdater(A.class, "good"),
+                        b = AtomicIntegerFieldUpdater.newUpdater(A.class, »"missing"),
+                        c = AtomicIntegerFieldUpdater.newUpdater(A.class, »"shared"),
+                        d = AtomicIntegerFieldUpdater.newUpdater(A.class, »"plain"),
+                        e = AtomicIntegerFieldUpdater.newUpdater(A.class, »"wide"),
+                        f = AtomicLongFieldUpdater.newUpdater(A.class, "wide"),
+                        g = AtomicReferenceFieldUpdater.newUpdater(A.class, String.class, "text"),
+                        h = AtomicReferenceFieldUpdater.newUpdater(A.class, Object.class, »"text"),
+                        i = AtomicIntegerFieldUpdater.newUpdater(B.class, »"hidden");
+                }
+                class B { private volatile int hidden; }""");
+        CASES.put("IncorrectDateTimeFormat", """
+                typed:import java.time.format.*;
+                class A {
+                    static final String P = "yyyy-TT";
+                    Object a = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"), b = DateTimeFormatter.ofPattern(»"[][]]"), c = DateTimeFormatter.ofPattern(»P),
+                        d = DateTimeFormatter.ofPattern(»"MMMMMM"), e = new DateTimeFormatterBuilder().appendPattern(»"{").appendPattern("HH");
+                }""");
+        CASES.put("IncorrectMessageFormat", """
+                typed:import java.text.*;
+                class A {
+                    void f(int n, Object[] all) {
+                        MessageFormat.format(»"{wrong}", 1);
+                        MessageFormat.format(»"{0", 1);
+                        MessageFormat.format(»"Can't open {0}", 1);
+                        MessageFormat.format("Can''t open {0}, '{'", 1);
+                        MessageFormat.format(»"{0} {1}", 1);
+                        MessageFormat.format("{0,number,#.##} {0}", 1, »2);
+                        MessageFormat.format("{0,choice,0#none|1<{1} files}", 1, 2);
+                        MessageFormat.format("{0} {1}", all);
+                        new MessageFormat(»"it's {0}");
+                        new MessageFormat("{0} {5}");
+                    }
+                }""");
+        CASES.put("UnsupportedChronoFieldUnitCall", """
+                typed:import java.time.*;
+                import java.time.temporal.*;
+                class A {
+                    void f(LocalTime t, LocalDate d, Instant i, ZonedDateTime z) {
+                        t.get(»ChronoField.YEAR);
+                        t.get(ChronoField.HOUR_OF_DAY);
+                        d.plus(1, »ChronoUnit.HOURS);
+                        d.plus(1, ChronoUnit.DAYS);
+                        d.with(»ChronoField.HOUR_OF_DAY, 1);
+                        i.minus(1, »ChronoUnit.MONTHS);
+                        d.get(»ChronoField.EPOCH_DAY);
+                        d.getLong(ChronoField.EPOCH_DAY);
+                        z.until(z, ChronoUnit.CENTURIES);
+                    }
+                }""");
+        CASES.put("JavadocReference", """
+                typed:import java.util.List;
+                /** A {@link List}, a {@link »Lisst}, {@link #f(int)}, {@link »#g()} and {@link java.util.Map#of()}.
+                 * @see »java.util.Nothing
+                 * @see <a href="x">x</a>
+                 * @see java.util */
+                class A {
+                    /** {@value »#Y} {@value #X} {@link A}
+                     * @throws »IOException never
+                     * @throws IllegalStateException always */
+                    void f(int x) {}
+                    /** Uses {@link #f}. */ static final int X = 1;
+                }""");
+        MORE_CASES.put("JavadocReference/markdown", """
+                typed:/// A [String] and a [»Strin], see [#f(int)] and a [link](https://example.com).
+                class A { void f(int x) {} }""");
     }
 
     @Test
@@ -756,6 +1118,59 @@ class InspectionsTest {
                 in.formatted("java.util.Arrays.deepEquals(b, b)"),
                 fixed("ArrayObjectsEquals", true, in.formatted("java.util.Arrays.equals(b, b)"))
         );
+    }
+
+    @Test
+    void bugsAreFixed() {
+        for (String[] c : new String[][]{
+            {
+                "SuspiciousIntegerDivAssignment", "class A { void f(int x) { x *= 3 / 2; } }",
+                "class A { void f(int x) { x *= (double) 3 / 2; } }"
+            },
+            {
+                "StringEqualsCharSequence", "class A { boolean f(String s, CharSequence c) { return s.equals(c); } }",
+                "class A { boolean f(String s, CharSequence c) { return s.contentEquals(c); } }"
+            },
+            {
+                "EqualsOnSuspiciousObject",
+                "class A { boolean f(StringBuilder a, StringBuilder b) { return !a.equals(b); } }",
+                "class A { boolean f(StringBuilder a, StringBuilder b) { return !a.toString().equals(b.toString()); } }"
+            },
+            {
+                "EqualsOnSuspiciousObject",
+                "import java.util.concurrent.atomic.*; class A { boolean f(AtomicLong a, AtomicLong b) { return "
+                        + "!a.equals(b); } }",
+                "import java.util.concurrent.atomic.*; class A { boolean f(AtomicLong a, AtomicLong b) { return "
+                        + "!(a.get() == b.get()); } }"
+            },
+            {
+                "PrimitiveArrayArgumentToVariableArgMethod",
+                "class A { String f(int[] a) { return String.format(\"%s\", a); } }",
+                "class A { String f(int[] a) { return String.format(\"%s\", (Object) a); } }"
+            },
+            {
+                "SuspiciousReturnByteInputStream",
+                "class A extends java.io.InputStream { byte[] b; int p; public int read() { return p > 9 ? -1 : "
+                        + "b[p++]; } }",
+                "class A extends java.io.InputStream { byte[] b; int p; public int read() { return p > 9 ? -1 : b[p++] "
+                        + "& 0xFF; } }"
+            },
+            {
+                "UnreachableCatch",
+                "import java.io.*; class A { void f() { try { throw new FileNotFoundException(); } catch "
+                        + "(FileNotFoundException e) { } catch (IOException e) { } } }",
+                "import java.io.*; class A { void f() { try { throw new FileNotFoundException(); } catch "
+                        + "(FileNotFoundException e) { } } }"
+            },
+            {
+                "DoubleCheckedLocking",
+                "class A { private Object a; void f() { if (a == null) synchronized (this) { if (a == null) a = this; "
+                        + "} } }",
+                "class A { private volatile Object a; void f() { if (a == null) synchronized (this) { if (a == null) a "
+                        + "= this; } } }"
+            }
+        })
+            assertEquals(c[2], fixed(c[0], true, c[1]));
     }
 
     @Test

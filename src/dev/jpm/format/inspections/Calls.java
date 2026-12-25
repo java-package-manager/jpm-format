@@ -50,11 +50,11 @@ final class Calls {
     /**
      * The method that {@code m} calls, or null if it is not known.
      */
-    private static ExecutableElement method(Scan s, MethodInvocationTree m) {
+    static ExecutableElement method(Scan s, MethodInvocationTree m) {
         return s.element(m) instanceof ExecutableElement e ? e : null;
     }
 
-    private static boolean in(ExecutableElement method, String type) {
+    static boolean in(ExecutableElement method, String type) {
         return method != null
                 && method.getEnclosingElement() instanceof TypeElement t
                 && t.getQualifiedName().contentEquals(type);
@@ -72,7 +72,7 @@ final class Calls {
     /**
      * True if the call at {@code path} is what an assertion expects to be false, as a test of {@code equals} does.
      */
-    private static boolean expectedFalse(TreePath path) {
+    static boolean expectedFalse(TreePath path) {
         TreePath up = path.getParentPath();
         while (up != null && up.getLeaf() instanceof ParenthesizedTree) up = up.getParentPath();
         return up != null && up.getLeaf() instanceof MethodInvocationTree m && Scan.name(m).equals("assertFalse");
@@ -98,7 +98,7 @@ final class Calls {
      * objects are equal, as {@code List} does for an {@code ArrayList} and a {@code LinkedList}. {@code Collection} only says that
      * a list and a set are never equal.
      */
-    private static boolean neverEqual(Scan s, TypeMirror a, TypeMirror b) {
+    static boolean neverEqual(Scan s, TypeMirror a, TypeMirror b) {
         TypeMirror x = known(s, a), y = known(s, b);
         if (x == null || y == null || x.getKind() == TypeKind.ARRAY && y.getKind() == TypeKind.ARRAY) return false;
         if (s.typeUtils().isSubtype(x, y) || s.typeUtils().isSubtype(y, x)) return false;
@@ -138,7 +138,7 @@ final class Calls {
     /**
      * {@code t} as messages show it: without packages.
      */
-    private static String shown(TypeMirror t) {
+    static String shown(TypeMirror t) {
         return t.toString().replaceAll("@[\\w.]+(\\([^)]*\\))? ?", "").replaceAll("\\b[a-z_][\\w]*\\.", "");
     }
 

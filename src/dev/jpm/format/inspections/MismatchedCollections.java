@@ -42,7 +42,7 @@ import java.util.Set;
  * Collections that are filled but never read, or read but never filled. Every use of a variable is looked at; one that is
  * not known to only read or only change the collection rules the variable out.
  */
-final class MismatchedCollections extends Inspection {
+class MismatchedCollections extends Inspection {
     /**
      * Methods that may add something.
      */
@@ -257,9 +257,44 @@ final class MismatchedCollections extends Inspection {
     }
 
     /**
+     * An inspection that finds the same about something else that has contents.
+     */
+    MismatchedCollections(String id, String summary) {
+        super(id, "suspicious", Types.REQUIRED, summary);
+    }
+
+    /**
+     * What messages call something of {@code type}.
+     */
+    protected String noun(TypeMirror type) {
+        return "collection";
+    }
+
+    /**
+     * True for the types of the variables this looks at.
+     */
+    protected boolean holds(Scan s, TypeMirror type) {
+        return isCollection(s, type);
+    }
+
+    /**
+     * Notes what {@code uses} finds is done with the contents of the variable that {@code u} is about, at {@code path}.
+     */
+    protected void follow(Uses uses, Usage u, TreePath path) {
+        uses.follow(u, path, false);
+    }
+
+    /**
+     * What a variable contains once it is assigned {@code value}, which has no parentheses around it and is not null.
+     */
+    protected Origin origin(Scan s, ExpressionTree value) {
+        return collectionOrigin(s, value);
+    }
+
+    /**
      * What a variable is assigned.
      */
-    private enum Origin {
+    protected enum Origin {
         NULL,
         EMPTY,
         FILLED,
@@ -269,15 +304,15 @@ final class MismatchedCollections extends Inspection {
     /**
      * What is known of a variable's uses.
      */
-    private static final class Usage {
+    protected static final class Usage {
         private final VariableTree tree;
         private final ClassTree owner;
         private final Set<Origin> origins = new HashSet<>();
         private boolean assigned;
-        private boolean reads;
-        private boolean adds;
-        private boolean updates;
-        private boolean escapes;
+        boolean reads;
+        boolean adds;
+        boolean updates;
+        boolean escapes;
 
         private Usage(VariableTree tree, ClassTree owner) {
             this.tree = tree;
@@ -296,9 +331,9 @@ final class MismatchedCollections extends Inspection {
     @Override
     protected void run(Scan s) {
         Map<Element, Usage> usages = new LinkedHashMap<>();
-        new Declared(s, usages).run();
+        new Declared(this, s, usages).run();
         if (usages.isEmpty()) return;
-        Uses uses = new Uses(s, usages);
+        Uses uses = new Uses(this, s, usages);
         uses.run();
         usages.forEach((e, u) -> {
             if (u.escapes || u.origins.contains(Origin.UNKNOWN)) return;
@@ -314,7 +349,7 @@ final class MismatchedCollections extends Inspection {
             s.report(
                     at,
                     at + u.tree.getName().length(),
-                    "Contents of collection '" + u.tree.getName()
+                    "Contents of " + noun(e.asType()) + " '" + u.tree.getName()
                             + "' are " + (filled ? "updated, but never queried" : "queried, but never updated"),
                     null
             );
@@ -327,6 +362,40 @@ final class MismatchedCollections extends Inspection {
     private static boolean holdsReferences(Scan s, TypeMirror type) {
         return type instanceof DeclaredType d
                 && d.getTypeArguments().stream().anyMatch(a -> s.isA(a, "java.lang.ref.Reference"));
+    }
+
+    private static Origin collectionOrigin(Scan s, ExpressionTree e) {
+        if (e instanceof NewClassTree n) {
+            if (n.getClassBody() != null
+                    || !isCollection(s, s.type(n))
+                    || !(s.element(n) instanceof ExecutableElement constructor))
+                return Origin.UNKNOWN;
+            Origin origin = Origin.EMPTY;
+            for (VariableElement p : constructor.getParameters()) {
+                TypeMirror type = p.asType();
+                if (s.isA(type, "java.util.Collection") || s.isA(type, "java.util.Map")) origin = Origin.FILLED;
+                else if (!type.getKind().isPrimitive()
+                        && !s.isA(type, "java.util.Comparator")
+                        && !s.isA(type, "java.lang.Class"))
+                    return Origin.UNKNOWN;
+            }
+            return origin;
+        }
+        if (!(e instanceof MethodInvocationTree m)
+                || !(s.element(m) instanceof ExecutableElement method)
+                || !(method.getEnclosingElement() instanceof TypeElement type))
+            return Origin.UNKNOWN;
+        String name = method.getSimpleName().toString();
+        return switch (type.getQualifiedName().toString()) {
+            case "java.util.Collections" -> name.startsWith("synchronized") || name.equals("newSetFromMap")
+                    ? collectionOrigin(s, Scan.strip(m.getArguments().getFirst()))
+                    : Origin.UNKNOWN;
+            case "java.util.EnumSet" -> name.equals("noneOf") ? Origin.EMPTY : Origin.FILLED;
+            case "java.util.HashMap", "java.util.HashSet", "java.util.LinkedHashMap", "java.util.LinkedHashSet" ->
+                    name.startsWith("new") ? Origin.EMPTY : Origin.UNKNOWN;
+            case "java.util.concurrent.ConcurrentHashMap" -> name.equals("newKeySet") ? Origin.EMPTY : Origin.UNKNOWN;
+            default -> Origin.UNKNOWN;
+        };
     }
 
     private static boolean isHarmless(Scan s, ModifiersTree modifiers) {
@@ -360,10 +429,12 @@ final class MismatchedCollections extends Inspection {
      * Finds the variables to look at.
      */
     private static final class Declared extends Visitor {
+        private final MismatchedCollections of;
         private final Map<Element, Usage> usages;
 
-        private Declared(Scan s, Map<Element, Usage> usages) {
+        private Declared(MismatchedCollections of, Scan s, Map<Element, Usage> usages) {
             super(s);
+            this.of = of;
             this.usages = usages;
         }
 
@@ -383,7 +454,7 @@ final class MismatchedCollections extends Inspection {
             Element e = s.element(getCurrentPath());
             if (e != null
                     && (e.getKind() == ElementKind.FIELD || e.getKind() == ElementKind.LOCAL_VARIABLE)
-                    && isCollection(s, e.asType())
+                    && of.holds(s, e.asType())
                     && isHarmless(s, t.getModifiers()))
                 usages.put(e, new Usage(t, member ? (ClassTree) parent : null));
             return super.visitVariable(t, v);
@@ -393,7 +464,8 @@ final class MismatchedCollections extends Inspection {
     /**
      * Looks at every use of the variables, and at what tells whether a class is data.
      */
-    private static final class Uses extends Visitor {
+    protected static final class Uses extends Visitor {
+        private final MismatchedCollections of;
         private final Map<Element, Usage> usages;
         private final Map<String, List<Usage>> byName = new HashMap<>();
         private final Set<String> read = new HashSet<>();
@@ -406,8 +478,9 @@ final class MismatchedCollections extends Inspection {
          */
         private boolean references;
 
-        private Uses(Scan s, Map<Element, Usage> usages) {
+        private Uses(MismatchedCollections of, Scan s, Map<Element, Usage> usages) {
             super(s);
+            this.of = of;
             this.usages = usages;
             usages.forEach(
                     (e, u) -> byName.computeIfAbsent(e.getSimpleName().toString(), k -> new ArrayList<>()).add(u)
@@ -487,13 +560,13 @@ final class MismatchedCollections extends Inspection {
                 u.escapes |= !(path.getParentPath().getParentPath().getLeaf() instanceof ExpressionStatementTree);
                 return;
             }
-            follow(u, path, false);
+            of.follow(this, u, path);
         }
 
         /**
          * The path to {@code path}'s node with the parentheses around it.
          */
-        private static TreePath outermost(TreePath path) {
+        static TreePath outermost(TreePath path) {
             while (path.getParentPath().getLeaf() instanceof ParenthesizedTree) path = path.getParentPath();
             return path;
         }
@@ -543,12 +616,18 @@ final class MismatchedCollections extends Inspection {
             }
         }
 
-        private void update(Usage u, TreePath result) {
-            Tree parent = result.getParentPath().getLeaf();
-            if (parent instanceof ExpressionStatementTree
-                    || parent instanceof LambdaExpressionTree l && l.getBody() == result.getLeaf() && isVoid(l))
-                u.updates = true;
+        void update(Usage u, TreePath result) {
+            if (isDropped(result)) u.updates = true;
             else u.reads = true;
+        }
+
+        /**
+         * True if nothing uses the value of the expression at {@code path}.
+         */
+        boolean isDropped(TreePath path) {
+            Tree parent = path.getParentPath().getLeaf();
+            return parent instanceof ExpressionStatementTree
+                    || parent instanceof LambdaExpressionTree l && l.getBody() == path.getLeaf() && isVoid(l);
         }
 
         /**
@@ -579,40 +658,7 @@ final class MismatchedCollections extends Inspection {
 
         private Origin origin(ExpressionTree value) {
             ExpressionTree e = Scan.strip(value);
-            if (Scan.isNull(e)) return Origin.NULL;
-            if (e instanceof NewClassTree n) {
-                if (n.getClassBody() != null
-                        || !isCollection(s, s.type(n))
-                        || !(s.element(n) instanceof ExecutableElement constructor))
-                    return Origin.UNKNOWN;
-                Origin origin = Origin.EMPTY;
-                for (VariableElement p : constructor.getParameters()) {
-                    TypeMirror type = p.asType();
-                    if (s.isA(type, "java.util.Collection") || s.isA(type, "java.util.Map")) origin = Origin.FILLED;
-                    else if (!type.getKind().isPrimitive()
-                            && !s.isA(type, "java.util.Comparator")
-                            && !s.isA(type, "java.lang.Class"))
-                        return Origin.UNKNOWN;
-                }
-                return origin;
-            }
-            if (!(e instanceof MethodInvocationTree m)
-                    || !(s.element(m) instanceof ExecutableElement method)
-                    || !(method.getEnclosingElement() instanceof TypeElement type))
-                return Origin.UNKNOWN;
-            String name = method.getSimpleName().toString();
-            return switch (type.getQualifiedName().toString()) {
-                case "java.util.Collections" -> name.startsWith("synchronized") || name.equals("newSetFromMap")
-                        ? origin(m.getArguments().getFirst())
-                        : Origin.UNKNOWN;
-                case "java.util.EnumSet" -> name.equals("noneOf") ? Origin.EMPTY : Origin.FILLED;
-                case "java.util.HashMap", "java.util.HashSet", "java.util.LinkedHashMap", "java.util.LinkedHashSet" ->
-                        name.startsWith("new") ? Origin.EMPTY : Origin.UNKNOWN;
-                case "java.util.concurrent.ConcurrentHashMap" -> name.equals("newKeySet")
-                        ? Origin.EMPTY
-                        : Origin.UNKNOWN;
-                default -> Origin.UNKNOWN;
-            };
+            return Scan.isNull(e) ? Origin.NULL : of.origin(s, e);
         }
 
         /**
