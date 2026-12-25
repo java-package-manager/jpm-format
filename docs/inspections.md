@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 193 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 196 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -764,6 +764,18 @@ A concatenation of three or more string literals, each but the last ending in `\
 ### Java8CollectionRemoveIf
 
 A loop over a collection's iterator that only removes the elements a condition holds for: `collection.removeIf(x -> condition)`. The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### Java8ListReplaceAll
+
+`for (int i = 0; i < list.size(); i++) list.set(i, f(list.get(i)));`, which is `list.replaceAll(x -> f(x))`, if the index and the list are used for nothing else. The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### SimplifyStreamApiCallChains
+
+Calls on a stream that a shorter chain does: `list.stream().forEach(f)` (`list.forEach(f)`), `filter(p).findFirst().isPresent()` (`anyMatch(p)`), `!s.anyMatch(p)` (`s.noneMatch(p)`), `collect(Collectors.counting())` (`count()`), `list.stream().toArray()` (`list.toArray()`) and `Arrays.asList(a, b).stream()` (`Stream.of(a, b)`). The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### SimplifyOptionalCallChains
+
+Calls on an `Optional` that a shorter one does: `!o.isPresent()` (`o.isEmpty()`), `!o.isEmpty()` (`o.isPresent()`) and `o.orElseGet(() -> null)` (`o.orElse(null)`). The fix rewrites it. **Needs types.** **Since Java 11.**
 
 ### ComparatorCombinators
 

@@ -27,9 +27,8 @@ YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
 Each rule only reports what is certain, with a fix where one is mechanical.
 
-- [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there. Missing are
-      among others those that shorten chains of calls on streams and optionals (`SimplifyStreamApiCallChains`,
-      `SimplifyOptionalCallChains`) and `Java8ListReplaceAll`.
+- [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there. Inspections
+      about chains of calls and older ways to write something only know the common forms, not all that IntelliJ does.
 
 ## Running
 
