@@ -17,6 +17,7 @@ import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.SynchronizedTree;
 import com.sun.source.tree.ThrowTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.TryTree;
 import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
@@ -47,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -193,6 +195,11 @@ public final class Contracts {
     private static final int MAX_DEPTH = 6;
 
     /**
+     * A call that leads to more methods than this may change any field.
+     */
+    private static final int MAX_CALLED = 60;
+
+    /**
      * Parameters that are compared with more numbers than this are not looked into.
      */
     private static final int MAX_NUMBERS = 8;
@@ -210,6 +217,8 @@ public final class Contracts {
     private final Map<ExecutableElement, Boolean> pure = new HashMap<>();
     private final Set<ExecutableElement> busy = new HashSet<>();
     private final Map<ExecutableElement, Boolean> together = new HashMap<>();
+    private final Map<ExecutableElement, Effects> effects = new HashMap<>();
+    private final Map<ExecutableElement, Optional<Set<String>>> writes = new HashMap<>();
     private final Map<Numbers, String> tried = new HashMap<>();
     private final Set<ExecutableElement> trying = new HashSet<>();
 
@@ -820,6 +829,93 @@ public final class Contracts {
         if ("this".equals(origin)) return new Clause(args, Clause.Effect.THIS, -1);
         if ("new".equals(origin)) return new Clause(args, Clause.Effect.NEW, -1);
         return nulls.equals(Set.of(Null.NON_NULL)) ? new Clause(args, Clause.Effect.NOT_NULL, -1) : null;
+    }
+
+    /**
+     * What a body does itself: the names of the fields it assigns, and the methods it calls; {@code fields} is null if it does
+     * something that may change any field.
+     */
+    private record Effects(Set<String> fields, Set<ExecutableElement> calls) {
+        static final Effects NONE = new Effects(Set.of(), Set.of());
+        static final Effects ANY = new Effects(null, Set.of());
+    }
+
+    /**
+     * The names of the fields a call of {@code m} may assign, itself or in what it calls; null if that may be any.
+     */
+    Set<String> writes(ExecutableElement m) {
+        Optional<Set<String>> found = writes.get(m);
+        if (found != null) return found.orElse(null);
+        Set<String> out = new HashSet<>();
+        Set<ExecutableElement> seen = new HashSet<>(Set.of(m));
+        Deque<ExecutableElement> todo = new ArrayDeque<>(seen);
+        while (out != null && !todo.isEmpty()) {
+            Effects e = effects(todo.poll());
+            if (e.fields() == null || seen.size() > MAX_CALLED) {
+                out = null;
+                continue;
+            }
+            out.addAll(e.fields());
+            for (ExecutableElement c : e.calls())
+                if (seen.add(c)) todo.add(c);
+        }
+        writes.put(m, Optional.ofNullable(out));
+        return out;
+    }
+
+    private Effects effects(ExecutableElement m) {
+        Effects e = effects.get(m);
+        if (e == null) {
+            e = findEffects(m);
+            effects.put(m, e);
+        }
+        return e;
+    }
+
+    private Effects findEffects(ExecutableElement m) {
+        if (Library.quiet(m) || explicitlyPure(m) || pure(m, new HashSet<>())) return Effects.NONE;
+        TreePath path = overridable(m) || m.getModifiers().contains(Modifier.SYNCHRONIZED) ? null : body(m);
+        if (path == null || m.getKind() == ElementKind.CONSTRUCTOR && !initializersAreQuiet(path)) return Effects.ANY;
+        TreePath unit = new TreePath(path.getCompilationUnit());
+        Set<String> fields = new HashSet<>();
+        Set<ExecutableElement> calls = new HashSet<>();
+        boolean[] any = {false};
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void scan(Tree t, Void v) {
+                if (t == null || any[0] || t instanceof ClassTree) return null;
+                switch (t) {
+                    case AssignmentTree a -> assigned(a.getVariable());
+                    case CompoundAssignmentTree a -> assigned(a.getVariable());
+                    case UnaryTree u -> assigned(u.getExpression());
+                    case MethodInvocationTree c -> called(c);
+                    case NewClassTree c when c.getClassBody() == null -> called(c);
+                    case NewClassTree c -> any[0] = true;
+                    case SynchronizedTree c -> any[0] = true;
+                    case TryTree c -> any[0] = !c.getResources().isEmpty();
+                    case EnhancedForLoopTree l -> {
+                        TypeMirror type = ti.trees().getTypeMirror(new TreePath(unit, l.getExpression()));
+                        any[0] = type == null || type.getKind() != TypeKind.ARRAY && !Library.isCollection(type);
+                    }
+                    default -> {
+                    }
+                }
+                return super.scan(t, v);
+            }
+
+            private void called(Tree t) {
+                if (ti.trees().getElement(new TreePath(unit, t)) instanceof ExecutableElement e) calls.add(e);
+                else any[0] = true;
+            }
+
+            private void assigned(ExpressionTree target) {
+                ExpressionTree t = target;
+                while (t instanceof ParenthesizedTree p) t = p.getExpression();
+                Element e = ti.trees().getElement(new TreePath(unit, t));
+                if (e != null && e.getKind().isField()) fields.add(e.getSimpleName().toString());
+            }
+        }.scan(((MethodTree) path.getLeaf()).getBody(), null);
+        return any[0] ? Effects.ANY : new Effects(fields, calls);
     }
 
     /**

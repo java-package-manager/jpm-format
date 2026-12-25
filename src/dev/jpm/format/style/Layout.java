@@ -763,7 +763,7 @@ public final class Layout {
             if (rb == Syntax.CASE_COLON || rb == Syntax.LABEL_COLON) return 0;
             if (bop && y.equals("{")) {
                 if (syn.brace[ib] == Syntax.ARRAY) {
-                    if (aop && (x.equals("]") || x.equals("(") || x.equals("{"))) return 0;
+                    if (aop && (x.equals("]") || x.equals("{"))) return 0;
                 }
                 return 1;
             }
@@ -774,7 +774,7 @@ public final class Layout {
             if (bop && y.equals("}")) {
                 int o = syn.match[ib];
                 if (o >= 0 && syn.brace[o] == Syntax.ARRAY) return 0;
-                return aop && x.equals("{") ? 0 : 1;
+                return 1;
             }
             ra = folded(ia, ra);
             rb = folded(ib, rb);
@@ -803,7 +803,7 @@ public final class Layout {
             if (ra == Syntax.CASE_COLON) return 1;
             if (bop && spaced(y, rb) || aop && spaced(x, ra)) return 1;
             if (aop && x.equals(">") && ra != Syntax.BIN) {
-                return bop && !y.equals("@") && !y.equals("?") && !y.equals("{") ? 0 : 1;
+                return bop && !y.equals("@") && !y.equals("?") ? 0 : 1;
             }
             if (aop && x.equals("?")) return 1;
             if (aop && x.equals("}")) return 1;

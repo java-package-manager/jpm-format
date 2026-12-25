@@ -55,6 +55,7 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.tree.WhileLoopTree;
 import com.sun.source.tree.YieldTree;
 import com.sun.source.util.TreePath;
+import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 import dev.jpm.format.api.TypeInfo;
 import dev.jpm.format.nullness.NullAnnotations.Declared;
@@ -77,6 +78,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -117,7 +119,7 @@ public final class Analysis {
 
     /**
      * A value: whether it is null, for booleans which it is, and {@code param1}, {@code this} or {@code new} if it is known to
-     * be that. {@code traits} are what else is known about an object. {@code range} is what an integer may be, or null if nothing but its type limits it. {@code size} is what is known about the length of an object, {@code end} how a number compares with one; both only
+     * be that. {@code traits} are what else is known about an object. {@code range} is what an integer may be, or null if nothing but its type limits it. {@code size} is what is known about the length of an object, {@code end} how a number compares with one, {@code words} what a string may be; these only
      * if {@link Mode#CERTAIN}. Variables with the same
      * value share its {@code id}, so that what is found out about one holds for all.
      */
@@ -130,30 +132,35 @@ public final class Analysis {
             Range range,
             Set<Trait> traits,
             Size size,
-            End end
+            End end,
+            Words words
     ) {
         private Val(int id, Null n, Boolean bool, String origin, String why) {
-            this(id, n, bool, origin, why, null, Set.of(), null, null);
+            this(id, n, bool, origin, why, null, Set.of(), null, null, null);
         }
 
         private Val with(Null other) {
-            return new Val(id, other, bool, origin, why, range, traits, size, end);
+            return new Val(id, other, bool, origin, why, range, traits, size, end, words);
         }
 
         private Val with(Range other) {
-            return new Val(id, n, bool, origin, why, other, traits, size, end);
+            return new Val(id, n, bool, origin, why, other, traits, size, end, words);
         }
 
         private Val with(Set<Trait> other) {
-            return new Val(id, n, bool, origin, why, range, other, size, end);
+            return new Val(id, n, bool, origin, why, range, other, size, end, words);
         }
 
         private Val with(Size other) {
-            return new Val(id, n, bool, origin, why, range, traits, other, end);
+            return new Val(id, n, bool, origin, why, range, traits, other, end, words);
         }
 
         private Val with(End other) {
-            return new Val(id, n, bool, origin, why, range, traits, size, other);
+            return new Val(id, n, bool, origin, why, range, traits, size, other, words);
+        }
+
+        private Val with(Words other) {
+            return new Val(id, n, bool, origin, why, range, traits, size, end, other);
         }
 
         private boolean isKnown() {
@@ -163,7 +170,8 @@ public final class Analysis {
                     || range != null
                     || !traits.isEmpty()
                     || size != null
-                    || end != null;
+                    || end != null
+                    || words != null;
         }
 
         /**
@@ -175,7 +183,8 @@ public final class Analysis {
                     && (bool == null || bool.equals(o.bool))
                     && (origin == null || origin.equals(o.origin))
                     && (range == null || o.range != null && o.range.within(range))
-                    && o.traits.containsAll(traits);
+                    && o.traits.containsAll(traits)
+                    && (words == null || o.words != null && words.covers(o.words));
         }
 
         private Val and(Trait t) {
@@ -251,7 +260,7 @@ public final class Analysis {
         INDEX,
         /**
          * {@code tree}, an array access or a call of {@code target}, fails as {@link #INDEX} says in the last round of a
-         * {@code for} loop, whenever the loop gets that far.
+         * loop, whenever the loop gets that far.
          */
         LAST_ROUND
     }
@@ -328,6 +337,11 @@ public final class Analysis {
     private static final Pattern ASSERTS_NON_NULL = Pattern.compile(
             "assertNotNull|assertNonNull|checkNotNull|requireNonNull|requireNotNull|notNull|verifyNotNull"
     );
+
+    /**
+     * What {@link #known} notes: {@code a} is not less than, equal to or greater than {@code b}.
+     */
+    private static final Pattern COMPARED = Pattern.compile("[124] .+ \\? .+");
     private static final Pattern ASSERTS_NULL = Pattern.compile("assertNull");
     private static final Pattern ASSERTS_TRUE =
             Pattern.compile("assertTrue|checkArgument|checkState|isTrue|verify|validState");
@@ -498,9 +512,10 @@ public final class Analysis {
     private Deque<Frame> frames = new ArrayDeque<>();
     private Deque<Set<String>> finallys = new ArrayDeque<>();
     private Deque<List<State>> tries = new ArrayDeque<>();
-    private final Map<ForLoopTree, List<Event>> lastRounds = new LinkedHashMap<>();
+    private final Map<StatementTree, List<Event>> lastRounds = new LinkedHashMap<>();
     private final Bounds bounds;
     private List<Event> failing;
+    private Set<Tree> keeping;
     private int failingLambdas;
     private final Map<Tree, String> labels = new HashMap<>();
     private List<Contracts.Failure> numbers = List.of();
@@ -632,6 +647,7 @@ public final class Analysis {
                         .orElse(null),
                 Set.of(),
                 null,
+                null,
                 null
         );
     }
@@ -654,7 +670,7 @@ public final class Analysis {
     private Val number(Object constant) {
         Val v = val(Null.NON_NULL);
         if (constant instanceof Long n) return v.with(Range.of(n));
-        return mode == Mode.CERTAIN && constant instanceof String t ? v.with(sized(t.length())) : v;
+        return mode == Mode.CERTAIN && constant instanceof String t ? v.with(sized(t.length())).with(Words.of(t)) : v;
     }
 
     /**
@@ -874,6 +890,21 @@ public final class Analysis {
     }
 
     /**
+     * {@code s} after code ran that may have changed the fields called {@code names}, or any if that is null.
+     */
+    private State forgetFields(State s, Set<String> names) {
+        if (names == null) return forgetFields(s);
+        Map<String, Val> vars = s.vars();
+        for (String key : s.vars().keySet()) {
+            boolean result = key.indexOf('(') >= 0 || key.indexOf('[') >= 0;
+            if (local(key) || finals.contains(key) || !result && !mentions(key, names)) continue;
+            if (vars == s.vars()) vars = new HashMap<>(vars);
+            vars.put(key, unknown());
+        }
+        return vars == s.vars() ? s : new State(vars, s.facts(), s.tainted(), s.joined(), s.time());
+    }
+
+    /**
      * {@code s} where any part of {@code trees} may have run, any number of times.
      */
     private State havoc(State s, Tree... trees) {
@@ -1031,11 +1062,74 @@ public final class Analysis {
                 || !(m.getMethodSelect() instanceof MemberSelectTree on)
                 || !(element(m) instanceof ExecutableElement method))
             return s;
+        if (mode == Mode.CERTAIN && Library.asksWords(method)) s = read(m, method, outcome, s);
         Trait t = Trait.given(method, outcome);
         boolean none = outcome && mode == Mode.CERTAIN && Library.saysEmpty(method);
         String key = t == null && !none || !isValue(on.getExpression()) ? null : key(on.getExpression());
         Val v = key == null ? null : s.vars().get(key);
         return v == null ? s : s.replace(v, none ? v.with(NONE) : v.and(t));
+    }
+
+    /**
+     * The two strings that {@code m}, a call of {@code method}, is about: its receiver and argument, or its arguments; the second is
+     * null if there is none.
+     */
+    private static List<ExpressionTree> asked(MethodInvocationTree m, ExecutableElement method) {
+        if (isStatic(method)) return new ArrayList<>(m.getArguments());
+        List<ExpressionTree> out = new ArrayList<>();
+        out.add(((MemberSelectTree) m.getMethodSelect()).getExpression());
+        out.add(m.getArguments().isEmpty() ? null : m.getArguments().getFirst());
+        return out;
+    }
+
+    /**
+     * What is known in {@code s} about the string {@code e} that was read there, or null.
+     */
+    private Val string(ExpressionTree e, State s) {
+        if (e == null) return null;
+        if (Constants.of(ti, e) instanceof String t) return number(t);
+        String key = isValue(e) ? key(e) : null;
+        return key == null ? null : s.vars().get(key);
+    }
+
+    /**
+     * What {@code m}, a call of {@code method} that asks what a string is, returns in {@code s}, or null if that is not known.
+     */
+    private Boolean said(MethodInvocationTree m, ExecutableElement method, State s) {
+        List<ExpressionTree> both = asked(m, method);
+        Val a = string(both.getFirst(), s), b = string(both.get(1), s);
+        if (a == null || a.n() == Null.NULL || b != null && b.n() == Null.NULL) return null;
+        Boolean out = Words.ask(method.getSimpleName().toString(), a.words(), b == null ? null : b.words());
+        boolean mayBeNull = b != null && b.n() != Null.NON_NULL || isStatic(method) && a.n() != Null.NON_NULL;
+        boolean bothMayBeNull = isStatic(method) && a.n() != Null.NON_NULL && (b == null || b.n() != Null.NON_NULL);
+        return bothMayBeNull || Boolean.TRUE.equals(out) && mayBeNull ? null : out;
+    }
+
+    /**
+     * {@code s} after {@code m}, a call of {@code method} that asks what a string is, returned {@code outcome}.
+     */
+    private State read(MethodInvocationTree m, ExecutableElement method, boolean outcome, State s) {
+        String name = method.getSimpleName().toString();
+        List<ExpressionTree> both = asked(m, method);
+        State out = s;
+        if (name.equals("isEmpty")) return read(both.getFirst(), "equals", "", outcome, out);
+        if (name.equals("isBlank")) return read(both.getFirst(), name, "", outcome, out);
+        if (Constants.of(ti, both.get(1)) instanceof String t) out = read(both.getFirst(), name, t, outcome, out);
+        if (name.equals("equals") && Constants.of(ti, both.getFirst()) instanceof String t)
+            out = read(both.get(1), name, t, outcome, out);
+        return out;
+    }
+
+    private State read(ExpressionTree e, String name, String argument, boolean outcome, State s) {
+        String key = Constants.of(ti, e) != null || !isValue(e) ? null : key(e);
+        Val v = key == null || !isString(e) ? null : s.vars().get(key);
+        if (v == null) return s;
+        Val now = v.with(Words.where(v.words(), name, argument, outcome));
+        return s.replace(v, outcome ? now.with(Null.NON_NULL) : now);
+    }
+
+    private boolean isString(ExpressionTree e) {
+        return type(e) instanceof DeclaredType d && d.asElement().toString().equals("java.lang.String");
     }
 
     /**
@@ -1261,6 +1355,7 @@ public final class Analysis {
         Set<Trait> traits = first.traits();
         Size size = first.size();
         End end = first.end();
+        Words words = first.words();
         for (Val v : vs.subList(1, vs.size())) {
             if (v.n() != n) n = Null.UNKNOWN;
             if (!Objects.equals(v.bool(), bool)) bool = null;
@@ -1272,8 +1367,9 @@ public final class Analysis {
             end = end == null || v.end() == null || end.of() != v.end().of() || end.time() != v.end().time()
                     ? null
                     : new End(end.of(), end.how() | v.end().how(), end.time());
+            words = Words.or(words, v.words());
         }
-        return new Val(id, n, bool, origin, first.why(), range, traits, size, end);
+        return new Val(id, n, bool, origin, first.why(), range, traits, size, end, words);
     }
 
     private static Size joined(Size a, Size b) {
@@ -1418,7 +1514,9 @@ public final class Analysis {
                     Range is = range(u.getExpression(), o.v()), all = Range.of(type(u.getExpression()));
                     Range then = is == null ? null : is.with(up ? Tree.Kind.PLUS : Tree.Kind.MINUS, Range.of(1));
                     Val v = then == null || !then.within(all) ? val(Null.NON_NULL) : val(Null.NON_NULL).with(then);
-                    out.add(new Out(assign(u.getExpression(), o.s(), v), first ? v : o.v()));
+                    State next = assign(u.getExpression(), o.s(), v);
+                    next = moved(o.s(), next, u.getExpression(), is, up ? Range.of(1) : Range.of(-1));
+                    out.add(new Out(next, first ? v : o.v()));
                 }
                 yield out;
             }
@@ -1430,7 +1528,7 @@ public final class Analysis {
                         out.addAll(assigned(a, a.getExpression(), element(a.getVariable()), o));
                 }
                 yield out.stream()
-                        .map(o -> new Out(assign(a.getVariable(), o.s(), o.v()), o.v()))
+                        .map(o -> new Out(stepped(a, o.s(), assign(a.getVariable(), o.s(), o.v())), o.v()))
                         .toList();
             }
             case CompoundAssignmentTree a -> {
@@ -1448,7 +1546,18 @@ public final class Analysis {
                                         x.v()
                                 )
                                 : val(Null.NON_NULL);
-                        out.add(new Out(assign(a.getVariable(), x.s(), v), v));
+                        State then = assign(a.getVariable(), x.s(), v);
+                        if (number
+                                && a.getKind() != Tree.Kind.PLUS_ASSIGNMENT
+                                && a.getKind() != Tree.Kind.MINUS_ASSIGNMENT) {
+                            out.add(new Out(then, v));
+                            continue;
+                        }
+                        Range by = number ? range(a.getExpression(), x.v()) : null;
+                        if (by != null && a.getKind() == Tree.Kind.MINUS_ASSIGNMENT)
+                            by = Range.of(0).with(Tree.Kind.MINUS, by);
+                        Range is = by == null ? null : range(a.getVariable(), x.s().now(o.v()));
+                        out.add(new Out(moved(x.s(), then, a.getVariable(), is, by), v));
                     }
                 }
                 yield out;
@@ -1577,13 +1686,55 @@ public final class Analysis {
                     states = after(states, x -> evalUnboxed(more, x));
                 }
                 for (State x : states) {
-                    State in = r == o ? x : timed(x);
-                    Size inner = r == o ? null : new Size(length(r.v()), 0, null, in.time());
+                    boolean forGood = r == o || keepsRows(n);
+                    State in = forGood ? x : timed(x);
+                    Size inner = r == o ? null : new Size(length(r.v()), 0, null, forGood ? 0 : in.time());
                     out.add(new Out(in, nonNull("new").with(new Size(length(o.v()), o.v().id(), inner, 0))));
                 }
             }
         }
         return limitOuts(out);
+    }
+
+    /**
+     * True if the arrays in {@code n} are never replaced: it is the value of a local variable that is only used to get to them.
+     */
+    private boolean keepsRows(NewArrayTree n) {
+        if (keeping == null) {
+            keeping = Collections.newSetFromMap(new IdentityHashMap<>());
+            Map<Element, Tree> made = new HashMap<>();
+            Set<Element> replaced = new HashSet<>();
+            new TreePathScanner<Void, Void>() {
+                @Override
+                public Void visitVariable(VariableTree x, Void v) {
+                    if (x.getInitializer() instanceof NewArrayTree a
+                            && ti.trees().getElement(getCurrentPath()) instanceof Element e
+                            && e.getKind() == ElementKind.LOCAL_VARIABLE)
+                        made.put(e, a);
+                    return super.visitVariable(x, v);
+                }
+
+                @Override
+                public Void visitIdentifier(IdentifierTree i, Void v) {
+                    Element e = ti.trees().getElement(getCurrentPath());
+                    TreePath use = getCurrentPath().getParentPath();
+                    boolean reads = switch (use.getLeaf()) {
+                        case ArrayAccessTree a -> a.getExpression() == i
+                                && !(use.getParentPath().getLeaf() instanceof AssignmentTree t && t.getVariable() == a)
+                                && !(use.getParentPath().getLeaf() instanceof ParenthesizedTree);
+                        case MemberSelectTree m -> m.getIdentifier().contentEquals("length");
+                        case EnhancedForLoopTree l -> l.getExpression() == i;
+                        default -> false;
+                    };
+                    if (e != null && !reads) replaced.add(e);
+                    return super.visitIdentifier(i, v);
+                }
+            }.scan(path, null);
+            made.forEach((e, a) -> {
+                if (!replaced.contains(e)) keeping.add(a);
+            });
+        }
+        return keeping.contains(n);
     }
 
     private static Range length(Val v) {
@@ -1619,6 +1770,55 @@ public final class Analysis {
         State after = key == null || key.equals("this") ? out : out.put(key, v);
         if (key != null && local(key)) mayThrow(after);
         return after;
+    }
+
+    /**
+     * {@code after}, which is {@code before} after {@code a}, with what is known about the variable if {@code a} adds a constant to
+     * it: {@code i = i + 1}.
+     */
+    private State stepped(AssignmentTree a, State before, State after) {
+        if (!(strip(a.getExpression()) instanceof BinaryTree b)
+                || b.getKind() != Tree.Kind.PLUS && b.getKind() != Tree.Kind.MINUS
+                || !(strip(a.getVariable()) instanceof IdentifierTree i)
+                || !strip(b.getLeftOperand()).toString().equals(i.getName().toString())
+                || !(Constants.of(ti, b.getRightOperand()) instanceof Long n)
+                || !(before.vars().get(i.getName().toString()) instanceof Val v))
+            return after;
+        return moved(before, after, i, range(i, v), Range.of(0).with(b.getKind(), Range.of(n)));
+    }
+
+    /**
+     * {@code after}, which is {@code before} once a number in {@code by} was added to {@code target}, which was in {@code is}: what
+     * was known about how it compares with other numbers says something about how it does now, unless it may have overflowed.
+     */
+    private State moved(State before, State after, ExpressionTree target, Range is, Range by) {
+        if (is == null || by == null || !(strip(target) instanceof IdentifierTree i)) return after;
+        String name = i.getName().toString();
+        Range now = is.with(Tree.Kind.PLUS, by), all = Range.of(type(i));
+        if (all == null || now == null || !now.within(all) || !name.equals(key(i))) return after;
+        Set<String> about = new HashSet<>();
+        for (Map.Entry<String, Boolean> f : before.facts().entrySet())
+            if (!f.getValue() && COMPARED.matcher(f.getKey()).matches()) about.add(f.getKey().substring(2));
+        State out = after;
+        for (String pair : about) {
+            int at = pair.indexOf(" ? ");
+            String x = pair.substring(0, at), y = pair.substring(at + 3);
+            boolean left = x.equals(name);
+            if (y.contains(" ? ") || left == y.equals(name) || mentions(left ? y : x, name)) continue;
+            Range d = left ? by : Range.of(0).with(Tree.Kind.MINUS, by);
+            if (d == null) continue;
+            int possible = 0;
+            for (int k : List.of(LESS, EQUAL, GREATER)) {
+                if (before.facts().containsKey(k + " " + pair)) continue;
+                long least = k == LESS ? Long.MIN_VALUE : k == EQUAL ? d.from() : 1 + Math.min(d.from(), 0);
+                long most = k == GREATER ? Long.MAX_VALUE : k == EQUAL ? d.to() : Math.max(d.to(), 0) - 1;
+                if (least < 0) possible |= LESS;
+                if (least <= 0 && most >= 0) possible |= EQUAL;
+                if (most > 0) possible |= GREATER;
+            }
+            out = known(out, pair, possible);
+        }
+        return out;
     }
 
     /**
@@ -1668,7 +1868,7 @@ public final class Analysis {
         } else if (mode == Mode.CERTAIN
                 && x instanceof VariableElement c
                 && Constants.plain(c.getConstantValue()) instanceof String t) {
-            v = v.with(sized(t.length()));
+            v = v.with(sized(t.length())).with(Words.of(t));
         }
         return one(key == null ? s : s.put(key, v), v);
     }
@@ -1936,6 +2136,20 @@ public final class Analysis {
                             && !x.getKind().isField()
                             && x.getConstantValue() == null) {
                         event(Kind.TEST, e, null, null, new Val(0, Null.NON_NULL, v.bool(), null, null));
+                    }
+                    if (mode == Mode.CERTAIN
+                            && e instanceof MethodInvocationTree m
+                            && element(m) instanceof ExecutableElement asks
+                            && Library.asksWords(asks)
+                            && (isStatic(asks) || m.getMethodSelect() instanceof MemberSelectTree)) {
+                        Boolean said = v.bool() != null ? v.bool() : said(m, asks, o.s());
+                        boolean constant =
+                                asked(m, asks).stream().allMatch(x -> x == null || Constants.of(ti, x) != null);
+                        if (!constant) event(Kind.TEST, e, null, null, new Val(0, Null.NON_NULL, said, null, null));
+                        if (said != null) {
+                            (said ? yes : no).add(asked(e, said, o.s()));
+                            continue;
+                        }
                     }
                     if (v.bool() != null) {
                         (v.bool() ? yes : no).add(o.s());
@@ -2412,7 +2626,7 @@ public final class Analysis {
         }
         List<Out> after = new ArrayList<>();
         for (Out o : out) {
-            State x = known.pure() ? o.s() : refill(forgetFields(o.s()));
+            State x = known.pure() ? o.s() : refill(forgetFields(o.s(), e == null ? null : contracts.writes(e)));
             Val v = o.v();
             if (e != null) {
                 Set<Trait> traits = Trait.ofResult(e);
@@ -2851,6 +3065,7 @@ public final class Analysis {
                 Frame f = new Frame(w);
                 frames.push(f);
                 List<State> out = new ArrayList<>();
+                if (mode == Mode.CERTAIN) lastRound(w, w.getStatement(), states, w.getCondition(), w.getStatement());
                 loop(states, in -> {
                     Split split = cond(w.getCondition(), in);
                     out.addAll(split.no());
@@ -2864,6 +3079,7 @@ public final class Analysis {
                 Frame f = new Frame(d);
                 frames.push(f);
                 List<State> out = new ArrayList<>();
+                if (mode == Mode.CERTAIN) lastRound(d, d.getStatement(), states, d.getCondition(), d.getStatement());
                 loop(states, in -> {
                     Split split = cond(d.getCondition(), limit(again(f, exec(d.getStatement(), in))));
                     out.addAll(split.no());
@@ -2882,7 +3098,7 @@ public final class Analysis {
                 List<State> out = new ArrayList<>();
                 List<State> first = exec(l.getInitializer(), states);
                 Tree[] all = parts.toArray(Tree[]::new);
-                if (mode == Mode.CERTAIN) lastRound(l, first, all);
+                if (mode == Mode.CERTAIN) lastRound(l, l.getStatement(), first, all);
                 loop(first, in -> {
                     Split split = l.getCondition() == null ? new Split(in, List.of()) : cond(l.getCondition(), in);
                     out.addAll(split.no());
@@ -2927,7 +3143,7 @@ public final class Analysis {
      * number that the condition allows. If no path leads through the round because of indexes, these are out of bounds
      * whenever the loop gets that far.
      */
-    private void lastRound(ForLoopTree l, List<State> first, Tree... parts) {
+    private void lastRound(StatementTree l, StatementTree body, List<State> first, Tree... parts) {
         if (silent > 0 || first.isEmpty() || lastRounds.get(l) instanceof List<Event> found && found.isEmpty()) return;
         Bounds.Count count = bounds.count(l);
         if (count == null) return;
@@ -2946,7 +3162,7 @@ public final class Analysis {
                 if (in != null && in.isEmpty()) continue;
                 runs = true;
                 List<Event> here = new ArrayList<>();
-                ends = ends && in != null && fails(l, in, here);
+                ends = ends && in != null && fails(l, body, in, here);
                 all.addAll(here);
             }
             if (!runs) return;
@@ -2991,15 +3207,15 @@ public final class Analysis {
     }
 
     /**
-     * True if no path leads from {@code in} through the body of {@code l}; adds the indexes it ends at to {@code found}.
+     * True if no path leads from {@code in} through {@code body}, that of the loop {@code l}; adds the indexes it ends at to {@code found}.
      */
-    private boolean fails(ForLoopTree l, List<State> in, List<Event> found) {
+    private boolean fails(StatementTree l, StatementTree body, List<State> in, List<Event> found) {
         Frame f = new Frame(l);
         frames = new ArrayDeque<>(List.of(f));
         tries = new ArrayDeque<>();
         failing = found;
         failingLambdas = lambdas;
-        List<State> end = again(f, exec(l.getStatement(), in));
+        List<State> end = again(f, exec(body, in));
         return end.isEmpty() && f.breaks().isEmpty() && !found.isEmpty();
     }
 
@@ -3136,10 +3352,12 @@ public final class Analysis {
             }
         }
         in = limitOuts(in);
+        Set<String> words = new HashSet<>();
+        for (CaseTree c : cases) words.addAll(words(c));
         List<State> through = new ArrayList<>(), out = new ArrayList<>();
         for (CaseTree c : cases) {
             List<State> entry = new ArrayList<>();
-            for (Out o : in) entry.addAll(matched(c, o));
+            for (Out o : in) entry.addAll(matched(c, o, words));
             if (c.getCaseKind() == CaseTree.CaseKind.STATEMENT) {
                 entry.addAll(through);
                 through = exec(c.getStatements(), limit(entry));
@@ -3152,11 +3370,33 @@ public final class Analysis {
         }
         out.addAll(through);
         if (!complete && !isDefault)
-            for (Out o : in) out.add(o.s());
+            for (Out o : in)
+                if (among(o.s(), o.s().now(o.v()), words, true) instanceof State s) out.add(s);
         return out;
     }
 
-    private List<State> matched(CaseTree c, Out o) {
+    /**
+     * The strings the labels of {@code c} name.
+     */
+    private Set<String> words(CaseTree c) {
+        Set<String> out = new HashSet<>();
+        for (CaseLabelTree l : c.getLabels())
+            if (l instanceof ConstantCaseLabelTree k
+                    && Constants.of(ti, k.getConstantExpression()) instanceof String t)
+                out.add(t);
+        return out;
+    }
+
+    /**
+     * {@code s} where the string {@code v} is one of {@code words}, or none of them if {@code others}; null if it cannot be.
+     */
+    private State among(State s, Val v, Set<String> words, boolean others) {
+        if (words.isEmpty() || mode != Mode.CERTAIN) return s;
+        Words left = Words.and(v.words(), new Words(Set.copyOf(words), others));
+        return !left.others() && left.all().isEmpty() ? null : s.replace(v, v.with(left));
+    }
+
+    private List<State> matched(CaseTree c, Out o, Set<String> words) {
         boolean onlyNull = !c.getLabels().isEmpty(), withNull = false;
         State s = o.s();
         for (CaseLabelTree l : c.getLabels()) {
@@ -3171,6 +3411,13 @@ public final class Analysis {
         } else if (!withNull) {
             if (v.n() == Null.NULL) return List.of();
             s = refine(s, v, Null.NON_NULL);
+        }
+        Set<String> own = words(c);
+        boolean rest =
+                c.getLabels().isEmpty() || c.getLabels().stream().anyMatch(DefaultCaseLabelTree.class::isInstance);
+        if (!withNull && (rest || own.size() == c.getLabels().size())) {
+            s = among(s, s.now(v), rest ? words : own, rest);
+            if (s == null) return List.of();
         }
         for (CaseLabelTree l : c.getLabels())
             if (l instanceof PatternCaseLabelTree p) s = bind(p.getPattern(), s, s.now(v));
