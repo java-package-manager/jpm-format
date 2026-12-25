@@ -234,7 +234,7 @@ class NativeFormattersTest {
         return "#!/bin/sh\ncat >/dev/null\ncat >&2 <<'EOF'\n" + message + "\nEOF\nexit 1\n";
     }
 
-    private void assertSyntaxError(String file, int line, int column, String message) throws IOException {
+    private void assertSyntaxError(String file, int line, int column, String message) {
         Engine.Result r = run(file, "0123456789\n0123456789\n0123456789\n");
         assertTrue(r.syntaxError());
         Finding f = r.findings().getFirst();
@@ -252,15 +252,15 @@ class NativeFormattersTest {
         config("{ \"files\": [{ \"include\": [\"**/*.*\"], \"steps\": [" + step + "] }] }");
     }
 
-    private Workspace open() throws IOException {
+    private Workspace open() {
         return Workspace.open(dir, Project.untyped(dir, "test"), false, warnings::add);
     }
 
-    private Engine.Result run(String file, String text) throws IOException {
+    private Engine.Result run(String file, String text) {
         return open().engine.run(file, text, Engine.Mode.FORMAT);
     }
 
-    private String format(String file, String text) throws IOException {
+    private String format(String file, String text) {
         Engine.Result r = run(file, text);
         assertEquals(List.of(), r.findings());
         return r.output();

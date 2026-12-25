@@ -68,7 +68,7 @@ import java.util.regex.Pattern;
  */
 final class Migrations {
     /**
-     * How many changes javac checks one by one when checking them together fails.
+     * How many more checks javac does for one inspection in a file when checking all its changes together fails.
      */
     static final int SINGLE_CHECKS = 16;
 
@@ -96,36 +96,55 @@ final class Migrations {
 
     /**
      * The changes javac confirms: the file with them has no errors, each replacement has the type it should, and a
-     * call it is an argument of calls the same method. They are checked together, and when that fails, one by one
-     * (at most {@value #SINGLE_CHECKS}); a change inside another is checked on its own.
+     * call it is an argument of calls the same method. They are checked together, and when that fails, in halves, down to
+     * single ones (at most {@value #SINGLE_CHECKS} checks); a change inside another is checked apart from it.
      */
     static List<Change> confirmed(Scan s, List<Change> changes) {
-        List<Change> sorted = new ArrayList<>(changes);
-        sorted.sort(Comparator.comparingInt((Change c) -> s.start(c.node())).thenComparingInt(c -> -s.end(c.node())));
-        List<Change> batch = new ArrayList<>(), rest = new ArrayList<>();
-        int end = -1;
-        for (Change c : sorted) {
-            if (s.start(c.node()) < end) {
-                rest.add(c);
-                continue;
-            }
-            batch.add(c);
-            end = s.end(c.node());
-        }
+        return confirmed(s, changes, false);
+    }
+
+    /**
+     * As {@link #confirmed(Scan, List)}; with {@code sameCall}, each node is a call, and its replacement calls the same
+     * method.
+     */
+    static List<Change> confirmed(Scan s, List<Change> changes, boolean sameCall) {
+        List<Change> left = new ArrayList<>(changes);
+        left.sort(Comparator.comparingInt((Change c) -> s.start(c.node())).thenComparingInt(c -> -s.end(c.node())));
         List<Change> out = new ArrayList<>();
-        if (sameMeaning(s, batch)) out.addAll(batch);
-        else rest.addAll(0, batch);
-        int tries = 0;
-        for (Change c : rest) {
-            if (tries++ >= SINGLE_CHECKS) break;
-            if (sameMeaning(s, List.of(c))) out.add(c);
+        int[] checks = {SINGLE_CHECKS + 1};
+        while (!left.isEmpty() && checks[0] > 0) {
+            List<Change> apart = new ArrayList<>(), inside = new ArrayList<>();
+            int end = -1;
+            for (Change c : left) {
+                if (s.start(c.node()) < end) {
+                    inside.add(c);
+                    continue;
+                }
+                apart.add(c);
+                end = s.end(c.node());
+            }
+            confirm(s, apart, sameCall, checks, out);
+            left = inside;
         }
         out.sort(Comparator.comparingInt(c -> s.start(c.node())));
         return out;
     }
 
-    private static boolean sameMeaning(Scan s, List<Change> changes) {
-        if (changes.isEmpty()) return true;
+    /**
+     * Adds those of {@code changes} that javac confirms to {@code out}, in at most {@code checks[0]} checks.
+     */
+    private static void confirm(Scan s, List<Change> changes, boolean sameCall, int[] checks, List<Change> out) {
+        if (changes.isEmpty() || checks[0]-- <= 0) return;
+        if (sameMeaning(s, changes, sameCall)) {
+            out.addAll(changes);
+        } else if (changes.size() > 1) {
+            int half = changes.size() / 2;
+            confirm(s, changes.subList(0, half), sameCall, checks, out);
+            confirm(s, changes.subList(half, changes.size()), sameCall, checks, out);
+        }
+    }
+
+    private static boolean sameMeaning(Scan s, List<Change> changes, boolean sameCall) {
         List<Fix.Edit> edits = new ArrayList<>();
         for (Change c : changes) edits.add(new Fix.Edit(s.start(c.node()), s.end(c.node()), c.replacement()));
         Project.Checked checked = s.check(Fix.apply(s.source(), edits));
@@ -140,15 +159,17 @@ final class Migrations {
             TypeMirror t = after.typeOf(p.getLeaf());
             if (t == null || !t.toString().equals(c.type())) return false;
             TreePath before = TreePath.getPath(s.root(), c.node());
-            if (before == null) return false;
+            if (before == null || sameCall && !same(s.element(before), after.trees().getElement(p))) return false;
             Tree call = before.getParentPath().getLeaf();
-            if (call instanceof MethodInvocationTree || call instanceof NewClassTree) {
-                Element was = s.element(before.getParentPath());
-                Element is = after.trees().getElement(p.getParentPath());
-                if (was == null || is == null || !was.toString().equals(is.toString())) return false;
-            }
+            if ((call instanceof MethodInvocationTree || call instanceof NewClassTree)
+                    && !same(s.element(before.getParentPath()), after.trees().getElement(p.getParentPath())))
+                return false;
         }
         return true;
+    }
+
+    private static boolean same(Element was, Element is) {
+        return was != null && is != null && was.toString().equals(is.toString());
     }
 
     /**

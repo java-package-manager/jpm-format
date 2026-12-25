@@ -2,7 +2,6 @@ package dev.jpm.format.inspections;
 
 import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.CatchTree;
-import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.DoWhileLoopTree;
 import com.sun.source.tree.ExpressionStatementTree;
@@ -10,33 +9,21 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.InstanceOfTree;
-import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberSelectTree;
-import com.sun.source.tree.MethodInvocationTree;
-import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.StatementTree;
-import com.sun.source.tree.ThrowTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
 import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.UnionTypeTree;
-import com.sun.source.tree.VariableTree;
 import com.sun.source.tree.WhileLoopTree;
-import com.sun.source.util.TreeScanner;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.nullness.Constants;
 
 import javax.lang.model.element.Element;
-import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.type.DeclaredType;
-import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
-import javax.lang.model.util.ElementFilter;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -243,14 +230,6 @@ final class Loops {
             );
         }
 
-        /**
-         * An exception that may be thrown.
-         *
-         * @param exact true if it is of no subclass of {@code type}
-         */
-        private record Thrown(TypeMirror type, boolean exact) {
-        }
-
         @Override
         protected void run(Scan s) {
             new Visitor(s) {
@@ -261,7 +240,7 @@ final class Loops {
                 }
 
                 private void check(TryTree t) {
-                    List<Thrown> left = thrown(s, t);
+                    List<Thrown> left = Thrown.inTry(s, t);
                     if (left == null) return;
                     Tree before = t.getCatches().getFirst();
                     for (CatchTree c : t.getCatches()) {
@@ -273,7 +252,7 @@ final class Loops {
                             if (caught == null) return;
                             if (c != before
                                     && isChecked(s, caught)
-                                    && left.stream().noneMatch(l -> reaches(l, caught))) {
+                                    && left.stream().noneMatch(l -> l.reaches(s, caught))) {
                                 Fix fix = types.size() > 1
                                         ? null
                                         : Fix.delete("Remove the catch clause", s.end(before), s.end(c));
@@ -292,11 +271,6 @@ final class Loops {
                         before = c;
                     }
                 }
-
-                private boolean reaches(Thrown t, TypeMirror caught) {
-                    return s.typeUtils().isSubtype(t.type(), caught)
-                            || !t.exact() && s.typeUtils().isSubtype(caught, t.type());
-                }
             }.run();
         }
 
@@ -309,82 +283,6 @@ final class Loops {
                     && !s.isA(t, "java.lang.Error")
                     && !s.types().is(t, "java.lang.Exception")
                     && !s.types().is(t, "java.lang.Throwable");
-        }
-
-        /**
-         * What the resources and the block of {@code t} may throw, or null if that is not known.
-         */
-        private static List<Thrown> thrown(Scan s, TryTree t) {
-            List<Thrown> out = new ArrayList<>();
-            boolean[] unknown = {false};
-            TreeScanner<Void, Void> scanner = new TreeScanner<>() {
-                private void add(TypeMirror type, boolean exact) {
-                    if (type == null || type.getKind() != TypeKind.DECLARED) unknown[0] = true;
-                    else out.add(new Thrown(type, exact));
-                }
-
-                @Override
-                public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
-                    if (s.type(m.getMethodSelect()) instanceof ExecutableType e)
-                        e.getThrownTypes().forEach(x -> add(x, false));
-                    else unknown[0] = true;
-                    return super.visitMethodInvocation(m, v);
-                }
-
-                @Override
-                public Void visitNewClass(NewClassTree n, Void v) {
-                    if (n.getClassBody() == null && s.element(n) instanceof ExecutableElement e)
-                        e.getThrownTypes().forEach(x -> add(x, false));
-                    else unknown[0] = true;
-                    return super.visitNewClass(n, v);
-                }
-
-                @Override
-                public Void visitThrow(ThrowTree x, Void v) {
-                    ExpressionTree e = Scan.strip(x.getExpression());
-                    add(s.type(e), e instanceof NewClassTree n && n.getClassBody() == null);
-                    return super.visitThrow(x, v);
-                }
-
-                @Override
-                public Void visitTry(TryTree x, Void v) {
-                    x.getResources().forEach(this::close);
-                    return super.visitTry(x, v);
-                }
-
-                private void close(Tree resource) {
-                    TypeMirror type = resource instanceof VariableTree r ? s.type(r) : s.type(resource);
-                    if (type instanceof DeclaredType d && d.asElement() instanceof TypeElement of) {
-                        for (ExecutableElement m : ElementFilter.methodsIn(s.elementUtils().getAllMembers(of)))
-                            if (m.getSimpleName().contentEquals("close") && m.getParameters().isEmpty())
-                                m.getThrownTypes().forEach(y -> add(y, false));
-                    } else {
-                        unknown[0] = true;
-                    }
-                }
-
-                @Override
-                public Void visitLambdaExpression(LambdaExpressionTree l, Void v) {
-                    return null;
-                }
-
-                @Override
-                public Void visitClass(ClassTree c, Void v) {
-                    return null;
-                }
-
-                @Override
-                public Void scan(Tree x, Void v) {
-                    return unknown[0] ? null : super.scan(x, v);
-                }
-
-                {
-                    t.getResources().forEach(this::close);
-                }
-            };
-            scanner.scan(t.getResources(), null);
-            scanner.scan(t.getBlock(), null);
-            return unknown[0] ? null : out;
         }
     }
 }

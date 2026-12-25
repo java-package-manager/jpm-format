@@ -1,10 +1,12 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 221 of them.
+IntelliJ IDEA's Java inspections that are on by default, and a few that are not, reimplemented on javac's syntax
+tree: 235 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
-`linter.rules.<category>.<id>` (see [rules.md](rules.md)).
+`linter.rules.<category>.<id>` (see [rules.md](rules.md)). Those marked **off by default** run when that sets a
+severity.
 
 Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
 installed, and those marked **needs types** run only then.
@@ -176,6 +178,10 @@ A call such as `list.contains(o)` or `map.get(key)` with an object that cannot b
 ### SuspiciousReturnByteInputStream
 
 A `byte` returned from an `InputStream`'s `read()`, which has to return 0 to 255: bytes from 128 on become negative, and 255 becomes -1, the end of the stream. The fix adds `& 0xFF`. **Needs types.**
+
+### SubtractionInCompareTo
+
+`return a - b;` in `compareTo()` or a `Comparator`: the difference of a large and a negative number overflows, and `(int) (a - b)` drops the digits that tell the two apart. Lengths, sizes, indexes, characters and other numbers that cannot be that large are not reported. The fix uses `Integer.compare(a, b)` or the same for `Long`, `Double` or `Float`. **Needs types.** **Off by default.**
 
 ### OverwrittenKey
 
@@ -445,6 +451,14 @@ A variable or parameter whose name says that it is horizontal (`x`, `width`, `le
 
 A primitive array given to a method that takes any number of objects, `Arrays.asList(ints)` or `String.format("%s", ints)`: it is one argument, not one for each element. The fix casts it to `Object`, which says so. Calls by reflection are not reported. **Needs types.**
 
+### ArrayEquality
+
+`a == b` on two arrays, which is true only for the same array; `Arrays.equals(a, b)` compares what is in them. Not reported in `equals()`, where it is a shortcut. The fix calls `Arrays.equals()`. **Needs types.** **Off by default.**
+
+### BigDecimalEquals
+
+`a.equals(b)` on two `BigDecimal`s, which is false for `2.0` and `2.00`: it compares the scale too. Not reported in `equals()`, which has to agree with `hashCode()`. The fix uses `compareTo()`. **Needs types.**
+
 ### MismatchedStringBuilderQueryUpdate
 
 A local variable or `private` field with a `StringBuilder`, `StringBuffer` or `StringJoiner` that is written to but never read, or read although nothing is ever written to it. One that goes anywhere else, as it is passed on, returned or assigned, is not reported. **Needs types.**
@@ -452,6 +466,10 @@ A local variable or `private` field with a `StringBuilder`, `StringBuffer` or `S
 ### MismatchedArrayReadWrite
 
 A local variable or `private` field with an array whose elements are written but never read, or read although nothing is ever written to them. One of zeros that is copied or compared as a whole is fine. An array that goes anywhere else, as it is passed on, returned or assigned, is not reported. **Needs types.**
+
+### WaitNotInLoop
+
+`wait()` outside a loop. A thread may wake up without a `notify()`, or after another one has already taken what it waited for, so the condition must be checked again: `while (queue.isEmpty()) queue.wait();`. With a timeout, returning early is expected. **Needs types.**
 
 ### ReplaceAllDot
 
@@ -633,6 +651,42 @@ A null check next to an `instanceof` of the same value, `x != null && x instance
 
 `Optional.ofNullable(null)`, which is `Optional.empty()`, or `Optional.ofNullable` of a literal or new object, which is never null: `Optional.of`.
 
+### StringOperationCanBeSimplified
+
+Calls that make the string they already have: `name.toString()`, `new String(name)`, `name.substring(0)`, the end in `name.substring(2, name.length())`, and `builder.toString().substring(1, 3)`, which the builder can do itself. A `new String(...)` that is compared with `==` or kept in a `static final` field is meant to be another object. The fix removes the call. **Needs types.**
+
+### RedundantStreamOptionalCall
+
+Steps of a `Stream` or `Optional` that change nothing: `map(x -> x)`, `filter(x -> true)`, `sorted()` before `count()`, `anyMatch()` or `collect(Collectors.toSet())`, and `distinct()` twice, on the stream of a `Set` or before what does not count duplicates. The fix removes the step. **Needs types.** **Since Java 8.**
+
+### RedundantCollectionOperation
+
+Roundabout ways to use a collection: `c.containsAll(List.of(x))` (`c.contains(x)`), `map.keySet().contains(k)` (`map.containsKey(k)`), `map.values().isEmpty()` (`map.isEmpty()`), and a question that the call answers itself: `if (c.contains(x)) c.remove(x);`, `if (!set.contains(x)) set.add(x);`. The fix rewrites it. **Needs types.**
+
+### RedundantArrayCreation
+
+An array created only to be passed as variable arguments, which the call does itself: `Arrays.asList(new String[]{"a", "b"})`. The fix passes the elements. **Needs types.**
+
+### RedundantTypeArguments
+
+Type arguments of a call that the compiler infers: `Arrays.<String>asList("a")`. The fix removes them. **Needs types.**
+
+### UnnecessaryBoxing
+
+`Integer.valueOf(n)` and the like where the compiler boxes the value itself: assigned, returned or passed to what takes an object. Calls that choose an overload are not reported. The fix removes the call. **Needs types.**
+
+### UnnecessaryUnboxing
+
+`x.intValue()` on an `Integer`, and the like, where the compiler unboxes the value itself: assigned to a primitive, in arithmetic, as a condition. Calls that choose an overload, and those in a comparison that would compare objects without them, are not reported. The fix removes the call. **Needs types.**
+
+### RedundantThrows
+
+A checked exception in a `throws` clause that nothing in the method throws. Only for methods and constructors that nothing outside the package uses and nothing overrides: private ones, those of private classes, and package-private ones that are static or final. The fix removes it from a method that only its file uses, if nothing there catches it. **Needs types.**
+
+### FieldCanBeLocal
+
+A private field that every method assigns before it reads it, so that it never keeps a value from one call to the next and can be a local variable. Fields with an annotation, those of a class with one, `volatile` and `transient` ones, and those that lambdas or inner classes use are left alone. The fix moves a field that one method uses. **Needs types.**
+
 ### UnnecessaryToStringCall
 
 `x.toString()` where the conversion happens anyway: in a string concatenation, `append()`, `print()`/`println()` or `String.valueOf()`. The fix removes the call.
@@ -668,6 +722,10 @@ Code that does needless work.
 ### BusyWait
 
 `Thread.sleep()` in a loop, which waits by polling; a lock, condition or blocking queue waits for the event.
+
+### InnerClassMayBeStatic
+
+An inner class that does not use the object it is created in, which each of its objects still refers to and keeps in memory. Classes with an annotation, such as JUnit's `@Nested`, are left alone. The fix makes a class that only its file uses `static`. **Needs types.**
 
 ### StringEqualsEmptyString
 

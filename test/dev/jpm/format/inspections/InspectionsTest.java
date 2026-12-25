@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -433,8 +434,9 @@ class InspectionsTest {
         CASES.put("IOStreamConstructor", """
                 class A { Object f(java.io.File f) throws Exception { new java.io.FileOutputStream(java.io.FileDescriptor.out); return »new java.io.FileInputStream(f); } }""");
         CASES.put("MisorderedAssertEqualsArguments", """
-                import static org.junit.jupiter.api.Assertions.assertEquals;
-                class A { void f(int x) { »assertEquals(x, 3); assertEquals(3, x); } }""");
+                                import static org.junit.jupiter.api.Assertions.assertEquals;
+                import static org.junit.jupiter.api.Assertions.assertNull;
+                                class A { void f(int x) { »assertEquals(x, 3); assertEquals(3, x); } }""");
         CASES.put("SimplifiableAssertion", """
                 import static org.junit.jupiter.api.Assertions.*;
                 class A { void f(Object o, boolean b) { »assertTrue(o == null); »assertEquals(true, b); »assertTrue(!b); assertTrue(b); } }""");
@@ -1013,6 +1015,78 @@ class InspectionsTest {
         MORE_CASES.put("JavadocReference/markdown", """
                 typed:/// A [String] and a [»Strin], see [#f(int)] and a [link](https://example.com).
                 class A { void f(int x) {} }""");
+        CASES.put("StringOperationCanBeSimplified", """
+                typed:class A { static final String NONE = new String("none"); String f(String s, int i, StringBuilder b, Object o) {
+                  g(s.»toString()); g(s.»substring(0)); g(s.»substring(0, s.length())); g(s.substring(i, »s.length())); g(»new String(s + i)); g(»new String());
+                  g(b.»toString().substring(1, 3)); int n = b.»toString().length(); g(o.toString()); g(s.substring(1)); g(b.toString()); g(b.toString().trim());
+                  g(new String(new char[]{'a'})); if (s == new String("a")) g(null); return b.toString().toUpperCase(); } void g(String s) {} }""");
+        CASES.put("RedundantStreamOptionalCall", """
+                typed:import java.util.*; import java.util.function.Function; import java.util.stream.*;
+                class A { void f(List<String> l, Set<String> s, SortedSet<String> o, Optional<String> p) {
+                  g(l.stream().»map(x -> x).toList()); g(l.stream().»map(Function.identity()).toList()); g(l.stream().»filter(x -> true).toList()); g(p.»map(x -> x));
+                  g(l.stream().»sorted().count()); g(l.stream().»sorted(Comparator.reverseOrder()).anyMatch(String::isEmpty)); g(l.stream().»sorted().collect(Collectors.toSet()));
+                  g(l.stream().distinct().»distinct().toList()); g(s.stream().»distinct().count()); g(l.stream().»distinct().collect(Collectors.toSet()));
+                  g(l.stream().distinct().count()); g(l.stream().sorted().toList()); g(l.stream().map(x -> x + x).toList()); g(l.stream().filter(x -> false).toList());
+                  g(l.stream().sorted().sorted(Comparator.comparing(String::length)).toList()); g(o.stream().distinct().toList()); g(l.stream().sorted().findFirst());
+                  Stream<Object> w = l.stream().map(x -> x); } void g(Object o) {} }""");
+        CASES.put("RedundantCollectionOperation", """
+                typed:import java.util.*;
+                class A { void f(Collection<String> c, Set<String> s, List<Integer> l, Map<String, Integer> m, String x, int i, Integer v) {
+                  g(»c.containsAll(Collections.singletonList(x))); g(»c.containsAll(List.of(x))); g(c.containsAll(List.of(x, x))); g(»m.keySet().contains(x)); g(»m.values().contains(1));
+                  g(»m.keySet().size()); g(»m.entrySet().isEmpty()); g(m.keySet().iterator()); if »(c.contains(x)) c.remove(x); if »(!s.contains(x)) { s.add(x); }
+                  if »(m.containsKey(x)) m.remove(x); if (l.contains(i)) l.remove(i); if »(l.contains(v)) l.remove(v); if (!c.contains(x)) c.add(x);
+                  if (!s.contains(x)) s.add(x); else g(x); if (s.contains(x)) { s.remove(x); g(x); } if (s.contains(x)) { /* why */ s.remove(x); } } void g(Object o) {} }""");
+        CASES.put("RedundantArrayCreation", """
+                typed:import java.util.*;
+                class A { void f(Object o, String[] a, Class<?> c) throws Exception { g(Arrays.asList(»new String[]{"a", "b"})); h("x", »new Object[]{1, o}); h("x", »new Object[0]);
+                  h("x", »new Object[]{o}); h("x", new Object[]{a}); h("x", new Object[]{null}); g(»new String[]{}); c.getMethod("m", »new Class<?>[]{String.class}); h("x", new Object[3]);
+                  g(Arrays.asList("a")); List<Object> l = Arrays.asList(»new Object[]{"a"}); var v = Arrays.asList(new Object[]{"a"}); i(new Object[]{"a"}); j(new String[]{"a"}); }
+                  void g(Object... o) {} void h(String s, Object... o) {} void i(Object[] o) {} void j(String... s) {} void j(String s) {} }""");
+        CASES.put("RedundantTypeArguments", """
+                typed:import java.util.*;
+                class A { List<String> f(boolean b) { List<String> l = Arrays.»<String>asList("a"); g(Collections.<String>emptyList()); h(Collections.<String>emptyList());
+                  var v = Collections.<String>emptyList(); this.»<String>h(l); return b ? List.»<String>of() : l; } void g(Object o) {} <T> void h(List<T> l) {} }""");
+        CASES.put("UnnecessaryBoxing", """
+                typed:import java.util.*;
+                class A { Object f(int i, char c, boolean b, List<Integer> l, Integer w) { Integer x = »Integer.valueOf(i); Object o = »Boolean.valueOf(b); Object p = Integer.valueOf(c); long n = i;
+                  l.add(»Integer.valueOf(i)); l.remove(Integer.valueOf(i)); w = »Integer.valueOf(i + 1); g(Integer.valueOf(i)); if (w == Integer.valueOf(i)) n++; Integer.valueOf(i).hashCode();
+                  var v = Integer.valueOf(i); Integer q = b ? Integer.valueOf(i) : w; Integer r = Integer.valueOf("1"); return »Character.valueOf(c); } void g(int i) {} void g(Object o) {} }""");
+        CASES.put("UnnecessaryUnboxing", """
+                typed:import java.util.*;
+                class A { int f(Integer i, Integer j, Boolean b, int[] a, List<Integer> l, Object o) { int x = i.»intValue(); long y = i.»intValue(); int z = i.»intValue() + j.»intValue() * 2;
+                  if (b.»booleanValue()) x++; if (!b.»booleanValue()) x++; x = a[i.»intValue()]; x += i.»intValue(); g(i.»intValue()); h(i.intValue()); l.remove(i.intValue());
+                  if (i.intValue() == j.intValue()) x++; if (i.»intValue() == 3) x++; o = i.intValue(); var v = i.intValue(); y = i.longValue(); String s = "" + i.intValue(); return i.»intValue(); }
+                  void g(int i) {} void h(int i) {} void h(Object o) {} }""");
+        CASES.put("RedundantThrows", """
+                typed:import java.io.*;
+                class A { private void a() throws »IOException {} private void b(Reader r) throws IOException { r.read(); } private void c(Reader r) throws »IOException { try { r.read(); } catch (IOException e) { } }
+                  void d() throws IOException {} static void e() throws »Exception { throw new IllegalStateException(); } public static void f() throws IOException {} private void g() throws IllegalStateException {}
+                  private void h() throws »IOException, InterruptedException { Thread.sleep(1); } private void i(Closeable c) throws IOException { try (c) {} } private static <X extends Exception> void j() throws X {}
+                  private void k() throws Exception { throw new FileNotFoundException(); } private void readObject(ObjectInputStream in) throws IOException {}
+                  static class B { final Reader r = new FileReader("x"); B() throws IOException {} B(int i) throws IOException { this(); } B(String s) throws »InterruptedException, IOException {} }
+                  static class C extends B { C() throws IOException {} } private static class D { void m() throws IOException {} void n() throws »IOException {} } private static class E extends D { @Override void m() throws IOException { throw new IOException(); } } }""");
+        CASES.put("InnerClassMayBeStatic", """
+                typed:class A<T> { int x; class »B { int y; int f() { return y; } } private class C { int f() { return x; } } static class D {} class E { T t; } class F { A<T> f() { return A.this; } } private final class »G {}
+                  @Deprecated class »H { class I {} } @FunctionalInterface interface J { void f(); } @Named class K {} @interface Named {} Object o = new Object() { class L {} }; class M extends C {} }""");
+        CASES.put("FieldCanBeLocal", """
+                typed:class A { private int »a; private int b; private boolean »c = false; private int d; private int e; private int f; private volatile int g; private int h; private final int »i; private int k; private int l;
+                  A(int x) { i = x; this.f = i; a = 0; } int a() { this.a = 1; a++; return a; } int b(boolean y) { if (y) b = 1; return b; } boolean c() { c = true; return c; } int d() { d = 1; return d; } int d2() { return d; }
+                  int e() { e = 1; e2(); return e; } int e2() { e = 2; return e; } int g() { g = 1; return g; } int h() { h = 1; Runnable r = () -> h++; return h; } void k() { k = 1; } int l(A o) { l = 1; return o.l; } }""");
+        CASES.put("ArrayEquality", """
+                typed:class A { boolean f(int[] a, int[] b, Object o) { return »a == b || »a != b || a == null || a == o || java.util.Arrays.equals(a, b); } int[] x;
+                  public boolean equals(Object o) { return x == ((A) o).x; } public int hashCode() { return 1; } }""");
+        CASES.put("BigDecimalEquals", """
+                typed:import java.math.BigDecimal;
+                class A { BigDecimal x; boolean f(BigDecimal a, BigDecimal b, Object o) { return »a.equals(b) || !»a.equals(b) || a.equals(o) || a.compareTo(b) == 0; }
+                  public boolean equals(Object o) { return x.equals(((A) o).x); } public int hashCode() { return 1; } }""");
+        CASES.put("SubtractionInCompareTo", """
+                typed:import java.util.*;
+                class A implements Comparable<A> { int id; long time; double d; String s; short h; int[] a; public int compareTo(A o) { if (id > 3) return »id - o.id; if (id > 2) return »(int) (time - o.time); if (id > 1) return »(int) (d - o.d);
+                    int c = »id - o.id; if (c != 0) return c; if (id == 0) return h - o.h; if (id == 1) return a.length - o.a.length; if (id == 2) return s.charAt(0) - o.s.charAt(0); return s.length() - o.s.length(); }
+                  Comparator<A> x = (p, q) -> »p.id - q.id; Comparator<A> y = (p, q) -> p.s.length() - q.s.length(); int minus(A o) { return id - o.id; } }""");
+        CASES.put("WaitNotInLoop", """
+                typed:class A { boolean ready; synchronized void f() throws InterruptedException { if (!ready) »wait(); while (!ready) wait(); while (!ready) { synchronized (this) { this.wait(); } } wait(100); }
+                  void g(Object lock) throws InterruptedException { synchronized (lock) { »lock.wait(); } } }""");
     }
 
     @Test
@@ -1051,7 +1125,7 @@ class InspectionsTest {
                 if (marked.charAt(k) == '»') expected.add(src.length());
                 else src.append(marked.charAt(k));
             }
-            RuleTester t = RuleTester.of(i);
+            RuleTester t = tester(i);
             if (typed) t = t.withTypes();
             if (path != null) t = t.path(path);
             List<Integer> got = new ArrayList<>();
@@ -1070,6 +1144,14 @@ class InspectionsTest {
     }
 
     /**
+     * A tester of {@code i}, turned on if it is off by default.
+     */
+    private static RuleTester tester(Inspection i) {
+        return RuleTester.of(i)
+                .config("{\"linter\": {\"rules\": {\"%s\": {\"%s\": \"warn\"}}}}".formatted(i.category(), i.id()));
+    }
+
+    /**
      * The fix of the first finding of {@code id} applied to {@code source}.
      */
     private static String fixed(String id, boolean typed, String source) {
@@ -1077,7 +1159,7 @@ class InspectionsTest {
                 .filter(x -> x.id().equals(id))
                 .findFirst()
                 .orElseThrow();
-        RuleTester t = RuleTester.of(i);
+        RuleTester t = tester(i);
         if (typed) t = t.withTypes();
         Finding f = t.check(source)
                 .stream()
@@ -1102,6 +1184,33 @@ class InspectionsTest {
     }
 
     @Test
+    void fixesThatBreakOtherCodeAreNotOffered() {
+        for (String[] c : new String[][]{
+            {
+                "RedundantThrows",
+                "class A { private void f() throws java.io.IOException {} void g() { try { f(); } catch "
+                        + "(java.io.IOException e) { } } }"
+            },
+            {"RedundantThrows", "class A { static void f() throws Exception {} }"},
+            {"InnerClassMayBeStatic", "class A { public class B {} }"},
+            {"FieldCanBeLocal", "class A { private int x; int f(int x) { this.x = x; return this.x; } }"}
+        }) {
+            Inspection i = Inspections.all().stream()
+                    .filter(x -> x.id().equals(c[0]))
+                    .findFirst()
+                    .orElseThrow();
+            List<Finding> found = RuleTester.of(i)
+                    .withTypes()
+                    .check(c[1])
+                    .stream()
+                    .filter(x -> x.rule().equals(c[0]))
+                    .toList();
+            assertEquals(1, found.size(), c[1]);
+            assertNull(found.getFirst().fix(), c[1]);
+        }
+    }
+
+    @Test
     void callsWithTheWrongArgumentAreFixed() {
         for (String[] c : new String[][]{
             {"'\"'", "\"\\\"\""}, {"'\\''", "\"'\""}, {"'\\n'", "\"\\n\""}, {"c", "String.valueOf(c)"}
@@ -1123,6 +1232,104 @@ class InspectionsTest {
     @Test
     void bugsAreFixed() {
         for (String[] c : new String[][]{
+            {
+                "StringOperationCanBeSimplified",
+                "class A { String f(String s, int i) { return new String(s + i); } }",
+                "class A { String f(String s, int i) { return s + i; } }"
+            },
+            {
+                "StringOperationCanBeSimplified",
+                "class A { int f(String s, int i) { return new String(s + i).length(); } }",
+                "class A { int f(String s, int i) { return (s + i).length(); } }"
+            },
+            {
+                "StringOperationCanBeSimplified",
+                "class A { String f(String s) { return s.substring(2, s.length()); } }",
+                "class A { String f(String s) { return s.substring(2); } }"
+            },
+            {
+                "StringOperationCanBeSimplified",
+                "class A { char f(StringBuilder b) { return b.toString().charAt(0); } }",
+                "class A { char f(StringBuilder b) { return b.charAt(0); } }"
+            },
+            {
+                "RedundantStreamOptionalCall",
+                "import java.util.*; class A { long f(List<String> l) { return l.stream().sorted().count(); } }",
+                "import java.util.*; class A { long f(List<String> l) { return l.stream().count(); } }"
+            },
+            {
+                "RedundantCollectionOperation",
+                "import java.util.*; class A { void f(Set<String> s, String x) { if (!s.contains(x)) { s.add(x); } } }",
+                "import java.util.*; class A { void f(Set<String> s, String x) { s.add(x); } }"
+            },
+            {
+                "RedundantCollectionOperation",
+                "import java.util.*; class A { boolean f(Map<String, String> m, String x) { return "
+                        + "m.keySet().contains(x); } }",
+                "import java.util.*; class A { boolean f(Map<String, String> m, String x) { return m.containsKey(x); } "
+                        + "}"
+            },
+            {
+                "RedundantArrayCreation",
+                "import java.util.*; class A { List<String> l = Arrays.asList(new String[]{\"a\", \"b\"}); }",
+                "import java.util.*; class A { List<String> l = Arrays.asList(\"a\", \"b\"); }"
+            },
+            {
+                "RedundantArrayCreation",
+                "class A { String s = String.format(\"a\", new Object[0]); }",
+                "class A { String s = String.format(\"a\"); }"
+            },
+            {
+                "RedundantTypeArguments",
+                "import java.util.*; class A { List<String> l = Arrays.<String>asList(\"a\"); }",
+                "import java.util.*; class A { List<String> l = Arrays.asList(\"a\"); }"
+            },
+            {
+                "UnnecessaryBoxing",
+                "class A { Object f(int i) { return Integer.valueOf(i + 1); } }",
+                "class A { Object f(int i) { return i + 1; } }"
+            },
+            {
+                "UnnecessaryUnboxing",
+                "class A { int f(Integer i) { return i.intValue() + 1; } }",
+                "class A { int f(Integer i) { return i + 1; } }"
+            },
+            {
+                "RedundantThrows",
+                "class A { private void f() throws Exception {} void g() { f(); } }",
+                "class A { private void f() {} void g() { f(); } }"
+            },
+            {
+                "RedundantThrows",
+                "import java.io.*; class A { private void f() throws InterruptedException, IOException { throw new "
+                        + "IOException(); } }",
+                "import java.io.*; class A { private void f() throws IOException { throw new IOException(); } }"
+            },
+            {
+                "InnerClassMayBeStatic",
+                "class A { private final class B {} }",
+                "class A { private static final class B {} }"
+            },
+            {
+                "FieldCanBeLocal",
+                "class A {\n    private int x;\n    int f() { this.x = 1; return x; }\n}",
+                "class A {\n    int f() { int x = 1; return x; }\n}"
+            },
+            {
+                "ArrayEquality",
+                "class A { boolean f(int[] a, int[] b) { return a != b; } }",
+                "class A { boolean f(int[] a, int[] b) { return !java.util.Arrays.equals(a, b); } }"
+            },
+            {
+                "BigDecimalEquals",
+                "import java.math.*; class A { boolean f(BigDecimal a, BigDecimal b) { return !a.equals(b); } }",
+                "import java.math.*; class A { boolean f(BigDecimal a, BigDecimal b) { return a.compareTo(b) != 0; } }"
+            },
+            {
+                "SubtractionInCompareTo",
+                "import java.util.*; class A { long t; Comparator<A> c = (a, b) -> (int) (a.t - b.t); }",
+                "import java.util.*; class A { long t; Comparator<A> c = (a, b) -> Long.compare(a.t, b.t); }"
+            },
             {
                 "SuspiciousIntegerDivAssignment", "class A { void f(int x) { x *= 3 / 2; } }",
                 "class A { void f(int x) { x *= (double) 3 / 2; } }"

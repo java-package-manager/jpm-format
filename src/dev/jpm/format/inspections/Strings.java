@@ -323,6 +323,7 @@ final class Strings {
                             && r != null
                             && !r.toString().equals("super")
                             && !(s.typed() && s.isArray(r))
+                            && !s.is(r, "java.lang.String")
                             && unnecessary(m)) {
                         s.report(m, "Unnecessary 'toString()' call", s.replace("Remove the call", m, s.text(r)));
                     }

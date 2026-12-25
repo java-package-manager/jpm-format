@@ -92,12 +92,12 @@ final class Declarations {
     }
 
     /**
-     * A fix that removes {@code modifier} from {@code mods}, or null if it is not written there.
+     * A fix that removes {@code final} from {@code mods}, or null if it is not written there.
      */
-    static Fix removeModifier(Scan s, ModifiersTree mods, String modifier) {
+    static Fix removeFinal(Scan s, ModifiersTree mods) {
         int start = s.start(mods), end = s.end(mods);
         if (start < 0 || end <= start) return null;
-        Matcher m = Pattern.compile("\\b" + modifier + "\\b\\s*").matcher(s.source()).region(start, end);
+        Matcher m = Pattern.compile("\\bfinal\\b\\s*").matcher(s.source()).region(start, end);
         for (AnnotationTree a : mods.getAnnotations()) {
             if (m.find() && m.start() >= s.start(a) && m.start() < s.end(a)) return null;
             m.reset().region(start, end);
@@ -105,7 +105,7 @@ final class Declarations {
         if (!m.find()) return null;
         int to = m.end();
         if (to >= end) to = m.end();
-        return Fix.delete("Remove '" + modifier + "'", m.start(), to);
+        return Fix.delete("Remove 'final'", m.start(), to);
     }
 
     /**
@@ -120,7 +120,7 @@ final class Declarations {
 
     static void reportFinal(Scan s, ModifiersTree mods, String message) {
         int[] r = modifierRange(s, mods, "final");
-        s.report(r[0], r[1], message, removeModifier(s, mods, "final"));
+        s.report(r[0], r[1], message, removeFinal(s, mods));
     }
 
     static boolean isVoid(Tree type) {
