@@ -84,7 +84,7 @@ final class NewerJava {
     /**
      * How the file writes the class {@code qualified}: by its simple name where that is what it means.
      */
-    private static String named(Scan s, String qualified) {
+    static String named(Scan s, String qualified) {
         String simple = qualified.substring(qualified.lastIndexOf('.') + 1);
         String pack = qualified.substring(0, qualified.lastIndexOf('.'));
         boolean single = false, all = pack.equals("java.lang"), other = false;
@@ -755,7 +755,7 @@ final class NewerJava {
                     if (calls(s, m, "java.util.Collection", "stream", 0)
                             && of.getArguments().size() > 1
                             && calls(s, of, "java.util.Arrays", "asList", of.getArguments().size())) {
-                        List<String> args = of.getArguments().stream().<String>map(s::text).toList();
+                        List<String> args = of.getArguments().stream().map(s::text).toList();
                         shorter(
                                 m,
                                 named(s, STREAM) + ".of(" + String.join(", ", args) + ")",
@@ -982,7 +982,7 @@ final class NewerJava {
                             if (!different.add(value(a))) return;
                     }
                     String type = set ? "Set" : "List";
-                    List<String> texts = args.stream().<String>map(s::text).toList();
+                    List<String> texts = args.stream().map(s::text).toList();
                     found.add(new Migrations.Change(
                             m,
                             named(s, "java.util." + type) + ".of(" + String.join(", ", texts) + ")",

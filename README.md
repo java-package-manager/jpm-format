@@ -160,48 +160,48 @@ line.
 
 ## Rules
 
-| Rule                                 | Category    | Kind                    |                                                                                                          |
-| ------------------------------------ | ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `JavaFormat`                         | format      | formatter               | Layout: indentation, line breaks and spacing                                                             |
-| `ModifierOrder`                      | format      | formatter               | `public static final`, in the order the language specification lists them                                |
-| `EmptyBodies`                        | format      | formatter               | Empty bodies on two lines                                                                                |
-| `MemberBlankLines`                   | format      | formatter               | A blank line around methods, classes and initializers                                                    |
-| `KeepBlankLines`                     | format      | formatter               | Blank lines kept, up to `maxBlankLines`                                                                  |
-| `JavadocLayout`                      | format      | formatter               | Javadoc: the order and columns of tags, blank lines, paragraphs and spaces                               |
-| `LineCommentSpacing`                 | format      | formatter               | `//comment` keeps its text right after the slashes                                                       |
-| `ImportOrder`                        | format      | formatter               | Import groups and order                                                                                  |
-| `LicenseHeader`                      | format      | formatter               | Header from `java.licenseHeader`                                                                         |
-| `UnusedImport`                       | style       | formatter               | Unused, redundant and duplicate imports                                                                  |
-| `UnnecessaryModifier`                | style       | formatter               | Modifiers the language implies, such as `public` on interface methods                                    |
-| `MissingOverrideAnnotation`          | style       | lint, needs types       | Overriding methods without `@Override`                                                                   |
-| `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments other than `TODO` and `FIXME`                                                  |
-| `TodoComment`                        | style       | lint, warn              | `TODO` and `FIXME` comments                                                                              |
-| `BareJavadocUrl`                     | style       | lint, warn              | URLs in Javadoc that are not in `<a href>`                                                               |
-| `SequencedCollectionMethodCanBeUsed` | style       | lint, needs types, warn | `get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` …     |
-| `MathClampMigration`                 | style       | lint, needs types, warn | `Math.max(lo, Math.min(v, hi))` and the like instead of Java 21's `Math.clamp(v, lo, hi)`                |
-| `WeakerAccess`                       | style       | lint, types, off        | Members whose uses are all in their class or package, project-wide                                       |
-| `NullnessAnnotations`                | style       | lint, warn              | Nullness annotations of another library than the project's (JSpecify by default)                         |
-| `DeprecatedWithoutJavadoc`           | style       | lint, warn              | `@Deprecated` without a `@deprecated` Javadoc tag, and the other way round                               |
-| `MissingSinceTag`                    | style       | lint                    | Exported Javadoc without `@since`                                                                        |
-| `ClassCanBeRecord`                   | style       | lint, warn              | Final classes that only hold data and can be records                                                     |
-| `MissingSerialAnnotation`            | style       | lint                    | Serialization members without `@Serial`                                                                  |
-| `Nullability`                        | correctness | lint, needs types, warn | Values that may be `null` where `null` fails or is not allowed, and needless nullness annotations        |
-| `MissingContract`                    | style       | lint, types             | Methods whose body shows a contract that `@Contract` could tell their callers                            |
-| `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                               |
-| `UnusedLocalVariable`                | correctness | lint                    | Unused local variables                                                                                   |
-| `UnusedParameter`                    | correctness | lint                    | Unused parameters of private methods and constructors                                                    |
-| `AutoCloseableResource`              | correctness | lint, needs types       | `AutoCloseable`s created and never closed                                                                |
-| `DuplicateKey`                       | correctness | lint, warn              | Keys a JSON, YAML, TOML or `.properties` file has twice (an error in TOML)                               |
-| `JsonComment`                        | correctness | lint, error             | Comments in `.json` files that are not JSONC by convention                                               |
-| `UnusedPrivateMember`                | correctness | lint                    | Unused private fields and methods                                                                        |
-| `UnusedDeclaration`                  | correctness | lint, types             | Members that are not private and that nothing in the project uses                                        |
-| `EqualsAndHashcode`                  | correctness | lint, warn              | Classes that override one of `equals(Object)` and `hashCode()` but not the other                         |
-| `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                               |
-| `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                     |
-| `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                               |
-| `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                        |
-| `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                       |
-| 221 IntelliJ inspections             | all         | lint                    | IntelliJ's default Java inspections, by their IntelliJ names: [docs/inspections.md](docs/inspections.md) |
+| Rule                                 | Category    | Kind                    |                                                                                                      |
+| ------------------------------------ | ----------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `JavaFormat`                         | format      | formatter               | Layout: indentation, line breaks and spacing                                                         |
+| `ModifierOrder`                      | format      | formatter               | `public static final`, in the order the language specification lists them                            |
+| `EmptyBodies`                        | format      | formatter               | Empty bodies on two lines                                                                            |
+| `MemberBlankLines`                   | format      | formatter               | A blank line around methods, classes and initializers                                                |
+| `KeepBlankLines`                     | format      | formatter               | Blank lines kept, up to `maxBlankLines`                                                              |
+| `JavadocLayout`                      | format      | formatter               | Javadoc: the order and columns of tags, blank lines, paragraphs and spaces                           |
+| `LineCommentSpacing`                 | format      | formatter               | `//comment` keeps its text right after the slashes                                                   |
+| `ImportOrder`                        | format      | formatter               | Import groups and order                                                                              |
+| `LicenseHeader`                      | format      | formatter               | Header from `java.licenseHeader`                                                                     |
+| `UnusedImport`                       | style       | formatter               | Unused, redundant and duplicate imports                                                              |
+| `UnnecessaryModifier`                | style       | formatter               | Modifiers the language implies, such as `public` on interface methods                                |
+| `MissingOverrideAnnotation`          | style       | lint, needs types       | Overriding methods without `@Override`                                                               |
+| `NonJavadocComment`                  | style       | lint, off by default    | `//` and `/* */` comments other than `TODO` and `FIXME`                                              |
+| `TodoComment`                        | style       | lint, warn              | `TODO` and `FIXME` comments                                                                          |
+| `BareJavadocUrl`                     | style       | lint, warn              | URLs in Javadoc that are not in `<a href>`                                                           |
+| `SequencedCollectionMethodCanBeUsed` | style       | lint, needs types, warn | `get`, `remove` and `add` by index at either end instead of Java 21's `getFirst()`, `removeLast()` … |
+| `MathClampMigration`                 | style       | lint, needs types, warn | `Math.max(lo, Math.min(v, hi))` and the like instead of Java 21's `Math.clamp(v, lo, hi)`            |
+| `WeakerAccess`                       | style       | lint, types, off        | Members whose uses are all in their class or package, project-wide                                   |
+| `NullnessAnnotations`                | style       | lint, warn              | Nullness annotations of another library than the project's (JSpecify by default)                     |
+| `DeprecatedWithoutJavadoc`           | style       | lint, warn              | `@Deprecated` without a `@deprecated` Javadoc tag, and the other way round                           |
+| `MissingSinceTag`                    | style       | lint                    | Exported Javadoc without `@since`                                                                    |
+| `ClassCanBeRecord`                   | style       | lint, warn              | Final classes that only hold data and can be records                                                 |
+| `MissingSerialAnnotation`            | style       | lint                    | Serialization members without `@Serial`                                                              |
+| `Nullability`                        | correctness | lint, needs types, warn | Values that may be `null` where `null` fails or is not allowed, and needless nullness annotations    |
+| `MissingContract`                    | style       | lint, types             | Methods whose body shows a contract that `@Contract` could tell their callers                        |
+| `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                           |
+| `UnusedLocalVariable`                | correctness | lint                    | Unused local variables                                                                               |
+| `UnusedParameter`                    | correctness | lint                    | Unused parameters of private methods and constructors                                                |
+| `AutoCloseableResource`              | correctness | lint, needs types       | `AutoCloseable`s created and never closed                                                            |
+| `DuplicateKey`                       | correctness | lint, warn              | Keys a JSON, YAML, TOML or `.properties` file has twice (an error in TOML)                           |
+| `JsonComment`                        | correctness | lint, error             | Comments in `.json` files that are not JSONC by convention                                           |
+| `UnusedPrivateMember`                | correctness | lint                    | Unused private fields and methods                                                                    |
+| `UnusedDeclaration`                  | correctness | lint, types             | Members that are not private and that nothing in the project uses                                    |
+| `EqualsAndHashcode`                  | correctness | lint, warn              | Classes that override one of `equals(Object)` and `hashCode()` but not the other                     |
+| `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                           |
+| `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                 |
+| `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                           |
+| `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                    |
+| `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                   |
+| 235 IntelliJ inspections             | all         | lint                    | IntelliJ's Java inspections, by their names there : [docs/inspections.md](docs/inspections.md)       |
 
 Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspection names, so existing
 `@SuppressWarnings` and `//noinspection` suppressions carry over.

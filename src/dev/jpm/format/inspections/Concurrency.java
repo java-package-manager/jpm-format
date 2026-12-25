@@ -6,6 +6,7 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.IfTree;
+import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
@@ -36,7 +37,12 @@ final class Concurrency {
     }
 
     static List<Inspection> all() {
-        return List.of(new DoubleCheckedLocking(), new SynchronizeOnValueBasedClass(), new AtomicFieldUpdaterIssues());
+        return List.of(
+                new DoubleCheckedLocking(),
+                new SynchronizeOnValueBasedClass(),
+                new AtomicFieldUpdaterIssues(),
+                new WaitNotInLoop()
+        );
     }
 
     static final class DoubleCheckedLocking extends Inspection {
@@ -293,6 +299,43 @@ final class Concurrency {
                     return Scan.strip(e) instanceof MemberSelectTree c && c.getIdentifier().contentEquals("class")
                             ? s.type(c.getExpression())
                             : null;
+                }
+            }.run();
+        }
+    }
+
+    static final class WaitNotInLoop extends Inspection {
+        WaitNotInLoop() {
+            super(
+                    "WaitNotInLoop",
+                    "suspicious",
+                    Types.REQUIRED,
+                    "`wait()` outside a loop. A thread may wake up without a `notify()`, or after another one has "
+                            + "already"
+                            + " taken what it waited for, so the condition must be checked again:"
+                            + " `while (queue.isEmpty()) queue.wait();`. With a timeout, returning early is expected."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Visitor(s) {
+                @Override
+                public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                    if (Scan.calls(m, "wait", 0) && Calls.in(Calls.method(s, m), "java.lang.Object") && !looped())
+                        s.report(m, "'wait()' may return early: check the condition again in a loop");
+                    return super.visitMethodInvocation(m, v);
+                }
+
+                private boolean looped() {
+                    for (TreePath p = getCurrentPath(); p != null; p = p.getParentPath()) {
+                        if (Flow.loop(p.getLeaf())) return true;
+                        if (p.getLeaf() instanceof MethodTree
+                                || p.getLeaf() instanceof ClassTree
+                                || p.getLeaf() instanceof LambdaExpressionTree)
+                            return false;
+                    }
+                    return false;
                 }
             }.run();
         }

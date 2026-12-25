@@ -10,7 +10,8 @@ import dev.jpm.format.api.Lint;
 import java.util.Locale;
 
 /**
- * One of IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree. The id is
+ * One of IntelliJ IDEA's Java inspections, reimplemented on javac's syntax tree: those that are on by default there, and
+ * a few that are not. The id is
  * IntelliJ's short name, so {@code @SuppressWarnings("<id>")} and {@code //noinspection <id>} written for IntelliJ
  * suppress it here too. Inspections that need types use them when the project's classpath is known; those that only
  * work with types say so with {@link Types#REQUIRED}.

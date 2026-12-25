@@ -1694,6 +1694,15 @@
           ],
           "default": "warn"
         },
+        "SubtractionInCompareTo": {
+          "description": "`return a - b;` in `compareTo()` or a `Comparator`: the difference of a large and a negative number overflows, and `(int) (a - b)` drops the digits that tell the two apart. Lengths, sizes, indexes, characters and other numbers that cannot be that large are not reported. The fix uses `Integer.compare(a, b)` or the same for `Long`, `Double` or `Float`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#subtractionincompareto",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
+        },
         "OverwrittenKey": {
           "description": "A key, element or index that is written twice in a row of `map.put(...)`, `set.add(...)` or `array[i] = ...` statements, so that the first value is lost, or given twice to `Map.of`, `Map.ofEntries` or `Set.of`, which throw then. Usually a copied line that was not changed. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#overwrittenkey",
           "allOf": [
@@ -2300,6 +2309,87 @@
           ],
           "default": "warn"
         },
+        "StringOperationCanBeSimplified": {
+          "description": "Calls that make the string they already have: `name.toString()`, `new String(name)`, `name.substring(0)`, the end in `name.substring(2, name.length())`, and `builder.toString().substring(1, 3)`, which the builder can do itself. A `new String(...)` that is compared with `==` or kept in a `static final` field is meant to be another object. The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringoperationcanbesimplified",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantStreamOptionalCall": {
+          "description": "Steps of a `Stream` or `Optional` that change nothing: `map(x -> x)`, `filter(x -> true)`, `sorted()` before `count()`, `anyMatch()` or `collect(Collectors.toSet())`, and `distinct()` twice, on the stream of a `Set` or before what does not count duplicates. The fix removes the step. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantstreamoptionalcall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantCollectionOperation": {
+          "description": "Roundabout ways to use a collection: `c.containsAll(List.of(x))` (`c.contains(x)`), `map.keySet().contains(k)` (`map.containsKey(k)`), `map.values().isEmpty()` (`map.isEmpty()`), and a question that the call answers itself: `if (c.contains(x)) c.remove(x);`, `if (!set.contains(x)) set.add(x);`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantcollectionoperation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantArrayCreation": {
+          "description": "An array created only to be passed as variable arguments, which the call does itself: `Arrays.asList(new String[]{\"a\", \"b\"})`. The fix passes the elements. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantarraycreation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantTypeArguments": {
+          "description": "Type arguments of a call that the compiler infers: `Arrays.<String>asList(\"a\")`. The fix removes them. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundanttypearguments",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryBoxing": {
+          "description": "`Integer.valueOf(n)` and the like where the compiler boxes the value itself: assigned, returned or passed to what takes an object. Calls that choose an overload are not reported. The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessaryboxing",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnnecessaryUnboxing": {
+          "description": "`x.intValue()` on an `Integer`, and the like, where the compiler unboxes the value itself: assigned to a primitive, in arithmetic, as a condition. Calls that choose an overload, and those in a comparison that would compare objects without them, are not reported. The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessaryunboxing",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantThrows": {
+          "description": "A checked exception in a `throws` clause that nothing in the method throws. Only for methods and constructors that nothing outside the package uses and nothing overrides: private ones, those of private classes, and package-private ones that are static or final. The fix removes it from a method that only its file uses, if nothing there catches it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantthrows",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "FieldCanBeLocal": {
+          "description": "A private field that every method assigns before it reads it, so that it never keeps a value from one call to the next and can be a local variable. Fields with an annotation, those of a class with one, `volatile` and `transient` ones, and those that lambdas or inner classes use are left alone. The fix moves a field that one method uses. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#fieldcanbelocal",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "UnnecessaryToStringCall": {
           "description": "`x.toString()` where the conversion happens anyway: in a string concatenation, `append()`, `print()`/`println()` or `String.valueOf()`. The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessarytostringcall",
           "allOf": [
@@ -2735,6 +2825,24 @@
           ],
           "default": "warn"
         },
+        "ArrayEquality": {
+          "description": "`a == b` on two arrays, which is true only for the same array; `Arrays.equals(a, b)` compares what is in them. Not reported in `equals()`, where it is a shortcut. The fix calls `Arrays.equals()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#arrayequality",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "off"
+        },
+        "BigDecimalEquals": {
+          "description": "`a.equals(b)` on two `BigDecimal`s, which is false for `2.0` and `2.00`: it compares the scale too. Not reported in `equals()`, which has to agree with `hashCode()`. The fix uses `compareTo()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#bigdecimalequals",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "MismatchedStringBuilderQueryUpdate": {
           "description": "A local variable or `private` field with a `StringBuilder`, `StringBuffer` or `StringJoiner` that is written to but never read, or read although nothing is ever written to it. One that goes anywhere else, as it is passed on, returned or assigned, is not reported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mismatchedstringbuilderqueryupdate",
           "allOf": [
@@ -2746,6 +2854,15 @@
         },
         "MismatchedArrayReadWrite": {
           "description": "A local variable or `private` field with an array whose elements are written but never read, or read although nothing is ever written to them. One of zeros that is copied or compared as a whole is fine. An array that goes anywhere else, as it is passed on, returned or assigned, is not reported. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mismatchedarrayreadwrite",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "WaitNotInLoop": {
+          "description": "`wait()` outside a loop. A thread may wake up without a `notify()`, or after another one has already taken what it waited for, so the condition must be checked again: `while (queue.isEmpty()) queue.wait();`. With a timeout, returning early is expected. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#waitnotinloop",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2857,6 +2974,15 @@
         },
         "BusyWait": {
           "description": "`Thread.sleep()` in a loop, which waits by polling; a lock, condition or blocking queue waits for the event. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#busywait",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "InnerClassMayBeStatic": {
+          "description": "An inner class that does not use the object it is created in, which each of its objects still refers to and keeps in memory. Classes with an annotation, such as JUnit's `@Nested`, are left alone. The fix makes a class that only its file uses `static`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#innerclassmaybestatic",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
