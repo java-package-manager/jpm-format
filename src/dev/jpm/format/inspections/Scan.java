@@ -112,6 +112,14 @@ public final class Scan {
     }
 
     /**
+     * True if javac finds nothing wrong with how {@code text}, a version of this file, assigns and captures variables.
+     */
+    boolean flows(String text) {
+        List<Project.Error> errors = ctx instanceof FileContext f ? f.flowErrors(text) : null;
+        return errors != null && errors.isEmpty();
+    }
+
+    /**
      * The comments in the file.
      */
     public List<Comments.Comment> comments() {

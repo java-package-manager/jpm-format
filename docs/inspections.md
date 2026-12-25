@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 184 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 193 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -12,8 +12,10 @@ installed, and those marked **needs types** run only then.
 Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
 `UnusedDeclaration` and others, see [rules.md](rules.md)).
 
-Not reimplemented: inspections that depend on the project's language level, and IntelliJ-specific ones (injected
-languages, IntelliJ's own APIs).
+Those that suggest what a newer Java has say since which version. They are quiet in a module that jpm compiles for
+an older one.
+
+Not reimplemented: IntelliJ-specific ones (injected languages, IntelliJ's own APIs).
 
 ## correctness
 
@@ -449,7 +451,7 @@ A local variable that is returned or thrown right after it is declared, `T x = e
 
 ### TryWithIdenticalCatches
 
-Two `catch` blocks with the same code, which can be one multi-catch, `catch (A | B e)`.
+Two `catch` blocks with the same code, which can be one multi-catch, `catch (A | B e)`. **Since Java 7.**
 
 ### RedundantExplicitClose
 
@@ -721,11 +723,11 @@ A `\uXXXX` escape for a printable ASCII character in a literal, `\u0041` for `A`
 
 ### PatternVariableCanBeUsed
 
-`if (o instanceof String) { String s = (String) o; ... }`, where `s` can be a pattern variable: `if (o instanceof String s)`. Only when `o` is a name that the `if` never assigns, the cast is to the same type as the test, and no other variable in the method has the name. The fix moves the name into the test and deletes the declaration.
+`if (o instanceof String) { String s = (String) o; ... }`, where `s` can be a pattern variable: `if (o instanceof String s)`. Only when `o` is a name that the `if` never assigns, the cast is to the same type as the test, and no other variable in the method has the name. The fix moves the name into the test and deletes the declaration. **Since Java 16.**
 
 ### EnhancedSwitchMigration
 
-A `switch` statement with `case ...:` labels whose cases all return a value, or all assign one variable and `break`, and that has a `default`: it can be a `switch` expression with `->` cases, `return switch (x) { case A -> 1; default -> 2; };`. Cases that only `throw` are kept as they are; cases that fall through, have more statements, patterns or guards, and switches with comments are left alone. The fix rewrites it.
+A `switch` statement with `case ...:` labels whose cases all return a value, or all assign one variable and `break`, and that has a `default`: it can be a `switch` expression with `->` cases, `return switch (x) { case A -> 1; default -> 2; };`. Cases that only `throw` are kept as they are; cases that fall through, have more statements, patterns or guards, and switches with comments are left alone. The fix rewrites it. **Since Java 14.**
 
 ### ForCanBeForeach
 
@@ -733,19 +735,55 @@ A `switch` statement with `case ...:` labels whose cases all return a value, or 
 
 ### Convert2Diamond
 
-`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments; without, only a variable's initializer that names the variable's own type with the same arguments. The fix replaces the arguments with `<>`.
+`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments; without, only a variable's initializer that names the variable's own type with the same arguments. The fix replaces the arguments with `<>`. **Since Java 7.**
 
 ### Convert2Lambda
 
-An anonymous class of a functional interface whose only member is the method it implements, and whose body does not use `this`, `super` or the members of the class it would no longer be in: a lambda. javac confirms that the lambda has the same type and that a call it is passed to calls the same method. The fix rewrites it. **Needs types.**
+An anonymous class of a functional interface whose only member is the method it implements, and whose body does not use `this`, `super` or the members of the class it would no longer be in: a lambda. javac confirms that the lambda has the same type and that a call it is passed to calls the same method. The fix rewrites it. **Needs types.** **Since Java 8.**
 
 ### Convert2MethodRef
 
-A lambda that only calls one method or constructor with its parameters, in order: a method reference, `x -> foo(x)` as `this::foo`, `s -> s.trim()` as `String::trim`, `() -> new A()` as `A::new`. Only when the receiver is `this`, `super`, a type or a local variable, so that nothing is evaluated earlier than before, and javac confirms that the reference has the lambda's type. The fix rewrites it. **Needs types.**
+A lambda that only calls one method or constructor with its parameters, in order: a method reference, `x -> foo(x)` as `this::foo`, `s -> s.trim()` as `String::trim`, `() -> new A()` as `A::new`. Only when the receiver is `this`, `super`, a type or a local variable, so that nothing is evaluated earlier than before, and javac confirms that the reference has the lambda's type. The fix rewrites it. **Needs types.** **Since Java 8.**
 
 ### TextBlockMigration
 
-A concatenation of three or more string literals, each but the last ending in `\n`, with no other line break: a text block reads better. The fix writes the text block, escaping what needs it, such as trailing spaces as `\s`.
+A concatenation of three or more string literals, each but the last ending in `\n`, with no other line break: a text block reads better. The fix writes the text block, escaping what needs it, such as trailing spaces as `\s`. **Since Java 15.**
+
+### UseCompareMethod
+
+`a < b ? -1 : a > b ? 1 : 0`, in any order, for two integers or characters: `Integer.compare(a, b)`, or `Long.compare(a, b)`. Not for `float` and `double`, where `NaN` makes a difference. The fix rewrites it. **Needs types.** **Since Java 7.**
+
+### TryFinallyCanBeTryWithResources
+
+`X x = open(); try { ... } finally { x.close(); }`, which is `try (X x = open()) { ... }`: that also keeps the exception of the body if `close()` throws another. Reported if the declaration is right before the `try`, `x` is not used after it, the `finally` does nothing else and there is no `catch`, which would then also catch what `open()` throws. The fix rewrites it. **Needs types.** **Since Java 7.**
+
+### Java8MapApi
+
+`map.containsKey(k) ? map.get(k) : other`, which is `map.getOrDefault(k, other)` if `other` is a name or a literal; and `V v = map.get(k); if (v == null) { v = new V(); map.put(k, v); }`, which is `V v = map.computeIfAbsent(k, x -> new V())`. `if (!map.containsKey(k)) map.put(k, v)` is not reported: `putIfAbsent` also replaces a `null`. The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### Java8CollectionRemoveIf
+
+A loop over a collection's iterator that only removes the elements a condition holds for: `collection.removeIf(x -> condition)`. The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### ComparatorCombinators
+
+A comparator `(a, b) -> a.f().compareTo(b.f())`, which is `Comparator.comparing(T::f)`, or `(a, b) -> Integer.compare(a.f(), b.f())`, which is `Comparator.comparingInt(T::f)` (and the same for `Long` and `Double`). The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### Java9CollectionFactory
+
+`Collections.unmodifiableList(Arrays.asList(1, 2))`, which is `List.of(1, 2)`, and `Collections.unmodifiableSet(new HashSet<>(Arrays.asList(1, 2)))`, which is `Set.of(1, 2)`. Only for literals, constants and enum constants, since `List.of` and `Set.of` take no `null`, and for a set only if they differ, since `Set.of` throws for duplicates. The fix rewrites it. **Needs types.** **Since Java 9.**
+
+### StringRepeatCanBeUsed
+
+`for (int i = 0; i < n; i++) builder.append(" ");`, which is `builder.append(" ".repeat(n))`. The fix rewrites it, with `Math.max(0, n)` if `n` may be negative: `repeat` throws then. **Needs types.** **Since Java 11.**
+
+### ReadWriteStringCanBeUsed
+
+`new String(Files.readAllBytes(path), charset)`, which is `Files.readString(path, charset)`, and `Files.write(path, text.getBytes(charset))`, which is `Files.writeString(path, text, charset)`; without the charset if it is `UTF_8`. Unlike the longer ones, they throw if the file or the text is not valid in that charset. The fix rewrites it. **Needs types.** **Since Java 11.**
+
+### DeconstructionCanBeUsed
+
+`if (o instanceof Point p) { int x = p.x(); int y = p.y(); ... }` for a record, whose components can be variables of a record pattern: `if (o instanceof Point(int x, int y))`. Only if the block starts with a variable for each component and `p` is used for nothing else. The fix rewrites it. **Needs types.** **Since Java 21.**
 
 ### MisorderedAssertEqualsArguments
 
@@ -757,7 +795,7 @@ An assertion a more specific one says better: `assertTrue(a.equals(b))` is `asse
 
 ### Java8ListSort
 
-`Collections.sort(list, comparator)`, which is `list.sort(comparator)`, and `Collections.sort(list)`, which is `list.sort(null)`. The fix rewrites it. **Needs types.**
+`Collections.sort(list, comparator)`, which is `list.sort(comparator)`, and `Collections.sort(list)`, which is `list.sort(null)`. The fix rewrites it. **Needs types.** **Since Java 8.**
 
 ### DanglingJavadoc
 

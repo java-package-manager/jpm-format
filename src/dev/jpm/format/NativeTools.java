@@ -245,6 +245,7 @@ final class NativeTools {
             }
             String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             if (process.waitFor() == 0) return out;
+            @SuppressWarnings("ReadWriteStringCanBeUsed")
             String errors = new String(Files.readAllBytes(err), StandardCharsets.UTF_8);
             Matcher m = error.matcher(errors);
             if (m.find()) {

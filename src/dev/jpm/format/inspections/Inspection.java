@@ -3,6 +3,7 @@ package dev.jpm.format.inspections;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Lint;
 
@@ -69,6 +70,14 @@ public abstract class Inspection implements Lint {
         return types;
     }
 
+    /**
+     * The first Java version that has what the inspection suggests; 0 if every one does. It is skipped in modules that are
+     * compiled for an older one.
+     */
+    public int since() {
+        return 0;
+    }
+
     @Override
     public final String docs() {
         return "https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#"
@@ -82,6 +91,7 @@ public abstract class Inspection implements Lint {
 
     @Override
     public final void check(Context ctx) {
+        if (ctx instanceof FileContext f && f.isBefore(since())) return;
         Scan s = new Scan(ctx, types != Types.NONE);
         if (types == Types.REQUIRED && !s.typed()) return;
         run(s);

@@ -396,7 +396,13 @@ class EngineTest {
         Workspace ws = Workspace.open(dir, new Project(dir, List.of(module), null), false, w -> {
         });
         ws.engine.all = all;
-        Set<String> rules = Set.of("MissingSinceTag", "MissingSerialAnnotation", "MissingContract");
+        Set<String> rules = Set.of(
+                "MissingSinceTag",
+                "MissingSerialAnnotation",
+                "MissingContract",
+                "ReadWriteStringCanBeUsed",
+                "PatternVariableCanBeUsed"
+        );
         return ws.engine.run(rel, Files.readString(dir.resolve(rel)), Engine.Mode.CHECK)
                 .findings()
                 .stream()
@@ -493,6 +499,41 @@ class EngineTest {
                     release != null && release < 14 ? List.of() : List.of("2 MissingSerialAnnotation"),
                     styles(module, false, "src/A.java")
             );
+        }
+    }
+
+    @Test
+    void whatANewerJavaHasIsOnlySuggestedWhereItIsUsed() throws IOException {
+        write("src/A.java", """
+                import java.nio.charset.StandardCharsets;
+                import java.nio.file.Files;
+                import java.nio.file.Path;
+
+                class A {
+                    String read(Path p) throws java.io.IOException {
+                        return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+                    }
+
+                    void run(Object o) {
+                        if (o instanceof String) {
+                            String s = (String) o;
+                            s.length();
+                        }
+                    }
+                }
+                """);
+        Map<Integer, List<String>> want = Map.of(
+                8,
+                List.of(),
+                11,
+                List.of("7 ReadWriteStringCanBeUsed"),
+                17,
+                List.of("7 ReadWriteStringCanBeUsed", "12 PatternVariableCanBeUsed")
+        );
+        for (int release : List.of(8, 11, 17)) {
+            Project.Module module =
+                    new Project.Module(dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release);
+            assertEquals(want.get(release), styles(module, false, "src/A.java"));
         }
     }
 

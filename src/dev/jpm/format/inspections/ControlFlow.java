@@ -1406,6 +1406,11 @@ final class ControlFlow {
         }
 
         @Override
+        public int since() {
+            return 7;
+        }
+
+        @Override
         protected void run(Scan s) {
             new Visitor(s) {
                 @Override

@@ -15,6 +15,7 @@ import com.sun.source.tree.UnaryTree;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
+import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Lint;
@@ -76,6 +77,7 @@ public final class MathClampMigration implements Lint {
 
     @Override
     public void check(Context ctx) {
+        if (((FileContext) ctx).isBefore(21)) return;
         TypeInfo ti = ctx.types().orElse(null);
         if (ti == null) return;
         TypeElement math = ti.elements().getTypeElement("java.lang.Math");

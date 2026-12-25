@@ -1079,6 +1079,87 @@
           ],
           "default": "warn"
         },
+        "UseCompareMethod": {
+          "description": "`a < b ? -1 : a > b ? 1 : 0`, in any order, for two integers or characters: `Integer.compare(a, b)`, or `Long.compare(a, b)`. Not for `float` and `double`, where `NaN` makes a difference. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#usecomparemethod",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "TryFinallyCanBeTryWithResources": {
+          "description": "`X x = open(); try { ... } finally { x.close(); }`, which is `try (X x = open()) { ... }`: that also keeps the exception of the body if `close()` throws another. Reported if the declaration is right before the `try`, `x` is not used after it, the `finally` does nothing else and there is no `catch`, which would then also catch what `open()` throws. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#tryfinallycanbetrywithresources",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Java8MapApi": {
+          "description": "`map.containsKey(k) ? map.get(k) : other`, which is `map.getOrDefault(k, other)` if `other` is a name or a literal; and `V v = map.get(k); if (v == null) { v = new V(); map.put(k, v); }`, which is `V v = map.computeIfAbsent(k, x -> new V())`. `if (!map.containsKey(k)) map.put(k, v)` is not reported: `putIfAbsent` also replaces a `null`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#java8mapapi",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Java8CollectionRemoveIf": {
+          "description": "A loop over a collection's iterator that only removes the elements a condition holds for: `collection.removeIf(x -> condition)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#java8collectionremoveif",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ComparatorCombinators": {
+          "description": "A comparator `(a, b) -> a.f().compareTo(b.f())`, which is `Comparator.comparing(T::f)`, or `(a, b) -> Integer.compare(a.f(), b.f())`, which is `Comparator.comparingInt(T::f)` (and the same for `Long` and `Double`). The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#comparatorcombinators",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Java9CollectionFactory": {
+          "description": "`Collections.unmodifiableList(Arrays.asList(1, 2))`, which is `List.of(1, 2)`, and `Collections.unmodifiableSet(new HashSet<>(Arrays.asList(1, 2)))`, which is `Set.of(1, 2)`. Only for literals, constants and enum constants, since `List.of` and `Set.of` take no `null`, and for a set only if they differ, since `Set.of` throws for duplicates. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#java9collectionfactory",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StringRepeatCanBeUsed": {
+          "description": "`for (int i = 0; i < n; i++) builder.append(\" \");`, which is `builder.append(\" \".repeat(n))`. The fix rewrites it, with `Math.max(0, n)` if `n` may be negative: `repeat` throws then. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringrepeatcanbeused",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ReadWriteStringCanBeUsed": {
+          "description": "`new String(Files.readAllBytes(path), charset)`, which is `Files.readString(path, charset)`, and `Files.write(path, text.getBytes(charset))`, which is `Files.writeString(path, text, charset)`; without the charset if it is `UTF_8`. Unlike the longer ones, they throw if the file or the text is not valid in that charset. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#readwritestringcanbeused",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "DeconstructionCanBeUsed": {
+          "description": "`if (o instanceof Point p) { int x = p.x(); int y = p.y(); ... }` for a record, whose components can be variables of a record pattern: `if (o instanceof Point(int x, int y))`. Only if the block starts with a variable for each component and `p` is used for nothing else. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#deconstructioncanbeused",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "MisorderedAssertEqualsArguments": {
           "description": "`assertEquals(actual, CONSTANT)` with the constant second: JUnit takes the expected value first, so failure messages come out backwards. TestNG, which takes it second, is recognized by its imports. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#misorderedassertequalsarguments",
           "allOf": [

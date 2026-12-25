@@ -315,6 +315,11 @@ final class Migrations {
         }
 
         @Override
+        public int since() {
+            return 16;
+        }
+
+        @Override
         protected void run(Scan s) {
             new Visitor(s) {
                 @Override
@@ -420,6 +425,11 @@ final class Migrations {
          * The labels of one group of cases and the statements they run.
          */
         private record Group(List<String> labels, boolean isDefault, List<? extends StatementTree> statements) {
+        }
+
+        @Override
+        public int since() {
+            return 14;
         }
 
         @Override
@@ -687,7 +697,7 @@ final class Migrations {
             return found.size() == 1 ? found.getFirst() : null;
         }
 
-        private static boolean increments(ExpressionTree e, String i) {
+        static boolean increments(ExpressionTree e, String i) {
             e = Scan.strip(e);
             if (e instanceof UnaryTree u
                     && (u.getKind() == Tree.Kind.POSTFIX_INCREMENT || u.getKind() == Tree.Kind.PREFIX_INCREMENT)) {
@@ -772,6 +782,11 @@ final class Migrations {
                             + " variable's initializer that names the variable's own type with the same arguments. The"
                             + " fix replaces the arguments with `<>`."
             );
+        }
+
+        @Override
+        public int since() {
+            return 7;
         }
 
         @Override
@@ -916,6 +931,11 @@ final class Migrations {
         }
 
         @Override
+        public int since() {
+            return 8;
+        }
+
+        @Override
         protected void run(Scan s) {
             List<Change> changes = new ArrayList<>();
             new Visitor(s) {
@@ -1013,6 +1033,11 @@ final class Migrations {
                             + " so that nothing is evaluated earlier than before, and javac confirms that the"
                             + " reference has the lambda's type. The fix rewrites it."
             );
+        }
+
+        @Override
+        public int since() {
+            return 8;
         }
 
         @Override
@@ -1152,6 +1177,11 @@ final class Migrations {
                             + " line break: a text block reads better. The fix writes the text block, escaping what"
                             + " needs it, such as trailing spaces as `\\s`."
             );
+        }
+
+        @Override
+        public int since() {
+            return 15;
         }
 
         @Override
