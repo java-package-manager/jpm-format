@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 196 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 221 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -157,6 +157,70 @@ A call such as `list.contains(o)` or `map.get(key)` with an object that cannot b
 
 `isAnnotationPresent(X.class)`, `getAnnotation(X.class)` and the like for an annotation without `@Retention(RetentionPolicy.RUNTIME)`, which reflection never finds. **Needs types.**
 
+### SuspiciousIntegerDivAssignment
+
+`x *= a / b` with integers: the division drops the fraction before it is multiplied, so that `x *= 3 / 2` changes nothing. Not reported for constants that divide evenly and for `a * b / c`, which multiplies first. The fix divides as `double`. **Needs types.**
+
+### StringEqualsCharSequence
+
+`string.equals(sequence)` with a `CharSequence`, which is false for every one that is not a `String`, whatever it contains. The fix calls `contentEquals`, which compares the characters. A `StringBuilder` is reported by `EqualsBetweenInconvertibleTypes`. **Needs types.**
+
+### EqualsOnSuspiciousObject
+
+`a.equals(b)` on a `StringBuilder`, `StringBuffer` or a class of `java.util.concurrent.atomic`. These do not override `equals`, so that it is only true for the same object. The fix compares the contents where it is known how. The argument of `assertFalse` is not reported. **Needs types.**
+
+### InvalidComparatorMethodReference
+
+`Integer::max`, `Math::min` or `Integer::sum` used as a `Comparator`: it fits, as it makes an `int` of two, but does not say which one is greater. **Needs types.**
+
+### SuspiciousReturnByteInputStream
+
+A `byte` returned from an `InputStream`'s `read()`, which has to return 0 to 255: bytes from 128 on become negative, and 255 becomes -1, the end of the stream. The fix adds `& 0xFF`. **Needs types.**
+
+### OverwrittenKey
+
+A key, element or index that is written twice in a row of `map.put(...)`, `set.add(...)` or `array[i] = ...` statements, so that the first value is lost, or given twice to `Map.of`, `Map.ofEntries` or `Set.of`, which throw then. Usually a copied line that was not changed. **Needs types.**
+
+### SuspiciousListRemoveInLoop
+
+`list.remove(i)` in a loop that counts `i` up: the next element takes the removed one's place and is skipped. Not reported if the loop ends after it, changes `i` itself or adds to the list. `removeIf`, an iterator or counting down work. **Needs types.**
+
+### SuspiciousSystemArraycopy
+
+`System.arraycopy` that always throws: with something that is no array, between arrays of different primitive types or whose elements exclude each other, or of more elements than an array created with a known length has. Unlike IntelliJ, copying within an array is not reported: it works, also where the ranges overlap. **Needs types.**
+
+### SuspiciousArrayMethodCall
+
+`Arrays.fill` and `Arrays.binarySearch` with a value that the array cannot have, such as an `int` for a `String[]`, and `Arrays.equals` and `Arrays.mismatch` of arrays whose elements are never equal. These methods take any object, so that it compiles. **Needs types.**
+
+### SortedCollectionWithNonComparableKeys
+
+A `TreeSet`, `TreeMap`, `PriorityQueue` or another sorted collection created without a comparator for elements that are not `Comparable`: adding one throws a `ClassCastException`. Collections of `Object` and of type variables are not reported. **Needs types.**
+
+### LoopConditionNotUpdatedInsideLoop
+
+A loop that never ends once it starts: its condition only reads local variables and constants, the loop changes none of these, and nothing else leaves it. Unlike IntelliJ, loops with a `break`, `return` or `throw` are not reported. **Needs types.**
+
+### OverflowingLoopIndex
+
+A loop that counts away from its bound, `for (int i = n; i > 0; i++)`: it either runs not at all or until the index overflows. Not reported if something else changes the index or the bound, or leaves the loop. **Needs types.**
+
+### UnreachableCatch
+
+A `catch` of a checked exception that the clauses before it leave nothing for: `catch (IOException e)` after `catch (FileNotFoundException e)` where the `try` throws no other `IOException`. The fix removes it. **Needs types.**
+
+### DoubleCheckedLocking
+
+Double-checked locking, `if (f == null) synchronized (lock) { if (f == null) f = ...; }`, on a field that is not `volatile`: another thread may see the object before what its constructor wrote. The fix makes the field `volatile`.
+
+### SynchronizeOnValueBasedClass
+
+`synchronized` on an `Integer`, `Optional`, `LocalDate` or another value-based class of the JDK. Equal values may be one object or several, so that it may lock too much or nothing, and future Java versions throw an exception. **Needs types.**
+
+### AtomicFieldUpdaterIssues
+
+`AtomicIntegerFieldUpdater.newUpdater` and those of `AtomicLongFieldUpdater` and `AtomicReferenceFieldUpdater` for a field that does not exist, is `static` or not `volatile`, has another type, or is private in another class: they throw an exception. **Needs types.**
+
 ### MalformedFormatString
 
 A format string (`String.format`, `printf`, `formatted`) with an unknown conversion, or with more or fewer specifiers than arguments.
@@ -169,9 +233,25 @@ A format string (`String.format`, `printf`, `formatted`) with an unknown convers
 
 `s.toUpperCase().equals("abc")` and the like: a string in one case compared with a literal that has letters of the other case, which never matches.
 
+### IncorrectDateTimeFormat
+
+A pattern for `DateTimeFormatter.ofPattern` or `DateTimeFormatterBuilder.appendPattern` that the JDK rejects: unknown or too many letters, reserved characters, brackets that do not match.
+
+### IncorrectMessageFormat
+
+A `MessageFormat` pattern that the JDK rejects, or with a single `'`, after which nothing is replaced (`''` is an apostrophe), and a call of `MessageFormat.format` whose placeholders do not match its arguments.
+
+### UnsupportedChronoFieldUnitCall
+
+`get`, `getLong`, `with`, `plus`, `minus` or `until` of a `java.time` class with a `ChronoField` or `ChronoUnit` it does not have, such as the year of a `LocalTime`, or `get` with a field that only `getLong` can read: they throw an exception. **Needs types.**
+
 ### LoggingPlaceholderCountMatchesArgumentCount
 
 An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count). Without types, loggers are recognized by the names `log` and `logger`.
+
+### JavadocReference
+
+A `{@link ...}`, `{@value ...}`, `@see` or `@throws` in Javadoc, or a `[link]` in Markdown Javadoc, to a class or member that does not exist or is not imported. **Needs types.**
 
 ### DataFlowIssue
 
@@ -352,6 +432,26 @@ A compound assignment that narrows silently, `int i; i += 1.5;`: the result is c
 ### ThreadWithDefaultRunMethod
 
 `new Thread()` without a `Runnable` and without overriding `run()`, which does nothing when it is started. **Needs types.**
+
+### CopyConstructorMissesField
+
+A copy constructor, `Point(Point other)`, that does nothing with some of the class's fields. Not reported: `static` and `transient` fields and `final` ones with an initializer, those that start as a literal such as `null` or `0`, as caches do, and constructors that keep the other object, pass it on or call other methods of theirs. **Needs types.**
+
+### SuspiciousNameCombination
+
+A variable or parameter whose name says that it is horizontal (`x`, `width`, `left`, `right`) given one that is vertical (`y`, `height`, `top`, `bottom`), or the other way round: `int y = x`. Arguments are only checked with types, for methods that take one of each. Not reported: values that are swapped, and arguments that the same code also passes the right way round, as for a chart that can be turned.
+
+### PrimitiveArrayArgumentToVariableArgMethod
+
+A primitive array given to a method that takes any number of objects, `Arrays.asList(ints)` or `String.format("%s", ints)`: it is one argument, not one for each element. The fix casts it to `Object`, which says so. Calls by reflection are not reported. **Needs types.**
+
+### MismatchedStringBuilderQueryUpdate
+
+A local variable or `private` field with a `StringBuilder`, `StringBuffer` or `StringJoiner` that is written to but never read, or read although nothing is ever written to it. One that goes anywhere else, as it is passed on, returned or assigned, is not reported. **Needs types.**
+
+### MismatchedArrayReadWrite
+
+A local variable or `private` field with an array whose elements are written but never read, or read although nothing is ever written to them. One of zeros that is copied or compared as a whole is fine. An array that goes anywhere else, as it is passed on, returned or assigned, is not reported. **Needs types.**
 
 ### ReplaceAllDot
 

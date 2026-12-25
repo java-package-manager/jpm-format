@@ -1,11 +1,19 @@
 package dev.jpm.format.inspections;
 
+import com.sun.source.doctree.DocCommentTree;
+import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ModuleTree;
+import com.sun.source.tree.PackageTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TypeParameterTree;
 import com.sun.source.tree.VariableTree;
+import com.sun.source.util.DocTreePath;
+import com.sun.source.util.DocTreePathScanner;
+import com.sun.source.util.DocTrees;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import dev.jpm.format.Comments;
 import dev.jpm.format.Source;
@@ -28,7 +36,7 @@ final class Javadoc {
     }
 
     static List<Inspection> all() {
-        return List.of(new DanglingJavadoc(), new JavadocDeclaration(), new CommentedOutCode());
+        return List.of(new DanglingJavadoc(), new JavadocDeclaration(), new JavadocReference(), new CommentedOutCode());
     }
 
     static boolean isJavadoc(Comments.Comment c) {
@@ -169,6 +177,73 @@ final class Javadoc {
                     }
                 }
             }
+        }
+    }
+
+    static final class JavadocReference extends Inspection {
+        JavadocReference() {
+            super(
+                    "JavadocReference",
+                    "correctness",
+                    Types.REQUIRED,
+                    "A `{@link ...}`, `{@value ...}`, `@see` or `@throws` in Javadoc, or a `[link]` in Markdown "
+                            + "Javadoc, to a"
+                            + " class or member that does not exist or is not imported."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!(s.types().trees() instanceof DocTrees docs)) return;
+            new Visitor(s) {
+                @Override
+                public Void visitPackage(PackageTree t, Void v) {
+                    if (s.path().endsWith("package-info.java")) check();
+                    return super.visitPackage(t, v);
+                }
+
+                @Override
+                public Void visitModule(ModuleTree t, Void v) {
+                    check();
+                    return super.visitModule(t, v);
+                }
+
+                @Override
+                public Void visitClass(ClassTree t, Void v) {
+                    check();
+                    return super.visitClass(t, v);
+                }
+
+                @Override
+                public Void visitMethod(MethodTree t, Void v) {
+                    check();
+                    return super.visitMethod(t, v);
+                }
+
+                @Override
+                public Void visitVariable(VariableTree t, Void v) {
+                    if (parent() instanceof ClassTree) check();
+                    return super.visitVariable(t, v);
+                }
+
+                private void check() {
+                    TreePath path = getCurrentPath();
+                    DocCommentTree doc = docs.getDocCommentTree(path);
+                    if (doc == null) return;
+                    new DocTreePathScanner<Void, Void>() {
+                        @Override
+                        public Void visitReference(ReferenceTree r, Void v) {
+                            if (!r.getSignature().isBlank() && docs.getElement(getCurrentPath()) == null) {
+                                int at = (int) docs.getSourcePositions().getStartPosition(s.root(), doc, r);
+                                int end = (int) docs.getSourcePositions().getEndPosition(s.root(), doc, r);
+                                if (at >= 0 && end > at)
+                                    s.report(at, end, "Cannot resolve '" + r.getSignature() + "'", null);
+                            }
+                            return super.visitReference(r, v);
+                        }
+                    }.scan(new DocTreePath(path, doc), null);
+                }
+            }.run();
         }
     }
 
