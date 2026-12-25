@@ -17,10 +17,10 @@ its commands, their options and arguments, and what each runs (a class of jpm-fo
 manifest), so jpm checks and completes every call before it starts. It works like Spotless: `jpm format` is
 `spotlessApply`, `jpm format check` is `spotlessCheck`.
 
-jpm builds it natively when it installs or updates it (`"native": true`, jpm's ADR 0024): `jpm add`, `jpm install`
-and `jpm update` run native-image once, which takes a minute or so and a few GB of memory, and from then on every
-call starts that binary instead of a JVM. jpm uses a GraalVM or Mandrel 25 it has and installs one when there is
-none. The javac inside the binary reads the class files of projects on Java 25 and older; for a project on a newer
+It runs as a native binary (`"native": true`, jpm's ADR 0024), so that no call waits for a JVM to start. `jpm add`,
+`jpm install` and `jpm update` download the one its release has for Linux, macOS (both x64 and arm64) and Windows (x64).
+On another platform, or for a branch or a commit, they run native-image once, which takes a minute or so and a few GB
+of memory, with a GraalVM or Mandrel 25 that jpm has, or installs when there is none. The javac inside the binary reads the class files of projects on Java 25 and older; for a project on a newer
 Java, the binary runs the command on a JVM of that Java (`jpm java home <java>`). A build that fails leaves
 jpm-format on the JVM with one warning, and `JPM_NATIVE_EXTENSIONS=0` turns native builds off (for CI without a
 cache, say). Custom rules, another `java.style`, `jpm format test` and Spotless's steps still need a JVM, which
