@@ -35,8 +35,9 @@ import java.util.regex.Pattern;
  *
  * <p>Five steps are jpm-format's own and need nothing downloaded: {@code properties}, {@code json}, {@code xml},
  * {@code yaml} and {@code toml}
- * ({@code dev.jpm.format.files}). {@code oxfmt}, {@code shell} and {@code buf} run native binaries jpm-format downloads itself
- * ({@link Oxfmt}, {@link Shfmt}, {@link Buf}, {@link NativeTools}). They are on by default for the files they are named after ({@link #DEFAULTS}) when no
+ * ({@code dev.jpm.format.files}). {@code oxfmt}, {@code shell}, {@code dockerfile}, {@code buf},
+ * {@code biome}, {@code ruff}, {@code gofumpt}, {@code clangFormat} and {@code sqruff} run native binaries jpm-format
+ * downloads itself ({@link NativeTools}). They are on by default for the files they are named after ({@link #defaultStep}) when no
  * entry includes the file; an entry with {@code "steps": []} turns them off for the files it includes.
  *
  * <pre>
@@ -112,7 +113,13 @@ final class SpotlessSteps {
             Map.entry("xml", Set.of("indent", "maxBlankLines")),
             Map.entry("toml", Set.of("indent", "lineWidth", "useTabs")),
             Map.entry("yaml", Set.of("indent", "lineWidth", "useTabs")),
-            Map.entry("shell", Set.of("indent", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"))
+            Map.entry("shell", Set.of("indent", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects")),
+            Map.entry("dockerfile", Set.of("indent", "useTabs", "spaceRedirects")),
+            Map.entry("biome", Set.of("config", "options")),
+            Map.entry("ruff", Set.of("config")),
+            Map.entry("gofumpt", Set.of()),
+            Map.entry("clangFormat", Set.of("config", "style")),
+            Map.entry("sqruff", Set.of("config", "dialect", "lineWidth", "indent"))
     );
 
     /**
@@ -131,7 +138,9 @@ final class SpotlessSteps {
             "yaml",
             Set.of("indentWidth", "lineWidth", "useTabs"),
             "shell",
-            Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects")
+            Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"),
+            "dockerfile",
+            Set.of("indentWidth", "useTabs", "spaceRedirects")
     );
 
     /**
@@ -154,8 +163,43 @@ final class SpotlessSteps {
             Map.entry("markdown", "oxfmt"),
             Map.entry("sh", "shell"),
             Map.entry("bash", "shell"),
-            Map.entry("feature", "gherkinUtils")
+            Map.entry("feature", "gherkinUtils"),
+            Map.entry("dockerfile", "dockerfile")
     );
+
+    private static final Set<String> NOT_DOCKERFILES = Set.of(
+            "dockerignore",
+            "bak",
+            "orig",
+            "in",
+            "erb",
+            "ftl",
+            "hbs",
+            "j2",
+            "jinja",
+            "jinja2",
+            "mustache",
+            "template",
+            "tmpl",
+            "tpl",
+            "txt"
+    );
+
+    /**
+     * The built-in step a file gets when no {@code "files"} entry includes it: by its extension ({@link #DEFAULTS}), or
+     * by its name for {@code Dockerfile}, {@code Containerfile} and those with a suffix ({@code Dockerfile.jvm}), but not
+     * templates of them, which are no Dockerfiles yet. Null for none.
+     */
+    static String defaultStep(String rel) {
+        String name = rel.substring(rel.lastIndexOf('/') + 1);
+        int dot = name.lastIndexOf('.');
+        String extension = dot < 0 ? "" : name.substring(dot + 1);
+        String step = extension.equals("Dockerfile") ? "dockerfile" : DEFAULTS.get(extension);
+        if (step != null || NOT_DOCKERFILES.contains(extension)) return step;
+        int first = name.indexOf('.');
+        String base = first < 0 ? name : name.substring(0, first);
+        return base.equals("Dockerfile") || base.equals("Containerfile") ? "dockerfile" : null;
+    }
 
     static final Set<String> NO_VERSION = Set.of(
             "jsonSimple",
@@ -173,7 +217,13 @@ final class SpotlessSteps {
             "yaml",
             "oxfmt",
             "shell",
-            "buf"
+            "buf",
+            "dockerfile",
+            "biome",
+            "ruff",
+            "gofumpt",
+            "clangFormat",
+            "sqruff"
     );
 
     /**
@@ -351,8 +401,7 @@ final class SpotlessSteps {
             }
         }
         if (included) return out;
-        int dot = rel.lastIndexOf('.');
-        String step = dot < 0 || rel.lastIndexOf('/') > dot ? null : DEFAULTS.get(rel.substring(dot + 1));
+        String step = defaultStep(rel);
         return step == null ? List.of() : List.of(withFormat(new Step(step, null, Map.of()), formats));
     }
 
@@ -550,6 +599,37 @@ final class SpotlessSteps {
         return out;
     }
 
+    /**
+     * The dockerfmt flags of the {@code dockerfile} step: {@code indent} spaces (4 by default) or tabs, and no space
+     * after redirect operators unless {@code spaceRedirects} asks for it, as in shell scripts.
+     */
+    static List<String> dockerfmtFlags(Step s) {
+        return List.of(
+                Boolean.TRUE.equals(flag(s, "useTabs")) ? "--use-tabs" : "--indent=" + number(s, "indent", 4),
+                "--space-redirects=" + Boolean.TRUE.equals(flag(s, "spaceRedirects"))
+        );
+    }
+
+    private static Path config(Path root, Step s, String... instead) {
+        File config = file(root, s, "config");
+        if (config == null) return null;
+        for (String option : instead) {
+            if (s.options().containsKey(option))
+                throw new FormatException(
+                        "files.steps: " + s.name() + " takes \"config\" or \"" + option + "\", not both"
+                );
+        }
+        return config.toPath();
+    }
+
+    private static String word(Step s, String option, String fallback) {
+        Object v = s.options().get(option);
+        if (v == null) return fallback;
+        if (!(v instanceof String w) || !w.matches("[A-Za-z0-9_-]+"))
+            throw new FormatException("files.steps: \"" + option + "\" of " + s.name() + " must be a name");
+        return w;
+    }
+
     private static Fn create(Path root, Step s) {
         int blank = number(s, "maxBlankLines", 2);
         switch (s.name()) {
@@ -581,6 +661,33 @@ final class SpotlessSteps {
             }
             case "buf" -> {
                 return Buf.fn(() -> NativeTools.binary(Buf.TOOL));
+            }
+            case "dockerfile" -> {
+                return Dockerfmt.fn(dockerfmtFlags(s), () -> NativeTools.binary(Dockerfmt.TOOL));
+            }
+            case "biome" -> {
+                Path config = config(root, s, "options");
+                Object options = s.options().get("options");
+                if (options != null && !(options instanceof Map<?, ?>))
+                    throw new FormatException(
+                            "files.steps: \"options\" of biome must be an object, as in a biome.json"
+                    );
+                return Biome.fn(config, (Map<?, ?>) options, () -> NativeTools.binary(Biome.TOOL));
+            }
+            case "ruff" -> {
+                return Ruff.fn(config(root, s), () -> NativeTools.binary(Ruff.TOOL));
+            }
+            case "gofumpt" -> {
+                return Gofumpt.fn(() -> NativeTools.binary(Gofumpt.TOOL));
+            }
+            case "clangFormat" -> {
+                Path config = config(root, s, "style");
+                return ClangFormat.fn(config, word(s, "style", "LLVM"), () -> NativeTools.binary(ClangFormat.TOOL));
+            }
+            case "sqruff" -> {
+                Path config = config(root, s, "dialect", "lineWidth", "indent");
+                String settings = Sqruff.settings(word(s, "dialect", "ansi"), width(s), number(s, "indent", 4));
+                return Sqruff.fn(config, settings, () -> NativeTools.binary(Sqruff.TOOL));
             }
             case "oxfmt" -> {
                 return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));

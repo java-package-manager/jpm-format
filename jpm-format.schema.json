@@ -61,6 +61,9 @@
     "shell": {
       "$ref": "#/definitions/shell"
     },
+    "dockerfile": {
+      "$ref": "#/definitions/dockerfile"
+    },
     "imports": {
       "$ref": "#/definitions/imports"
     },
@@ -341,6 +344,25 @@
           "description": "The patterns of a case are indented",
           "type": "boolean",
           "default": false
+        },
+        "spaceRedirects": {
+          "description": "A space after redirect operators: > file",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "dockerfile": {
+      "description": "Dockerfiles, formatted by dockerfmt with the shell commands in them",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         },
         "spaceRedirects": {
           "description": "A space after redirect operators: > file",
@@ -2753,7 +2775,13 @@
             "xml",
             "toml",
             "yaml",
-            "shell"
+            "shell",
+            "dockerfile",
+            "biome",
+            "ruff",
+            "gofumpt",
+            "clangFormat",
+            "sqruff"
           ]
         },
         {
@@ -2826,6 +2854,24 @@
         },
         {
           "$ref": "#/definitions/step.shell"
+        },
+        {
+          "$ref": "#/definitions/step.dockerfile"
+        },
+        {
+          "$ref": "#/definitions/step.biome"
+        },
+        {
+          "$ref": "#/definitions/step.ruff"
+        },
+        {
+          "$ref": "#/definitions/step.gofumpt"
+        },
+        {
+          "$ref": "#/definitions/step.clangFormat"
+        },
+        {
+          "$ref": "#/definitions/step.sqruff"
         }
       ]
     },
@@ -3327,6 +3373,140 @@
         }
       }
     },
+    "step.dockerfile": {
+      "description": "Dockerfiles with dockerfmt's binary, which jpm-format downloads, with the dockerfile section's settings as its options",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "dockerfile"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        },
+        "spaceRedirects": {
+          "description": "A space after redirect operators: > file",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "step.biome": {
+      "description": "JavaScript, TypeScript, JSX, JSON, CSS and GraphQL with Biome's binary (about 80 MB), which jpm-format downloads",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "biome"
+        },
+        "config": {
+          "description": "A biome.json to use, instead of \"options\", relative to the project's root",
+          "type": "string"
+        },
+        "options": {
+          "description": "What a biome.json would have, such as { \"formatter\": { \"indentStyle\": \"space\" } }",
+          "type": "object"
+        }
+      }
+    },
+    "step.ruff": {
+      "description": "Python as Black formats it, with ruff's binary, which jpm-format downloads",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "ruff"
+        },
+        "config": {
+          "description": "A pyproject.toml or ruff.toml with its settings, relative to the project's root",
+          "type": "string"
+        }
+      }
+    },
+    "step.gofumpt": {
+      "description": "Go with gofumpt's binary, a stricter gofmt, which jpm-format downloads",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "gofumpt"
+        }
+      }
+    },
+    "step.clangFormat": {
+      "description": "C, C++ and Objective-C with clang-format's binary, which jpm-format downloads",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "clangFormat"
+        },
+        "config": {
+          "description": "A .clang-format file to use, instead of \"style\", relative to the project's root",
+          "type": "string"
+        },
+        "style": {
+          "description": "A style clang-format knows by name: LLVM, GNU, Google, Chromium, Microsoft, Mozilla or WebKit",
+          "type": "string",
+          "default": "LLVM"
+        }
+      }
+    },
+    "step.sqruff": {
+      "description": "SQL with sqruff's binary, which jpm-format downloads; only the layout changes, and a file it cannot parse stays as it is",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "sqruff"
+        },
+        "config": {
+          "description": "A .sqruff file to use, instead of the other options, relative to the project's root",
+          "type": "string"
+        },
+        "dialect": {
+          "description": "The SQL dialect, as sqruff names it: ansi, postgres, mysql, mariadb, sqlite, oracle, tsql, db2, bigquery, snowflake, ...",
+          "type": "string",
+          "default": "ansi"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        }
+      }
+    },
     "step.yaml": {
       "description": "YAML with oxfmt, with the yaml section's settings as its options",
       "type": "object",
@@ -3390,6 +3570,9 @@
         },
         "shell": {
           "$ref": "#/definitions/shell"
+        },
+        "dockerfile": {
+          "$ref": "#/definitions/dockerfile"
         },
         "imports": {
           "$ref": "#/definitions/imports"

@@ -406,8 +406,25 @@ Shell scripts (`*.sh`, `*.bash`) are formatted by [shfmt](https://github.com/mvd
 `<tools folder>/shfmt/3.15.0-<platform>/shfmt`. The indent is 2 unless `"shell"`, `"default"` or an `.editorconfig` sets another; the
 dialect comes from the script's `#!` line, and is Bash without one.
 
-Protobuf files (`*.proto`) are formatted by [buf](https://buf.build/docs/format/) (1.76.0) where a `"files"` entry asks
-for it (`"steps": ["buf"]`), not by default: its binary is about 50 MB. It has no settings.
+Dockerfiles (`Dockerfile`, `Containerfile`, either with a suffix such as `Dockerfile.jvm`, `*.dockerfile`) are formatted by
+[dockerfmt](https://github.com/reteps/dockerfmt) (1.0.0) out of the box, with the shell commands in them; the bodies of
+heredocs stay as written, and so do templates of Dockerfiles (`Dockerfile.j2`, `Dockerfile.tmpl`). The indent is 4 unless
+`"dockerfile"`, `"default"` or an `.editorconfig` sets another. There is no dockerfmt for Windows: Dockerfiles stay as they are there.
+
+These run where a `"files"` entry asks for them, not by default, each from a native binary jpm-format downloads in the same way:
+
+| Step          | Formats                                                                                                                | Runs on Windows |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `biome`       | JavaScript, TypeScript, JSX, JSON, CSS and GraphQL, with [Biome](https://biomejs.dev/formatter/) (2.6.12, about 80 MB) | yes             |
+| `buf`         | Protobuf, with [buf](https://buf.build/docs/format/) (1.76.0, about 50 MB)                                             | yes             |
+| `clangFormat` | C, C++ and Objective-C, with [clang-format](https://clang.llvm.org/docs/ClangFormat.html) (23.1.8)                     | yes             |
+| `gofumpt`     | Go, with [gofumpt](https://github.com/mvdan/gofumpt) (0.12.0), a stricter gofmt                                        | x64             |
+| `ruff`        | Python as Black does, with [ruff](https://docs.astral.sh/ruff/formatter/) (0.17.8)                                     | yes             |
+| `sqruff`      | SQL, with [sqruff](https://github.com/quarylabs/sqruff) (0.44.0)                                                       | x64             |
+
+`sqruff` changes only the layout, and leaves a file alone, with a syntax error, when any of it does not parse in its
+`"dialect"`. Do not turn it on for migrations that have run: Flyway and Liquibase compare their checksums, which formatting
+changes.
 
 Cucumber's `*.feature` files are formatted out of the box too, by Spotless's `gherkinUtils` step, which jpm
 downloads the first time. A `"files"` entry that includes a file replaces its default, and `"steps": []` turns it
@@ -447,10 +464,11 @@ a section named after a type sets that type's settings, and its own options:
 | `yaml`       | oxfmt's `tabWidth` (`indentWidth`), `printWidth` (`lineWidth`) and `useTabs`; oxfmt's defaults (2, 100) when not set                                                                                                                                                                                                                                                                                    |
 | `toml`       | as `yaml`                                                                                                                                                                                                                                                                                                                                                                                               |
 | `shell`      | `indentWidth` (2), `useTabs`, and shfmt's options: `binaryNextLine` (`&&` and `\|` start a continued line), `caseIndent` (the patterns of a `case` are indented), `spaceRedirects` (`> file`), all off                                                                                                                                                                                                  |
+| `dockerfile` | `indentWidth` (4), `useTabs`, and `spaceRedirects` (`> file`), off                                                                                                                                                                                                                                                                                                                                      |
 | `properties` | `wrap`: values longer than `lineWidth` go on over `\` continuation lines, `indentWidth` (4) in; `encoding`: `"ISO-8859-1"` writes characters outside ASCII as Unicode escapes, `"UTF-8"` writes those escapes as the characters; `maxBlankLines`, `lineWidth`                                                                                                                                           |
 
 A `"files"` entry (below) that includes a file replaces these defaults, and one with `"steps": []` turns them off;
-the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (these two run oxfmt) and `shell` (shfmt), which take the options
+the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (these two run oxfmt), `shell` (shfmt) and `dockerfile` (dockerfmt), which take the options
 above (`indent` for `indentWidth`):
 
 ```jsonc
@@ -488,6 +506,12 @@ would change.
 | `jacksonYaml`                              | YAML                                                                                                                                       |                                                                                                                                                                                                                                     |
 | `dbeaverSql`                               | SQL, with DBeaver's formatter                                                                                                              | `config`: a DBeaver properties file                                                                                                                                                                                                 |
 | `oxfmt`                                    | Markdown (by default), JavaScript, TypeScript, CSS, HTML, GraphQL, Vue, with oxfmt's native binary ([Other file types](#other-file-types)) | `options`: [oxfmt options](https://oxc.rs/docs/guide/usage/formatter/config-file-reference.html) on top of jpm-format's `{"embeddedLanguageFormatting": "off"}`; or `config`: an oxfmt config file (`.oxfmtrc.json`) to use instead |
+| `biome`                                    | JavaScript, TypeScript, JSX, JSON, CSS, GraphQL, with Biome's native binary                                                                | `options`: what a [`biome.json`](https://biomejs.dev/reference/configuration/) would have, such as `{ "formatter": { "indentStyle": "space" } }`; or `config`: a `biome.json` to use instead                                        |
+| `buf`                                      | Protobuf, with buf's native binary                                                                                                         |                                                                                                                                                                                                                                     |
+| `clangFormat`                              | C, C++, Objective-C, with clang-format's native binary                                                                                     | `style` (default `"LLVM"`): a style by its name; or `config`: a `.clang-format` file                                                                                                                                                |
+| `gofumpt`                                  | Go, with gofumpt's native binary                                                                                                           |                                                                                                                                                                                                                                     |
+| `ruff`                                     | Python, with ruff's native binary                                                                                                          | `config`: a `pyproject.toml` or `ruff.toml`                                                                                                                                                                                         |
+| `sqruff`                                   | SQL, with sqruff's native binary                                                                                                           | `dialect` (default `"ansi"`), `lineWidth` (120), `indent` (4); or `config`: a `.sqruff` file                                                                                                                                        |
 | `gherkinUtils[@<version>]`                 | Cucumber `.feature` files                                                                                                                  | `indent` (default 2)                                                                                                                                                                                                                |
 | `sortPom[@<version>]`                      | `pom.xml`, with SortPom                                                                                                                    | SortPom's options by their names in Spotless (`nrOfIndentSpace`, `expandEmptyElements`, `predefinedSortOrder`, `sortOrderFile`, `sortDependencies`, `sortPlugins`, `sortProperties`, ...)                                           |
 | `trimTrailingWhitespace`, `endWithNewline` | any text                                                                                                                                   |                                                                                                                                                                                                                                     |

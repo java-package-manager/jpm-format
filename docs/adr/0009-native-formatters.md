@@ -16,9 +16,9 @@ native programs, published per platform, and their npm packages need Node, which
   each platform (`linux`, `macos`, `windows` on `x64` and `arm64`), the file's name, the SHA-256 of that file and
   the binary's path inside it (`.tar.gz` or `.zip`, unpacked by jpm-format with the JDK). Adding a tool is adding
   one such constant and a step that runs it.
-- The binaries come from the tool's own GitHub release, never from npm. The SHA-256 is pinned in the code, taken
-  from the release (GitHub lists a digest for every file) and checked against the files themselves when the version
-  is raised. Updating a tool is a change to jpm-format, with a changeset, like any other formatter change.
+- The binaries come from the tool's own GitHub release, never from npm. The one exception is clang-format, below. The
+  SHA-256 is pinned in the code, taken from the release (GitHub lists a digest for every file) and checked against the
+  files themselves when the version is raised. Updating a tool is a change to jpm-format, with a changeset, like any other formatter change.
 - A file is downloaded into a temporary folder next to its place in the cache, its SHA-256 checked, and only then
   is the binary moved into place (an atomic rename). A binary in the cache is therefore always one that came from
   a checked file, and a download that two runs make at once is harmless.
@@ -64,6 +64,21 @@ native programs, published per platform, and their npm packages need Node, which
   `*.sh` and `*.bash` since jpm-format reads the project's `.editorconfig` itself (ADR 0013).
 - buf, pinned at 1.76.0, is the `buf` step for Protobuf. It is not a default: its binary is about 50 MB, and a Java
   project's `.proto` files are often copies of someone else's.
+- dockerfmt, pinned at 1.0.0, is the `dockerfile` step, and the default for Dockerfiles: a project writes those itself, and
+  the binary is 5 MB. The step also goes by a file's name (`Dockerfile.jvm`), and leaves out the suffixes templates have,
+  which dockerfmt would take for Dockerfiles. There is no build of it for Windows, where those files stay as they are.
+- biome (2.6.12), ruff (0.17.8), gofumpt (0.12.0), clang-format (23.1.8) and sqruff (0.44.0) are steps that a `"files"` entry
+  turns on. JavaScript and CSS are no default for the reason above; Python, Go and C in a Java project come with a
+  toolchain and settings of their own. SQL is no default because most of it is migrations: formatting one that has run
+  changes the checksum Flyway or Liquibase recorded for it, and the next start fails.
+- These six read standard input. Each runs in an empty temporary folder with its settings passed, so it finds no config of
+  the project unless the step's `"config"` names one. A program the system cannot start counts as a tool that cannot be had.
+- clang-format comes from the wheels of the `clang-format` project on PyPI, zip files of 2 MB with a SHA-256 on PyPI: LLVM's
+  own releases have it only inside archives of the whole toolchain. Its Linux builds need glibc.
+- For these six the SHA-256s were computed from the files when they were pinned. Those of ruff and clang-format also match
+  what the project publishes beside them, and Biome's binaries are the ones in its npm packages.
+- gofmt and black have no native binaries of their own: gofumpt's output is valid gofmt output, and ruff formats as Black does.
+- Kotlin and Groovy have none either: ktfmt and ktlint are jars, so they stay Spotless's steps on a JVM.
 
 ## Why
 

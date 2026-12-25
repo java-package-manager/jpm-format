@@ -12,32 +12,15 @@ What jpm-format does not do yet. jpm's own plan is in its
 
 The goal: every file type that is common in a Java project is formatted by `jpm format` out of the box, chosen
 by its extension, with no `"files"` entry needed; `"files"` still overrides the defaults. Out of the box today:
-`.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt) and shell scripts (shfmt; both are
+`.properties`, JSON and XML (jpm-format's own formatters), Markdown, YAML and TOML (oxfmt), shell scripts (shfmt) and Dockerfiles (dockerfmt; these are
 native binaries jpm-format downloads, [ADR 0009](docs/adr/0009-native-formatters.md)) and Gherkin (Spotless); listed by hand in `"files"`: oxfmt
-for JavaScript, TypeScript, CSS, HTML and GraphQL, buf for Protobuf, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
+for JavaScript, TypeScript, CSS, HTML and GraphQL, Biome for most of the same, buf for Protobuf, ruff for Python, gofumpt for Go,
+clang-format for C and C++, sqruff for SQL, and the Spotless steps that run on a JVM: Kotlin, Scala, JSON,
 YAML, SQL, Gherkin, Groovy, `pom.xml` sorting and plain text.
 
-- [ ] **More native formatters** (`NativeTools`, as oxfmt): a binary per platform, pinned by version and SHA-256.
-      Candidates:
-  - [Biome](https://biomejs.dev/internals/language-support): one binary for JavaScript, TypeScript, JSX, JSON,
-    JSONC, CSS and GraphQL; HTML, Vue, Svelte and Astro still experimental.
-  - clang-format, gofmt, black, as Spotless has them.
-
-  Another way, to check: dprint's Wasm plugins (TOML, Markdown, Dockerfile, CSS, HTML, YAML) on a Wasm runtime in
-  Java, which needs no binary per platform.
-
-- [ ] **Defaults by file type**:
-
-  | Files                             | Where they come from in a Java project | Candidate                                         |
-  | --------------------------------- | -------------------------------------- | ------------------------------------------------- |
-  | Groovy, Gradle                    | `build.gradle`, Spock tests            | `greclipse` in `"files"` (today)                  |
-  | Kotlin, `.kts`                    | Kotlin code, `build.gradle.kts`        | `ktfmt` (today)                                   |
-  | SQL                               | Flyway and Liquibase migrations        | `dbeaverSql` (today)                              |
-  | HTML, CSS, JavaScript, TypeScript | web front ends, Thymeleaf templates    | oxfmt in `"files"` (today); by default, to decide |
-  | Dockerfile                        | containers                             | dprint                                            |
-  | Protobuf, gRPC                    | `.proto`                               | `buf` in `"files"` (today)                        |
-  | GraphQL                           | schemas                                | oxfmt in `"files"` (today)                        |
-
+- [ ] **Kotlin and Groovy by default**: `ktfmt` and `greclipse` work in `"files"`, on a JVM. Neither has a native formatter to
+      run without one. SQL, Protobuf and web files are not formatted by default on purpose
+      ([ADR 0009](docs/adr/0009-native-formatters.md)).
 - [ ] **Prettier and ESLint** with their plugins, for projects that already use them; these need npm.
 
 ## Lint
