@@ -41,11 +41,28 @@ jobs:
         # (NonJavadocComment, turned on in project.jsonc).
         run: jpm start -- --check
 
-  # The native binary (NativeImage, CONTRIBUTING.md): it builds with Mandrel 25, checks jpm-format's own sources (its
-  # Markdown with oxfmt, which it downloads), and formats every layout test input as the JVM does.
+  # The native binary (NativeImage, CONTRIBUTING.md) on each platform: it checks jpm-format's own sources (its Markdown
+  # and other files with the native formatters, which it downloads), and formats every layout test input as the JVM
+  # does. A release attaches these binaries, so that jpm downloads them instead of building for minutes (ADR 0008).
   native:
-    runs-on: ubuntu-latest
+    name: native ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest, exe: "" }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, exe: "" }
+          - { name: macos-arm64, os: macos-latest, exe: "" }
+          - { name: macos-x64, os: macos-15-intel, exe: "" }
+          - { name: windows-x64, os: windows-latest, exe: ".exe" }
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v7
 
       - uses: java-package-manager/setup-jpm@v1
@@ -53,9 +70,7 @@ jobs:
           java: "25"
 
       - name: Build
-        run: |
-          jpm java install mandrel-25
-          jpm build --bundle --native
+        run: jpm build --bundle --native
 
       - name: Format check of itself, natively
         run: dist/jpm-format --check
@@ -68,6 +83,15 @@ jobs:
               || { echo "::error file=$f::the native binary formats this differently"; exit 1; }
           done
 
+      - name: Name it as jpm looks for it
+        run: mkdir release && cp "dist/jpm-format${{ matrix.exe }}" "release/jpm-format-${{ matrix.name }}${{ matrix.exe }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jpm-format-${{ matrix.name }}
+          path: release/*
+          if-no-files-found: error
+
   # jpm-changeset (CONTRIBUTING.md): while changesets are pending, keep a "Version packages" pull request with
   # the bumped version and CHANGELOG.md; once it is merged, tag the commit and create a GitHub release with the
   # changelog entry and the settings' schema. jpm installs extensions from their Git source, so the tag is the
@@ -75,7 +99,7 @@ jobs:
   # Maven repository.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, native]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -97,13 +121,23 @@ jobs:
           app-client-id: ${{ vars.CHANGESET_APP_CLIENT_ID }}
           app-private-key: ${{ secrets.CHANGESET_APP_PRIVATE_KEY }}
 
-      # gives the schema a stable URL: releases/latest/download/jpm-format.schema.json
-      - name: Attach the schema to the release
+      - uses: actions/download-artifact@v8
+        if: steps.changeset.outputs.published == 'true'
+        with:
+          path: binaries
+          merge-multiple: true
+
+      # The schema gets a stable URL: releases/latest/download/jpm-format.schema.json. jpm downloads a binary only when
+      # SHA256SUMS lists it, so that comes last: an install before then builds from source, as without binaries.
+      - name: Attach the binaries and the schema to the release
         if: steps.changeset.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAGS: ${{ steps.changeset.outputs.tags }}
         run: |
+          (cd binaries && sha256sum jpm-format-*) > SHA256SUMS
+          cat SHA256SUMS
           for tag in $TAGS; do
-            gh release upload "$tag" jpm-format.schema.json --clobber
+            gh release upload "$tag" binaries/* jpm-format.schema.json --clobber
+            gh release upload "$tag" SHA256SUMS --clobber
           done

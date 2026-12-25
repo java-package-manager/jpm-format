@@ -17,6 +17,9 @@ cannot do itself ([0003](0003-running-on-a-supported-jdk.md)): custom rules, ano
   their `"nativeArgs"` and without telling the binary its classpath, and older versions refuse the field.
 - native-image's options stay in `"nativeArgs"`: jpm 0.25.0 passes them to an extension's native build as
   `jpm build --native` does, and builds again when they change.
+- Every release has the binaries of Linux, macOS (both on x64 and arm64) and Windows (x64) and their `SHA256SUMS`, which
+  jpm 0.29.0 and newer download instead of building one (jpm's ADR 0028). Building took each user two minutes and several GB of
+  memory per version. CI builds and checks them in the `native` job, from the commit that gets the tag.
 - The JVM the binary hands work to is, in this order: `JPM_FORMAT_CLASSPATH` (for running `dist/jpm-format` by hand
   against a build, on the JDK the binary uses for javac's platform classes); `JPM_EXTENSION_CLASSPATH` with
   `JPM_EXTENSION_JAVA`, which jpm 0.25.0 sets for every `java:` run of an extension, native or not, to exactly the
