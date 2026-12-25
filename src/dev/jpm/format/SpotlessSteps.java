@@ -611,7 +611,7 @@ final class SpotlessSteps {
     }
 
     private static Path config(Path root, Step s, String... instead) {
-        File config = file(root, s, "config");
+        File config = configFile(root, s);
         if (config == null) return null;
         for (String option : instead) {
             if (s.options().containsKey(option))
@@ -709,7 +709,7 @@ final class SpotlessSteps {
                     Class<?> c = loader.loadClass("com.diffplug.spotless.scala.ScalaFmtStep");
                     String v = s.version() != null ? s.version() : (String) c.getMethod("defaultVersion").invoke(null);
                     yield c.getMethod("create", String.class, prov, File.class)
-                            .invoke(null, v, provisioner, file(root, s, "config"));
+                            .invoke(null, v, provisioner, configFile(root, s));
                 }
                 case "jacksonJson" -> staticCall(loader, "json.JacksonJsonStep", new Class<?>[]{prov}, provisioner);
                 case "jacksonYaml" -> staticCall(loader, "yaml.JacksonYamlStep", new Class<?>[]{prov}, provisioner);
@@ -721,7 +721,7 @@ final class SpotlessSteps {
                         provisioner
                 );
                 case "dbeaverSql" -> {
-                    File config = file(root, s, "config");
+                    File config = configFile(root, s);
                     yield staticCall(
                             loader,
                             "sql.DBeaverSQLFormatterStep",
@@ -747,7 +747,7 @@ final class SpotlessSteps {
                                     .invoke(null, provisioner, p2.getMethod("createDefault").invoke(null));
                     Class<?> b = loader.loadClass("com.diffplug.spotless.extra.EquoBasedStepBuilder");
                     if (s.version() != null) b.getMethod("setVersion", String.class).invoke(builder, s.version());
-                    File config = file(root, s, "config");
+                    File config = configFile(root, s);
                     if (config != null) b.getMethod("setPreferences", Iterable.class).invoke(builder, List.of(config));
                     yield b.getMethod("build").invoke(builder);
                 }
@@ -833,11 +833,11 @@ final class SpotlessSteps {
                 .invoke(null, args);
     }
 
-    private static File file(Path root, Step s, String option) {
-        Object v = s.options().get(option);
+    private static File configFile(Path root, Step s) {
+        Object v = s.options().get("config");
         if (v == null) return null;
         if (!(v instanceof String path))
-            throw new FormatException("files.steps: \"" + option + "\" of " + s.name() + " must be a path");
+            throw new FormatException("files.steps: \"config\" of " + s.name() + " must be a path");
         return root.resolve(path).toAbsolutePath().toFile();
     }
 

@@ -44,10 +44,10 @@ class NativeToolsTest {
         NativeTools.reset();
     }
 
-    static byte[] tarGz(String name, byte[] content) throws IOException {
+    static byte[] tarGz(byte[] content) throws IOException {
         ByteArrayOutputStream tar = new ByteArrayOutputStream();
         byte[] header = new byte[512];
-        byte[] n = ("./" + name).getBytes(StandardCharsets.UTF_8);
+        byte[] n = "./fmt-linux".getBytes(StandardCharsets.UTF_8);
         System.arraycopy(n, 0, header, 0, n.length);
         byte[] mode = "0000755\0".getBytes(StandardCharsets.US_ASCII);
         System.arraycopy(mode, 0, header, 100, mode.length);
@@ -112,7 +112,7 @@ class NativeToolsTest {
     @Test
     void aBinaryIsDownloadedCheckedAndKeptInTheCache() throws IOException {
         byte[] binary = "#!/bin/sh\necho hi\n".getBytes(StandardCharsets.UTF_8);
-        byte[] tgz = tarGz("fmt-linux", binary);
+        byte[] tgz = tarGz(binary);
         byte[] zip = zip("fmt-windows.exe", "MZ".getBytes(StandardCharsets.UTF_8));
         Path release = Files.createDirectories(dir.resolve("release"));
         Files.write(release.resolve("fmt-linux.tar.gz"), tgz);
@@ -138,9 +138,9 @@ class NativeToolsTest {
 
     @Test
     void aFileWithAnotherChecksumIsNotUsed() throws IOException {
-        byte[] tgz = tarGz("fmt-linux", "real".getBytes(StandardCharsets.UTF_8));
+        byte[] tgz = tarGz("real".getBytes(StandardCharsets.UTF_8));
         Path release = Files.createDirectories(dir.resolve("release"));
-        Files.write(release.resolve("fmt-linux.tar.gz"), tarGz("fmt-linux", "evil".getBytes(StandardCharsets.UTF_8)));
+        Files.write(release.resolve("fmt-linux.tar.gz"), tarGz("evil".getBytes(StandardCharsets.UTF_8)));
         NativeTools.Tool tool = tool(release.toUri().toString(), tgz, new byte[0]);
         Path home = dir.resolve("home");
         NativeTools.Unavailable e =
@@ -172,7 +172,7 @@ class NativeToolsTest {
 
     @Test
     void releaseFilesComeOverHttpAndFailuresAreRemembered() throws IOException {
-        byte[] tgz = tarGz("fmt-linux", "bin".getBytes(StandardCharsets.UTF_8));
+        byte[] tgz = tarGz("bin".getBytes(StandardCharsets.UTF_8));
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         int[] requests = {0};
         server.createContext("/", exchange -> {

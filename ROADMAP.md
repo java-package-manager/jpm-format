@@ -32,8 +32,7 @@ Each rule only reports what is certain, with a fix where one is mechanical.
       followed: fields after a call that may change them, what strings contain, how two numbers compare after one of them
       changed, `while` loops that count one too far, and the lengths of the arrays in an array once a loop or a call ran.
 - [ ] **More of IntelliJ's inspections**: of those on by default for Java, `docs/inspections.md` lists what is there. Missing are
-      `SameParameterValue`, `UnusedReturnValue` and `EmptyMethod`, which need the whole project, and those that depend on the
-      project's language level.
+      those that depend on the project's language level.
 
 ## Running
 

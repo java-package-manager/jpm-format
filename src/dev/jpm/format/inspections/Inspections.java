@@ -23,6 +23,7 @@ public final class Inspections {
         out.addAll(Javadoc.all());
         out.addAll(Nullness.all());
         out.addAll(Annotations.all());
+        out.addAll(ProjectWide.all());
         return List.copyOf(out);
     }
 }

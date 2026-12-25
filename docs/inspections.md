@@ -1,6 +1,6 @@
 # IntelliJ inspections
 
-IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 181 of them.
+IntelliJ IDEA's Java inspections that are on by default, reimplemented on javac's syntax tree: 184 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -12,8 +12,7 @@ installed, and those marked **needs types** run only then.
 Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
 `UnusedDeclaration` and others, see [rules.md](rules.md)).
 
-Not reimplemented: some inspections that need the whole project (`SameParameterValue`,
-`UnusedReturnValue`, `EmptyMethod`) or the project's language level; and IntelliJ-specific ones (injected
+Not reimplemented: inspections that depend on the project's language level, and IntelliJ-specific ones (injected
 languages, IntelliJ's own APIs).
 
 ## correctness
@@ -543,6 +542,18 @@ A null check next to an `instanceof` of the same value, `x != null && x instance
 ### RedundantCast
 
 A cast to the type the expression has already: `(String) name` for a `String name`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it. **Needs types.**
+
+### SameParameterValue
+
+A parameter that every call in the project passes the same literal or `static final` field, so it could be a constant. Reported from two calls on, for methods that are not `public`. **Project-wide**, as [`UnusedDeclaration`](rules.md#unuseddeclaration): it skips the methods that rule skips, and those a method reference names. **Needs types.**
+
+### UnusedReturnValue
+
+A method whose result no call in the project uses, so it could be `void`. Methods that return an object of their own class, for chains of calls, are left alone. **Project-wide**, as [`UnusedDeclaration`](rules.md#unuseddeclaration), whose exceptions it shares. **Needs types.**
+
+### EmptyMethod
+
+A method that does nothing: an empty one that is called, overrides nothing and that nothing overrides, an empty one that overrides an empty one, or one that only calls the method it overrides with the same arguments. A comment in the body says why and counts as code; methods that a method reference names are meant to do nothing. **Project-wide**, as [`UnusedDeclaration`](rules.md#unuseddeclaration), whose exceptions it shares. **Needs types.**
 
 ## performance
 

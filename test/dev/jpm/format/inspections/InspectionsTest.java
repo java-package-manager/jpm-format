@@ -2,6 +2,7 @@ package dev.jpm.format.inspections;
 
 import dev.jpm.format.api.Finding;
 import dev.jpm.format.api.RuleTester;
+import dev.jpm.format.rules.Builtins;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -600,7 +601,7 @@ class InspectionsTest {
     void everyInspectionHasACase() {
         Set<String> missing = new TreeSet<>();
         for (Inspection i : Inspections.all())
-            if (!CASES.containsKey(i.id())) missing.add(i.id());
+            if (!CASES.containsKey(i.id()) && !Builtins.PROJECT.contains(i.id())) missing.add(i.id());
         assertTrue(missing.isEmpty(), "no test case for " + missing);
     }
 

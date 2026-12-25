@@ -179,7 +179,7 @@ public final class XmlFormat {
         boolean gap = false;
         for (Node node : nodes) {
             if (node instanceof Text t) {
-                pending += count(t.text(), '\n');
+                pending += lineBreaks(t.text());
                 gap = !t.text().isEmpty();
                 continue;
             }
@@ -214,7 +214,7 @@ public final class XmlFormat {
                 && e.children().stream().anyMatch(c -> !(c instanceof Text));
         String content = text.substring(e.contentStart(), e.contentEnd());
         if (!layout && !preserves(e.startTag()) && content.isBlank() && content.indexOf('\n') >= 0) {
-            out.append("\n".repeat(Math.min(count(content, '\n'), maxBlank + 1)))
+            out.append("\n".repeat(Math.min(lineBreaks(content), maxBlank + 1)))
                     .append(" ".repeat(level * indent))
                     .append(e.endTag().replaceAll("\\s+>$", ">"));
             return;
@@ -227,7 +227,7 @@ public final class XmlFormat {
         boolean gap = false;
         for (Node c : e.children()) {
             if (c instanceof Text t) {
-                pending += count(t.text(), '\n');
+                pending += lineBreaks(t.text());
                 gap = !t.text().isEmpty();
                 continue;
             }
@@ -316,10 +316,10 @@ public final class XmlFormat {
         return b.toString();
     }
 
-    private static int count(String s, char c) {
+    private static int lineBreaks(String s) {
         int n = 0;
         for (int k = 0; k < s.length(); k++)
-            if (s.charAt(k) == c) n++;
+            if (s.charAt(k) == '\n') n++;
         return n;
     }
 

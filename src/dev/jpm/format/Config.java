@@ -404,7 +404,7 @@ public final class Config {
         Path p = Path.of(rel);
         for (PathMatcher m : ignores)
             if (m.matches(p)) return true;
-        return gitIgnore.ignored(rel, false);
+        return gitIgnore.ignored(rel);
     }
 
     /**

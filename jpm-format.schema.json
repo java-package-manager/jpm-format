@@ -2038,6 +2038,33 @@
             }
           ],
           "default": "warn"
+        },
+        "SameParameterValue": {
+          "description": "A parameter that every call in the project passes the same literal or `static final` field, so it could be a constant. Reported from two calls on, for methods that are not `public`. **Project-wide**, as [`UnusedDeclaration`](rules.md#unuseddeclaration): it skips the methods that rule skips, and those a method reference names. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#sameparametervalue",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UnusedReturnValue": {
+          "description": "A method whose result no call in the project uses, so it could be `void`. Methods that return an object of their own class, for chains of calls, are left alone. **Project-wide**, as [`UnusedDeclaration`](rules.md#unuseddeclaration), whose exceptions it shares. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unusedreturnvalue",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EmptyMethod": {
+          "description": "A method that does nothing: an empty one that is called, overrides nothing and that nothing overrides, an empty one that overrides an empty one, or one that only calls the method it overrides with the same arguments. A comment in the body says why and counts as code; methods that a method reference names are meant to do nothing. **Project-wide**, as [`UnusedDeclaration`](rules.md#unuseddeclaration), whose exceptions it shares. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#emptymethod",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
         }
       },
       "additionalProperties": {

@@ -218,7 +218,7 @@ class ProjectIndexTest {
         replace("src/b/Alone.java", "return g();", "return missing();");
         assertEquals(Map.of(), found(index, Map.of()));
         assertEquals(
-                List.of("project-wide rules (WeakerAccess, UnusedDeclaration) skipped: javac reported errors in"
+                List.of("project-wide rules (UnusedDeclaration and others) skipped: javac reported errors in"
                         + " src/b/Alone.java, or could not read them"),
                 warnings
         );
@@ -241,11 +241,8 @@ class ProjectIndexTest {
      */
     @Test
     void theClasspathCountsAndTypesThatOnlyItNames() throws IOException {
-        compile(
-                "c/Lib.java",
-                "package c;\n\npublic class Lib {\n    public static a.Color color() {\n        return null;\n    "
-                        + "}\n}\n"
-        );
+        compileLib("package c;\n\npublic class Lib {\n    public static a.Color color() {\n        return null;\n    "
+                + "}\n}\n");
         write(
                 "src/b/Through.java",
                 "package b;\n\nclass Through {\n    int h() {\n        return c.Lib.color().red(1);\n    }\n}\n"
@@ -255,11 +252,8 @@ class ProjectIndexTest {
                 .get("src/a/Color.java"));
         replace("src/a/Color.java", "red(String s)", "red(int s)");
         assertNull(check(index, "Shape.java", "Color.java", "User.java", "Through.java").get("src/a/Color.java"));
-        compile(
-                "c/Lib.java",
-                "package c;\n\npublic class Lib {\n    public static Lib color() {\n        return null;\n    }\n\n"
-                        + "    public int red(int i) {\n        return i;\n    }\n}\n"
-        );
+        compileLib("package c;\n\npublic class Lib {\n    public static Lib color() {\n        return null;\n    }\n\n"
+                + "    public int red(int i) {\n        return i;\n    }\n}\n");
         assertEquals(
                 List.of("8:16 correctness/UnusedDeclaration Method 'red()' is never used"),
                 check(index, "Shape.java", "Color.java", "User.java", "Alone.java", "Through.java")
@@ -267,8 +261,8 @@ class ProjectIndexTest {
         );
     }
 
-    private void compile(String rel, String text) throws IOException {
-        write("lib-src/" + rel, text);
+    private void compileLib(String text) throws IOException {
+        write("lib-src/c/Lib.java", text);
         assertEquals(
                 0,
                 ToolProvider.getSystemJavaCompiler().run(
@@ -280,10 +274,10 @@ class ProjectIndexTest {
                         lib.toString(),
                         "-sourcepath",
                         dir.resolve("src").toString(),
-                        dir.resolve("lib-src/" + rel).toString()
+                        dir.resolve("lib-src/c/Lib.java").toString()
                 )
         );
-        Path compiled = lib.resolve(rel.replace(".java", ".class"));
+        Path compiled = lib.resolve("c/Lib.class");
         Files.setLastModifiedTime(
                 compiled,
                 FileTime.fromMillis(Files.getLastModifiedTime(compiled).toMillis() + text.length())

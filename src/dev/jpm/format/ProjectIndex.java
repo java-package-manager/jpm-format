@@ -68,7 +68,7 @@ final class ProjectIndex {
     record Entry(String key, Set<String> seen, ProjectRules.Facts facts, Set<String> asked, Set<String> compiles) {
     }
 
-    private static final int FORMAT = 3;
+    private static final int FORMAT = 4;
 
     private final Path file;
     private final Map<String, Outline> outlines = new ConcurrentHashMap<>();
@@ -585,6 +585,30 @@ final class ProjectIndex {
             strings(f.overriding());
             strings(f.overridden());
             strings(f.reflected());
+            out.writeInt(f.methods().size());
+            for (ProjectRules.Method m : f.methods()) {
+                for (String s : List.of(m.key(), m.rel(), m.name(), m.above())) string(s);
+                out.writeByte(m.access().ordinal());
+                out.writeInt(m.start());
+                out.writeInt(m.end());
+                out.writeBoolean(m.result());
+                out.writeByte(m.body().ordinal());
+                out.writeBoolean(m.overrides());
+                out.writeInt(m.params().size());
+                for (ProjectRules.Param p : m.params()) {
+                    string(p.name());
+                    out.writeInt(p.start());
+                    out.writeInt(p.end());
+                }
+            }
+            out.writeInt(f.calls().size());
+            for (ProjectRules.Calls c : f.calls()) {
+                string(c.key());
+                out.writeInt(c.count());
+                out.writeBoolean(c.used());
+                out.writeBoolean(c.referenced());
+                strings(c.arguments());
+            }
         }
     }
 
@@ -631,7 +655,49 @@ final class ProjectIndex {
             }
             Set<ProjectRules.Use> uses = new HashSet<>();
             for (int n = in.readInt(); n > 0; n--) uses.add(new ProjectRules.Use(string(), string(), string()));
-            return new ProjectRules.Facts(decls, uses, strings(), strings(), strings());
+            return new ProjectRules.Facts(decls, uses, strings(), strings(), strings(), methods(), calls());
+        }
+
+        private List<ProjectRules.Method> methods() throws IOException {
+            List<ProjectRules.Method> out = new ArrayList<>();
+            for (int n = in.readInt(); n > 0; n--) {
+                String key = string(), rel = string(), name = string(), above = string();
+                ProjectRules.Access access = ProjectRules.Access.values()[in.readByte()];
+                int start = in.readInt(), end = in.readInt();
+                boolean result = in.readBoolean();
+                ProjectRules.Body body = ProjectRules.Body.values()[in.readByte()];
+                boolean overrides = in.readBoolean();
+                List<ProjectRules.Param> params = new ArrayList<>();
+                for (int p = in.readInt(); p > 0; p--)
+                    params.add(new ProjectRules.Param(string(), in.readInt(), in.readInt()));
+                out.add(new ProjectRules.Method(
+                        key,
+                        rel,
+                        name,
+                        access,
+                        start,
+                        end,
+                        result,
+                        body,
+                        params,
+                        above,
+                        overrides
+                ));
+            }
+            return out;
+        }
+
+        private List<ProjectRules.Calls> calls() throws IOException {
+            List<ProjectRules.Calls> out = new ArrayList<>();
+            for (int n = in.readInt(); n > 0; n--) {
+                String key = string();
+                int count = in.readInt();
+                boolean used = in.readBoolean(), referenced = in.readBoolean();
+                List<String> arguments = new ArrayList<>();
+                for (int a = in.readInt(); a > 0; a--) arguments.add(string());
+                out.add(new ProjectRules.Calls(key, count, used, referenced, arguments));
+            }
+            return out;
         }
     }
 }

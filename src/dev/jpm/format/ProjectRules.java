@@ -3,14 +3,20 @@ package dev.jpm.format;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.ParenthesizedTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
@@ -18,6 +24,7 @@ import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.TypeInfo;
+import dev.jpm.format.inspections.ProjectWide;
 
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
@@ -33,6 +40,7 @@ import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.IntersectionType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.TypeVariable;
 import javax.lang.model.type.WildcardType;
@@ -44,6 +52,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,7 +62,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What the project-wide rules ({@code WeakerAccess}, {@code UnusedDeclaration}) need from every file of the project:
+ * What the project-wide rules ({@code WeakerAccess}, {@code UnusedDeclaration} and those of
+ * {@link ProjectWide}) need from every file of the project:
  * the methods and fields that are not private, and every use of a method or field, by a key that is the same in every
  * javac task ({@link #key}). A file's {@link Facts} come from its attributed tree alone, so the files can be attributed
  * in as many tasks, on as many threads, as the engine likes; {@link #judge} then joins them.
@@ -140,15 +150,77 @@ final class ProjectRules {
     /**
      * One file's part: its declarations, its uses, the methods that override another (by their keys), those that
      * another overrides, and the members a framework finds by their name, such as JUnit's argument factories. Only members
-     * of types that are named like one of the project's count.
+     * of types that are named like one of the project's count. {@code methods} and {@code calls} are for the rules of
+     * {@link ProjectWide}.
      */
     record Facts(
             List<Decl> decls,
             Set<Use> uses,
             Set<String> overriding,
             Set<String> overridden,
-            Set<String> reflected
+            Set<String> reflected,
+            List<Method> methods,
+            List<Calls> calls
     ) {
+    }
+
+    /**
+     * What a method's body does: nothing, only calls the method it overrides with its own parameters, or anything else.
+     */
+    enum Body {
+        EMPTY,
+        ONLY_SUPER,
+        CODE
+    }
+
+    /**
+     * A parameter, by its name and where that is.
+     */
+    record Param(String name, int start, int end) {
+    }
+
+    /**
+     * A method, private or not, that {@code SameParameterValue}, {@code UnusedReturnValue} and {@code EmptyMethod} judge.
+     * {@code start} and {@code end} are its name's; {@code result} if it returns something other than an object of its
+     * own class; {@code params} without a variable-arity one; {@code above} the key of the method of the nearest superclass
+     * it overrides, or "" for none; {@code overrides} if it overrides or implements any.
+     */
+    record Method(
+            String key,
+            String rel,
+            String name,
+            Access access,
+            int start,
+            int end,
+            boolean result,
+            Body body,
+            List<Param> params,
+            String above,
+            boolean overrides
+    ) {
+    }
+
+    /**
+     * What one file's calls of the method {@code key} have in common: how many there are, whether one of them uses the
+     * result, whether a method reference names it, and what all of them pass for each argument, "" if that differs or is
+     * not known.
+     */
+    record Calls(String key, int count, boolean used, boolean referenced, List<String> arguments) {
+        /**
+         * These calls and {@code o}, of the same method.
+         */
+        Calls and(Calls o) {
+            List<String> both = new ArrayList<>();
+            for (int i = 0; i < Math.min(arguments.size(), o.arguments.size()); i++)
+                both.add(arguments.get(i).equals(o.arguments.get(i)) ? arguments.get(i) : "");
+            return new Calls(key, count + o.count, used || o.used, referenced || o.referenced, both);
+        }
+    }
+
+    /**
+     * A finding of the rule {@code rule} at {@code [start, end)} of the file {@code rel}.
+     */
+    record Problem(String rule, String rel, int start, int end, String message) {
     }
 
     /**
@@ -247,6 +319,8 @@ final class ProjectRules {
         CompilationUnitTree cu = ti.tree();
         SourcePositions pos = ti.trees().getSourcePositions();
         String pkg = cu.getPackageName() == null ? "" : cu.getPackageName().toString();
+        List<Method> methods = new ArrayList<>();
+        Map<String, Calls> calls = new LinkedHashMap<>();
         Deque<String> self = new ArrayDeque<>();
         new TreePathScanner<Void, Void>() {
             String topLevel;
@@ -295,8 +369,133 @@ final class ProjectRules {
 
             @Override
             public Void visitMemberReference(MemberReferenceTree r, Void v) {
-                use(ti.trees().getElement(getCurrentPath()));
+                Element e = ti.trees().getElement(getCurrentPath());
+                use(e);
+                if (e instanceof ExecutableElement x) call(x, true, true, List.of());
                 return super.visitMemberReference(r, v);
+            }
+
+            @Override
+            public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                if (ti.trees().getElement(getCurrentPath()) instanceof ExecutableElement x) {
+                    boolean used = !(getCurrentPath().getParentPath().getLeaf() instanceof ExpressionStatementTree);
+                    List<String> arguments = new ArrayList<>();
+                    for (ExpressionTree a : m.getArguments()) arguments.add(constant(a));
+                    call(x, used, false, arguments);
+                }
+                return super.visitMethodInvocation(m, v);
+            }
+
+            private void call(ExecutableElement x, boolean used, boolean referenced, List<String> arguments) {
+                if (x.getKind() != ElementKind.METHOD || !named(x, ours)) return;
+                String k = key(ti, x);
+                if (k != null) calls.merge(k, new Calls(k, 1, used, referenced, arguments), Calls::and);
+            }
+
+            /**
+             * A literal as it is written, or a {@code static final} field by its name and key; "" for anything else.
+             */
+            private String constant(ExpressionTree a) {
+                ExpressionTree e = a;
+                while (e instanceof ParenthesizedTree p) e = p.getExpression();
+                if (e instanceof LiteralTree
+                        || e instanceof UnaryTree u
+                                && u.getKind() == Tree.Kind.UNARY_MINUS
+                                && u.getExpression() instanceof LiteralTree)
+                    return text.substring((int) pos.getStartPosition(cu, e), (int) pos.getEndPosition(cu, e));
+                if ((e instanceof IdentifierTree || e instanceof MemberSelectTree)
+                        && ti.elementOf(e) instanceof VariableElement f
+                        && (f.getKind() == ElementKind.ENUM_CONSTANT
+                                || f.getKind() == ElementKind.FIELD
+                                        && f.getModifiers().containsAll(Set.of(Modifier.STATIC, Modifier.FINAL)))
+                        && key(ti, f) instanceof String k)
+                    return f.getEnclosingElement().getSimpleName() + "." + f.getSimpleName() + "\n" + k;
+                return "";
+            }
+
+            private void method(MethodTree m, TypeElement te, ExecutableElement x, boolean api) {
+                Access access = accessOf(x);
+                if (!candidate(te, x)
+                        || !plain(x)
+                        || junit3Test(ti, te, x)
+                        || api && access.compareTo(Access.PROTECTED) >= 0
+                        || m.getReturnType() == null)
+                    return;
+                String k = key(ti, x), name = m.getName().toString();
+                int end = (int) pos.getEndPosition(cu, m);
+                int at = nameAt(text, name, (int) pos.getEndPosition(cu, m.getReturnType()), end);
+                if (k == null || at < 0) return;
+                List<Param> params = new ArrayList<>();
+                for (VariableTree p : m.getParameters()) {
+                    String n = p.getName().toString();
+                    int from = (int) pos.getEndPosition(cu, p.getType()), to = (int) pos.getEndPosition(cu, p);
+                    int s = nameAt(text, n, from, to);
+                    params.add(new Param(n, s, s + n.length()));
+                }
+                if (x.isVarArgs()) params.removeLast();
+                TypeMirror result = x.getReturnType();
+                boolean value = result.getKind() != TypeKind.VOID
+                        && !(result instanceof DeclaredType d
+                                && ti.types().isSameType(ti.types().erasure(d), ti.types().erasure(te.asType())))
+                        && !(result instanceof TypeVariable);
+                ExecutableElement above = above(ti, te, x);
+                methods.add(new Method(
+                        k,
+                        rel,
+                        name,
+                        access,
+                        at,
+                        at + name.length(),
+                        value,
+                        body(m, x, above),
+                        params,
+                        above != null && named(above, ours) && key(ti, above) instanceof String a ? a : "",
+                        overridesAny(ti, te, x)
+                ));
+            }
+
+            private Body body(MethodTree m, ExecutableElement x, ExecutableElement above) {
+                List<? extends StatementTree> all = m.getBody().getStatements();
+                int open = (int) pos.getStartPosition(cu, m.getBody()),
+                        close = (int) pos.getEndPosition(cu, m.getBody());
+                if (all.isEmpty()) return text.substring(open + 1, close - 1).isBlank() ? Body.EMPTY : Body.CODE;
+                if (all.size() > 1 || above == null || !replaces(x, above)) return Body.CODE;
+                ExpressionTree e = all.getFirst() instanceof ReturnTree r
+                        ? r.getExpression()
+                        : all.getFirst() instanceof ExpressionStatementTree s ? s.getExpression() : null;
+                if (!(e instanceof MethodInvocationTree c)
+                        || !(c.getMethodSelect() instanceof MemberSelectTree s)
+                        || !(s.getExpression() instanceof IdentifierTree id)
+                        || !id.getName().contentEquals("super")
+                        || !above.equals(ti.elementOf(c))
+                        || c.getArguments().size() != m.getParameters().size()
+                        || !text.substring(open + 1, (int) pos.getStartPosition(cu, all.getFirst())).isBlank()
+                        || !text.substring((int) pos.getEndPosition(cu, all.getFirst()), close - 1).isBlank())
+                    return Body.CODE;
+                for (int i = 0; i < c.getArguments().size(); i++) {
+                    if (!(c.getArguments().get(i) instanceof IdentifierTree a)
+                            || !a.getName().contentEquals(m.getParameters().get(i).getName()))
+                        return Body.CODE;
+                }
+                return javadocStart(text, (int) pos.getStartPosition(cu, m)) < pos.getStartPosition(cu, m)
+                        ? Body.CODE
+                        : Body.ONLY_SUPER;
+            }
+
+            /**
+             * True if a class has the same method without {@code x} as with it: {@code above} is as accessible, from the
+             * same places, returns the same and throws the same.
+             */
+            private boolean replaces(ExecutableElement x, ExecutableElement above) {
+                Set<Modifier> own = new HashSet<>(x.getModifiers()), other = new HashSet<>(above.getModifiers());
+                return own.equals(other)
+                        && !own.contains(Modifier.SYNCHRONIZED)
+                        && (own.contains(Modifier.PUBLIC)
+                                || ti.elements().getPackageOf(x).equals(ti.elements().getPackageOf(above)))
+                        && x.isVarArgs() == above.isVarArgs()
+                        && above.getAnnotationMirrors().isEmpty()
+                        && ti.types().isSameType(x.getReturnType(), above.getReturnType())
+                        && x.getThrownTypes().size() == above.getThrownTypes().size();
             }
 
             private Void within(Element e, Supplier<Void> body) {
@@ -323,6 +522,7 @@ final class ProjectRules {
                     TreePath p = new TreePath(getCurrentPath(), member);
                     Element e = ti.trees().getElement(p);
                     if (e == null) continue;
+                    if (member instanceof MethodTree m && e instanceof ExecutableElement x) method(m, te, x, api);
                     Decl d = switch (member) {
                         case MethodTree m
                                 when e instanceof ExecutableElement x && candidate(te, x) && !junit3Test(ti, te, x) ->
@@ -364,9 +564,7 @@ final class ProjectRules {
             ) {
                 Set<Modifier> flags = e.getModifiers();
                 if (flags.contains(Modifier.PRIVATE) || !plain(e)) return null;
-                Access access = flags.contains(Modifier.PUBLIC)
-                        ? Access.PUBLIC
-                        : flags.contains(Modifier.PROTECTED) ? Access.PROTECTED : Access.PACKAGE;
+                Access access = accessOf(e);
                 int from = (int) pos.getStartPosition(cu, member), to = (int) pos.getEndPosition(cu, member);
                 int nameAt = nameAt(text, name, type == null ? from : (int) pos.getEndPosition(cu, type), to);
                 int modsAt = (int) pos.getStartPosition(cu, mods);
@@ -393,7 +591,35 @@ final class ProjectRules {
                 );
             }
         }.scan(cu, null);
-        return new Facts(decls, uses, overriding, overridden, reflected);
+        return new Facts(decls, uses, overriding, overridden, reflected, methods, List.copyOf(calls.values()));
+    }
+
+    private static Access accessOf(Element e) {
+        Set<Modifier> flags = e.getModifiers();
+        if (flags.contains(Modifier.PRIVATE)) return Access.PRIVATE;
+        if (flags.contains(Modifier.PUBLIC)) return Access.PUBLIC;
+        return flags.contains(Modifier.PROTECTED) ? Access.PROTECTED : Access.PACKAGE;
+    }
+
+    /**
+     * The method of the nearest superclass that {@code m} of {@code te} overrides, if it has a body; else null.
+     */
+    private static ExecutableElement above(TypeInfo ti, TypeElement te, ExecutableElement m) {
+        TypeElement s = te;
+        while (s.getSuperclass() instanceof DeclaredType d && d.asElement() instanceof TypeElement next) {
+            s = next;
+            for (Element e : s.getEnclosedElements())
+                if (e instanceof ExecutableElement x && ti.elements().overrides(m, x, te))
+                    return x.getModifiers().contains(Modifier.ABSTRACT) ? null : x;
+        }
+        return null;
+    }
+
+    private static boolean overridesAny(TypeInfo ti, TypeElement te, ExecutableElement m) {
+        for (TypeElement s : supertypes(ti, te))
+            for (Element e : s.getEnclosedElements())
+                if (e instanceof ExecutableElement x && ti.elements().overrides(m, x, te)) return true;
+        return false;
     }
 
     /**
@@ -634,6 +860,70 @@ final class ProjectRules {
                 }
                 Access access = same.stream().map(needed).max(Comparator.naturalOrder()).orElseThrow();
                 if (access.compareTo(d.access()) < 0) out.add(new Verdict(d, false, access));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * What {@code SameParameterValue}, {@code UnusedReturnValue} and {@code EmptyMethod} report in the files
+     * {@code report}, from the facts of every file of the project. A parameter's value and a result are only judged where
+     * every call names the method itself: not for methods that override another or that another overrides.
+     */
+    static List<Problem> problems(List<Facts> all, Set<String> report) {
+        Map<String, Calls> calls = new HashMap<>();
+        Map<String, Method> methods = new HashMap<>();
+        Set<String> twice = new HashSet<>(), overridden = new HashSet<>(), reflected = new HashSet<>();
+        for (Facts f : all) {
+            for (Calls c : f.calls()) calls.merge(c.key(), c, Calls::and);
+            for (Method m : f.methods())
+                if (methods.put(m.key(), m) != null) twice.add(m.key());
+            overridden.addAll(f.overridden());
+            reflected.addAll(f.reflected());
+        }
+        List<Problem> out = new ArrayList<>();
+        for (Facts f : all) {
+            for (Method m : f.methods()) {
+                String k = m.key();
+                if (!report.contains(m.rel()) || twice.contains(k) || reflected.contains(k)) continue;
+                Calls c = calls.get(k);
+                if (c != null && c.referenced()) continue;
+                boolean alone = !m.overrides() && !overridden.contains(k);
+                String empty = null;
+                if (m.body() == Body.ONLY_SUPER)
+                    empty = "Method '" + m.name() + "()' only calls the method it overrides";
+                else if (m.body() == Body.EMPTY && alone && c != null) empty = "Method '" + m.name() + "()' is empty";
+                else if (m.body() == Body.EMPTY
+                        && methods.get(m.above()) instanceof Method a
+                        && a.body() == Body.EMPTY
+                        && a.access() == m.access()
+                        && !twice.contains(a.key())
+                        && !overridden.contains(k))
+                    empty = "Empty method '" + m.name() + "()' overrides an empty method";
+                if (empty != null) out.add(new Problem(ProjectWide.EMPTY_METHOD, m.rel(), m.start(), m.end(), empty));
+                if (!alone || c == null) continue;
+                if (m.result() && !c.used())
+                    out.add(new Problem(
+                            ProjectWide.UNUSED_RETURN_VALUE,
+                            m.rel(),
+                            m.start(),
+                            m.end(),
+                            "Return value of '" + m.name() + "()' is never used"
+                    ));
+                if (c.count() < 2 || m.access() == Access.PUBLIC) continue;
+                for (int i = 0; i < Math.min(m.params().size(), c.arguments().size()); i++) {
+                    String value = c.arguments().get(i);
+                    Param p = m.params().get(i);
+                    if (value.isEmpty() || p.start() < 0) continue;
+                    out.add(new Problem(
+                            ProjectWide.SAME_PARAMETER_VALUE,
+                            m.rel(),
+                            p.start(),
+                            p.end(),
+                            "Value of parameter '" + p.name() + "' is always '" + value.lines().findFirst().orElse("")
+                                    + "'"
+                    ));
+                }
             }
         }
         return out;
