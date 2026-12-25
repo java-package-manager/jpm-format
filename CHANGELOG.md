@@ -1,5 +1,19 @@
 # jpm-format
 
+## 0.22.0
+
+### Minor Changes
+
+- Releases have native binaries for Linux, macOS and Windows, so that installing and updating jpm-format downloads one instead of building it for minutes
+- Javadoc gets one form: descriptions of @param and of @throws tags line up, tags are sorted with no blank lines between them, @exception becomes @throws, empty lines between paragraphs become <p>, and links have a space after each comma
+- Add `SimplifyStreamApiCallChains`, `SimplifyOptionalCallChains` and `Java8ListReplaceAll`
+- Format Dockerfiles by default with dockerfmt, and add the steps `biome`, `ruff`, `gofumpt`, `clangFormat` and `sqruff` for `"files"`, all native binaries
+- The rules EmptyBodies, KeepBlankLines and LineCommentSpacing are back: empty bodies take two lines, blank lines at the start and the end of a block stay, and //comments keep their spacing
+- Report parameters that always get the same value (`SameParameterValue`), results no call uses (`UnusedReturnValue`) and methods that do nothing (`EmptyMethod`), judged over the whole project
+- Parameters, record components and arguments that do not fit get a line each, with the closing parenthesis on its own line. The values of a format string and the interfaces of a record share a line up to 75% of the line width, and new int[]{1, 2} has no space before its brace
+- Follow more with `DataFlowIssue` and `ConstantValue`: what strings are after `equals`, `isEmpty` and `switch`, how two numbers compare after `i++`, the fields that a called method leaves alone, `while` loops that go one too far, and the lengths of the arrays in an array after loops and calls
+- Suggest what newer Java versions have with nine more of IntelliJ's inspections, among them `TryFinallyCanBeTryWithResources`, `Java8MapApi`, `ReadWriteStringCanBeUsed` and `DeconstructionCanBeUsed`, and be quiet about it in modules compiled for an older Java
+
 ## 0.21.1
 
 ### Patch Changes
