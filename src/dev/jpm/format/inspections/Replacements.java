@@ -100,6 +100,11 @@ final class Replacements {
         }
 
         @Override
+        public int since() {
+            return 8;
+        }
+
+        @Override
         protected void run(Scan s) {
             new Visitor(s) {
                 @Override

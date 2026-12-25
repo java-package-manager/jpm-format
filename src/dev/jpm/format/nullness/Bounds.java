@@ -1,5 +1,6 @@
 package dev.jpm.format.nullness;
 
+import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.BreakTree;
 import com.sun.source.tree.ClassTree;
@@ -7,7 +8,6 @@ import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.ContinueTree;
 import com.sun.source.tree.DoWhileLoopTree;
 import com.sun.source.tree.EnhancedForLoopTree;
-import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
@@ -18,6 +18,7 @@ import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.SwitchExpressionTree;
 import com.sun.source.tree.SwitchTree;
 import com.sun.source.tree.ThrowTree;
@@ -44,7 +45,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Finds the {@code for} loops that count up to a number in steps of one, with nothing to see in them that ends them before or
+ * Finds the loops that count up to a number in steps of one, with nothing to see in them that ends them before or
  * changes the number.
  */
 final class Bounds {
@@ -63,7 +64,7 @@ final class Bounds {
     private final TypeInfo ti;
     private final TreePath unit;
     private final Contracts contracts;
-    private final Map<ForLoopTree, Optional<Count>> counts = new HashMap<>();
+    private final Map<StatementTree, Optional<Count>> counts = new HashMap<>();
 
     Bounds(TypeInfo ti, Contracts contracts) {
         this.ti = ti;
@@ -74,12 +75,28 @@ final class Bounds {
     /**
      * How {@code l} counts, or null if it does not or may end otherwise.
      */
-    Count count(ForLoopTree l) {
+    Count count(StatementTree l) {
         return counts.computeIfAbsent(l, x -> Optional.ofNullable(find(x))).orElse(null);
     }
 
-    private Count find(ForLoopTree l) {
-        if (l.getCondition() == null || !(strip(l.getCondition()) instanceof BinaryTree b)) return null;
+    private Count find(StatementTree loop) {
+        return switch (loop) {
+            case ForLoopTree l when l.getUpdate().size() == 1 -> find(
+                    l.getCondition(),
+                    l.getStatement(),
+                    l.getUpdate().getFirst().getExpression()
+            );
+            case WhileLoopTree l -> find(l.getCondition(), l.getStatement(), null);
+            case DoWhileLoopTree l -> find(l.getCondition(), l.getStatement(), null);
+            default -> null;
+        };
+    }
+
+    /**
+     * How the loop of {@code body} counts, whose step is {@code update}, or somewhere in the body if that is null.
+     */
+    private Count find(ExpressionTree condition, StatementTree body, ExpressionTree update) {
+        if (condition == null || !(strip(condition) instanceof BinaryTree b)) return null;
         boolean turned = b.getKind() == Tree.Kind.GREATER_THAN || b.getKind() == Tree.Kind.GREATER_THAN_EQUAL;
         boolean included = b.getKind() == Tree.Kind.LESS_THAN_EQUAL || b.getKind() == Tree.Kind.GREATER_THAN_EQUAL;
         if (!turned && !included && b.getKind() != Tree.Kind.LESS_THAN) return null;
@@ -87,10 +104,9 @@ final class Bounds {
         ExpressionTree to = strip(turned ? b.getLeftOperand() : b.getRightOperand());
         if (!(counter instanceof IdentifierTree i) || !isInt(i) || !isVariable(element(i))) return null;
         String name = i.getName().toString();
-        if (l.getUpdate().size() != 1 || !isStep(l.getUpdate().getFirst(), name)) return null;
-        Set<String> assigned = Analysis.assignedIn(l.getStatement());
-        if (assigned.contains(name)) return null;
-        if (Constants.of(ti, to) != null) return scan(l, name, to, included, null, false);
+        Set<String> assigned = Analysis.assignedIn(body);
+        if (update == null ? !stepsOnce(body, name) : !isStep(update, name) || assigned.contains(name)) return null;
+        if (Constants.of(ti, to) != null) return scan(body, name, to, included, null, false);
         ExpressionTree object = null;
         boolean changes = false;
         if (to instanceof MemberSelectTree m && m.getIdentifier().contentEquals("length") && element(m) != null) {
@@ -117,7 +133,7 @@ final class Bounds {
             if (e.getKind() != ElementKind.FIELD || e.getModifiers().contains(Modifier.VOLATILE)) return null;
             changes |= !e.getModifiers().contains(Modifier.FINAL);
         }
-        return scan(l, name, to, included, simple, changes);
+        return scan(body, name, to, included, simple, changes);
     }
 
     /**
@@ -125,7 +141,7 @@ final class Bounds {
      * may change it.
      */
     private Count scan(
-            ForLoopTree l,
+            StatementTree body,
             String name,
             ExpressionTree to,
             boolean included,
@@ -200,7 +216,7 @@ final class Bounds {
                 others.add(on.getName().toString());
                 return true;
             }
-        }.scan(l.getStatement(), null);
+        }.scan(body, null);
         return ok[0] ? new Count(name, to, included, others) : null;
     }
 
@@ -211,8 +227,41 @@ final class Bounds {
                 || t instanceof EnhancedForLoopTree;
     }
 
-    private static boolean isStep(ExpressionStatementTree update, String name) {
-        return switch (strip(update.getExpression())) {
+    /**
+     * True if {@code body} adds one to {@code name} in one place, at most once in each round, and changes it nowhere else.
+     */
+    private static boolean stepsOnce(StatementTree body, String name) {
+        int[] steps = {0};
+        new TreeScanner<Void, Void>() {
+            private int loops;
+
+            @Override
+            public Void scan(Tree t, Void v) {
+                if (t == null || t instanceof ClassTree) return null;
+                ExpressionTree target = switch (t) {
+                    case UnaryTree u -> switch (u.getKind()) {
+                        case PREFIX_INCREMENT, POSTFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_DECREMENT ->
+                                u.getExpression();
+                        default -> null;
+                    };
+                    case CompoundAssignmentTree a -> a.getVariable();
+                    case AssignmentTree a -> a.getVariable();
+                    default -> null;
+                };
+                if (target != null && strip(target).toString().equals(name))
+                    steps[0] += loops == 0 && isStep((ExpressionTree) t, name) ? 1 : 2;
+                int loop = isLoop(t) ? 1 : 0;
+                loops += loop;
+                super.scan(t, v);
+                loops -= loop;
+                return null;
+            }
+        }.scan(body, null);
+        return steps[0] == 1;
+    }
+
+    private static boolean isStep(ExpressionTree update, String name) {
+        return switch (strip(update)) {
             case UnaryTree u -> (u.getKind() == Tree.Kind.PREFIX_INCREMENT
                     || u.getKind() == Tree.Kind.POSTFIX_INCREMENT)
                     && strip(u.getExpression()).toString().equals(name);

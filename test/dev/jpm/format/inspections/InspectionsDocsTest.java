@@ -44,8 +44,10 @@ class InspectionsDocsTest {
                         Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
                         `UnusedDeclaration` and others, see [rules.md](rules.md)).
 
-                        Not reimplemented: inspections that depend on the project's language level, and IntelliJ-specific ones (injected
-                        languages, IntelliJ's own APIs).
+                        Those that suggest what a newer Java has say since which version. They are quiet in a module that jpm compiles for
+                        an older one.
+
+                        Not reimplemented: IntelliJ-specific ones (injected languages, IntelliJ's own APIs).
                         """.formatted(
                         all.size()
                 )
@@ -59,6 +61,7 @@ class InspectionsDocsTest {
             for (Inspection i : in) {
                 sb.append("\n### ").append(i.id()).append("\n\n").append(i.summary());
                 if (i.types() == Inspection.Types.REQUIRED) sb.append(" **Needs types.**");
+                if (i.since() > 0) sb.append(" **Since Java ").append(i.since()).append(".**");
                 sb.append("\n");
             }
         }

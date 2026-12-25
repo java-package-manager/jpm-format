@@ -269,8 +269,9 @@ final class Nullness {
                             + " collection that is empty here, and reading from what was closed. Also an index that is "
                             + "certainly out of bounds, of an array, a "
                             + "list or a string: `a[a.length]`, `list.get(list.size())`, `List.of(a, b).get(2)`, or "
-                            + "`a[i]` in the last round of `for (int i = 0; i <= a.length; i++)`, if nothing in the "
-                            + "loop ends it before. Also suppressed by"
+                            + "`a[i]` in the last round of `for (int i = 0; i <= a.length; i++)` or a `while` loop "
+                            + "that "
+                            + "counts like that, if nothing in it ends it before. Also suppressed by"
                             + " `ConstantConditions`, its old name."
             );
         }
@@ -522,8 +523,11 @@ final class Nullness {
                             + "taken as"
                             + " proof, since a check may be there for callers that ignore them. Then also comparisons "
                             + "of integers"
-                            + " (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`) and "
-                            + "boolean variables, but"
+                            + " (`n > 5` after `if (n < 3)`, `b > a` after `if (a < b)`, `list.size() < 0`,"
+                            + " `i > n` after `if (i < n) i++;`),"
+                            + " questions about strings (`s.equals(\"a\")` where it was asked before or `s` is a "
+                            + "constant),"
+                            + " and boolean variables, but"
                             + " not those of two constants, which may be settings. Reported only. Also suppressed"
                             + " by `ConstantConditions`."
             );

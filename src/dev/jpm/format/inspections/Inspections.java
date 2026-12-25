@@ -18,6 +18,7 @@ public final class Inspections {
         out.addAll(Calls.all());
         out.addAll(Strings.all());
         out.addAll(Migrations.all());
+        out.addAll(NewerJava.all());
         out.addAll(Library.all());
         out.addAll(Replacements.all());
         out.addAll(Javadoc.all());

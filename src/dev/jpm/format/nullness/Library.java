@@ -1,7 +1,11 @@
 package dev.jpm.format.nullness;
 
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -143,6 +147,33 @@ final class Library {
             "java.lang.StringBuffer"
     );
 
+    private static final Set<String> COLLECTIONS = Set.of(
+            "java.util.Collection",
+            "java.util.List",
+            "java.util.Set",
+            "java.util.Map",
+            "java.util.Queue",
+            "java.util.Deque",
+            "java.util.ArrayList",
+            "java.util.LinkedList",
+            "java.util.ArrayDeque",
+            "java.util.HashMap",
+            "java.util.HashSet",
+            "java.util.LinkedHashMap",
+            "java.util.LinkedHashSet"
+    );
+    private static final Pattern ERRORS = Pattern.compile("java\\.(lang|util|io)\\.\\w*(Exception|Error|Throwable)");
+    private static final Set<String> ASKS = Set.of(
+            "java.lang.String.equals/1",
+            "java.lang.String.equalsIgnoreCase/1",
+            "java.lang.String.startsWith/1",
+            "java.lang.String.endsWith/1",
+            "java.lang.String.contains/1",
+            "java.lang.String.isEmpty/0",
+            "java.lang.String.isBlank/0",
+            "java.util.Objects.equals/2"
+    );
+
     private static final Set<String> READING = Set.of("get", "size", "length", "charAt", "isEmpty");
     private static final Set<String> FILLING = Set.of("add", "put", "append", "addFirst", "addLast", "push");
 
@@ -225,6 +256,39 @@ final class Library {
         String owner = m.getEnclosingElement().toString();
         return (owner.startsWith("java.util.") || TEXTS.contains(owner))
                 && FILLING.contains(m.getSimpleName().toString());
+    }
+
+    /**
+     * True if {@code m} asks what a string is, so that {@link Words#ask} knows it.
+     */
+    static boolean asksWords(ExecutableElement m) {
+        return ASKS.contains(key(m));
+    }
+
+    /**
+     * True if {@code m} runs no code of the project but what elements of a collection have for {@code equals} and the like, so that
+     * it changes no field.
+     */
+    static boolean quiet(ExecutableElement m) {
+        String owner = m.getEnclosingElement().toString();
+        boolean made = m.getKind() == ElementKind.CONSTRUCTOR;
+        if (made && (owner.equals("java.lang.Record") || owner.equals("java.lang.Enum"))) return true;
+        boolean collection = COLLECTIONS.contains(owner);
+        boolean error = made && ERRORS.matcher(owner).matches();
+        if (!collection && !error && !TEXTS.contains(owner) && !owner.equals("java.io.PrintStream")) return false;
+        for (VariableElement p : m.getParameters()) {
+            String type = p.asType().toString();
+            if (type.startsWith("java.util.function.") || type.startsWith("java.util.Comparator")) return false;
+            if (!collection && (type.equals("java.lang.Object") || type.equals("java.lang.CharSequence"))) return false;
+        }
+        return true;
+    }
+
+    /**
+     * True if the iterator of a {@code type}, an {@code Iterable}, is one of the JDK's.
+     */
+    static boolean isCollection(TypeMirror type) {
+        return type instanceof DeclaredType d && COLLECTIONS.contains(d.asElement().toString());
     }
 
     /**

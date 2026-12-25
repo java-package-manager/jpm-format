@@ -14,6 +14,7 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Lint;
@@ -57,6 +58,7 @@ public final class ClassCanBeRecord implements Lint {
 
     @Override
     public void check(Context ctx) {
+        if (((FileContext) ctx).isBefore(16)) return;
         new TreePathScanner<Void, Void>() {
             @Override
             public Void visitClass(ClassTree c, Void v) {

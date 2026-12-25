@@ -703,6 +703,113 @@ class ContractsTest {
     }
 
     @Test
+    void otherLoopsThatGoOneTooFar() throws IOException {
+        marked("DataFlowIssue", "correctness", """
+                class Use {
+                    void a(int[] a) { int i = 0; while (i <= a.length) { »a[i] = 1; i++; } }
+                    void b(List<String> l) { int i = 0; do { System.out.println(»l.get(i)); i += 1; } while (i <= l.size()); }
+                    int c(int[] a) { int n = 0, i = 0; while (i <= a.length) n += »a[i++]; return n; }
+                    void d(int[] a, boolean b) { int i = 0; while (i <= a.length) { use(»a[i]); if (b) i++; } }
+                    void e(int[] a) { int i = 0; while (i < a.length) { a[i] = 1; i++; } i = 0; while (i <= a.length) { if (a[i] == 1) break; i++; } }
+                    void f(int[] a) { int i = 0; while (i <= a.length) { use(a[i]); i++; i++; } i = 0; while (i <= a.length) { use(a[i]); i += 2; } }
+                    void g(int[] a) { int i = 0; while (i <= a.length) { use(a[i]); for (int k = 0; k < 2; k++) i++; } }
+                    void h(int[] a) { int i = 0; while (i <= a.length) { i++; if (i > a.length) continue; use(a[i - 1]); } i = 0; while (i <= a.length) { use(a[i]); i = i * 2; } }
+                    void i(int[] a) { int i = 0; while (i < a.length) { i++; use(a[i - 1]); } int j = -1; while (j <= a.length) { j++; if (j < a.length) use(a[j]); } }
+                    void j(List<String> l) { int i = 0; while (i <= l.size()) { l.remove(i); i++; } }
+                    void use(int n) {}
+                }""");
+    }
+
+    @Test
+    void rowsKeepTheirLengths() throws IOException {
+        marked("DataFlowIssue", "correctness", """
+                class Use {
+                    void a() { int[][] a = new int[3][4]; for (int i = 0; i < 3; i++) a[i][0] = i; use(1); »a[0][4] = 1; a[0][3] = 1; }
+                    void b() { int[][] a = new int[3][4]; use(1); for (int i = 0; i < a.length; i++) for (int j = 0; j <= 4; j++) »a[i][j] = 1; }
+                    void c() { int[][] a = new int[3][4]; use(1); a[0] = new int[9]; use(1); a[0][5] = 1; }
+                    void d() { int[][] a = new int[3][4]; int[][] b = a; use(1); b[0] = new int[9]; a[0][5] = 1; }
+                    void e() { int[][] a = new int[3][4]; widen(a); a[0][5] = 1; } void widen(int[][] a) { a[0] = new int[9]; }
+                    void f() { int[][] a = new int[3][4]; Runnable r = () -> a[0] = new int[9]; r.run(); a[0][5] = 1; }
+                    void use(int n) {}
+                }""");
+    }
+
+    @Test
+    void whatStringsContain() throws IOException {
+        marked(
+                "ConstantValue",
+                "suspicious",
+                """
+                        class Use {
+                            static final String NAME = "a", NONE = "";
+                            void a(String s) { if (s.equals("a")) {} else if (s.equals("b")) {} else if (»s.equals("a")) {} else if ("c".equals(s)) {} else if (»"c".equals(s)) {} }
+                            void b(String s) { if (s.equals("ab")) { if (»s.isEmpty()) {} if (»s.startsWith("a")) {} if (»s.contains("x")) {} if (s.length() > 0) {} } }
+                            void c(boolean b) { String s = b ? "x" : "y"; if (s.equals("x")) {} if (»s.equals("z")) {} if (»s.isBlank()) {} s = other(); if (s.equals("z")) {} }
+                            void d(String s) { if (s.isEmpty()) return; if (»s.isEmpty()) {} if (»s.equals("")) {} if (s.isBlank()) {} s += "a"; if (s.isEmpty()) {} }
+                            void e(String s) { switch (s) { case "a": if (»s.equals("a")) {} break; case "b": case "c": if (s.equals("b")) {} if (»s.equals("a")) {} break; default: if (»s.equals("b")) {} if (s.equals("d")) {} } }
+                            void f(String s) { switch (s) { case "a" -> { return; } case "b" -> {} } if (»s.equals("a")) {} if (s.equals("b")) {} }
+                            void g(List<String> l) { String s = ""; for (String t : l) { if (s.isEmpty()) {} s = s + t; } if (s.isEmpty()) {} String sep = ""; for (String t : l) { if (sep.isEmpty()) {} sep = ","; } if (»sep.equals("x")) {} }
+                            void h() { if (NONE.isEmpty()) {} if (NAME.equals("a")) {} String s = NAME; if (»s.equals("a")) {} }
+                            void i(String s) { if ("a".equals(s)) { if (»s != null) {} } else { if (s == null) {} if (»"a".equals(s)) {} } }
+                            void j(String s) { if (Objects.equals(s, "a")) { if (»s.equals("b")) {} } else if (»Objects.equals(s, "a")) {} }
+                            void k(String s, String t) { if (s.equals(t)) {} else if (s.equals(t)) {} if (s.equals("a") && t.equals("b") && »s.equals(t)) {} }
+                            void l(String s) { if (s.equals("a")) { if (s.equalsIgnoreCase("B")) {} } if (s.startsWith("a")) { if (s.startsWith("a")) {} if (s.equals("b")) {} } }
+                            void m(Object o, String s) { if (o.equals("a")) {} else if (o.equals("a")) {} boolean b = s.equals("a"); if (b) {} if (s.equals("a")) {} }
+                            void n(String s, String t) { if (s == null || s.equals("a")) { if ("a".equals(s)) {} } if (Objects.equals(s, t)) {} if ("a".equals(s) || t == null) { if (Objects.equals(s, t)) {} } }
+                            String other() { return ""; }
+                        }""".replace(
+                        "if (s.equalsIgnoreCase(\"B\"))",
+                        "if (»s.equalsIgnoreCase(\"B\"))"
+                )
+        );
+    }
+
+    @Test
+    void fieldsThatACallLeavesAlone() throws IOException {
+        marked("ConstantValue", "suspicious", """
+                class Use {
+                    int n; Object o; volatile int v; static int all; List<String> l = new ArrayList<>();
+                    void a() { n = 1; quiet(); if (»n == 1) {} changes(); if (n == 1) {} n = 1; deep(3); if (n == 1) {} }
+                    private void quiet() { o = null; l.add("a"); System.out.println("x"); helper(2); } private static int helper(int k) { all = k; return k > 0 ? helper(k - 1) : 0; }
+                    private void changes() { n++; } private void deep(int k) { if (k > 0) deep(k - 1); else changes(); }
+                    void b() { n = 1; o = new Object(); quiet(); if (o == null) {} if (»n == 1) {} open(); if (n == 1) {} } void open() {}
+                    void c(Runnable r) { n = 1; runs(r); if (n == 1) {} n = 1; unlock(); if (n == 1) {} n = 1; all(); if (n == 1) {} } private void runs(Runnable r) { r.run(); }
+                    private void unlock() { synchronized (this) { o = null; } } private void all() { l.forEach(x -> n++); }
+                    void d() { all = 1; quiet(); if (all == 1) {} v = 1; quiet(); if (v == 1) {} }
+                    void e() { n = 1; new Quiet(2); if (»n == 1) {} new Loud(this); if (n == 1) {} }
+                    static final class Quiet { final int k; Quiet(int k) { this.k = k; } } static final class Loud { Loud(Use u) { u.n = 2; } }
+                    void f() { l = new ArrayList<>(); quiet(); if (l.isEmpty()) {} n = 1; fails(); if (»n == 1) {} } private void fails() { if (all > 3) throw new IllegalStateException("a" + all); }
+                }""");
+        marked("DataFlowIssue", "correctness", """
+                class Use {
+                    String s; int n; void a() { s = null; quiet(); »s.trim(); } private void quiet() { n++; }
+                    void b() { s = null; sets(); s.trim(); } private void sets() { s = "a"; }
+                }""");
+    }
+
+    @Test
+    void numbersComparedAfterOneChanged() throws IOException {
+        marked(
+                "ConstantValue",
+                "suspicious",
+                """
+                        class Use {
+                            void a(int i, int b) { if (i < b) { i++; if (»i > b) {} if (i == b) {} i++; if (i > b) {} } }
+                            void b(int i, int b) { if (i > b) { i--; if (»i < b) {} if (i == b) {} } if (i >= b) { i++; if (i > b) {} } }
+                            void c(int i, int b) { if (i >= b && i < 100) { i += 2; if (»i > b) {} i -= 1; if (»i >= b) {} i = i - 1; if (i >= b) {} } }
+                            void d(int i, int n) { while (i < n) { i++; if (»i <= n) {} } }
+                            void e(int i, int b) { if (b > i) { i = i + 1; if (»b >= i) {} b++; if (b >= i) {} } }
+                            void f(int i, int b) { if (b < 5 && b > i) { b++; if (»b - 0 > i || b > i) {} } }
+                            void g(int i, int b) { if (i < b) { i *= 2; if (i > b) {} } if (i < b) { i += b; if (i > b) {} } }
+                            void h(int i, long b) { if (i < b) { i++; if (i > b) {} } }
+                        }""".replace(
+                        "»b - 0 > i || b > i",
+                        "»b > i"
+                )
+        );
+    }
+
+    @Test
     void loopsThatEndInTime() throws IOException {
         marked("DataFlowIssue", "correctness", """
                 class Use {
@@ -745,7 +852,7 @@ class ContractsTest {
                     void a(int[] a) { for (int i = 0; i < a.length; i++) { if (i < a.length) {} if (i < a.length - 1) {} if (»i >= 0) {} } if (»a.length < 0) {} }
                     void b() { String[] a = {"a"}; if (a.length > 1) {} if (a.length == 1) {} int n = a.length; if (n > 3) {} if (»n == a.length) {} for (int i = 0; i < a.length; i++) if (i == 0) {} }
                     void c(List<String> l) { int n = l.size(); if (l.size() == n) {} if (l.isEmpty()) { if (l.size() > 0) {} } }
-                    void d() { String s = ""; if (s.isEmpty()) {} if (s.length() > 0) {} boolean any = false; int[] a = new int[0]; if (a.length > 0) any = true; if (any) {} }
+                    void d() { String s = ""; if (»s.isEmpty()) {} if (s.length() > 0) {} boolean any = false; int[] a = new int[0]; if (a.length > 0) any = true; if (any) {} }
                     void e(int[] a, int i) { if (i >= a.length) { if (i < a.length) {} if (i == a.length) {} } int n = a.length + i; if (n < a.length) {} }
                     int[] all; static final String NAME = "a";
                     void f() { if (all.length > 0) {} else if (»all.length <= 0) {} }

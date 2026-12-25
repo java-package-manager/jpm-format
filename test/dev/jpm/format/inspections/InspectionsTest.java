@@ -27,6 +27,50 @@ class InspectionsTest {
     private static final Map<String, String> MORE_CASES = new LinkedHashMap<>();
 
     static {
+        CASES.put("UseCompareMethod", """
+                typed:class A { int f(int a, int b) { return »a < b ? -1 : a > b ? 1 : 0; } int g(long a, int b) { return »a == b ? 0 : (b < a ? -1 : 1); }
+                  int h(double a, double b) { return a < b ? -1 : a > b ? 1 : 0; } int i(int a, int b) { return a < b ? -1 : a > b ? 2 : 0; }
+                  int j(int a, int b) { return a < b ? -1 : b > a ? 1 : 0; } int k(int a, int b) { return a < b ? -1 : a == b ? 1 : 0; } }""");
+        CASES.put("TryFinallyCanBeTryWithResources", """
+                typed:import java.io.*;
+                class A { void f(File x) throws IOException { InputStream in = new FileInputStream(x); »try { in.read(); } finally { in.close(); }
+                    InputStream b = new FileInputStream(x); try { b.read(); } finally { b.close(); } System.out.println(b);
+                    InputStream c = new FileInputStream(x); try { c.read(); } catch (IOException e) { g(); } finally { c.close(); }
+                    InputStream d = new FileInputStream(x); »try { d.read(); } finally { if (d != null) d.close(); }
+                    InputStream e = new FileInputStream(x); try { e.read(); } finally { e.close(); g(); } } void g() {} }""");
+        CASES.put("Java8MapApi", """
+                typed:import java.util.*;
+                class A { int f(Map<String, Integer> m, String k, int d) { return (»m.containsKey(k) ? m.get(k) : d) + (»!m.containsKey(k) ? 0 : m.get(k))
+                    + (m.containsKey(k) ? m.get("a") : d) + (m.containsKey(k) ? m.get(k) : f(m, k, d)); }
+                  void g(Map<String, List<String>> m, String s) { List<String> l = »m.get(s); if (l == null) { l = new ArrayList<>(); m.put(s, l); } l.add(s);
+                    List<String> o = m.get(s); if (o == null) { o = new ArrayList<>(); m.put("b", o); } } }""");
+        CASES.put("Java8CollectionRemoveIf", """
+                typed:import java.util.*;
+                class A { void f(List<String> l) { »for (Iterator<String> i = l.iterator(); i.hasNext(); ) { String s = i.next(); if (s.isEmpty()) i.remove(); }
+                    Iterator<String> i = l.iterator(); »while (i.hasNext()) { String s = i.next(); if (s.isEmpty()) { i.remove(); } }
+                    int n = 0; for (Iterator<String> j = l.iterator(); j.hasNext(); ) { String s = j.next(); if (s.length() > n) { j.remove(); n++; } }
+                    n++; for (Iterator<String> j = l.iterator(); j.hasNext(); ) { String s = j.next(); if (s.length() > n) j.remove(); } } }""");
+        CASES.put("ComparatorCombinators", """
+                typed:import java.util.*;
+                class A { String n() { return ""; } int i() { return 1; } void f(List<A> l) { l.sort(»(a, b) -> a.n().compareTo(b.n()));
+                    l.sort(»(a, b) -> Integer.compare(a.i(), b.i())); l.sort((a, b) -> b.n().compareTo(a.n())); l.sort((a, b) -> a.n().compareTo(b.toString())); } }""");
+        CASES.put("Java9CollectionFactory", """
+                typed:import java.util.*;
+                class A { List<String> f(String s) { g(»Collections.unmodifiableSet(new HashSet<>(Arrays.asList(1, 2)))); g(Collections.unmodifiableSet(new HashSet<>(Arrays.asList(1, 1))));
+                    List<String> l = Collections.unmodifiableList(Arrays.asList("a", s)); List<String> m = Collections.unmodifiableList(Arrays.asList("a", null));
+                    return »Collections.unmodifiableList(Arrays.asList("a", "a")); } void g(Set<Integer> s) {} }""");
+        CASES.put("StringRepeatCanBeUsed", """
+                typed:class A { void f(StringBuilder b, int n, String s, int[] a) { »for (int i = 0; i < n; i++) b.append(' '); »for (int i = 1; i <= a.length; i++) { b.append("ab"); }
+                    for (int i = 0; i < n; i++) b.append(s); for (int i = 0; i < n; i++) b.append(i); for (int i = 0; i < b.length(); i++) b.append("a");
+                    for (int i = 1; i < n; i++) b.append(' '); } }""");
+        CASES.put("ReadWriteStringCanBeUsed", """
+                typed:import java.nio.charset.*; import java.nio.file.*;
+                class A { String f(Path p, String s) throws Exception { »Files.write(p, s.getBytes(StandardCharsets.UTF_8)); Files.write(p, s.getBytes());
+                    »Files.write(p, s.getBytes(StandardCharsets.UTF_16), StandardOpenOption.APPEND); return new String(Files.readAllBytes(p)) + »new String(Files.readAllBytes(p), StandardCharsets.UTF_8); } }""");
+        CASES.put("DeconstructionCanBeUsed", """
+                typed:record P(int x, String y) {}
+                class A { void f(Object o) { if (o instanceof »P p) { int x = p.x(); String y = p.y(); g(x + y); } if (o instanceof P q) { int x = q.x(); String y = q.y(); g(q + y + x); }
+                    if (o instanceof P r) { int x = r.x(); g("" + x); } if (o instanceof P s) { long x = s.x(); String y = s.y(); g(x + y); } } void g(String s) {} }""");
         CASES.put("ReplaceAllNonRegex", """
                 typed:class A { String f(String s) { return »s.replaceAll("a, b", "c") + s.replaceAll("a.", "c") + s.replaceAll("a", "$0"); }
                   A replaceAll(String a, String b) { return replaceAll("a", "b").replaceAll("a", "b"); } }""");
@@ -700,6 +744,72 @@ class InspectionsTest {
                 in.formatted("java.util.Arrays.deepEquals(b, b)"),
                 fixed("ArrayObjectsEquals", true, in.formatted("java.util.Arrays.equals(b, b)"))
         );
+    }
+
+    @Test
+    void newerJavaIsUsedByTheFixes() {
+        for (String[] c : new String[][]{
+            {
+                "UseCompareMethod", "class A { int f(int a, long b) { return a < b ? 1 : a > b ? -1 : 0; } }",
+                "class A { int f(int a, long b) { return Long.compare(b, a); } }"
+            },
+            {
+                "TryFinallyCanBeTryWithResources",
+                "class A { void f(java.io.Reader x) throws Exception { java.io.Reader r = x; try { r.read(); } finally "
+                        + "{ r.close(); } } }",
+                "class A { void f(java.io.Reader x) throws Exception { try (java.io.Reader r = x) { r.read(); } } }"
+            },
+            {
+                "Java8MapApi",
+                "class A { int f(java.util.Map<String, Integer> m) { return m.containsKey(\"a\") ? m.get(\"a\") : 1; } "
+                        + "}",
+                "class A { int f(java.util.Map<String, Integer> m) { return m.getOrDefault(\"a\", 1); } }"
+            },
+            {
+                "Java8MapApi",
+                "import java.util.*; class A { void f(Map<String, List<A>> m) { List<A> l = m.get(\"a\"); if (l == "
+                        + "null) { l = new ArrayList<>(); m.put(\"a\", l); } l.clear(); } }",
+                "import java.util.*; class A { void f(Map<String, List<A>> m) { List<A> l = m.computeIfAbsent(\"a\", k "
+                        + "-> new ArrayList<>()); l.clear(); } }"
+            },
+            {
+                "Java8CollectionRemoveIf",
+                "import java.util.*; class A { void f(List<A> l) { for (Iterator<A> i = l.iterator(); i.hasNext();) { "
+                        + "A a = i.next(); if (a == this) i.remove(); } } }",
+                "import java.util.*; class A { void f(List<A> l) { l.removeIf(a -> a == this); } }"
+            },
+            {
+                "ComparatorCombinators",
+                "class A { long i() { return 1; } java.util.Comparator<A> c = (a, b) -> Long.compare(a.i(), b.i()); }",
+                "class A { long i() { return 1; } java.util.Comparator<A> c = "
+                        + "java.util.Comparator.comparingLong(A::i); }"
+            },
+            {
+                "Java9CollectionFactory",
+                "import java.util.*; class A { List<Integer> l = Collections.unmodifiableList(Arrays.asList(1, 2)); }",
+                "import java.util.*; class A { List<Integer> l = List.of(1, 2); }"
+            },
+            {
+                "StringRepeatCanBeUsed",
+                "class A { void f(StringBuilder b, int n) { for (int i = 0; i < n; i++) b.append('\"'); } }",
+                "class A { void f(StringBuilder b, int n) { b.append(\"\\\"\".repeat(Math.max(0, n))); } }"
+            },
+            {
+                "ReadWriteStringCanBeUsed",
+                "import java.nio.charset.*; import java.nio.file.*; class A { void f(Path p, String s) throws "
+                        + "Exception { Files.write(p, (s + 1).getBytes(StandardCharsets.US_ASCII)); } }",
+                "import java.nio.charset.*; import java.nio.file.*; class A { void f(Path p, String s) throws "
+                        + "Exception { Files.writeString(p, (s + 1), StandardCharsets.US_ASCII); } }"
+            },
+            {
+                "DeconstructionCanBeUsed",
+                "class A { record P(int x, int y) {} int f(Object o) { if (o instanceof P p) { int b = p.y(); int a = "
+                        + "p.x(); return a + b; } return 0; } }",
+                "class A { record P(int x, int y) {} int f(Object o) { if (o instanceof P(int a, int b)) { return a + "
+                        + "b; } return 0; } }"
+            }
+        })
+            assertEquals(c[2].replaceAll(" +", " "), fixed(c[0], true, c[1]).replaceAll(" +", " "));
     }
 
     @Test
