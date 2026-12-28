@@ -28,6 +28,7 @@ public final class Builtins {
             "JsonComment",
             "NullnessAnnotations",
             "MissingSinceTag",
+            ObsoleteApiUsage.ID,
             Nullability.ID,
             MissingContract.ID
     );
@@ -73,6 +74,7 @@ public final class Builtins {
         rules.add(new PointlessBooleanExpression());
         rules.add(new EmptyCatchBlock());
         rules.add(new Deprecation());
+        rules.add(new ObsoleteApiUsage());
         rules.add(new SameReturnValue());
         rules.add(new RedundantSuppression());
         rules.add(new UnusedLocalVariable());

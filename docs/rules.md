@@ -600,6 +600,16 @@ the element names in an annotation (`n` in `@Ann(n = 1)`).
 both, and is the name for `//noinspection`. Every finding is one of javac's warnings too, so `RedundantSuppression` keeps
 a suppression this rule needs. Reported only.
 
+### ObsoleteApiUsage
+
+_Needs types._ A warning by default. A use of a class, method, constructor or field that is marked `@Obsolete`, such as
+with JetBrains' `@ApiStatus.Obsolete`, which Paper's API has: there is something better, but it is not deprecated yet. Any
+annotation of that name counts. The message has the annotation's `since`.
+
+What counts as a use is what counts for [Deprecation](#deprecation), except that overriding an obsolete method is none. Not
+reported: uses in the outermost class that declares the element, in imports, and in a class, method or field that is
+itself obsolete or deprecated. What is deprecated too is left to `Deprecation`. Reported only.
+
 ### SameReturnValue
 
 A warning by default. A method with two or more `return` statements that all return the same literal, such as

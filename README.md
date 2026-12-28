@@ -200,6 +200,7 @@ line.
 | `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                           |
 | `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                 |
 | `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                           |
+| `ObsoleteApiUsage`                   | suspicious  | lint, needs types, warn | Uses of classes, methods, constructors and fields marked `@Obsolete`                                 |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                    |
 | `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                   |
 | 274 inspections                      | all         | lint                    | IntelliJ's Java inspections, and some more: [docs/inspections.md](docs/inspections.md)               |

@@ -12,6 +12,8 @@ Status: accepted
   each suppress both kinds, and turn `RedundantSuppression` off for them. Like javac, it reports overriding a deprecated
   method, abstract ones included. Unlike javac, it reports nothing in deprecated code, elements marked for removal
   included.
+- `ObsoleteApiUsage`: an annotation counts by its simple name, so that no library is preferred. Overriding an obsolete method is
+  not reported, unlike a deprecated one: an interface may leave no choice, and the author of the override does not call it.
 - `LicenseHeader`: in a file without a package, the other leading comments (such as a class's Javadoc)
   are kept.
 - `TodoComment`: the marker is matched as IntelliJ's default TODO patterns match it (`\btodo\b.*` and `\bfixme\b.*`,

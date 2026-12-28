@@ -2561,6 +2561,15 @@
           ],
           "default": "warn"
         },
+        "ObsoleteApiUsage": {
+          "description": "Uses of classes, methods, constructors and fields marked `@Obsolete` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#obsoleteapiusage",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "SameReturnValue": {
           "description": "Methods whose returns all return the same literal https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#samereturnvalue",
           "allOf": [
