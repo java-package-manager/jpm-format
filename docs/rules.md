@@ -23,7 +23,8 @@ A line break shows the structure of what it breaks. Lines are up to `java.lineWi
 - **Chains** of calls stay on the lines they have, also when they would fit on one. One without line breaks that does not fit gets one
   call per line, unless only one of its calls has arguments. A fluent logger's `log.atInfo()` stays together.
 - **Lambdas**, anonymous classes, switches and text blocks stay on the line of their call, with only their body below it.
-- **Arguments** that do not fit fill the lines from the call on. The values of a format string go together on the line after it if they
+- **Arguments** that do not fit fill the lines from the call on, and the `)` follows the last. If the first starts a line, the `)` always
+  gets a line of its own. The values of a format string go together on the line after it if they
   fit there.
 - **Parameters** and record components that do not fit start on a line of their own, as few and as even lines as possible, and the
   `)` after them gets its own. Those already grouped or listed one per line stay so.
@@ -39,11 +40,11 @@ A line break shows the structure of what it breaks. Lines are up to `java.lineWi
 - Enum constants and the rows of an array keep their lines, and a statement with a comment in the middle stays as written.
 - Modifiers are in the usual order (`ModifierOrder`).
 
-`java.lineWidth`, `java.indentWidth`, `java.continuationIndentWidth`, `java.useTabs` and `java.maxBlankLines` change its
+`java.lineWidth`, `java.indentWidth`, `java.continuationIndentWidth`, `java.arrayIndentWidth`, `java.useTabs` and `java.maxBlankLines` change its
 numbers, as an `.editorconfig` does; nothing else can be configured. `// @formatter:off` keeps a part as it is.
 
 `java.lineWidth` is 20 to 1000, `java.indentWidth` 1 to 16, `java.continuationIndentWidth` 1 to 32 (twice `indentWidth` by
-default) and `java.maxBlankLines` 1 to 10. A text block moves as a whole, which keeps its value; tabs in its indentation become
+default), `java.arrayIndentWidth`, for the elements of an array initializer, 1 to 32 (`indentWidth` by default) and `java.maxBlankLines` 1 to 10. A text block moves as a whole, which keeps its value; tabs in its indentation become
 spaces. `java.enabled: false` turns the whole formatter off.
 
 #### Other formatters

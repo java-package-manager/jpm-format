@@ -63,7 +63,8 @@ public class Patterns {
     void longArrow(Object config) {
         switch (config) {
             case Pair(final Object first, final Object second) -> System.out.println(
-                    "a long expression body that goes past the width" + first);
+                    "a long expression body that goes past the width" + first
+            );
             default -> {
             }
         }

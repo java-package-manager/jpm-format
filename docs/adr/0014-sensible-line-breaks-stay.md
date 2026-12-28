@@ -22,10 +22,11 @@ taken apart from its first dot on.
 ## Decision
 
 - What fits on a line is still joined, spacing, indents and blank lines are still jpm-format's, and there are still no settings for single
-  constructs.
+  constructs, except the indent of an array's elements (`java.arrayIndentWidth`), which many projects have at 8.
 - What does not fit keeps the breaks the code has between its parts (arguments, parameters, operators, `? :`, calls of a chain, after `=`
   and `->`), as long as the lines fit. A line that does not is broken once more, and what is left over joins the next line.
-- Code without breaks gets as few as it needs: arguments fill the lines from the call on, with the `)` right after the last.
+- Code without breaks gets as few as it needs: arguments fill the lines from the call on, with the `)` right after the last. If the
+  first argument starts a line, because the code has it so or because it does not fit, the `)` always gets its own, however it was typed.
   Parameters and record components start on a line of their own, as few and as even as possible, with the `)` on its own, which keeps them
   apart from the body.
 - A chain that the code has on several lines stays on them, also when it would fit on one: that is how a long expression is told
@@ -36,6 +37,6 @@ taken apart from its first dot on.
 
 - The same code typed in two ways can look different after formatting, where it does not fit on a line. That was the point of 0012;
   diffs people have to read, and lists they grouped, count for more.
-- service-io's diff is 3,544 added and 1,681 removed lines. Nearly all of that is lines past 120 columns; the text apart from whitespace is
+- service-io's diff is 3,749 added and 1,722 removed lines. Nearly all of that is lines past 120 columns; the text apart from whitespace is
   the same as before.
 - The layout is stable: formatting twice gives what formatting once gives, which `JpmStyleTest` checks at many widths.
