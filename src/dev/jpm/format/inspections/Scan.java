@@ -73,6 +73,15 @@ public final class Scan {
         return ctx.path();
     }
 
+    /**
+     * True if the file's text has one of {@code words}: a cheap test before a walk through the tree.
+     */
+    boolean mentions(String... words) {
+        for (String w : words)
+            if (ctx.source().contains(w)) return true;
+        return false;
+    }
+
     public int start(Tree t) {
         return positions != null ? (int) positions.getStartPosition(root, t) : ctx.start(t);
     }

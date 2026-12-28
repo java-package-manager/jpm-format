@@ -90,3 +90,17 @@ Status: accepted
   reported, as in IntelliJ, except in files that import `java.lang.ref`. Serializers may read and write private
   fields without a trace in the file, so an instance field counts only if nothing in its class hints at that, and one
   that is never filled only if it is `final` or assigned. Blocking queues are left out: `put` and `take` wait.
+- `CheckThenActOnConcurrentMap`, `NonAtomicUpdateOfAtomic` and the like report only fields: a local variable is usually seen by one
+  thread. Code counts as locked if anything around it is `synchronized`, or its method calls `lock()`: which lock it is,
+  they do not ask.
+- `WaitNotifyNotInSynchronizedContext` reports only `public` methods. Others may ask their callers to
+  hold the lock.
+- "In a loop", for the rules about speed, is code that runs in each round: not what a loop evaluates once, nor what leaves
+  it with `return`, `throw` or `break`. Lambdas that a stream or collection calls for each element count as loops.
+- `DynamicRegexReplaceableByCompiledPattern` is off by default. What it reports is true, but most loops are short: on jpm's code it
+  had 55 findings, in code that reads a manifest once.
+- `FieldAccessedSynchronizedAndUnsynchronized`, `ThreadLocalNotStaticFinal` and `ThreadLocalSetWithoutRemove` are off by default, as one
+  thread may be the only one to write, and values may be kept on purpose. `MapReplaceableByEnumMap` and
+  `SetReplaceableByEnumSet` are off, too: the order changes and `null` is no longer allowed.
+- Left out, as they cannot be certain: caches that only grow, `contains` on a list that may be long, arrays and collections handed out
+  by a getter, exceptions as control flow, and `String.format` in a loop.

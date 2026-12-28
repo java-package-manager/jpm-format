@@ -36,7 +36,8 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
 - `src/dev/jpm/format/style/`: the `jpm` style (ADR 0012, ADR 0014). `Layout`, with `Tokens` and `Syntax`: spacing and indents; `Breaks` and
   `LongText`: the line breaks; the rules before and after them are in `JpmStyle`. `src/dev/jpm/format/rules/`:
   lint rules. `src/dev/jpm/format/inspections/`: IntelliJ's default inspections, one nested class each, named by
-  IntelliJ's short name; each has a case in `InspectionsTest` and its summary generates `docs/inspections.md`
+  IntelliJ's short name, or by a name of their own if IntelliJ has none (`own()`); each has a case in `InspectionsTest` or
+  `SafetyInspectionsTest` and its summary generates `docs/inspections.md`
   (`UPDATE_DOCS=1 jpm test`). Those of `ProjectWide` run in `ProjectRules`, and `ProjectWideTest` has their cases. `src/dev/jpm/format/api/`: the rule API for custom rules.
 - `test/assets/jpm`: unformatted code and its output, which `JpmStyleTest` and `LayoutTest` run; `UPDATE_DOCS=1 jpm test` writes the
   outputs of `layout/` anew. Read their diff.

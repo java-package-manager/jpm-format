@@ -201,7 +201,7 @@ line.
 | `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                           |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                    |
 | `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                   |
-| 235 IntelliJ inspections             | all         | lint                    | IntelliJ's Java inspections, by their names there : [docs/inspections.md](docs/inspections.md)       |
+| 274 inspections                      | all         | lint                    | IntelliJ's Java inspections, and some more: [docs/inspections.md](docs/inspections.md)               |
 
 Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspection names, so existing
 `@SuppressWarnings` and `//noinspection` suppressions carry over.

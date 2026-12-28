@@ -1,12 +1,14 @@
 # IntelliJ inspections
 
 IntelliJ IDEA's Java inspections that are on by default, and a few that are not, reimplemented on javac's syntax
-tree: 235 of them.
+tree: 274 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
 `linter.rules.<category>.<id>` (see [rules.md](rules.md)). Those marked **off by default** run when that sets a
 severity.
+
+Those marked **not in IntelliJ** are jpm-format's own, mostly about threads, memory and speed.
 
 Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
 installed, and those marked **needs types** run only then.
@@ -226,6 +228,42 @@ Double-checked locking, `if (f == null) synchronized (lock) { if (f == null) f =
 ### AtomicFieldUpdaterIssues
 
 `AtomicIntegerFieldUpdater.newUpdater` and those of `AtomicLongFieldUpdater` and `AtomicReferenceFieldUpdater` for a field that does not exist, is `static` or not `volatile`, has another type, or is private in another class: they throw an exception. **Needs types.**
+
+### SynchronizedOnLiteralObject
+
+`synchronized` on a string literal, or a variable declared with one. Equal literals are one object in the whole JVM, so unrelated code may hold the same lock. Use `new Object()`. **Needs types.**
+
+### WaitCalledOnCondition
+
+`condition.wait()` on a `java.util.concurrent.locks.Condition`, which is a mistyped `await()`: it is about the object's monitor, not the lock, and throws `IllegalMonitorStateException`. **Needs types.**
+
+### NotifyCalledOnCondition
+
+`condition.notify()` on a `java.util.concurrent.locks.Condition`, which is a mistyped `signal()`: it is about the object's monitor, not the lock, and throws `IllegalMonitorStateException`. **Needs types.**
+
+### WaitNotifyNotInSynchronizedContext
+
+`wait()`, `notify()` or `notifyAll()` in a `public` method that is not `synchronized` and has no `synchronized` block around it, which throws `IllegalMonitorStateException`. Unlike IntelliJ, other methods are not reported: they may be called with the lock held. **Needs types.**
+
+### UnsafeParallelStreamUpdate
+
+An `ArrayList`, `HashMap`, `StringBuilder` or the like that a lambda of a parallel stream changes, `parallelStream().forEach(list::add)`: several threads do so at once, which loses elements or fails. Use `collect` or `toList()`. **Needs types.** **Not in IntelliJ.**
+
+### SharedThreadLocalRandom
+
+`ThreadLocalRandom.current()` kept in a field: only the thread that called it is seeded, and others may all get the same numbers. Call `current()` where a number is needed. **Needs types.**
+
+### WhileLoopSpinsOnField
+
+`while (!done);`, with nothing or only `Thread.onSpinWait()` or `Thread.yield()` in the loop, on a field that is not `volatile`: the JVM may read it once and then loop forever. **Needs types.**
+
+### MapModifiedInCompute
+
+A `HashMap` or `ConcurrentHashMap` that is changed by the function given to its own `computeIfAbsent`, `compute` or `merge`, also by calling the method again, as in a recursive method with a cache. A `HashMap` throws a `ConcurrentModificationException`; a `ConcurrentHashMap` throws or never returns. **Needs types.** **Not in IntelliJ.**
+
+### ClosedResourceReturned
+
+What a `try` returns, or keeps in a field, although it closes it: the resource itself, a stream made from it, `try (var lines = Files.lines(p)) { return lines.filter(f); }`, or a `MemorySegment` of its `Arena`. Whoever uses it gets an exception. **Needs types.** **Not in IntelliJ.**
 
 ### MalformedFormatString
 
@@ -470,6 +508,58 @@ A local variable or `private` field with an array whose elements are written but
 ### WaitNotInLoop
 
 `wait()` outside a loop. A thread may wake up without a `notify()`, or after another one has already taken what it waited for, so the condition must be checked again: `while (queue.isEmpty()) queue.wait();`. With a timeout, returning early is expected. **Needs types.**
+
+### SafeLock
+
+`lock.lock()` whose `unlock()` is in the same method but not in a `finally`, with calls between them: an exception leaves it locked forever. A lock that another method unlocks, or that a `catch` unlocks, is not reported. **Needs types.**
+
+### AwaitNotInLoop
+
+`Condition.await()` outside a loop. As with `wait()`, a thread may wake up without a signal, so what it waits for must be checked again: `while (queue.isEmpty()) notEmpty.await();`. With a timeout, returning early is expected. **Needs types.**
+
+### FieldAccessedSynchronizedAndUnsynchronized
+
+A private field that is assigned in a `synchronized` block or method, and used without one in a method that is not private: it may see an old value. `final` and `volatile` fields, constructors, lambdas and methods that use a `Lock` are left alone. **Needs types.** **Off by default.**
+
+### AccessToNonThreadSafeStaticFieldFromInstance
+
+A static `SimpleDateFormat`, `DecimalFormat`, `Calendar`, `Matcher`, `MessageDigest`, `Cipher` or the like used without a lock: they keep state while they work, so two threads get each other's results. Use `DateTimeFormatter`, a `ThreadLocal` or a new object. Reported at the first such use of a field. **Needs types.**
+
+### CheckThenActOnConcurrentMap
+
+A `ConcurrentMap` in a field that is read and then changed in a second step: `if (!map.containsKey(k)) map.put(k, v)`, the same with `map.get(k) == null`, or `map.put(k, map.get(k) + 1)`. Another thread may change it in between, and one of the two values is lost. `putIfAbsent`, `computeIfAbsent`, `compute` and `merge` do both at once. Code that holds a lock is not reported. **Needs types.** **Not in IntelliJ.**
+
+### NonAtomicUpdateOfAtomic
+
+`count.set(count.get() + 1)` on an `AtomicInteger`, `AtomicReference` or the like in a field, and `if (!done.get()) { done.set(true); ... }`: another thread may change it between the two calls. `incrementAndGet`, `updateAndGet` and `compareAndSet` do both at once. Code that holds a lock is not reported. **Needs types.** **Not in IntelliJ.**
+
+### IterationOverSynchronizedCollection
+
+A loop over, or a stream of, a field declared with `Collections.synchronizedList(...)` or the like, outside `synchronized`: only single calls are locked, so an update from another thread makes it fail with a `ConcurrentModificationException`. **Needs types.** **Not in IntelliJ.**
+
+### VolatileArrayField
+
+An element assigned through a `volatile` array field, `flags[i] = true`: only the field is volatile, not its elements, so other threads may never see it. Use an `AtomicIntegerArray` or `AtomicReferenceArray`. Unlike IntelliJ, a field whose elements are not assigned is not reported, nor is code that holds a lock. **Needs types.**
+
+### SwallowedInterruptedException
+
+A `catch` of `InterruptedException` that at most logs it and goes on: the thread no longer knows that it should stop. Call `Thread.currentThread().interrupt()` or throw. A `catch` that does anything else is not reported. Empty ones are for `EmptyCatchBlock`, and parameters named `ignored` or `expected` are left alone. **Not in IntelliJ.**
+
+### ThreadLocalNotStaticFinal
+
+A `ThreadLocal` in a field that is not `static final`: each object has its own, and threads keep the values of all of them. **Needs types.** **Off by default.**
+
+### GlobalArenaAllocationInLoop
+
+`Arena.global().allocate(...)` in a loop: the global arena never frees its memory, so each round leaks. Use `try (Arena arena = Arena.ofConfined())`. **Needs types.** **Not in IntelliJ.**
+
+### ThreadLocalSetWithoutRemove
+
+`set()` of a private `ThreadLocal` that nothing calls `remove()` on: the threads of a pool keep the value, and with it its class loader, for as long as they live. **Needs types.** **Not in IntelliJ.** **Off by default.**
+
+### EagerDefaultWithSideEffect
+
+A default that changes something, although it may not be needed: `user.orElse(create())` calls `create()` also when there is a user. The same with `map.getOrDefault(key, create())` and `Objects.requireNonNullElse(x, create())`. Reported if the method of the project that is called assigns a field, or if it is one of `Files` that writes. Use `orElseGet`, `computeIfAbsent` or `requireNonNullElseGet`. **Needs types.** **Not in IntelliJ.**
 
 ### ReplaceAllDot
 
@@ -727,6 +817,74 @@ Code that does needless work.
 
 An inner class that does not use the object it is created in, which each of its objects still refers to and keeps in memory. Classes with an annotation, such as JUnit's `@Nested`, are left alone. The fix makes a class that only its file uses `static`. **Needs types.**
 
+### SleepWhileHoldingLock
+
+`Thread.sleep()` in a `synchronized` block or method: every other thread that needs the lock waits too. `wait(millis)` releases it.
+
+### DynamicRegexReplaceableByCompiledPattern
+
+`matches`, `replaceAll`, `replaceFirst` or `split` of a `String`, or `Pattern.compile` or `Pattern.matches`, with a constant regular expression in a loop or in a lambda that a stream calls for each element: it is compiled each time. Keep a `Pattern` in a constant. Not reported: `split` by a single character, which needs none. Unlike IntelliJ, code that is not in a loop is not reported. **Needs types.** **Off by default.**
+
+### KeySetIterationMayUseEntrySet
+
+`for (K key : map.keySet())` whose body calls `map.get(key)`: `map.entrySet()` has both, without looking each key up. Not reported if the body changes the map, or calls `get` only under a condition. **Needs types.**
+
+### UrlHashCode
+
+`equals()` or `hashCode()` of a `java.net.URL`, or a hash map or set created with `URL`s as its keys or elements, which calls them: they ask the DNS for the address of the host, and take two hosts at one address for equal. Use `URI`. **Needs types.**
+
+### ObjectCreatedPerCall
+
+An object that is meant to be kept, created for a single call or in a loop: `new Random().nextInt()` (`ThreadLocalRandom.current()`), `new SecureRandom()`, `new ObjectMapper().readValue(...)` and `new Gson().toJson(...)`, which look at each class again, and `HttpClient.newHttpClient().send(...)`, which starts threads and shares no connections. Not reported in `main`, initializers and tests. **Needs types.** **Not in IntelliJ.**
+
+### UnbufferedIo
+
+`read()` or `write(b)` of a single byte in a loop, on a local file stream without a buffer: each one is a call to the operating system. Wrap it in a `BufferedInputStream` or `BufferedOutputStream`, or read many bytes at once. **Needs types.** **Not in IntelliJ.**
+
+### EnumValuesInLoop
+
+`Color.values()[i]` or `Color.values().length` of an enum in a loop: `values()` copies the array each time. Keep it in a variable or constant. **Needs types.** **Not in IntelliJ.**
+
+### QuadraticListAccess
+
+`list.get(i)` of a `LinkedList` in a loop, which walks there from the end of the list each time, and `while (!list.isEmpty()) list.remove(0)` or `removeFirst()` on an `ArrayList`, which moves all other elements each time. The time grows with the square of the size: use an iterator or an `ArrayDeque`. **Needs types.** **Not in IntelliJ.**
+
+### BlockingCallInEventHandler
+
+A call that waits in a Bukkit `@EventHandler`: `Thread.sleep()`, `join()` or `get()` of a `CompletableFuture`, `HttpClient.send()`, `URL.openStream()` or a JDBC statement. Handlers run on the server's main thread, so everybody waits. Handlers of events named `Async...` and methods that ask `isDone()` are not reported. **Needs types.** **Not in IntelliJ.**
+
+### SlowAbstractSetRemoveAll
+
+`set.removeAll(list)`: if the set is not larger than the list, `AbstractSet` calls `list.contains()` for each element of the set, which searches the whole list. `list.forEach(set::remove)` always asks the set. The fix rewrites a statement. **Needs types.**
+
+### UseBulkOperation
+
+`for (T x : from) to.add(x);` or `from.forEach(to::add)`, which is `to.addAll(from)`: it makes room for all elements at once. The fix rewrites it. **Needs types.**
+
+### ManualArrayToCollectionCopy
+
+`for (T x : array) list.add(x);`, which is `Collections.addAll(list, array)`. Arrays of primitives, whose elements are boxed, are not reported. The fix rewrites it in files that import `Collections`. **Needs types.**
+
+### ManualArrayCopy
+
+`for (int i = 0; i < from.length; i++) to[i] = from[i];`, which is `System.arraycopy(from, 0, to, 0, from.length)`. The fix rewrites it. **Needs types.**
+
+### ReplaceInefficientStreamCount
+
+`count()` where less does: `list.stream().count()` is `list.size()`, `stream.filter(p).count() > 0` is `anyMatch(p)`, which stops at the first match, and `== 0` is `noneMatch(p)`. Also `stream.toList().size()` and `collect(Collectors.toList()).size()`, which fill a list only to count it. The fix rewrites the first in a comparison. **Needs types.**
+
+### WrapperTypeMayBePrimitive
+
+A local `Integer`, `Long` or the like that is only given primitive values and only used in arithmetic, comparisons with primitives, conditions and `return`, `Long sum = 0L; for (...) sum += x;`: each new value may be a new object. The fix makes it primitive. **Needs types.**
+
+### MapReplaceableByEnumMap
+
+`new HashMap<>()` whose keys are the constants of an enum: `EnumMap` keeps them in an array, in their order, but takes no `null`. **Needs types.** **Off by default.**
+
+### SetReplaceableByEnumSet
+
+`new HashSet<>()` whose elements are the constants of an enum: `EnumSet` keeps them in an array, in their order, but takes no `null`. **Needs types.** **Off by default.**
+
 ### StringEqualsEmptyString
 
 `s.equals("")`, which is `s.isEmpty()`. The fix rewrites it.
@@ -777,7 +935,7 @@ A standard charset named by a string, `getBytes("UTF-8")`, where `StandardCharse
 
 ### StringConcatenationArgumentToLogCall
 
-A `trace`, `debug` or `info` message built by concatenation, `log.debug("x = " + x)`, which builds the string even when the level is off; `log.debug("x = {}", x)` does not.
+A `trace`, `debug` or `info` message built by concatenation, `log.debug("x = " + x)`, which builds the string even when the level is off; `log.debug("x = {}", x)` does not. The same with `String.format` and `formatted`.
 
 ### ReplaceAllNonRegex
 

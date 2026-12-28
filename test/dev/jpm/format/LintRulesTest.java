@@ -234,6 +234,51 @@ class LintRulesTest {
     }
 
     @Test
+    void whatTheJdkOpensIsClosed() {
+        RuleTester t = RuleTester.of(new AutoCloseableResource()).withTypes();
+        String opened = " opens is never closed: use try-with-resources";
+        assertEquals(
+                List.of(
+                        "11:24 correctness/AutoCloseableResource What 'Files.walk()'" + opened,
+                        "12:24 correctness/AutoCloseableResource What 'Files.lines()'" + opened,
+                        "14:9 correctness/AutoCloseableResource What 'new FileInputStream()'" + opened,
+                        "15:25 correctness/AutoCloseableResource The threads of 'pool' never end: use "
+                                + "try-with-resources or "
+                                + "'shutdown()'",
+                        "17:15 correctness/AutoCloseableResource What 'Arena.ofConfined()'" + opened
+                ),
+                t.findings("""
+                        import java.io.*;
+                        import java.lang.foreign.*;
+                        import java.nio.file.*;
+                        import java.util.*;
+                        import java.util.concurrent.*;
+                        import java.util.stream.*;
+
+                        class A {
+                            Stream<Path> kept(Path p) throws IOException { return Files.walk(p).filter(Files::isRegularFile); }
+                            List<Path> f(Path p) throws IOException {
+                                List<Path> l = Files.walk(p).filter(Files::isRegularFile).toList();
+                                Stream<String> lines = Files.lines(p);
+                                long n = lines.count();
+                                new FileInputStream("a").readAllBytes();
+                                ExecutorService pool = Executors.newFixedThreadPool(2);
+                                pool.submit(() -> 1);
+                                Arena arena = Arena.ofConfined();
+                                arena.allocate(8);
+                                try (Stream<Path> s = Files.list(p)) { s.forEach(System.out::println); }
+                                ExecutorService ended = Executors.newFixedThreadPool(2);
+                                ended.shutdown();
+                                Files.newBufferedReader(p).lines().iterator();
+                                "a b".lines().toList();
+                                return l;
+                            }
+                        }
+                        """)
+        );
+    }
+
+    @Test
     void serializationMembersWithoutSerial() {
         String in = """
                 import java.io.*;

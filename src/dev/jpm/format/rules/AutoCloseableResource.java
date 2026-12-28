@@ -21,6 +21,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -30,7 +31,9 @@ import java.util.Set;
  * resources handed to another object or method. Classes whose {@code close()} does nothing (in-memory streams,
  * readers and writers, streams of {@code java.util.stream}) are left alone, and so are wrappers of a closeable that is
  * not created with them ({@code new BufferedReader(new InputStreamReader(System.in))}). A try-with-resources closes
- * it.
+ * it. The same goes for what the JDK's own methods open ({@code Files.lines}, {@code Files.walk}, {@code Arena.ofConfined},
+ * the pools of {@code Executors}, which {@code shutdown} ends too), also if a call on it follows at once and nothing keeps
+ * it: {@code Files.list(folder).toList()}.
  */
 public final class AutoCloseableResource implements Lint {
     /**
@@ -44,6 +47,80 @@ public final class AutoCloseableResource implements Lint {
             "java.io.StringReader",
             "java.io.StringWriter"
     );
+
+    /**
+     * Methods of the JDK that open something, by class.
+     */
+    private static final Map<String, Set<String>> OPENERS = Map.of(
+            "java.nio.file.Files",
+            Set.of(
+                    "find",
+                    "lines",
+                    "list",
+                    "newBufferedReader",
+                    "newBufferedWriter",
+                    "newByteChannel",
+                    "newDirectoryStream",
+                    "newInputStream",
+                    "newOutputStream",
+                    "walk"
+            ),
+            "java.nio.channels.FileChannel",
+            Set.of("open"),
+            "java.lang.foreign.Arena",
+            Set.of("ofConfined", "ofShared"),
+            "java.util.concurrent.Executors",
+            Set.of(
+                    "newFixedThreadPool",
+                    "newScheduledThreadPool",
+                    "newSingleThreadExecutor",
+                    "newSingleThreadScheduledExecutor"
+            )
+    );
+    /**
+     * Classes that open a file when they are created.
+     */
+    private static final Set<String> FILES = Set.of(
+            "java.io.FileInputStream",
+            "java.io.FileOutputStream",
+            "java.io.FileReader",
+            "java.io.FileWriter",
+            "java.io.RandomAccessFile",
+            "java.util.jar.JarFile",
+            "java.util.zip.ZipFile"
+    );
+    private static final String STREAM = "java.util.stream.BaseStream";
+    /**
+     * What ends a pool of threads, besides {@code close}.
+     */
+    private static final Set<String> ENDS = Set.of("close", "shutdown", "shutdownNow");
+    /**
+     * Calls on a stream or reader that give a stream of it.
+     */
+    private static final Set<String> STEPS = Set.of(
+            "boxed",
+            "distinct",
+            "dropWhile",
+            "filter",
+            "flatMap",
+            "limit",
+            "lines",
+            "map",
+            "mapMulti",
+            "mapToInt",
+            "mapToLong",
+            "mapToObj",
+            "parallel",
+            "peek",
+            "skip",
+            "sorted",
+            "takeWhile"
+    );
+    /**
+     * Calls on a stream that read it to its end and give something else.
+     */
+    private static final Set<String> READS =
+            Set.of("collect", "findAny", "findFirst", "max", "min", "reduce", "toArray", "toList");
 
     @Override
     public String id() {
@@ -79,18 +156,76 @@ public final class AutoCloseableResource implements Lint {
             public Void visitBlock(BlockTree b, Void v) {
                 List<? extends StatementTree> st = b.getStatements();
                 for (int k = 0; k < st.size(); k++) {
-                    if (st.get(k) instanceof VariableTree var
-                            && Scan.strip(var.getInitializer()) instanceof NewClassTree nc
-                            && nc.getClassBody() == null) {
-                        check(var, nc, st.subList(k + 1, st.size()));
-                    }
+                    if (!(st.get(k) instanceof VariableTree var)) continue;
+                    ExpressionTree from = Scan.strip(var.getInitializer());
+                    if (from instanceof NewClassTree nc && nc.getClassBody() == null
+                            || from instanceof MethodInvocationTree m && opens(ti, m))
+                        check(var, from, st.subList(k + 1, st.size()));
                 }
                 return super.visitBlock(b, v);
             }
 
-            private void check(VariableTree var, NewClassTree nc, List<? extends StatementTree> rest) {
-                TypeMirror t = ti.typeOf(nc);
-                if (t == null || !closeable(ti, t) || harmless(ti, t) || !owned(ti, nc)) return;
+            @Override
+            public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                if (m.getMethodSelect() instanceof MemberSelectTree sel) checkChain(m, Scan.strip(sel.getExpression()));
+                return super.visitMethodInvocation(m, v);
+            }
+
+            /**
+             * Reports what {@code on} opens if {@code m}, a call on it, is the last that sees it.
+             */
+            private void checkChain(MethodInvocationTree m, ExpressionTree on) {
+                ExpressionTree opened = on;
+                while (opened instanceof MethodInvocationTree step
+                        && !opens(ti, step)
+                        && step.getMethodSelect() instanceof MemberSelectTree sel
+                        && STEPS.contains(sel.getIdentifier().toString()))
+                    opened = Scan.strip(sel.getExpression());
+                boolean isFile = opened instanceof NewClassTree nc
+                        && nc.getClassBody() == null
+                        && FILES.stream().anyMatch(f -> ti.is(ti.typeOf(nc), f));
+                if (!isFile && !(opened instanceof MethodInvocationTree open && opens(ti, open))) return;
+                TypeMirror result = ti.typeOf(m);
+                if (!(ti.elementOf(m) instanceof ExecutableElement e)
+                        || ENDS.contains(e.getSimpleName().toString())
+                        || result == null
+                        || isPool(opened)
+                        || result.getKind() != TypeKind.VOID && holds(result))
+                    return;
+                ctx.report(
+                        (int) ti.trees().getSourcePositions().getStartPosition(ti.tree(), opened),
+                        (int) ti.trees().getSourcePositions().getEndPosition(ti.tree(), opened),
+                        "What '" + name(opened) + "' opens is never closed: use try-with-resources",
+                        null
+                );
+            }
+
+            private boolean isPool(ExpressionTree opened) {
+                return ti.typeOf(opened) instanceof TypeMirror t && subtype(ti, t, "java.util.concurrent.Executor");
+            }
+
+            /**
+             * True if {@code result} may still need what it was read from: an iterator, another resource, memory of an arena.
+             */
+            private boolean holds(TypeMirror result) {
+                return closeable(ti, result)
+                        || subtype(ti, result, "java.util.Iterator")
+                        || subtype(ti, result, "java.util.Spliterator")
+                        || subtype(ti, result, "java.lang.Iterable") && !subtype(ti, result, "java.util.Collection")
+                        || subtype(ti, result, "java.util.Enumeration")
+                        || subtype(ti, result, "java.util.zip.ZipEntry")
+                        || subtype(ti, result, "java.lang.foreign.MemorySegment")
+                        || subtype(ti, result, "java.io.FileDescriptor")
+                        || result.getKind() == TypeKind.TYPEVAR;
+            }
+
+            private void check(VariableTree var, ExpressionTree from, List<? extends StatementTree> rest) {
+                TypeMirror t = ti.typeOf(from);
+                if (t == null || !closeable(ti, t)) return;
+                if (from instanceof NewClassTree nc && (harmless(ti, t) || !owned(ti, nc))) return;
+                boolean pool = isPool(from),
+                        stream = subtype(ti, t, STREAM),
+                        arena = subtype(ti, t, "java.lang.foreign.Arena");
                 Element ve = ti.elementOf(var);
                 if (ve == null) return;
                 boolean[] escapes = {false};
@@ -103,9 +238,14 @@ public final class AutoCloseableResource implements Lint {
                             if (!(up.getLeaf() instanceof MemberSelectTree sel)
                                     || !(up.getParentPath().getLeaf() instanceof MethodInvocationTree call)
                                     || call.getMethodSelect() != sel
-                                    || sel.getIdentifier().contentEquals("close")
+                                    || (pool
+                                            ? ENDS.contains(sel.getIdentifier().toString())
+                                            : sel.getIdentifier().contentEquals("close"))
                                     || !(ti.elementOf(call) instanceof ExecutableElement ee)
-                                    || ee.getReturnType().getKind() != TypeKind.VOID
+                                    || !pool
+                                            && !(arena && sel.getIdentifier().toString().startsWith("allocate"))
+                                            && !(stream && READS.contains(sel.getIdentifier().toString()))
+                                            && ee.getReturnType().getKind() != TypeKind.VOID
                                             && !primitiveOrString(ti, ee.getReturnType())) {
                                 escapes[0] = true;
                             }
@@ -123,7 +263,13 @@ public final class AutoCloseableResource implements Lint {
                 ctx.report(
                         at,
                         at + var.getName().length(),
-                        "'" + Scan.simpleName(nc.getIdentifier()) + "' is never closed: use try-with-resources",
+                        pool
+                                ? "The threads of '" + var.getName()
+                                        + "' never end: use try-with-resources or 'shutdown()'"
+                                : from instanceof NewClassTree nc
+                                ? "'" + Scan.simpleName(nc.getIdentifier())
+                                        + "' is never closed: use try-with-resources"
+                                : "What '" + name(from) + "' opens is never closed: use try-with-resources",
                         null
                 );
             }
@@ -146,6 +292,32 @@ public final class AutoCloseableResource implements Lint {
     private static boolean closeable(TypeInfo ti, TypeMirror t) {
         TypeElement ac = ti.elements().getTypeElement("java.lang.AutoCloseable");
         return ac != null && ti.types().isSubtype(ti.types().erasure(t), ti.types().erasure(ac.asType()));
+    }
+
+    /**
+     * True if {@code m} calls one of {@link #OPENERS}.
+     */
+    private static boolean opens(TypeInfo ti, MethodInvocationTree m) {
+        String name = Scan.name(m);
+        return OPENERS.values().stream().anyMatch(names -> names.contains(name))
+                && ti.elementOf(m) instanceof ExecutableElement e
+                && e.getEnclosingElement() instanceof TypeElement type
+                && OPENERS.getOrDefault(type.getQualifiedName().toString(), Set.of()).contains(name);
+    }
+
+    private static boolean subtype(TypeInfo ti, TypeMirror t, String type) {
+        if (t.getKind() != TypeKind.DECLARED) return false;
+        TypeElement e = ti.elements().getTypeElement(type);
+        return e != null && ti.types().isSubtype(ti.types().erasure(t), ti.types().erasure(e.asType()));
+    }
+
+    /**
+     * {@code Files.lines()} or {@code new FileReader()}, for messages.
+     */
+    private static String name(ExpressionTree opened) {
+        return opened instanceof MethodInvocationTree m
+                ? m.getMethodSelect() + "()"
+                : "new " + Scan.simpleName(((NewClassTree) opened).getIdentifier()) + "()";
     }
 
     private static boolean harmless(TypeInfo ti, TypeMirror t) {

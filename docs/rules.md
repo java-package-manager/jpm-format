@@ -514,7 +514,12 @@ _Needs types._ An `AutoCloseable` created with `new` into a local variable and n
 every use of the variable is a call on it, none is `close()`, and none returns something that could hold it, so the
 object is neither closed, returned, stored nor passed on. Classes whose `close()` does nothing (in-memory streams,
 readers and writers and the streams of `java.util.stream`) are left alone, and so are wrappers of a closeable not
-created with them, such as `new BufferedReader(new InputStreamReader(System.in))`. A try-with-resources closes it. Also suppressed by `resource`.
+created with them, such as `new BufferedReader(new InputStreamReader(System.in))`. A try-with-resources closes it.
+
+The same goes for what the JDK's methods open: `Files.lines`, `list`, `walk`, `find` and the `new...` ones,
+`FileChannel.open`, `Arena.ofConfined` and `ofShared`, and the thread pools of `Executors` that keep their threads, which
+`shutdown()` ends too. Files and streams of files are also reported if nothing keeps them, as in `Files.list(folder).toList()` or
+`new FileInputStream(file).readAllBytes()`. Also suppressed by `resource`.
 
 ### UnusedPrivateMember
 
