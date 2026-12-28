@@ -121,6 +121,7 @@ final class Breaks {
     private final int width;
     private final int indent;
     private final int continuation;
+    private final int array;
     private final int[] startAt;
     private final int[] endAt;
     /**
@@ -150,7 +151,7 @@ final class Breaks {
      */
     Breaks(
             Context ctx, Syntax syn, int[] lines, int[] written, IntUnaryOperator gap,
-            int width, int indent, int continuation
+            int width, int indent, int continuation, int array
     ) {
         this.ctx = ctx;
         this.syn = syn;
@@ -161,6 +162,7 @@ final class Breaks {
         this.width = width;
         this.indent = indent;
         this.continuation = continuation;
+        this.array = array;
         int length = ctx.source().length();
         startAt = syn.index;
         endAt = new int[length + 1];
@@ -1188,7 +1190,7 @@ final class Breaks {
     private int startOf(int k, int in) {
         if (k == unit) return unitColumn;
         if (from[k] == unit) return unitColumn + by[k];
-        boolean closes = toks.get(k).op("}") && syn.match[k] >= unit && syn.match[k] < k;
+        boolean closes = (toks.get(k).op("}") || toks.get(k).op(")")) && syn.match[k] >= unit && syn.match[k] < k;
         return closes ? startOf(lineOf(syn.match[k]), in) : in + continuation;
     }
 
@@ -1461,19 +1463,19 @@ final class Breaks {
         if (open < 0 || syn.match[open] < 0) return;
         if (lines[open + 1] > 0) {
             for (ExpressionTree e : n.getInitializers())
-                if (known(e) && lines[first(e)] > 0) single(e, in + indent);
+                if (known(e) && lines[first(e)] > 0) single(e, in + array);
             return;
         }
-        line(open + 1, in + indent);
+        line(open + 1, in + array);
         line(syn.match[open], in);
-        int at = in + indent;
+        int at = in + array;
         for (ExpressionTree e : n.getInitializers()) {
             int w = flat(e);
             if (e != n.getInitializers().getFirst() && at + 1 + w + 1 > width) {
-                line(first(e), in + indent);
-                at = in + indent;
+                line(first(e), in + array);
+                at = in + array;
             }
-            if (at + w + 1 > width) expression(e, at, in + indent, 1);
+            if (at + w + 1 > width) expression(e, at, in + array, 1);
             at += Math.min(w, width) + 2;
         }
     }
@@ -1553,7 +1555,7 @@ final class Breaks {
 
     /**
      * The breaks of arguments that share lines: before those the code starts a line with, if it is {@code kept}, and before
-     * those that do not fit. The <code>)</code> is on a line of its own only if the code has it and the first argument so.
+     * those that do not fit. The <code>)</code> is on a line of its own if the first argument starts one, else after the last.
      *
      * <p>An argument on the line of the call that goes on below it is indented further than those that start a line after it,
      * if it is known to be {@code followed} by one. False if that turns out only then.
@@ -1562,7 +1564,7 @@ final class Breaks {
             List<? extends ExpressionTree> all, int open, int column, int in, int rest, boolean kept, boolean followed
     ) {
         int close = syn.match[open], next = in + continuation;
-        boolean closes = written[open + 1] > 0 && written[close] > 0;
+        boolean closes = false;
         int format = kept ? -1 : format(all);
         if (format >= 0 && next + flat(first(all.get(format + 1)), close) + rest > width) format = -1;
         int at = column - 1, from = in;
@@ -1571,9 +1573,10 @@ final class Breaks {
             ExpressionTree a = all.get(k);
             int i = first(a), w = flat(a), after = k < all.size() - 1 ? 1 : closes ? 0 : 1 + rest;
             boolean fits = at + 1 + w + after <= width;
-            boolean opens = isText(i) && i == last(a) && k == 0 && next + w + after > width
+            int below = k == 0 && all.size() == 1 ? 0 : after;
+            boolean opens = isText(i) && i == last(a) && k == 0 && next + w + below > width
                     || at + 1 + head(a, after) <= width
-                            && (isBroken(a) || next + w + after > width && (k == 0 || k == all.size() - 1 || opens(a)));
+                            && (isBroken(a) || next + w + below > width && (k == 0 || k == all.size() - 1 || opens(a)));
             boolean own = kept && written[i] > 0 && !(flows && fits);
             if (own || format >= 0 && k == format + 1 || followed && broken || !fits && !opens) {
                 flows = kept && k > 0 && written[i] == 0;
@@ -1582,6 +1585,8 @@ final class Breaks {
                 at = next - 1;
                 from = next;
                 broken = false;
+                after = below;
+                closes |= k == 0;
             }
             boolean goesOn = kept && all.subList(k + 1, all.size()).stream().anyMatch(o -> written[first(o)] > 0);
             int inner = (goesOn || followed) && from == in && !isBlock(a) ? next : from;

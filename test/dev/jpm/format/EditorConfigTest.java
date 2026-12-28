@@ -65,6 +65,7 @@ class EditorConfigTest {
         assertEquals(List.of(8, 120, true), of(c.settings("a/A.java")));
         assertEquals(List.of(4, 120, false), of(c.settings("b/A.java")));
         assertEquals(6, c.settings("b/A.java").continuationIndentWidth());
+        assertEquals(8, c.settings("a/A.java").arrayIndentWidth(), "an array's elements are indented by indentWidth");
         assertEquals(Map.of("indent", 2L, "useTabs", true), c.formatOptions("a.sh", "shell"));
         assertEquals(Map.of("indent", 2L, "lineWidth", 90L), c.formatOptions("a.yml", "yaml"), "YAML has no tabs");
     }

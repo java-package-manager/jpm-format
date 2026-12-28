@@ -5,7 +5,8 @@ import java.util.List;
 class A extends Base implements One, Two {
     public static final int X = 1;   // why
     private static final Pattern VERY = Pattern.compile(
-            "some very long expression that is too long " + "for a line " + "and goes on and on and on and on");
+            "some very long expression that is too long " + "for a line " + "and goes on and on and on and on"
+    );
 
     @Override
     public final synchronized String toString() {
@@ -40,7 +41,8 @@ class A extends Base implements One, Two {
         log.info("Something that happened with a long message {} and {} of {} in {}",
                 a, b, another, somethingElse, more);
         throw new IllegalArgumentException(
-                String.format("The value %s of %s is not allowed here, use %s", a, b, somethingElse));
+                String.format("The value %s of %s is not allowed here, use %s", a, b, somethingElse)
+        );
     }
 
     String h(boolean ready, String first, String second) {
@@ -57,7 +59,8 @@ class A extends Base implements One, Two {
         // a comment that is much longer than the line may be, so that it has to be wrapped at a space somewhere near
         // its end
         throw new IllegalStateException(
-                "A long message that does not fit on the line it is on because it is " + ready + " and " + first);
+                "A long message that does not fit on the line it is on because it is " + ready + " and " + first
+        );
     }
 
     record Point(

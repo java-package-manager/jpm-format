@@ -167,6 +167,38 @@ class JpmStyleTest {
     }
 
     @Test
+    void anArraysElementsHaveAnIndentOfTheirOwn() {
+        String in = "class A {\n    int[] a = {\n      1, 2,\n      3, 4\n    };\n}\n";
+        jpm("{}").assertFormats(in, "class A {\n    int[] a = {\n        1, 2,\n        3, 4\n    };\n}\n");
+        jpm("{\"java\": {\"arrayIndentWidth\": 8}}")
+                .assertFormats(in, "class A {\n    int[] a = {\n            1, 2,\n            3, 4\n    };\n}\n");
+        String wide = "class A {\n    int[] a = {1111111, 2222222, 3333333, 4444444};\n}\n";
+        jpm("{\"java\": {\"arrayIndentWidth\": 6, \"lineWidth\": 40}}").assertFormats(
+                wide,
+                "class A {\n    int[] a = {\n          1111111, 2222222, 3333333,\n          4444444\n    };\n}\n"
+        );
+    }
+
+    @Test
+    void argumentsThatStartOnALineOfTheirOwnEndBeforeTheParenthesis() {
+        RuleTester narrow = jpm("{\"java\": {\"lineWidth\": 30}}");
+        String own = "class A {\n    void f() {\n        call(\n                first, second,\n                third\n"
+                + "        );\n    }\n}\n";
+        narrow.assertFormats(own, own);
+        narrow.assertFormats(own.replace("third\n        );", "third);"), own);
+        String beside = "class A {\n    void f() {\n        call(first, second,\n                third);\n    }\n}\n";
+        narrow.assertFormats(beside, beside);
+        narrow.assertFormats(beside.replace("third);", "third\n        );"), beside);
+        jpm("{\"java\": {\"lineWidth\": 60}}")
+                .assertFormats(
+                        "class A {\n    void f() {\n        aMethodWithALongerName(new Something(first, second, third, "
+                                + "fourth));\n    }\n}\n",
+                        "class A {\n    void f() {\n        aMethodWithALongerName(\n                new "
+                                + "Something(first, second, third, fourth)\n        );\n    }\n}\n"
+                );
+    }
+
+    @Test
     void tabsAndIndentsAreTheConfigs() {
         jpm("{\"java\": {\"useTabs\": true}}").assertFormats(
                 "class A {\n  void f() {\n    g();\n  }\n}\n",
