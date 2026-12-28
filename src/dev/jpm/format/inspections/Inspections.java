@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Every built-in IntelliJ inspection, in the order docs/inspections.md lists them.
+ * Every built-in inspection, in the order docs/inspections.md lists them.
  */
 public final class Inspections {
     private Inspections() {
@@ -23,6 +23,11 @@ public final class Inspections {
         out.addAll(Redundant.all());
         out.addAll(Members.all());
         out.addAll(Concurrency.all());
+        out.addAll(Monitors.all());
+        out.addAll(Sharing.all());
+        out.addAll(Resources.all());
+        out.addAll(Costs.all());
+        out.addAll(Bulk.all());
         out.addAll(Strings.all());
         out.addAll(Patterns.all());
         out.addAll(Migrations.all());

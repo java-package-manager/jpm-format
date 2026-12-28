@@ -613,6 +613,9 @@ final class ProjectIndex {
     }
 
     private record Reader(DataInputStream in, List<String> pool) {
+        private static final ProjectRules.Access[] ACCESS = ProjectRules.Access.values();
+        private static final ProjectRules.Body[] BODIES = ProjectRules.Body.values();
+
         String string() throws IOException {
             return pool.get(in.readInt());
         }
@@ -636,7 +639,7 @@ final class ProjectIndex {
             for (int n = in.readInt(); n > 0; n--) {
                 String key = string(), rel = string(), name = string(), topLevel = string(), pkg = string();
                 boolean method = in.readBoolean();
-                ProjectRules.Access access = ProjectRules.Access.values()[in.readByte()];
+                ProjectRules.Access access = ACCESS[in.readByte()];
                 decls.add(new ProjectRules.Decl(
                         key,
                         rel,
@@ -662,10 +665,10 @@ final class ProjectIndex {
             List<ProjectRules.Method> out = new ArrayList<>();
             for (int n = in.readInt(); n > 0; n--) {
                 String key = string(), rel = string(), name = string(), above = string();
-                ProjectRules.Access access = ProjectRules.Access.values()[in.readByte()];
+                ProjectRules.Access access = ACCESS[in.readByte()];
                 int start = in.readInt(), end = in.readInt();
                 boolean result = in.readBoolean();
-                ProjectRules.Body body = ProjectRules.Body.values()[in.readByte()];
+                ProjectRules.Body body = BODIES[in.readByte()];
                 boolean overrides = in.readBoolean();
                 List<ProjectRules.Param> params = new ArrayList<>();
                 for (int p = in.readInt(); p > 0; p--)

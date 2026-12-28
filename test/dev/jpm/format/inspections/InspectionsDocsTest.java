@@ -41,6 +41,8 @@ class InspectionsDocsTest {
                         `linter.rules.<category>.<id>` (see [rules.md](rules.md)). Those marked **off by default** run when that sets a
                         severity.
 
+                        Those marked **not in IntelliJ** are jpm-format's own, mostly about threads, memory and speed.
+
                         Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
                         installed, and those marked **needs types** run only then.
 
@@ -64,6 +66,7 @@ class InspectionsDocsTest {
             for (Inspection i : in) {
                 sb.append("\n### ").append(i.id()).append("\n\n").append(i.summary());
                 if (i.types() == Inspection.Types.REQUIRED) sb.append(" **Needs types.**");
+                if (i.own()) sb.append(" **Not in IntelliJ.**");
                 if (i.severity() == Severity.OFF) sb.append(" **Off by default.**");
                 if (i.since() > 0) sb.append(" **Since Java ").append(i.since()).append(".**");
                 sb.append("\n");

@@ -315,7 +315,9 @@ final class Library {
                     Types.OPTIONAL,
                     "A `trace`, `debug` or `info` message built by concatenation, `log.debug(\"x = \" + x)`, which "
                             + "builds"
-                            + " the string even when the level is off; `log.debug(\"x = {}\", x)` does not."
+                            + " the string even when the level is off; `log.debug(\"x = {}\", x)` does not. The same "
+                            + "with"
+                            + " `String.format` and `formatted`."
             );
         }
 
@@ -333,6 +335,13 @@ final class Library {
                             && !constant(b)) {
                         s.report(b, "String concatenation as an argument to a '" + n + "()' call");
                     }
+                    if (logCall(s, m)
+                            && (n.equals("trace") || n.equals("debug") || n.equals("info"))
+                            && !m.getArguments().isEmpty()
+                            && Scan.strip(m.getArguments().getFirst()) instanceof MethodInvocationTree f
+                            && (Scan.callsStatic(f, "String", "format")
+                                    || Scan.name(f).equals("formatted") && Scan.string(Scan.receiver(f)) != null))
+                        s.report(f, "'" + Scan.name(f) + "()' as an argument to a '" + n + "()' call");
                     return super.visitMethodInvocation(m, v);
                 }
 

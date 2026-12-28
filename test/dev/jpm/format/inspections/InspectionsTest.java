@@ -630,7 +630,7 @@ class InspectionsTest {
                 class A { Logger log; void g() throws java.io.IOException {}
                     void f(int a) { try { g(); } catch (java.io.IOException | RuntimeException e) { log.warn("failed {}", a, e); log.warn(»"{}", a, e, a); } } }""");
         CASES.put("StringConcatenationArgumentToLogCall", """
-                class A { Logger log; void f(int a) { log.debug(»"a = " + a); log.debug("a = {}", a); log.error("a = " + a); } }""");
+                class A { Logger log; void f(int a) { log.debug(»"a = " + a); log.debug("a = {}", a); log.error("a = " + a); log.info(»"a %d".formatted(a)); log.debug(»String.format("%d", a)); log.warn("%d".formatted(a)); } }""");
         CASES.put("DanglingJavadoc", """
                 class A { /** Documents f. */ void f() { »/** Not documenting anything. */ int x = 1; } }""");
         CASES.put("JavadocDeclaration", """
@@ -1093,7 +1093,10 @@ class InspectionsTest {
     void everyInspectionHasACase() {
         Set<String> missing = new TreeSet<>();
         for (Inspection i : Inspections.all())
-            if (!CASES.containsKey(i.id()) && !Builtins.PROJECT.contains(i.id())) missing.add(i.id());
+            if (!CASES.containsKey(i.id())
+                    && !SafetyInspectionsTest.CASES.containsKey(i.id())
+                    && !Builtins.PROJECT.contains(i.id()))
+                missing.add(i.id());
         assertTrue(missing.isEmpty(), "no test case for " + missing);
     }
 
@@ -1104,6 +1107,7 @@ class InspectionsTest {
         for (Inspection i : Inspections.all()) byId.put(i.id(), i);
         Map<String, String> cases = new LinkedHashMap<>(CASES);
         cases.putAll(MORE_CASES);
+        cases.putAll(SafetyInspectionsTest.CASES);
         for (Map.Entry<String, String> c : cases.entrySet()) {
             Inspection i = byId.get(c.getKey().split("/")[0]);
             if (i == null) {
@@ -1154,7 +1158,7 @@ class InspectionsTest {
     /**
      * The fix of the first finding of {@code id} applied to {@code source}.
      */
-    private static String fixed(String id, boolean typed, String source) {
+    static String fixed(String id, boolean typed, String source) {
         Inspection i = Inspections.all().stream()
                 .filter(x -> x.id().equals(id))
                 .findFirst()
