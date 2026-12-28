@@ -37,6 +37,6 @@ taken apart from its first dot on.
 
 - The same code typed in two ways can look different after formatting, where it does not fit on a line. That was the point of 0012;
   diffs people have to read, and lists they grouped, count for more.
-- service-io's diff is 3,749 added and 1,722 removed lines. Nearly all of that is lines past 120 columns; the text apart from whitespace is
+- service-io's diff is 3,756 added and 1,722 removed lines. Nearly all of that is lines past 120 columns; the text apart from whitespace is
   the same as before.
 - The layout is stable: formatting twice gives what formatting once gives, which `JpmStyleTest` checks at many widths.
