@@ -61,8 +61,7 @@ public final class FullyQualifiedNameCanBeImported implements Lint {
         rest.removeAll(QualifiedNames.shortenable(fc, all, Set.of(), ti));
         String own = ti.tree().getPackage() == null ? "" : ti.tree().getPackage().getPackageName().toString();
         Map<String, String> chosen = chosen(rest);
-        Set<String> taken = new HashSet<>();
-        for (String type : QualifiedNames.types(ti).values()) taken.add(type);
+        Set<String> taken = new HashSet<>(QualifiedNames.types(ti).values());
         StringBuilder javadoc = new StringBuilder();
         Matcher m = JAVADOC.matcher(ctx.source());
         while (m.find()) javadoc.append(m.group()).append('\n');

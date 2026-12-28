@@ -74,9 +74,7 @@ class MismatchedCollectionsTest {
                         return null;
                     }
                 }
-                """.formatted(
-                statements
-        );
+                """.formatted(statements);
     }
 
     private static String field(String members) {

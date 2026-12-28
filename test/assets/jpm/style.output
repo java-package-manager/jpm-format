@@ -38,10 +38,8 @@ class A extends Base implements One, Two {
         executor.submit(a, () -> {
             work();
         });
-        log.info(
-                "Something that happened with a long message {} and {} of {} in {}",
-                a, b, another, somethingElse, more
-        );
+        log.info("Something that happened with a long message {} and {} of {} in {}",
+                a, b, another, somethingElse, more);
         throw new IllegalArgumentException(
                 String.format("The value %s of %s is not allowed here, use %s", a, b, somethingElse)
         );
@@ -54,24 +52,10 @@ class A extends Base implements One, Two {
         String name = ready
                 ? first.substring(0, Math.min(first.length(), 100))
                 : second.substring(0, Math.min(second.length(), 200));
-        call(
-                first.toLowerCase(),
-                second.toUpperCase(),
-                ready,
-                firstArgumentThatIsLong,
-                secondArgumentThatIsLong,
-                thirdArgumentThatIsLong
-        );
-        call(
-                first.toLowerCase(),
-                second.toUpperCase(),
-                ready,
-                firstArgumentThatIsLong,
-                secondArgumentThatIsLong,
-                thirdArgument,
-                another,
-                andAnother
-        );
+        call(first.toLowerCase(), second.toUpperCase(), ready, firstArgumentThatIsLong, secondArgumentThatIsLong,
+                thirdArgumentThatIsLong);
+        call(first.toLowerCase(), second.toUpperCase(), ready, firstArgumentThatIsLong, secondArgumentThatIsLong,
+                thirdArgument, another, andAnother);
         // a comment that is much longer than the line may be, so that it has to be wrapped at a space somewhere near
         // its end
         throw new IllegalStateException(
@@ -80,10 +64,8 @@ class A extends Base implements One, Two {
     }
 
     record Point(
-            @Nullable String first,
-            @Nullable String second,
-            List<String> theThirdComponent,
-            Map<String, Integer> fourth
+            @Nullable String first, @Nullable String second,
+            List<String> theThirdComponent, Map<String, Integer> fourth
     ) {
     }
 }

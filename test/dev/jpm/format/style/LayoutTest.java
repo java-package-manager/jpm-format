@@ -36,6 +36,7 @@ class LayoutTest {
                 Path output = input.resolveSibling(name + ".output");
                 tests.add(DynamicTest.dynamicTest(name, () -> {
                     String in = Files.readString(input, StandardCharsets.UTF_8);
+                    JpmStyleTest.doesNotCrash(in);
                     if (System.getenv("UPDATE_DOCS") != null) Files.writeString(output, jpm().format(in));
                     String expected = Files.readString(output, StandardCharsets.UTF_8);
                     jpm().assertFormats(in, expected);

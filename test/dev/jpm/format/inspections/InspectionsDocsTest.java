@@ -31,30 +31,28 @@ class InspectionsDocsTest {
         List<Inspection> all = Inspections.all();
         StringBuilder sb = new StringBuilder();
         sb.append("# IntelliJ inspections\n\n");
-        sb.append(
-                """
-                        IntelliJ IDEA's Java inspections that are on by default, and a few that are not, reimplemented on javac's syntax
-                        tree: %d of them.
-                        Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
-                        IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
-                        `linter.recommended` (the default) and are configured like the other rules, under
-                        `linter.rules.<category>.<id>` (see [rules.md](rules.md)). Those marked **off by default** run when that sets a
-                        severity.
+        sb.append("""
+                IntelliJ IDEA's Java inspections that are on by default, and a few that are not, reimplemented on javac's syntax
+                tree: %d of them.
+                Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
+                IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
+                `linter.recommended` (the default) and are configured like the other rules, under
+                `linter.rules.<category>.<id>` (see [rules.md](rules.md)). Those marked **off by default** run when that sets a
+                severity.
 
-                        Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
-                        installed, and those marked **needs types** run only then.
+                Those marked **not in IntelliJ** are jpm-format's own, mostly about threads, memory and speed.
 
-                        Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
-                        `UnusedDeclaration` and others, see [rules.md](rules.md)).
+                Some use types: they are more precise when jpm-format runs in a jpm project whose dependencies are
+                installed, and those marked **needs types** run only then.
 
-                        Those that suggest what a newer Java has say since which version. They are quiet in a module that jpm compiles for
-                        an older one.
+                Unused assignments and declarations have rules of jpm-format's own (`UnusedAssignment`,
+                `UnusedDeclaration` and others, see [rules.md](rules.md)).
 
-                        Not reimplemented: IntelliJ-specific ones (injected languages, IntelliJ's own APIs).
-                        """.formatted(
-                        all.size()
-                )
-        );
+                Those that suggest what a newer Java has say since which version. They are quiet in a module that jpm compiles for
+                an older one.
+
+                Not reimplemented: IntelliJ-specific ones (injected languages, IntelliJ's own APIs).
+                """.formatted(all.size()));
         for (Map.Entry<String, String> cat : CATEGORIES.entrySet()) {
             List<Inspection> in = all.stream()
                     .filter(i -> i.category().equals(cat.getKey()))
@@ -64,6 +62,7 @@ class InspectionsDocsTest {
             for (Inspection i : in) {
                 sb.append("\n### ").append(i.id()).append("\n\n").append(i.summary());
                 if (i.types() == Inspection.Types.REQUIRED) sb.append(" **Needs types.**");
+                if (i.own()) sb.append(" **Not in IntelliJ.**");
                 if (i.severity() == Severity.OFF) sb.append(" **Off by default.**");
                 if (i.since() > 0) sb.append(" **Since Java ").append(i.since()).append(".**");
                 sb.append("\n");

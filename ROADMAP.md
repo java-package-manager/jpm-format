@@ -32,7 +32,10 @@ Each rule only reports what is certain, with a fix where one is mechanical.
 
 ## Running
 
-- [ ] **A parallel garbage collector in the native binary**: with types, much of its time goes to native-image's serial collector.
-      On jpm's 336 files `jpm format check` takes 12 s with it and 5 s with `--gc=G1`, for 1 GB more memory. Only Oracle
-      GraalVM has G1, on Linux, and `"nativeArgs"` are the same for every native-image, so jpm needs arguments that only apply
-      where they are supported.
+- [ ] **A parallel garbage collector in the native binary**: it collects rarely now
+      ([ADR 0015](docs/adr/0015-what-a-full-run-waits-for.md)), but still on one thread. Only Oracle GraalVM has G1, on Linux, and `"nativeArgs"` are the
+      same for every native-image, so jpm needs arguments that only apply where they are supported.
+- [ ] **A faster project load**: with everything cached jpm takes 4 s for a project of 57 modules, most of a run in which no file
+      changed. It resolves the project twice, once for `project/load` and once for `project/classpaths`.
+- [ ] **Fewer checks by javac**: `FullyQualifiedNameCanBeImported` and `RedundantTypeArguments` attribute a file again for what they are
+      about to report, which takes minutes on a large project with many qualified names whose dependencies are missing.

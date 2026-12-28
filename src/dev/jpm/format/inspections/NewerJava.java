@@ -354,16 +354,16 @@ final class NewerJava {
                         String to = s.text(Scan.receiver(m)) + ".getOrDefault(" + s.text(m.getArguments().getFirst())
                                 + ", " + s.text(other) + ")";
                         Migrations.confirmed(
-                                s,
-                                List.of(new Migrations.Change(
-                                        c,
-                                        to,
-                                        type,
-                                        c,
-                                        "Can be replaced with 'Map.getOrDefault()'",
-                                        "Use Map.getOrDefault()"
-                                ))
-                        )
+                                        s,
+                                        List.of(new Migrations.Change(
+                                                c,
+                                                to,
+                                                type,
+                                                c,
+                                                "Can be replaced with 'Map.getOrDefault()'",
+                                                "Use Map.getOrDefault()"
+                                        ))
+                                )
                                 .forEach(x -> Migrations.report(s, x));
                     }
                     return super.visitConditionalExpression(c, v);

@@ -101,6 +101,7 @@ public final class Config {
             int lineWidth,
             int indentWidth,
             int continuationIndentWidth,
+            int arrayIndentWidth,
             boolean ownStyle,
             int maxBlankLines,
             boolean useTabs,
@@ -497,6 +498,7 @@ public final class Config {
                 1,
                 32
         );
+        int array = range(f.getOrDefault("arrayIndentWidth", (long) indent), "java.arrayIndentWidth", 1, 32);
         Object st = f.getOrDefault("style", OWN_STYLE);
         if (!(st instanceof String style)) {
             throw new FormatException("java.style must be a string, not " + Json.write(st));
@@ -572,6 +574,7 @@ public final class Config {
                 width,
                 indent,
                 continuation,
+                array,
                 OWN_STYLE.equals(st),
                 maxBlank,
                 bool(f.getOrDefault("useTabs", false), "java.useTabs"),
@@ -614,6 +617,7 @@ public final class Config {
             "lineWidth",
             "indentWidth",
             "continuationIndentWidth",
+            "arrayIndentWidth",
             "maxBlankLines",
             "useTabs",
             "licenseHeader"

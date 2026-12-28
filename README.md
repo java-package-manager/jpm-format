@@ -114,6 +114,7 @@ down (and `.git/info/exclude`) by git's rules, so the `build/` folders of a mult
     "lineWidth": 120,                          // 20 to 1000
     "indentWidth": 4,                          // 1 to 16
     "continuationIndentWidth": 8,              // wrapped lines; twice indentWidth by default
+    "arrayIndentWidth": 4,                     // the elements of an array initializer; indentWidth by default
     "maxBlankLines": 1,                        // blank lines kept in a row, 1 to 10
     "useTabs": false,
     "licenseHeader": "Copyright $YEAR Acme"    // without /* */; or { "file": "LICENSE_HEADER" }
@@ -199,9 +200,10 @@ line.
 | `PointlessBooleanExpression`         | complexity  | lint                    | `x == true`, `x && true` …                                                                           |
 | `EmptyCatchBlock`                    | suspicious  | lint                    | Catch blocks that hide the exception                                                                 |
 | `Deprecation`                        | suspicious  | lint, needs types, warn | Uses and overrides of deprecated classes, methods, constructors and fields                           |
+| `ObsoleteApiUsage`                   | suspicious  | lint, needs types, warn | Uses of classes, methods, constructors and fields marked `@Obsolete`                                 |
 | `SameReturnValue`                    | suspicious  | lint, warn              | Methods whose returns all return the same literal                                                    |
 | `UnusedAssignment`                   | suspicious  | lint                    | Values assigned to a local variable and never read                                                   |
-| 235 IntelliJ inspections             | all         | lint                    | IntelliJ's Java inspections, by their names there : [docs/inspections.md](docs/inspections.md)       |
+| 274 inspections                      | all         | lint                    | IntelliJ's Java inspections, and some more: [docs/inspections.md](docs/inspections.md)               |
 
 Details are in [docs/rules.md](docs/rules.md). Rule names match IntelliJ's inspection names, so existing
 `@SuppressWarnings` and `//noinspection` suppressions carry over.
@@ -458,7 +460,7 @@ a section named after a type sets that type's settings, and its own options:
 | Section      | Settings (default)                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `default`    | `lineWidth`, `indentWidth`, `continuationIndentWidth`, `maxBlankLines`, `useTabs`: each type takes those it has                                                                                                                                                                                                                                                                                         |
-| `java`       | `enabled`, `style`, `eclipseConfig`, `lineWidth`, `indentWidth` (4), `continuationIndentWidth`, `maxBlankLines`, `useTabs`, `licenseHeader` (see [Configuration](#configuration))                                                                                                                                                                                                                       |
+| `java`       | `enabled`, `style`, `eclipseConfig`, `lineWidth`, `indentWidth` (4), `continuationIndentWidth`, `arrayIndentWidth`, `maxBlankLines`, `useTabs`, `licenseHeader` (see [Configuration](#configuration))                                                                                                                                                                                                   |
 | `json`       | `style`: `"keep"` keeps line breaks, but puts every value of an object or array that makes a line end past `lineWidth` on a line of its own (the outermost first); `"compact"` puts an object or array that fits in `lineWidth` on one line (`{ "a": 1 }`, `[1, 2]`) and the rest one value per line; `"pretty"` puts every value on a line of its own. `indentWidth` (2), `maxBlankLines`, `lineWidth` |
 | `xml`        | `indentWidth` (4), `maxBlankLines`                                                                                                                                                                                                                                                                                                                                                                      |
 | `yaml`       | oxfmt's `tabWidth` (`indentWidth`), `printWidth` (`lineWidth`) and `useTabs`; oxfmt's defaults (2, 100) when not set                                                                                                                                                                                                                                                                                    |

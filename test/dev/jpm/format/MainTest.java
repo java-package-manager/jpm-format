@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MainTest {
@@ -65,5 +66,16 @@ class MainTest {
 
     private static List<Integer> sizes(List<List<Path>> chunks) {
         return chunks.stream().map(List::size).toList();
+    }
+
+    @Test
+    void aProjectOrFolderIsManyFilesAndNamedFilesAreNot() {
+        assertTrue(Main.formatsMany(List.of()));
+        assertTrue(Main.formatsMany(List.of("--check")));
+        assertTrue(Main.formatsMany(List.of("src")));
+        assertFalse(Main.formatsMany(List.of("project.jsonc")));
+        assertFalse(Main.formatsMany(List.of("--stdin", "A.java")));
+        assertFalse(Main.formatsMany(List.of("lsp")));
+        assertFalse(Main.formatsMany(List.of("--no-such-option")));
     }
 }

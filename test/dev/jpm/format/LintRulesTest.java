@@ -234,6 +234,51 @@ class LintRulesTest {
     }
 
     @Test
+    void whatTheJdkOpensIsClosed() {
+        RuleTester t = RuleTester.of(new AutoCloseableResource()).withTypes();
+        String opened = " opens is never closed: use try-with-resources";
+        assertEquals(
+                List.of(
+                        "11:24 correctness/AutoCloseableResource What 'Files.walk()'" + opened,
+                        "12:24 correctness/AutoCloseableResource What 'Files.lines()'" + opened,
+                        "14:9 correctness/AutoCloseableResource What 'new FileInputStream()'" + opened,
+                        "15:25 correctness/AutoCloseableResource The threads of 'pool' never end: use "
+                                + "try-with-resources or "
+                                + "'shutdown()'",
+                        "17:15 correctness/AutoCloseableResource What 'Arena.ofConfined()'" + opened
+                ),
+                t.findings("""
+                        import java.io.*;
+                        import java.lang.foreign.*;
+                        import java.nio.file.*;
+                        import java.util.*;
+                        import java.util.concurrent.*;
+                        import java.util.stream.*;
+
+                        class A {
+                            Stream<Path> kept(Path p) throws IOException { return Files.walk(p).filter(Files::isRegularFile); }
+                            List<Path> f(Path p) throws IOException {
+                                List<Path> l = Files.walk(p).filter(Files::isRegularFile).toList();
+                                Stream<String> lines = Files.lines(p);
+                                long n = lines.count();
+                                new FileInputStream("a").readAllBytes();
+                                ExecutorService pool = Executors.newFixedThreadPool(2);
+                                pool.submit(() -> 1);
+                                Arena arena = Arena.ofConfined();
+                                arena.allocate(8);
+                                try (Stream<Path> s = Files.list(p)) { s.forEach(System.out::println); }
+                                ExecutorService ended = Executors.newFixedThreadPool(2);
+                                ended.shutdown();
+                                Files.newBufferedReader(p).lines().iterator();
+                                "a b".lines().toList();
+                                return l;
+                            }
+                        }
+                        """)
+        );
+    }
+
+    @Test
     void serializationMembersWithoutSerial() {
         String in = """
                 import java.io.*;
@@ -256,19 +301,16 @@ class LintRulesTest {
                 ),
                 found.stream().map(Finding::brief).toList()
         );
-        assertEquals(
-                """
-                        import java.io.*;
+        assertEquals("""
+                import java.io.*;
 
-                        class A implements Serializable {
-                            @Serial
-                            private static final long serialVersionUID = 1L;
-                        """,
-                found.getFirst()
-                        .fix()
-                        .apply(in)
-                        .substring(0, found.getFirst().fix().apply(in).indexOf("    @Serial\n    private void"))
-        );
+                class A implements Serializable {
+                    @Serial
+                    private static final long serialVersionUID = 1L;
+                """, found.getFirst()
+                .fix()
+                .apply(in)
+                .substring(0, found.getFirst().fix().apply(in).indexOf("    @Serial\n    private void")));
     }
 
     @Test
@@ -477,19 +519,21 @@ class LintRulesTest {
                 RuleTester.of(new NullnessAnnotations()).check(array).getFirst().fix(),
                 "on an array, a type-use annotation would mean the elements"
         );
-        RuleTester any = RuleTester.of(new NullnessAnnotations()).config(
-                "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
-                        + " \"options\": {\"preferred\": \"any\"}}}}}}"
-        );
+        RuleTester any = RuleTester.of(new NullnessAnnotations())
+                .config(
+                        "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
+                                + " \"options\": {\"preferred\": \"any\"}}}}}}"
+                );
         assertEquals(
                 List.of("7:5 style/NullnessAnnotations Nullness annotation from org.jspecify.annotations in a file"
                         + " that also uses org.jetbrains.annotations"),
                 any.check(in).stream().map(Finding::brief).toList()
         );
-        RuleTester jetbrains = RuleTester.of(new NullnessAnnotations()).config(
-                "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
-                        + " \"options\": {\"preferred\": \"jetbrains\"}}}}}}"
-        );
+        RuleTester jetbrains = RuleTester.of(new NullnessAnnotations())
+                .config(
+                        "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
+                                + " \"options\": {\"preferred\": \"jetbrains\"}}}}}}"
+                );
         assertEquals(1, jetbrains.check(in).size());
     }
 
@@ -608,10 +652,12 @@ class LintRulesTest {
                 }
                 """;
         for (String todo : List.of("warn", "off")) {
-            RuleTester t = RuleTester.of(new NonJavadocComment(), new TodoComment()).config(
-                    "{\"linter\": {\"rules\": {\"style\": {\"NonJavadocComment\": \"error\", \"TodoComment\": \"" + todo
-                            + "\"}}}}"
-            );
+            RuleTester t = RuleTester.of(new NonJavadocComment(), new TodoComment())
+                    .config(
+                            "{\"linter\": {\"rules\": {\"style\": {\"NonJavadocComment\": \"error\", \"TodoComment\": "
+                                    + "\""
+                                    + todo + "\"}}}}"
+                    );
             List<Finding> found = t.check(in);
             List<Finding> comments = found.stream()
                     .filter(f -> f.rule().equals("NonJavadocComment"))

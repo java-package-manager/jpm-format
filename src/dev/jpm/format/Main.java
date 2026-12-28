@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
@@ -118,6 +119,13 @@ public final class Main {
                     return relaunch(args, to.classpath(), exe, false);
                 }
             }
+            List<String> heap = formatsMany(args)
+                    ? NativeImage.heap(Runtime.getRuntime().maxMemory(), System.getenv(HEAP) != null)
+                    : List.of();
+            if (!heap.isEmpty()) {
+                Integer code = again(args, heap);
+                if (code != null) return code;
+            }
             NativeImage.useJdk();
         }
         boolean child = System.getenv("JPM_FORMAT_CHILD") != null;
@@ -136,6 +144,47 @@ public final class Main {
             case "rules" -> rules();
             default -> run(args);
         };
+    }
+
+    /**
+     * Set for the native image that {@link #again} started.
+     */
+    private static final String HEAP = "JPM_FORMAT_HEAP";
+
+    /**
+     * Whether {@code args} format or check a project or folder, and not only the files they name.
+     */
+    static boolean formatsMany(List<String> args) {
+        if (!args.isEmpty() && Set.of("lsp", "test", "rules").contains(args.getFirst())) return false;
+        try {
+            Options o = parse(args);
+            return o.stdinPath() == null && (o.paths().isEmpty() || !o.paths().stream().allMatch(Files::isRegularFile));
+        } catch (FormatException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Runs this command in a new process of the native image with the options {@code heap}, and ends it if this one is asked to
+     * end. Null if it cannot be started.
+     */
+    private static Integer again(List<String> args, List<String> heap) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add(javaExecutable());
+        cmd.addAll(heap);
+        cmd.addAll(args);
+        ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
+        pb.environment().put(HEAP, "1");
+        try {
+            Process child = pb.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(child::destroy));
+            return child.waitFor();
+        } catch (IOException e) {
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return 130;
+        }
     }
 
     /**

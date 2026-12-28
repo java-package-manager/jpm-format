@@ -76,7 +76,10 @@ public final class Deprecation implements Lint {
         if (ti != null) new Uses(ctx, ti).scan(ti.tree(), null);
     }
 
-    private static final class Uses extends TreePathScanner<Void, Void> {
+    /**
+     * The uses of the elements that {@link #matches}: here the deprecated ones, in {@link ObsoleteApiUsage} others.
+     */
+    static class Uses extends TreePathScanner<Void, Void> {
         /**
          * Where an element is used: javac's tree may have one use twice, as a record's components are also the
          * parameters of its constructor.
@@ -85,7 +88,7 @@ public final class Deprecation implements Lint {
         }
 
         private final Context ctx;
-        private final TypeInfo ti;
+        final TypeInfo ti;
         private final SourcePositions positions;
         private final Set<Use> seen = new HashSet<>();
 
@@ -125,7 +128,7 @@ public final class Deprecation implements Lint {
         @Override
         public Void visitIdentifier(IdentifierTree t, Void v) {
             Element e = ti.trees().getElement(getCurrentPath());
-            if (deprecated(e)) {
+            if (matches(e)) {
                 int start = start(t);
                 String name = t.getName().toString();
                 if (written(start, name)) used(e, start, start + name.length());
@@ -137,14 +140,14 @@ public final class Deprecation implements Lint {
         @Override
         public Void visitMemberSelect(MemberSelectTree t, Void v) {
             Element e = ti.trees().getElement(getCurrentPath());
-            if (deprecated(e)) lastName(e, t, t.getIdentifier().toString());
+            if (matches(e)) lastName(e, t, t.getIdentifier().toString());
             return super.visitMemberSelect(t, v);
         }
 
         @Override
         public Void visitMemberReference(MemberReferenceTree t, Void v) {
             Element e = ti.trees().getElement(getCurrentPath());
-            if (deprecated(e)) {
+            if (matches(e)) {
                 lastName(e, t, t.getMode() == MemberReferenceTree.ReferenceMode.NEW ? "new" : t.getName().toString());
             }
             return super.visitMemberReference(t, v);
@@ -153,7 +156,7 @@ public final class Deprecation implements Lint {
         @Override
         public Void visitNewClass(NewClassTree t, Void v) {
             Element e = ti.trees().getElement(getCurrentPath());
-            if (deprecated(e)) used(e, start(t.getIdentifier()), end(t.getIdentifier()));
+            if (matches(e)) used(e, start(t.getIdentifier()), end(t.getIdentifier()));
             return super.visitNewClass(t, v);
         }
 
@@ -164,7 +167,7 @@ public final class Deprecation implements Lint {
                     && !m.getModifiers().contains(Modifier.STATIC)
                     && !m.getModifiers().contains(Modifier.PRIVATE)
                     && ti.elements().getOrigin(m) == Elements.Origin.EXPLICIT) {
-                for (ExecutableElement other : overridden(m)) {
+                for (ExecutableElement other : reportsOverrides() ? overridden(m) : List.<ExecutableElement>of()) {
                     int[] name = declaredName(t, t.getName().toString());
                     report(
                             other,
@@ -176,6 +179,10 @@ public final class Deprecation implements Lint {
                 }
             }
             return super.visitMethod(t, v);
+        }
+
+        boolean reportsOverrides() {
+            return true;
         }
 
         /**
@@ -194,7 +201,7 @@ public final class Deprecation implements Lint {
                 todo.addAll(supertypes(type));
                 for (ExecutableElement other : ElementFilter.methodsIn(type.getEnclosedElements())) {
                     if (!other.getSimpleName().equals(m.getSimpleName())
-                            || !deprecated(other)
+                            || !matches(other)
                             || !ti.elements().overrides(m, other, owner))
                         continue;
                     ExecutableElement inherited = implementation(other, owner);
@@ -297,21 +304,45 @@ public final class Deprecation implements Lint {
         }
 
         private void used(Element e, int start, int end) {
-            report(e, start, end, "'" + label(e) + "' is deprecated");
+            report(e, start, end, "'" + label(e) + "' is " + state());
         }
 
         private void report(Element e, int start, int end, String message) {
             if (start < 0 || end < start || silent(e) || !seen.add(new Use(start, e))) return;
-            String since = argument(e, "since") instanceof String s && !s.isBlank() ? " since " + s.strip() : "";
-            ctx.report(start, end, message + since + (forRemoval(e) ? " and marked for removal" : ""), null);
+            ctx.report(start, end, message + details(e), null);
+        }
+
+        /**
+         * What the messages call an element that {@link #matches}.
+         */
+        String state() {
+            return "deprecated";
+        }
+
+        /**
+         * What the annotation of {@code e} says, for the end of the message.
+         */
+        String details(Element e) {
+            return since(argument(e, "since")) + (forRemoval(e) ? " and marked for removal" : "");
+        }
+
+        static String since(Object version) {
+            return version instanceof String s && !s.isBlank() ? " since " + s.strip() : "";
+        }
+
+        /**
+         * Whether uses of {@code e} in the declaration {@code d} are left alone; {@code member} is false for a local variable,
+         * a parameter and the like.
+         */
+        boolean exempt(Element d, boolean member, Element e) {
+            return member && ti.elements().isDeprecated(d) || suppresses(d, forRemoval(e) ? "removal" : "deprecation");
         }
 
         /**
          * True where a use of {@code e} is not reported: outside a class, in the outermost class that declares it, and
-         * in a declaration that is deprecated or suppresses javac's warning.
+         * in a declaration that is {@link #exempt}.
          */
         private boolean silent(Element e) {
-            String key = forRemoval(e) ? "removal" : "deprecation";
             Element outermost = null;
             for (TreePath p = getCurrentPath(); p != null; p = p.getParentPath()) {
                 Tree t = p.getLeaf();
@@ -320,7 +351,7 @@ public final class Deprecation implements Lint {
                 if (d == null) return true;
                 if (t instanceof ClassTree) outermost = d;
                 boolean member = t instanceof ClassTree || t instanceof MethodTree || d.getKind().isField();
-                if (member && ti.elements().isDeprecated(d) || suppresses(d, key)) return true;
+                if (exempt(d, member, e)) return true;
             }
             return outermost == null || outermost.equals(outermost(e));
         }
@@ -342,11 +373,14 @@ public final class Deprecation implements Lint {
          * True for a class, method, constructor or field that javac knows is deprecated, by its annotation or by its
          * Javadoc.
          */
-        private boolean deprecated(Element e) {
+        boolean matches(Element e) {
+            return isApi(e) && ti.elements().isDeprecated(e);
+        }
+
+        static boolean isApi(Element e) {
             if (e == null) return false;
             ElementKind k = e.getKind();
-            boolean api = k.isDeclaredType() || k.isField() || k == ElementKind.METHOD || k == ElementKind.CONSTRUCTOR;
-            return api && ti.elements().isDeprecated(e);
+            return k.isDeclaredType() || k.isField() || k == ElementKind.METHOD || k == ElementKind.CONSTRUCTOR;
         }
 
         private static boolean forRemoval(Element e) {

@@ -190,15 +190,40 @@ public final class Project {
         }
         String jpm = System.getenv("JPM_EXE");
         if (jpm == null || jpm.isBlank()) jpm = "jpm";
-        try (JpmClient client = JpmClient.start(List.of(jpm, "api"), root, Map.of(), "jpm-format", Main.VERSION)) {
-            dev.jpm.api.model.Project p = client.load(root, LoadOptions.defaults());
-            return fromModel(root, p, client.classpaths(root, List.of()));
+        try {
+            return load(root, jpm);
         } catch (JpmNotInstalled e) {
             return untyped(root, System.getenv("JPM_EXE") == null ? "jpm is not on PATH" : "could not run " + jpm);
         } catch (ProtocolMismatch e) {
             return untyped(root, e.getMessage());
         } catch (JpmError e) {
             return untyped(root, "jpm could not load the project: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The project as {@code project.lock} has it, from what jpm has cached; if the lock is out of date or something is not cached,
+     * as jpm resolves it. Even with a current lock, jpm asks the project's repositories otherwise, which took 12 of 16 seconds
+     * for one with 35 of them.
+     */
+    private static Project load(Path root, String jpm) {
+        if (Files.isRegularFile(root.resolve("project.lock"))) {
+            try {
+                return load(root, jpm, Map.of("JPM_OFFLINE", "1"), new LoadOptions(true, false));
+            } catch (JpmNotInstalled | ProtocolMismatch e) {
+                throw e;
+            } catch (JpmError e) {
+                if (System.getenv("JPM_VERBOSE") != null)
+                    System.err.println("jpm needs its repositories for this project: " + e.getMessage());
+            }
+        }
+        return load(root, jpm, Map.of(), LoadOptions.defaults());
+    }
+
+    private static Project load(Path root, String jpm, Map<String, String> env, LoadOptions options) {
+        try (JpmClient client = JpmClient.start(List.of(jpm, "api"), root, env, "jpm-format", Main.VERSION)) {
+            dev.jpm.api.model.Project p = client.load(root, options);
+            return fromModel(root, p, client.classpaths(root, List.of()));
         }
     }
 
@@ -723,7 +748,7 @@ public final class Project {
         JavacTask task = task(diags, opts, List.of(unit));
         if (!flow(task, unit, diags)) return null;
         List<Error> out = new ArrayList<>();
-        for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+        for (Diagnostic<? extends JavaFileObject> d : List.copyOf(diags.getDiagnostics())) {
             if (d.getKind() != Diagnostic.Kind.ERROR) continue;
             if (d.getSource() == null || !d.getSource().toUri().equals(unit.toUri())) return null;
             out.add(new Error(d.getPosition(), d.getMessage(Locale.ROOT)));
@@ -769,11 +794,12 @@ public final class Project {
     }
 
     /**
-     * Records the first class file javac could not read among {@code diags}.
+     * Records the first class file javac could not read among {@code diags}. Writing out the message of one may make javac load
+     * a class and report another.
      */
     private void noteUnreadable(DiagnosticCollector<JavaFileObject> diags) {
         if (typeProblem.get() != null) return;
-        for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+        for (Diagnostic<? extends JavaFileObject> d : List.copyOf(diags.getDiagnostics())) {
             String code = d.getCode() == null ? "" : d.getCode();
             String msg = d.getMessage(Locale.ROOT);
             if (code.equals("compiler.err.cant.access") || msg.contains("bad class file")) {

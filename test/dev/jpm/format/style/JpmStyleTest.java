@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -16,19 +18,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JpmStyleTest {
     static RuleTester jpm(String config) {
         return RuleTester.of(
-                new ModifierOrder(),
-                new JavaFormat(),
-                new EmptyBodies(),
-                new MemberBlankLines(),
-                new KeepBlankLines(),
-                new JavadocLayout(),
-                new LineCommentSpacing(),
-                new ImportBlankLines()
-        )
+                        new ModifierOrder(),
+                        new JavaFormat(),
+                        new EmptyBodies(),
+                        new MemberBlankLines(),
+                        new KeepBlankLines(),
+                        new JavadocLayout(),
+                        new LineCommentSpacing(),
+                        new ImportBlankLines()
+                )
                 .config(config);
     }
 
+    /**
+     * Fails if a formatter does, whose changes {@code jpm format} drops.
+     */
+    static void doesNotCrash(String in) {
+        for (var f : jpm("{}").check(in)) assertNotEquals("RuleCrash", f.rule(), f.message());
+    }
+
     private static void formats(String in, String out) {
+        doesNotCrash(in);
         jpm("{}").assertFormats(in, out);
         jpm("{}").assertFormats(out, out);
     }
@@ -48,11 +58,14 @@ class JpmStyleTest {
     }
 
     @Test
-    void howTheCodeWasBrokenDoesNotMatter() throws IOException {
-        String code = asset("style.output").replaceAll("\"[^\"\n]*\"", "\"s\"").replaceAll("(?m)^ *// .*\n", "");
-        String wide = jpm("{}").format(code), narrow = jpm("{\"java\": {\"lineWidth\": 60}}").format(code);
-        assertTrue(narrow.lines().count() > wide.lines().count());
-        assertEquals(wide, jpm("{}").format(narrow));
+    void formattingTwiceChangesNothingAtAnyWidth() throws IOException {
+        for (String name : List.of("style.input", "layout/Arguments.input", "layout/WrappedArguments.input")) {
+            for (int width = 40; width <= 160; width += 8) {
+                RuleTester jpm = jpm("{\"java\": {\"lineWidth\": " + width + "}}");
+                String once = jpm.format(asset(name));
+                assertEquals(once, jpm.format(once), name + " at " + width);
+            }
+        }
     }
 
     @Test
@@ -151,6 +164,38 @@ class JpmStyleTest {
                     }
                 }
                 """);
+    }
+
+    @Test
+    void anArraysElementsHaveAnIndentOfTheirOwn() {
+        String in = "class A {\n    int[] a = {\n      1, 2,\n      3, 4\n    };\n}\n";
+        jpm("{}").assertFormats(in, "class A {\n    int[] a = {\n        1, 2,\n        3, 4\n    };\n}\n");
+        jpm("{\"java\": {\"arrayIndentWidth\": 8}}")
+                .assertFormats(in, "class A {\n    int[] a = {\n            1, 2,\n            3, 4\n    };\n}\n");
+        String wide = "class A {\n    int[] a = {1111111, 2222222, 3333333, 4444444};\n}\n";
+        jpm("{\"java\": {\"arrayIndentWidth\": 6, \"lineWidth\": 40}}").assertFormats(
+                wide,
+                "class A {\n    int[] a = {\n          1111111, 2222222, 3333333,\n          4444444\n    };\n}\n"
+        );
+    }
+
+    @Test
+    void argumentsThatStartOnALineOfTheirOwnEndBeforeTheParenthesis() {
+        RuleTester narrow = jpm("{\"java\": {\"lineWidth\": 30}}");
+        String own = "class A {\n    void f() {\n        call(\n                first, second,\n                third\n"
+                + "        );\n    }\n}\n";
+        narrow.assertFormats(own, own);
+        narrow.assertFormats(own.replace("third\n        );", "third);"), own);
+        String beside = "class A {\n    void f() {\n        call(first, second,\n                third);\n    }\n}\n";
+        narrow.assertFormats(beside, beside);
+        narrow.assertFormats(beside.replace("third);", "third\n        );"), beside);
+        jpm("{\"java\": {\"lineWidth\": 60}}")
+                .assertFormats(
+                        "class A {\n    void f() {\n        aMethodWithALongerName(new Something(first, second, third, "
+                                + "fourth));\n    }\n}\n",
+                        "class A {\n    void f() {\n        aMethodWithALongerName(\n                new "
+                                + "Something(first, second, third, fourth)\n        );\n    }\n}\n"
+                );
     }
 
     @Test

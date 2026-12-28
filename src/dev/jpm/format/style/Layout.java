@@ -69,6 +69,7 @@ public final class Layout {
                 Syntax.of(ctx, text),
                 s.indentWidth(),
                 s.continuationIndentWidth(),
+                s.arrayIndentWidth(),
                 s.maxBlankLines(),
                 s.lineWidth(),
                 from,
@@ -97,10 +98,12 @@ public final class Layout {
         private final List<Tokens.Token> toks;
         private final int indent;
         private final int continuation;
+        private final int array;
         private final int maxBlank;
         private final int width;
         private final String newline;
         private final int[] lines;
+        private final int[] written;
         private final int[] lineIndent;
         private final int[] columns;
         private final Deque<Frame> frames = new ArrayDeque<>();
@@ -120,6 +123,7 @@ public final class Layout {
                 Syntax syn,
                 int indent,
                 int continuation,
+                int array,
                 int maxBlank,
                 int width,
                 int from,
@@ -134,9 +138,11 @@ public final class Layout {
             this.toks = syn.tokens;
             this.indent = indent;
             this.continuation = continuation;
+            this.array = array;
             this.maxBlank = maxBlank;
             this.newline = Source.newline(text);
             this.lines = new int[toks.size()];
+            this.written = new int[toks.size()];
             this.lineIndent = new int[toks.size()];
             this.columns = new int[toks.size()];
             this.tokenLine = new int[toks.size()];
@@ -149,7 +155,7 @@ public final class Layout {
 
         String format() {
             breaks();
-            own = new Breaks(ctx, syn, lines, this::gap, width, indent, continuation);
+            own = new Breaks(ctx, syn, lines, written, this::gap, width, indent, continuation, array);
             own.run();
             for (int i = 0; i < toks.size(); i++) emit(i);
             if (!toks.isEmpty() && toks.getLast().start() >= to) {
@@ -181,7 +187,8 @@ public final class Layout {
                     continue;
                 }
                 Tokens.Token prev = toks.get(i - 1);
-                int n = Math.min(newlines(prev.end(), toks.get(i).start()), maxBlank + 1);
+                written[i] = newlines(prev.end(), toks.get(i).start());
+                int n = Math.min(written[i], maxBlank + 1);
                 if (syn.breakBefore[i] && n == 0) n = 1;
                 if (syn.blankBefore[i]) n = Math.max(n, 2);
                 Tokens.Token t = toks.get(i);
@@ -585,7 +592,7 @@ public final class Layout {
                     }
                 };
                 default -> {
-                    if (f.kind == ARRAY) yield f.base + indent;
+                    if (f.kind == ARRAY) yield f.base + array;
                     if (f.expectItem) yield f.base + continuation;
                     int a = lineStartingAncestor(i, f.opener);
                     if (a >= 0) yield lineIndent[a] + continuation;
@@ -605,7 +612,8 @@ public final class Layout {
         private int child(Frame f) {
             return switch (f.kind) {
                 case ROOT -> 0;
-                case BLOCK, SWITCH, ARRAY -> f.base + indent;
+                case BLOCK, SWITCH -> f.base + indent;
+                case ARRAY -> f.base + array;
                 default -> f.base + continuation;
             };
         }

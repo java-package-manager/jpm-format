@@ -8,16 +8,14 @@ class A {
             for (var z = -10; z <= 10; z++) {
                 foo(x, z);
             }
-        for (var x = 1; x <= 4; x++)
-            if (x > 2) foo(x, x);
+        for (var x = 1; x <= 4; x++) if (x > 2) foo(x, x);
         for (var x : list)
             for (var y : x) foo(x, y);
         while (a)
             for (var y : x) foo(x, y);
         for (var x : list)
             while (a) foo(x, y);
-        while (a)
-            if (b) foo(x, y);
+        while (a) if (b) foo(x, y);
         if (a)
             for (var y : x) foo(x, y);
         if (a)
@@ -118,21 +116,18 @@ class B {
                 if (a) {
                     foo(x, y);
                 }
-        for (var x : list)
-            foo(x, y -> {
-                bar();
-            });
+        for (var x : list) foo(x, y -> {
+            bar();
+        });
         for (var x : list) foo(x, y);
-        for (var x : list)
-            x.forEach(y -> {
-                bar();
-            });
+        for (var x : list) x.forEach(y -> {
+            bar();
+        });
         while (a) foo(x, y);
         if (a) foo(x, y);
-        while (a)
-            x.forEach(y -> {
-                bar();
-            });
+        while (a) x.forEach(y -> {
+            bar();
+        });
         for (int i = 0; i < 3; i++) x.y().z();
         for (var x : list)
             for (var y : x) {
@@ -165,10 +160,9 @@ class B {
                 for (var z : y) {
                     foo();
                 }
-        for (var x : list)
-            return new Object() {
-                int a;
-            };
+        for (var x : list) return new Object() {
+            int a;
+        };
         for (var x : list) /* c */
             for (var y : x) {
                 foo();
@@ -177,19 +171,16 @@ class B {
             for (var y : x) {
                 foo();
             }
-        for (var x : list)
-            int_ = new int[]{
-                1, 2
-            };
-        for (var x : list)
-            s = """
-                    a
-                    """;
-        for (var x : list)
-            foo(x, switch (x) {
-                case 1 -> 2;
-                default -> 3;
-            });
+        for (var x : list) int_ = new int[]{
+            1, 2
+        };
+        for (var x : list) s = """
+                a
+                """;
+        for (var x : list) foo(x, switch (x) {
+            case 1 -> 2;
+            default -> 3;
+        });
         for (var x : list) throw new A(x);
         if (a) foo(); /* c */
         else bar();
@@ -253,13 +244,8 @@ class C {
         else b();
         if (a) b();
         else
-            callSomethingWithLongName(
-                    argumentNumberOne,
-                    argumentTwo,
-                    argumentNumberThree,
-                    argumentNumberFour,
-                    fiveeeeeeeeeeeeee
-            );
+            callSomethingWithLongName(argumentNumberOne, argumentTwo, argumentNumberThree, argumentNumberFour,
+                    fiveeeeeeeeeeeeee);
         for (var someLongVariable : someLongListName)
             for (var anotherLongVariable : someLongVariable) {
                 callSomething(someLongVariable, a);

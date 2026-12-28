@@ -11,38 +11,40 @@ text. Lint rules only report.
 
 The layout of the code: indentation, line breaks, spacing. `java.style` picks it:
 
-- `"jpm"`, the default: the style below, which decides nearly every line break itself (ADR 0012);
+- `"jpm"`, the default: the style below (ADR 0012, ADR 0014);
 - another formatter, see [Other formatters](#other-formatters).
 
 #### The jpm style
 
-The same code always looks the same, however it was typed, and a line break shows the structure of what it breaks.
-Lines are up to `java.lineWidth` (120), blocks 4 in and wrapped lines 8.
+A line break shows the structure of what it breaks. Lines are up to `java.lineWidth` (120), blocks 4 in and wrapped lines 8.
 
-- **What fits on a line stays on one.** What does not is broken at its outermost place first.
-- **Chains** of calls get one call per line when they do not fit, or when their last call starts past column 80. A fluent
-  logger's `log.atInfo()` stays together.
+- **What fits on a line is on one.** What does not keeps the line breaks it has between its parts, as long as the lines fit, and gets
+  as few more as it needs, the outermost first.
+- **Chains** of calls stay on the lines they have, also when they would fit on one. One without line breaks that does not fit gets one
+  call per line, unless only one of its calls has arguments. A fluent logger's `log.atInfo()` stays together.
 - **Lambdas**, anonymous classes, switches and text blocks stay on the line of their call, with only their body below it.
-- **Arguments and parameters** that do not fit get a line each, and the `)` after them one of its own. A format string gets a
-  line of its own and its values go together on the next if that ends within 75% of `java.lineWidth` (column 90), else they
-  get a line each, too.
+- **Arguments** that do not fit fill the lines from the call on, and the `)` follows the last. If the first starts a line, the `)` always
+  gets a line of its own. The values of a format string go together on the line after it if they
+  fit there.
+- **Parameters** and record components that do not fit start on a line of their own, as few and as even lines as possible, and the
+  `)` after them gets its own. Those already grouped or listed one per line stay so.
 - **Values** move after the `=` as a whole when that is all it takes.
-- **`&&` and `||`** break before every operator of a condition, **`+`** only where the line is full, with a label and its value
+- **`&&` and `||`** without line breaks break before every operator of a condition, **`+`** only where the line is full, with a label and its value
   kept together, and **`? :`** before both.
 - **Strings** too long for a line are split at a space, and so are `//` comments on a line of their own.
 - **Headers**: `extends` stays while it fits, `implements` and `permits` go on a line of their own when the header does not fit. In a
-  record the components get a line each first, and `implements` stays after the `)`; several interfaces get a line each when that
+  record the components break first, and `implements` stays after the `)`; several interfaces get a line each when that
   line ends past 75% of the width.
 - A short `if (x) return;` stays on one line, empty bodies take two lines (`EmptyBodies`), and one blank line in a
   row is kept at most (`java.maxBlankLines`), also at the start and the end of a block (`KeepBlankLines`).
 - Enum constants and the rows of an array keep their lines, and a statement with a comment in the middle stays as written.
 - Modifiers are in the usual order (`ModifierOrder`).
 
-`java.lineWidth`, `java.indentWidth`, `java.continuationIndentWidth`, `java.useTabs` and `java.maxBlankLines` change its
+`java.lineWidth`, `java.indentWidth`, `java.continuationIndentWidth`, `java.arrayIndentWidth`, `java.useTabs` and `java.maxBlankLines` change its
 numbers, as an `.editorconfig` does; nothing else can be configured. `// @formatter:off` keeps a part as it is.
 
 `java.lineWidth` is 20 to 1000, `java.indentWidth` 1 to 16, `java.continuationIndentWidth` 1 to 32 (twice `indentWidth` by
-default) and `java.maxBlankLines` 1 to 10. A text block moves as a whole, which keeps its value; tabs in its indentation become
+default), `java.arrayIndentWidth`, for the elements of an array initializer, 1 to 32 (`indentWidth` by default) and `java.maxBlankLines` 1 to 10. A text block moves as a whole, which keeps its value; tabs in its indentation become
 spaces. `java.enabled: false` turns the whole formatter off.
 
 #### Other formatters
@@ -513,7 +515,12 @@ _Needs types._ An `AutoCloseable` created with `new` into a local variable and n
 every use of the variable is a call on it, none is `close()`, and none returns something that could hold it, so the
 object is neither closed, returned, stored nor passed on. Classes whose `close()` does nothing (in-memory streams,
 readers and writers and the streams of `java.util.stream`) are left alone, and so are wrappers of a closeable not
-created with them, such as `new BufferedReader(new InputStreamReader(System.in))`. A try-with-resources closes it. Also suppressed by `resource`.
+created with them, such as `new BufferedReader(new InputStreamReader(System.in))`. A try-with-resources closes it.
+
+The same goes for what the JDK's methods open: `Files.lines`, `list`, `walk`, `find` and the `new...` ones,
+`FileChannel.open`, `Arena.ofConfined` and `ofShared`, and the thread pools of `Executors` that keep their threads, which
+`shutdown()` ends too. Files and streams of files are also reported if nothing keeps them, as in `Files.list(folder).toList()` or
+`new FileInputStream(file).readAllBytes()`. Also suppressed by `resource`.
 
 ### UnusedPrivateMember
 
@@ -592,6 +599,16 @@ the element names in an annotation (`n` in `@Ann(n = 1)`).
 `@SuppressWarnings("removal")` for those that are, as in javac; `"Deprecation"`, the rule's name and IntelliJ's, suppresses
 both, and is the name for `//noinspection`. Every finding is one of javac's warnings too, so `RedundantSuppression` keeps
 a suppression this rule needs. Reported only.
+
+### ObsoleteApiUsage
+
+_Needs types._ A warning by default. A use of a class, method, constructor or field that is marked `@Obsolete`, such as
+with JetBrains' `@ApiStatus.Obsolete`, which Paper's API has: there is something better, but it is not deprecated yet. Any
+annotation of that name counts. The message has the annotation's `since`.
+
+What counts as a use is what counts for [Deprecation](#deprecation), except that overriding an obsolete method is none. Not
+reported: uses in the outermost class that declares the element, in imports, and in a class, method or field that is
+itself obsolete or deprecated. What is deprecated too is left to `Deprecation`. Reported only.
 
 ### SameReturnValue
 
