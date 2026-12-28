@@ -18,3 +18,4 @@ have no comments (see [0001](0001-decisions-live-in-adrs.md)).
 | [0011](0011-what-project-wide-rules-keep.md)                 | What project-wide rules keep between runs, and when it still holds        |
 | [0012](0012-a-style-of-its-own.md)                           | A style of its own, and the only built-in one                             |
 | [0013](0013-editorconfig.md)                                 | `.editorconfig` applies where the config says nothing                     |
+| [0014](0014-sensible-line-breaks-stay.md)                    | Sensible line breaks stay: what 0012 made worse                           |

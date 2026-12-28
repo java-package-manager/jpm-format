@@ -401,10 +401,7 @@ class InspectionsTest {
         CASES.put(
                 "UnnecessaryUnicodeEscape",
                 """
-                        class A { String s = "»\\u0041b"; String q = "\\u0022"; }""".replace(
-                        "\\u0022",
-                        "\\\\u0022"
-                )
+                        class A { String s = "»\\u0041b"; String q = "\\u0022"; }""".replace("\\u0022", "\\\\u0022")
         );
         CASES.put("TrailingWhitespacesInTextBlock", "class A { String s = \"\"\"\n    one»   \n    two\n    \"\"\"; }");
         CASES.put("CharsetObjectCanBeUsed", """

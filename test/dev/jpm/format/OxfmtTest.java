@@ -71,10 +71,7 @@ class OxfmtTest {
                         done
                         echo $n >> '%s'
                         exit $code
-                        """.formatted(
-                        dir.resolve("config.json"),
-                        dir.resolve("runs")
-                )
+                        """.formatted(dir.resolve("config.json"), dir.resolve("runs"))
         );
         assertTrue(bin.toFile().setExecutable(true));
     }
@@ -240,10 +237,11 @@ class OxfmtTest {
                 .forEach(r -> assertEquals(text, r.output()));
         assertEquals(1, warnings.size(), warnings.toString());
         assertTrue(
-                warnings.getFirst().startsWith(
-                        "oxfmt is not available, so files it formats are left as they are: oxfmt " + Oxfmt.VERSION
-                                + " has no binary for "
-                ),
+                warnings.getFirst()
+                        .startsWith(
+                                "oxfmt is not available, so files it formats are left as they are: oxfmt "
+                                        + Oxfmt.VERSION + " has no binary for "
+                        ),
                 warnings.getFirst()
         );
     }

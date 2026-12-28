@@ -113,10 +113,11 @@ class ShfmtTest {
         assertEquals("if a; then\nb\nfi\n", r.output());
         assertTrue(r.partial());
         assertTrue(
-                warnings.getFirst().startsWith(
-                        "shell is not available, so files it formats are left as they are: shfmt " + Shfmt.VERSION
-                                + " has no binary for "
-                ),
+                warnings.getFirst()
+                        .startsWith(
+                                "shell is not available, so files it formats are left as they are: shfmt "
+                                        + Shfmt.VERSION + " has no binary for "
+                        ),
                 warnings.toString()
         );
     }

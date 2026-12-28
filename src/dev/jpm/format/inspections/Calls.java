@@ -128,11 +128,13 @@ final class Calls {
 
     private static boolean declaresEquals(Scan s, TypeMirror type) {
         return type instanceof DeclaredType d
-                && ElementFilter.methodsIn(d.asElement().getEnclosedElements()).stream().anyMatch(
-                        m -> m.getSimpleName().contentEquals("equals")
-                                && m.getParameters().size() == 1
-                                && takesObject(s, m)
-                );
+                && ElementFilter.methodsIn(d.asElement().getEnclosedElements())
+                        .stream()
+                        .anyMatch(
+                                m -> m.getSimpleName().contentEquals("equals")
+                                        && m.getParameters().size() == 1
+                                        && takesObject(s, m)
+                        );
     }
 
     /**

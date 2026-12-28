@@ -256,19 +256,16 @@ class LintRulesTest {
                 ),
                 found.stream().map(Finding::brief).toList()
         );
-        assertEquals(
-                """
-                        import java.io.*;
+        assertEquals("""
+                import java.io.*;
 
-                        class A implements Serializable {
-                            @Serial
-                            private static final long serialVersionUID = 1L;
-                        """,
-                found.getFirst()
-                        .fix()
-                        .apply(in)
-                        .substring(0, found.getFirst().fix().apply(in).indexOf("    @Serial\n    private void"))
-        );
+                class A implements Serializable {
+                    @Serial
+                    private static final long serialVersionUID = 1L;
+                """, found.getFirst()
+                .fix()
+                .apply(in)
+                .substring(0, found.getFirst().fix().apply(in).indexOf("    @Serial\n    private void")));
     }
 
     @Test
@@ -477,19 +474,21 @@ class LintRulesTest {
                 RuleTester.of(new NullnessAnnotations()).check(array).getFirst().fix(),
                 "on an array, a type-use annotation would mean the elements"
         );
-        RuleTester any = RuleTester.of(new NullnessAnnotations()).config(
-                "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
-                        + " \"options\": {\"preferred\": \"any\"}}}}}}"
-        );
+        RuleTester any = RuleTester.of(new NullnessAnnotations())
+                .config(
+                        "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
+                                + " \"options\": {\"preferred\": \"any\"}}}}}}"
+                );
         assertEquals(
                 List.of("7:5 style/NullnessAnnotations Nullness annotation from org.jspecify.annotations in a file"
                         + " that also uses org.jetbrains.annotations"),
                 any.check(in).stream().map(Finding::brief).toList()
         );
-        RuleTester jetbrains = RuleTester.of(new NullnessAnnotations()).config(
-                "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
-                        + " \"options\": {\"preferred\": \"jetbrains\"}}}}}}"
-        );
+        RuleTester jetbrains = RuleTester.of(new NullnessAnnotations())
+                .config(
+                        "{\"linter\": {\"rules\": {\"style\": {\"NullnessAnnotations\": {\"level\": \"warn\","
+                                + " \"options\": {\"preferred\": \"jetbrains\"}}}}}}"
+                );
         assertEquals(1, jetbrains.check(in).size());
     }
 
@@ -608,10 +607,12 @@ class LintRulesTest {
                 }
                 """;
         for (String todo : List.of("warn", "off")) {
-            RuleTester t = RuleTester.of(new NonJavadocComment(), new TodoComment()).config(
-                    "{\"linter\": {\"rules\": {\"style\": {\"NonJavadocComment\": \"error\", \"TodoComment\": \"" + todo
-                            + "\"}}}}"
-            );
+            RuleTester t = RuleTester.of(new NonJavadocComment(), new TodoComment())
+                    .config(
+                            "{\"linter\": {\"rules\": {\"style\": {\"NonJavadocComment\": \"error\", \"TodoComment\": "
+                                    + "\""
+                                    + todo + "\"}}}}"
+                    );
             List<Finding> found = t.check(in);
             List<Finding> comments = found.stream()
                     .filter(f -> f.rule().equals("NonJavadocComment"))

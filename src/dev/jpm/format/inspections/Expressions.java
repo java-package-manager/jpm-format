@@ -1732,17 +1732,17 @@ final class Expressions {
                 && !Scan.isNull(e)
                 && s.primitive(e) == null
                 && Set.of(
-                        "Integer",
-                        "Long",
-                        "Short",
-                        "Byte",
-                        "Double",
-                        "Float",
-                        "BigInteger",
-                        "BigDecimal",
-                        "AtomicInteger",
-                        "AtomicLong"
-                )
+                                "Integer",
+                                "Long",
+                                "Short",
+                                "Byte",
+                                "Double",
+                                "Float",
+                                "BigInteger",
+                                "BigDecimal",
+                                "AtomicInteger",
+                                "AtomicLong"
+                        )
                         .stream()
                         .anyMatch(n -> s.is(
                                 e,

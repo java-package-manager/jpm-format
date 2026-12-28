@@ -1,6 +1,6 @@
 # 0012. A style of its own
 
-Status: accepted
+Status: accepted; which line breaks stay is amended by [0014](0014-sensible-line-breaks-stay.md)
 
 ## Context
 

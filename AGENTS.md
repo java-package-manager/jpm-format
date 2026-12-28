@@ -33,7 +33,7 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   `dockerfile` step; `Buf.java`, `Biome.java`, `Ruff.java`, `Gofumpt.java`, `ClangFormat.java` and `Sqruff.java`: steps that are not defaults.
   `EditorConfig.java`: the project's `.editorconfig` files (ADR 0013). `Lines.java`: `--lines`, `--changed` and `--since`. Tests never download:
   those that do are tagged `live` and need `JPM_FORMAT_LIVE=1`.
-- `src/dev/jpm/format/style/`: the `jpm` style (ADR 0012). `Layout`, with `Tokens` and `Syntax`: spacing and indents; `Breaks` and
+- `src/dev/jpm/format/style/`: the `jpm` style (ADR 0012, ADR 0014). `Layout`, with `Tokens` and `Syntax`: spacing and indents; `Breaks` and
   `LongText`: the line breaks; the rules before and after them are in `JpmStyle`. `src/dev/jpm/format/rules/`:
   lint rules. `src/dev/jpm/format/inspections/`: IntelliJ's default inspections, one nested class each, named by
   IntelliJ's short name; each has a case in `InspectionsTest` and its summary generates `docs/inspections.md`

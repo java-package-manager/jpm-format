@@ -10,11 +10,7 @@ public class Records {
     }
 
     record OneOver(
-            String alpha,
-            String beta,
-            String gamma,
-            String delta,
-            int exxxxxxxxxxxxxxxxxxx
+            String alpha, String beta, String gamma, String delta, int exxxxxxxxxxxxxxxxxxx
     ) implements Runnable {
         public void run() {
         }
@@ -28,18 +24,8 @@ public class Records {
     }
 
     record Many(
-            String first,
-            String second,
-            String third,
-            String fourth,
-            String fifth,
-            String sixth,
-            String seventh,
-            String eighth,
-            String ninth,
-            String tenth,
-            String eleventh,
-            String twelfth
+            String first, String second, String third, String fourth, String fifth, String sixth,
+            String seventh, String eighth, String ninth, String tenth, String eleventh, String twelfth
     ) {
     }
 
@@ -51,13 +37,7 @@ public class Records {
     }
 
     record Split(
-            String first,
-            String second,
-            String third,
-            String fourth,
-            String fifth,
-            String sixth,
-            String seventh,
+            String first, String second, String third, String fourth, String fifth, String sixth, String seventh,
             String eighth,
             String ninth
     ) {
@@ -70,12 +50,7 @@ public class Records {
     static class Outer {
         static class Inner {
             record Deep(
-                    String first,
-                    String second,
-                    String third,
-                    String fourth,
-                    String fifth,
-                    String sixth
+                    String first, String second, String third, String fourth, String fifth, String sixth
             ) implements Runnable {
                 public void run() {
                 }
@@ -85,8 +60,7 @@ public class Records {
 
     record Generic(
             Map<String, List<Map<String, Integer>>> first,
-            Map<String, List<Map<String, Integer>>> second,
-            Map<String, Integer> third
+            Map<String, List<Map<String, Integer>>> second, Map<String, Integer> third
     ) {
     }
 

@@ -361,25 +361,23 @@ class ContractsTest {
     void nonNullAnnotationsWhereThatIsTheDefault() throws IOException {
         assertEquals(
                 "@NonNull is redundant: everything that is not @Nullable is non-null in @NullMarked code",
-                nullability(
-                        """
-                                @NullMarked class Use<T extends »@NonNull Object> {
-                                    static final »@NonNull List<String> KEY = List.of();
-                                    List<»@NonNull String> a(»@NonNull String s, List<? extends »@NonNull Object> l) { @NonNull String t = s; List<»@NonNull String> u = List.of(t); return u; }
-                                    »@NonNull String[] b(String »@NonNull [] s, »@NotNull String t) { return s; }
-                                    »@NonNull T c(T t) { return t; }
-                                    <X extends @org.jspecify.annotations.Nullable Object> @NonNull X d(@NonNull X x) { return x; }
-                                    @Override public boolean equals(@NonNull Object o) { return o == this; }
-                                    @NullUnmarked void e(@NonNull String s, List<@NonNull String> l) {}
-                                    record R(»@NonNull String s) {}
-                                    void f(@lombok.NonNull String s, @org.jspecify.annotations.Nullable String t) {}
-                                }"""
-                                .replace("»@NonNull T c", "@NonNull T c")
-                                .replace("@NullUnmarked", "@org.jspecify.annotations.NullUnmarked")
-                                .replace("@NullMarked class", "@org.jspecify.annotations.NullMarked class")
-                                .replace("@NonNull", "@org.jspecify.annotations.NonNull")
-                                .replace("@lombok.@org.jspecify.annotations.NonNull", "@lombok.NonNull")
-                ).getFirst()
+                nullability("""
+                        @NullMarked class Use<T extends »@NonNull Object> {
+                            static final »@NonNull List<String> KEY = List.of();
+                            List<»@NonNull String> a(»@NonNull String s, List<? extends »@NonNull Object> l) { @NonNull String t = s; List<»@NonNull String> u = List.of(t); return u; }
+                            »@NonNull String[] b(String »@NonNull [] s, »@NotNull String t) { return s; }
+                            »@NonNull T c(T t) { return t; }
+                            <X extends @org.jspecify.annotations.Nullable Object> @NonNull X d(@NonNull X x) { return x; }
+                            @Override public boolean equals(@NonNull Object o) { return o == this; }
+                            @NullUnmarked void e(@NonNull String s, List<@NonNull String> l) {}
+                            record R(»@NonNull String s) {}
+                            void f(@lombok.NonNull String s, @org.jspecify.annotations.Nullable String t) {}
+                        }"""
+                        .replace("»@NonNull T c", "@NonNull T c")
+                        .replace("@NullUnmarked", "@org.jspecify.annotations.NullUnmarked")
+                        .replace("@NullMarked class", "@org.jspecify.annotations.NullMarked class")
+                        .replace("@NonNull", "@org.jspecify.annotations.NonNull")
+                        .replace("@lombok.@org.jspecify.annotations.NonNull", "@lombok.NonNull")).getFirst()
         );
         nullability("class Use { @NotNull String a(@NotNull String s, List<@NotNull String> l) { return s; } }");
     }
@@ -757,10 +755,7 @@ class ContractsTest {
                             void m(Object o, String s) { if (o.equals("a")) {} else if (o.equals("a")) {} boolean b = s.equals("a"); if (b) {} if (s.equals("a")) {} }
                             void n(String s, String t) { if (s == null || s.equals("a")) { if ("a".equals(s)) {} } if (Objects.equals(s, t)) {} if ("a".equals(s) || t == null) { if (Objects.equals(s, t)) {} } }
                             String other() { return ""; }
-                        }""".replace(
-                        "if (s.equalsIgnoreCase(\"B\"))",
-                        "if (»s.equalsIgnoreCase(\"B\"))"
-                )
+                        }""".replace("if (s.equalsIgnoreCase(\"B\"))", "if (»s.equalsIgnoreCase(\"B\"))")
         );
     }
 
@@ -802,10 +797,7 @@ class ContractsTest {
                             void f(int i, int b) { if (b < 5 && b > i) { b++; if (»b - 0 > i || b > i) {} } }
                             void g(int i, int b) { if (i < b) { i *= 2; if (i > b) {} } if (i < b) { i += b; if (i > b) {} } }
                             void h(int i, long b) { if (i < b) { i++; if (i > b) {} } }
-                        }""".replace(
-                        "»b - 0 > i || b > i",
-                        "»b > i"
-                )
+                        }""".replace("»b - 0 > i || b > i", "»b > i")
         );
     }
 
@@ -1005,10 +997,7 @@ class ContractsTest {
                             void e(long n, int m) { if (n <= m && n != m) { if (»n < m) {} } }
                             void f(Integer n, Integer m) { if (n == m) {} else if (n.equals(m)) {} if (n < m) {} else if (n >= m) {} }
                             int size; void g(int n) { if (size < n) { if (size < n) {} } } int other() { return 1; }
-                        }""".replace(
-                        "else if (n >= m) {} }\n    int size",
-                        "else if (»n >= m) {} }\n    int size"
-                )
+                        }""".replace("else if (n >= m) {} }\n    int size", "else if (»n >= m) {} }\n    int size")
         );
     }
 

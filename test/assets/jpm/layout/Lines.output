@@ -27,9 +27,11 @@ public class Lines extends Object implements Runnable {
         foo(1, 2);
         foo(bar(1, 2), 3);
         foo(1, 2);
-        list.stream().map(y -> y).forEach(y -> {
-            System.out.println(y);
-        });
+        list.stream()
+                .map(y -> y)
+                .forEach(y -> {
+                    System.out.println(y);
+                });
         foo(1, y -> {
             bar();
         });

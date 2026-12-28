@@ -49,10 +49,8 @@ class WrappedArguments {
     }
 
     void wrappedChain() {
-        return command.then(
-                Commands.argument("options", new CommandOptionsArgument(Set.of("--confirm", "--schedule")))
-                        .executes(this)
-        )
+        return command.then(Commands.argument("options", new CommandOptionsArgument(Set.of("--confirm", "--schedule")))
+                        .executes(this))
                 .executes(this::confirmationNeeded);
         return command.then(Commands.argument("options", foo(Set.of("--confirm", "--schedule"))))
                 .executes(this::confirmationNeeded);
@@ -62,8 +60,7 @@ class WrappedArguments {
         return command.then(a, foo(Set.of("--confirm", "--schedule"))).executes(this::confirmationNeeded);
         return command.then(foo(x -> {
             bar();
-        }))
-                .executes(this::confirmationNeeded);
+        })).executes(this::confirmationNeeded);
         return command.then(foo(x, y)).executes(this::confirmationNeeded);
         return a.b().then(foo(Set.of("--confirm", "--schedule"))).executes(this::confirmationNeeded);
         command.then(foo(Set.of("--confirm", "--schedule"))).executes(this::confirmationNeeded);

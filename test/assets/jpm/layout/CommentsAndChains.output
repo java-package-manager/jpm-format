@@ -20,7 +20,9 @@ class F {
             case 2:
                 break;
         }
-        Object o = new Builder().with(a, b).build();
+        Object o = new Builder()
+                .with(a, b)
+                .build();
         // a very long comment that goes past the right margin of one hundred and twenty columns, which IntelliJ leaves
         // alone
         long v = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

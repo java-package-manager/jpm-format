@@ -101,6 +101,7 @@ public final class Layout {
         private final int width;
         private final String newline;
         private final int[] lines;
+        private final int[] written;
         private final int[] lineIndent;
         private final int[] columns;
         private final Deque<Frame> frames = new ArrayDeque<>();
@@ -137,6 +138,7 @@ public final class Layout {
             this.maxBlank = maxBlank;
             this.newline = Source.newline(text);
             this.lines = new int[toks.size()];
+            this.written = new int[toks.size()];
             this.lineIndent = new int[toks.size()];
             this.columns = new int[toks.size()];
             this.tokenLine = new int[toks.size()];
@@ -149,7 +151,7 @@ public final class Layout {
 
         String format() {
             breaks();
-            own = new Breaks(ctx, syn, lines, this::gap, width, indent, continuation);
+            own = new Breaks(ctx, syn, lines, written, this::gap, width, indent, continuation);
             own.run();
             for (int i = 0; i < toks.size(); i++) emit(i);
             if (!toks.isEmpty() && toks.getLast().start() >= to) {
@@ -181,7 +183,8 @@ public final class Layout {
                     continue;
                 }
                 Tokens.Token prev = toks.get(i - 1);
-                int n = Math.min(newlines(prev.end(), toks.get(i).start()), maxBlank + 1);
+                written[i] = newlines(prev.end(), toks.get(i).start());
+                int n = Math.min(written[i], maxBlank + 1);
                 if (syn.breakBefore[i] && n == 0) n = 1;
                 if (syn.blankBefore[i]) n = Math.max(n, 2);
                 Tokens.Token t = toks.get(i);

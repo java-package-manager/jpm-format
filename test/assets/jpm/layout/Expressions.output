@@ -13,9 +13,10 @@ class Expressions {
     }
 
     Object walk() {
-        return STACK_WALKER.walk(frames -> frames.map(StackWalker.StackFrame::getDeclaringClass)
-                .filter(type -> type.getClassLoader() != null)
-                .findFirst())
+        return STACK_WALKER.walk(frames -> frames
+                        .map(StackWalker.StackFrame::getDeclaringClass)
+                        .filter(type -> type.getClassLoader() != null)
+                        .findFirst())
                 .orElse(Object.class)
                 .getClassLoader();
     }
@@ -25,13 +26,13 @@ class Expressions {
                 .projectName(plugin.getName())
                 .scheduler(
                         (task, initialDelay, period, unit) ->
-                                server.getScheduler().schedule(plugin, task, toTicks(initialDelay, unit), true)::cancel
-                )
+                                server.getScheduler().schedule(plugin, task, toTicks(initialDelay, unit), true)::cancel)
                 .scheduler(
                         (task, initialDelay, period, unit) ->
-                                Sponge.asyncScheduler()
-                                        .submit(Task.builder().delay(initialDelay, unit).execute(task).build())::cancel
-                )
+                                Sponge.asyncScheduler().submit(Task.builder()
+                                        .delay(initialDelay, unit)
+                                        .execute(task)
+                                        .build())::cancel)
                 .build();
     }
 

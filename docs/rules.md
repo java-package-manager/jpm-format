@@ -11,27 +11,28 @@ text. Lint rules only report.
 
 The layout of the code: indentation, line breaks, spacing. `java.style` picks it:
 
-- `"jpm"`, the default: the style below, which decides nearly every line break itself (ADR 0012);
+- `"jpm"`, the default: the style below (ADR 0012, ADR 0014);
 - another formatter, see [Other formatters](#other-formatters).
 
 #### The jpm style
 
-The same code always looks the same, however it was typed, and a line break shows the structure of what it breaks.
-Lines are up to `java.lineWidth` (120), blocks 4 in and wrapped lines 8.
+A line break shows the structure of what it breaks. Lines are up to `java.lineWidth` (120), blocks 4 in and wrapped lines 8.
 
-- **What fits on a line stays on one.** What does not is broken at its outermost place first.
-- **Chains** of calls get one call per line when they do not fit, or when their last call starts past column 80. A fluent
-  logger's `log.atInfo()` stays together.
+- **What fits on a line is on one.** What does not keeps the line breaks it has between its parts, as long as the lines fit, and gets
+  as few more as it needs, the outermost first.
+- **Chains** of calls stay on the lines they have, also when they would fit on one. One without line breaks that does not fit gets one
+  call per line, unless only one of its calls has arguments. A fluent logger's `log.atInfo()` stays together.
 - **Lambdas**, anonymous classes, switches and text blocks stay on the line of their call, with only their body below it.
-- **Arguments and parameters** that do not fit get a line each, and the `)` after them one of its own. A format string gets a
-  line of its own and its values go together on the next if that ends within 75% of `java.lineWidth` (column 90), else they
-  get a line each, too.
+- **Arguments** that do not fit fill the lines from the call on. The values of a format string go together on the line after it if they
+  fit there.
+- **Parameters** and record components that do not fit start on a line of their own, as few and as even lines as possible, and the
+  `)` after them gets its own. Those already grouped or listed one per line stay so.
 - **Values** move after the `=` as a whole when that is all it takes.
-- **`&&` and `||`** break before every operator of a condition, **`+`** only where the line is full, with a label and its value
+- **`&&` and `||`** without line breaks break before every operator of a condition, **`+`** only where the line is full, with a label and its value
   kept together, and **`? :`** before both.
 - **Strings** too long for a line are split at a space, and so are `//` comments on a line of their own.
 - **Headers**: `extends` stays while it fits, `implements` and `permits` go on a line of their own when the header does not fit. In a
-  record the components get a line each first, and `implements` stays after the `)`; several interfaces get a line each when that
+  record the components break first, and `implements` stays after the `)`; several interfaces get a line each when that
   line ends past 75% of the width.
 - A short `if (x) return;` stays on one line, empty bodies take two lines (`EmptyBodies`), and one blank line in a
   row is kept at most (`java.maxBlankLines`), also at the start and the end of a block (`KeepBlankLines`).

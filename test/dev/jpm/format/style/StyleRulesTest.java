@@ -613,7 +613,7 @@ class StyleRulesTest {
     }
 
     @Test
-    void parametersAndArgumentsThatDoNotFitGetALineEach() {
+    void parametersAndArgumentsThatDoNotFitShareLines() {
         jpm().assertFormats(
                 """
                         class CharacterDamageEvent {
@@ -626,22 +626,15 @@ class StyleRulesTest {
                 """
                         class CharacterDamageEvent {
                             public CharacterDamageEvent(
-                                    final Character character,
-                                    final Player viewer,
-                                    final DamageSource source,
-                                    final double damage
+                                    final Character character, final Player viewer, final DamageSource source, final double damage
                             ) {
-                                Preconditions.checkArgument(
-                                        points.stream().map(Location::getWorld).allMatch(Objects::nonNull),
-                                        "World cannot be null"
-                                );
+                                Preconditions.checkArgument(points.stream().map(Location::getWorld).allMatch(Objects::nonNull),
+                                        "World cannot be null");
                             }
 
                             <T> ClickAction<T> create(
-                                    final ActionType<T> actionType,
-                                    final EnumSet<ClickType> clickTypes,
-                                    final T input,
-                                    final Consumer<ClickAction<T>> configurator
+                                    final ActionType<T> actionType, final EnumSet<ClickType> clickTypes,
+                                    final T input, final Consumer<ClickAction<T>> configurator
                             ) throws IOException;
                         }
                         """
@@ -649,19 +642,122 @@ class StyleRulesTest {
     }
 
     @Test
-    void theValuesOfAFormatStringShareALineUpToThreeQuartersOfTheWidth() {
-        String message =
-                "\"Imported {} users from {} in {}, which is a message that is long enough to need its own line\"";
-        String code =
-                "class A {\n    void f() {\n        log.info(\n                %s,\n                %s\n        );\n   "
-                        + " }\n}\n";
-        String fits = "a".repeat(71) + ", b", over = "a".repeat(72) + ", b";
-        String together = code.formatted(message, fits);
-        jpm().assertFormats(together, together);
+    void theValuesOfAFormatStringShareALineAfterIt() {
         jpm().assertFormats(
-                code.formatted(message, over),
-                code.formatted(message, over.replace(", ", ",\n                "))
+                """
+                        class A {
+                            void f() {
+                                log.info("Imported {} users from {} in {}, which is a message that is long enough to break", count, source.name(), time);
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            void f() {
+                                log.info("Imported {} users from {} in {}, which is a message that is long enough to break",
+                                        count, source.name(), time);
+                            }
+                        }
+                        """
         );
+    }
+
+    @Test
+    void lineBreaksBetweenPartsStayWhileTheLinesFit() {
+        String code = """
+                class A {
+                    static final Plugin LUCKPERMS = new Plugin("LuckPerms", "LuckPerms-Bukkit-5.5.95.jar",
+                            "https://example.com/data/versions/LuckPerms-Bukkit-5.5.95.jar", "SHA-512",
+                            "4d9fab157dafa710fb3277b2b5ade1d01590e14cef17e0210acc36360aa3d5a0987d5878424c8c4f643ea1922870c63e");
+
+                    record Style(
+                            Billboard billboard, Vector3fc scale, @Nullable Brightness brightness,
+                            @Nullable Color background, boolean shadowed, boolean seeThrough, TextAlignment alignment,
+                            int textOpacity, @Nullable Color glowColor
+                    ) {
+                    }
+
+                    Effect<?> f() {
+                        final var type = provider instanceof Wrapper ? "service wrapper"
+                                : provider instanceof Controller ? "controller that has a name which is long" : null;
+                        if (type != null) plugin.getComponentLogger().info("Unregistered {} for {} - {} ({})", type,
+                                event.getProvider().getPlugin().getName(),
+                                event.getProvider().getPriority().name());
+                        return Effect.all(holders.map(holder -> {
+                            return holder.get();
+                        }).toList()).tap(found -> found.clear());
+                    }
+                }
+                """;
+        jpm().assertFormats(code, code);
+    }
+
+    @Test
+    void aChainStaysOnTheLinesItHasAndOneWithoutAnyStaysOnOneThatFits() {
+        String code = """
+                class A {
+                    Object f() {
+                        users.stream()
+                                .filter(User::active)
+                                .toList();
+                        return controller.getAccount(accountId).exists().map(exists -> exists).orElseGet(() -> null).get();
+                    }
+                }
+                """;
+        jpm().assertFormats(code, code);
+    }
+
+    @Test
+    void whatFitsOnALineIsJoined() {
+        jpm().assertFormats(
+                """
+                        class A {
+                            void f(int a,
+                                   int b) {
+                                call(a,
+                                        b);
+                                g(a, bar(
+                                        b
+                                ));
+                                boolean c = a > 1
+                                        && b > 1;
+                                call(a,
+                                        () -> {
+                                            g();
+                                        });
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            void f(int a, int b) {
+                                call(a, b);
+                                g(a, bar(b));
+                                boolean c = a > 1 && b > 1;
+                                call(a, () -> {
+                                    g();
+                                });
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void severalArgumentsWithBlocksKeepTheirLines() {
+        String code = """
+                class A {
+                    Map<String, Runnable> hooks = Map.ofEntries(
+                            Map.entry("one", () -> {
+                                one();
+                            }),
+                            Map.entry("two", () -> {
+                                two();
+                            })
+                    );
+                }
+                """;
+        jpm().assertFormats(code, code);
     }
 
     @Test
@@ -736,20 +832,15 @@ class StyleRulesTest {
                         """,
                 """
                         public record SimpleNotification<T>(
-                                NotificationTrigger trigger,
-                                NotificationType<T> type,
-                                T input
+                                NotificationTrigger trigger, NotificationType<T> type, T input
                         ) implements Notification<T> {
                             record Two(
-                                    NotificationTrigger trigger,
-                                    NotificationType<String> type,
-                                    String input
+                                    NotificationTrigger trigger, NotificationType<String> type, String input
                             ) implements Notification<String>, Comparable<Two> {
                             }
 
                             record Three(
-                                    NotificationTrigger trigger,
-                                    String input
+                                    NotificationTrigger trigger, String input
                             ) implements
                                     Notification<String>,
                                     Comparable<Three>,

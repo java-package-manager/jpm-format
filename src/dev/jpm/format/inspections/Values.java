@@ -364,9 +364,12 @@ final class Values {
                     if (!(statement.getParentPath().getLeaf() instanceof BlockTree b)) return false;
                     int at = b.getStatements().indexOf(statement.getLeaf());
                     String read = name(a.getExpression());
-                    return b.getStatements().stream().skip(at + 1L).anyMatch(
-                            t -> Scan.expression(t) instanceof AssignmentTree x && name(x.getVariable()).equals(read)
-                    );
+                    return b.getStatements().stream()
+                            .skip(at + 1L)
+                            .anyMatch(
+                                    t -> Scan.expression(t) instanceof AssignmentTree x
+                                            && name(x.getVariable()).equals(read)
+                            );
                 }
 
                 private void check(String target, ExpressionTree value, String how) {

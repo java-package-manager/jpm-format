@@ -100,12 +100,8 @@ class RulesTest {
                 class A {
                    void f() {
                       if (true) {
-                         call(
-                               aaaaaaaaaa,
-                               bbbbbbbbbb,
-                               cccccccccc,
-                               dddddddddd
-                         );
+                         call(aaaaaaaaaa, bbbbbbbbbb, cccccccccc,
+                               dddddddddd);
                       }
                    }
                 }
@@ -436,11 +432,12 @@ class RulesTest {
         );
         assertTrue(found.stream().allMatch(f -> f.severity() == Severity.WARN));
         List<Fix.Edit> edits = found.stream().flatMap(f -> f.fix().edits().stream()).toList();
-        assertTrue(Fix.apply(source, edits).contains(
-                " * From OSV (<a href=\"https://osv.dev\">https://osv.dev</a>): see "
-                        + "<a href=\"https://example.com/a_(b)\">https://example.com/a_(b)</a>. "
-                        + "Or <a href=\"http://x.org/c\">http://x.org/c</a>.\n"
-        ));
+        assertTrue(Fix.apply(source, edits)
+                .contains(
+                        " * From OSV (<a href=\"https://osv.dev\">https://osv.dev</a>): see "
+                                + "<a href=\"https://example.com/a_(b)\">https://example.com/a_(b)</a>. "
+                                + "Or <a href=\"http://x.org/c\">http://x.org/c</a>.\n"
+                ));
     }
 
     @Test

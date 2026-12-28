@@ -255,10 +255,10 @@ class EngineTest {
             assertEquals(
                     List.of(),
                     ws.engine.run(
-                            "src/module-info.java",
-                            Files.readString(dir.resolve("src/module-info.java")),
-                            Engine.Mode.CHECK
-                    )
+                                    "src/module-info.java",
+                                    Files.readString(dir.resolve("src/module-info.java")),
+                                    Engine.Mode.CHECK
+                            )
                             .findings()
             );
         } finally {
@@ -896,8 +896,9 @@ class EngineTest {
         assertEquals(
                 2,
                 typed.attributeAll(
-                        Map.of(dir.resolve("src/com/acme/Base.java"), base, dir.resolve("src/com/acme/Cow.java"), cow)
-                )
+                                Map.of(dir.resolve("src/com/acme/Base.java"), base,
+                                        dir.resolve("src/com/acme/Cow.java"), cow)
+                        )
                         .size()
         );
     }
@@ -1671,11 +1672,11 @@ class EngineTest {
         assertEquals(
                 new SpotlessSteps.Step("jsonSimple", null, Map.of("indent", 2L)),
                 SpotlessSteps.parse(List.of(Map.of(
-                        "include",
-                        List.of("*.json"),
-                        "steps",
-                        List.of(Map.of("step", "jsonSimple", "indent", 2L))
-                )))
+                                "include",
+                                List.of("*.json"),
+                                "steps",
+                                List.of(Map.of("step", "jsonSimple", "indent", 2L))
+                        )))
                         .getFirst()
                         .steps()
                         .getFirst()
@@ -1731,10 +1732,12 @@ class EngineTest {
                 ctx.report(0, 1, "max=" + ctx.options().get("max"), null);
             }
         };
-        RuleTester t = RuleTester.of(withOptions).config(
-                "{ \"linter\": { \"rules\": { \"custom\": { \"Opts\": { \"level\": \"error\", \"options\": { \"max\": "
-                        + "3 } } } } } }"
-        );
+        RuleTester t = RuleTester.of(withOptions)
+                .config(
+                        "{ \"linter\": { \"rules\": { \"custom\": { \"Opts\": { \"level\": \"error\", \"options\": { "
+                                + "\"max\": "
+                                + "3 } } } } } }"
+                );
         List<Finding> fs = t.check("class A {}");
         assertEquals("max=3", fs.getFirst().message());
         assertEquals(Severity.ERROR, fs.getFirst().severity());
