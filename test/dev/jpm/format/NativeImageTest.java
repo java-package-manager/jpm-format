@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -93,5 +94,13 @@ class NativeImageTest {
         assertEquals(25, NativeImage.javaVersion("25-graal"));
         assertEquals(0, NativeImage.javaVersion("latest"));
         assertEquals(0, NativeImage.javaVersion(null));
+    }
+
+    @Test
+    void theHeapStartsWithRoomForWhatTheMachineHas() {
+        assertEquals(List.of("-Xmn4096m", "-Xms8192m"), NativeImage.heap(25L << 30, false));
+        assertEquals(List.of("-Xmn1024m", "-Xms2048m"), NativeImage.heap(6L << 30, false));
+        assertEquals(List.of(), NativeImage.heap(2L << 30, false));
+        assertEquals(List.of(), NativeImage.heap(25L << 30, true));
     }
 }

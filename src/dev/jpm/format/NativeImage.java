@@ -100,6 +100,17 @@ final class NativeImage {
     }
 
     /**
+     * The options with which the image collects garbage rarely, for a run over many files, or none if it has them or the
+     * machine has little memory. The image's collector stops every thread and copies on one of them, and starts with room for
+     * 50 MB of new objects: over a project of 400 files that took 11 of 15 seconds, and 3 with these. They can only be
+     * given when the image starts.
+     */
+    static List<String> heap(long maxMemory, boolean given) {
+        long young = Math.min(4096, maxMemory / 6 >> 20);
+        return given || young < 512 ? List.of() : List.of("-Xmn" + young + "m", "-Xms" + 2 * young + "m");
+    }
+
+    /**
      * A JVM to hand work to: jpm-format's classpath, and the {@code java} to start it with, or null for the JDK the
      * binary reads javac's platform classes from ({@link #jdk()}).
      */
