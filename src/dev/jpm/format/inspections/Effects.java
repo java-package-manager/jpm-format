@@ -10,12 +10,17 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.IfTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.UnaryTree;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
+import dev.jpm.format.api.Context;
+import dev.jpm.format.nullness.Contracts;
 
 import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
@@ -24,14 +29,46 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * What a method's body assigns besides its own variables.
+ * What a method's body changes besides its own variables.
  */
-final class Effects {
+public final class Effects {
     /**
-     * An assignment to {@code at}, a part of {@code owner}: {@code this}, {@code static} or {@code param1}.
+     * A change of {@code at}, a part of {@code owner}: {@code this}, {@code static} or {@code param1}. If {@code call} is not
+     * null, {@code at} is the method of a call, and {@code call} says what that does; {@code owner} is {@code io} if it prints.
      */
-    record Change(ExpressionTree at, String owner) {
+    record Change(ExpressionTree at, String owner, String call) {
     }
+
+    /**
+     * How deep calls are followed.
+     */
+    private static final int MAX_DEPTH = 5;
+
+    private static final Set<String> CHANGING = Set.of(
+            "add",
+            "addAll",
+            "addFirst",
+            "addLast",
+            "clear",
+            "merge",
+            "offer",
+            "poll",
+            "pop",
+            "push",
+            "put",
+            "putAll",
+            "putIfAbsent",
+            "remove",
+            "removeAll",
+            "removeFirst",
+            "removeIf",
+            "removeLast",
+            "replaceAll",
+            "retainAll",
+            "set",
+            "sort"
+    );
+    private static final Set<String> PRINTING = Set.of("print", "println", "printf", "append", "write", "format");
 
     private Effects() {
     }
@@ -41,6 +78,29 @@ final class Effects {
      * the method may have made itself are left out, as are private fields that a condition of the method reads: caches.
      */
     static List<Change> of(Scan s, MethodTree m, ExecutableElement e) {
+        return of(s, m, e, null);
+    }
+
+    /**
+     * What {@link #of} finds, and what {@code m} changes by the methods it calls: those of collections, those of the same file
+     * that cannot be overridden, and those that print to {@code System.out} or {@code System.err}. Private maps are left out:
+     * they may be caches.
+     */
+    static List<Change> withCalls(Scan s, MethodTree m, ExecutableElement e) {
+        return of(s, m, e, Set.of(e));
+    }
+
+    /**
+     * True if {@code m} certainly does more than compute its result.
+     */
+    public static boolean any(Context ctx, MethodTree m, ExecutableElement e) {
+        return !withCalls(new Scan(ctx, true), m, e).isEmpty();
+    }
+
+    /**
+     * @param above the methods that are being followed, or null to follow no calls
+     */
+    private static List<Change> of(Scan s, MethodTree m, ExecutableElement e, Set<ExecutableElement> above) {
         List<Change> out = new ArrayList<>();
         Set<String> conditions = new HashSet<>(), assigned = new HashSet<>();
         new TreeScanner<Void, Void>() {
@@ -48,7 +108,7 @@ final class Effects {
                 ExpressionTree x = Scan.strip(t);
                 if (x instanceof IdentifierTree i) assigned.add(i.getName().toString());
                 String owner = owner(x);
-                if (owner != null) out.add(new Change(x, owner));
+                if (owner != null) out.add(new Change(x, owner, null));
             }
 
             private String owner(ExpressionTree x) {
@@ -69,6 +129,64 @@ final class Effects {
                 if (i.getName().contentEquals("this") || el.getKind().isField()) return "this";
                 int k = e.getParameters().indexOf(el);
                 return k < 0 ? null : "param" + (k + 1);
+            }
+
+            @Override
+            public Void visitMethodInvocation(MethodInvocationTree t, Void v) {
+                if (above != null && s.element(t) instanceof ExecutableElement called) call(t, called);
+                return super.visitMethodInvocation(t, v);
+            }
+
+            private void call(MethodInvocationTree t, ExecutableElement called) {
+                ExpressionTree on = Scan.receiver(t);
+                String name = called.getSimpleName().toString();
+                if (on != null && CHANGING.contains(name) && isCollection(on)) {
+                    String owner = root(on);
+                    if (owner != null && !isPrivateMap(on)) out.add(new Change(on, owner, null));
+                    return;
+                }
+                if (on != null && PRINTING.contains(name) && isConsole(s.element(on))) {
+                    out.add(new Change(t.getMethodSelect(), "io", "prints"));
+                    return;
+                }
+                boolean isStatic = called.getModifiers().contains(Modifier.STATIC);
+                if (!isStatic && on != null && !(on instanceof IdentifierTree i && i.getName().contentEquals("this"))
+                        || called.getKind() != ElementKind.METHOD
+                        || Contracts.overridable(called)
+                        || Contracts.contract(called) != null
+                        || above.size() >= MAX_DEPTH
+                        || above.contains(called))
+                    return;
+                TreePath path = s.types().trees().getPath(called);
+                if (path == null
+                        || path.getCompilationUnit() != s.root()
+                        || !(path.getLeaf() instanceof MethodTree body)
+                        || body.getBody() == null)
+                    return;
+                Set<ExecutableElement> next = new HashSet<>(above);
+                next.add(called);
+                for (Change c : of(s, body, called, next)) {
+                    if (c.owner().startsWith("param")) continue;
+                    String does = c.call() == null ? "changes '" + s.text(c.at()) + "'" : c.call();
+                    out.add(new Change(t.getMethodSelect(), c.owner(), does));
+                    return;
+                }
+            }
+
+            private boolean isCollection(ExpressionTree on) {
+                return s.isA(on, "java.util.Collection") || s.isA(on, "java.util.Map");
+            }
+
+            private boolean isPrivateMap(ExpressionTree on) {
+                Element f = s.element(Scan.strip(on));
+                return f != null && f.getModifiers().contains(Modifier.PRIVATE) && s.isA(on, "java.util.Map");
+            }
+
+            private static boolean isConsole(Element f) {
+                return f != null
+                        && f.getKind().isField()
+                        && Set.of("out", "err").contains(f.getSimpleName().toString())
+                        && f.getEnclosingElement().toString().equals("java.lang.System");
             }
 
             private void condition(Tree t) {

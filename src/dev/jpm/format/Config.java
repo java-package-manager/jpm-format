@@ -4,6 +4,7 @@ import dev.jpm.format.api.Formatter;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.api.Severity;
+import dev.jpm.format.rules.MissingContract;
 import dev.jpm.format.rules.OnDemandImport;
 import dev.jpm.format.rules.TrailingComma;
 import dev.jpm.format.style.StyleRule;
@@ -82,7 +83,8 @@ public final class Config {
             "RedundantSuppression",
             "RedundantTypeArguments",
             "Convert2Diamond",
-            "RedundantCast"
+            "RedundantCast",
+            MissingContract.ID
     );
 
     /**

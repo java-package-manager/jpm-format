@@ -22,13 +22,13 @@ import dev.jpm.format.nullness.Limit;
 import dev.jpm.format.nullness.Null;
 import dev.jpm.format.nullness.NullAnnotations;
 import dev.jpm.format.nullness.Range;
+import dev.jpm.format.nullness.Violations;
 import dev.jpm.format.nullness.Written;
 
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
@@ -83,7 +83,10 @@ final class Annotations {
                             + "reported."
                             + " So is a method that is `pure`, or says what it `mutates`, and assigns a field or an "
                             + "array element"
-                            + " it may not change; a private field that only keeps a result (`if (hash == 0) hash = "
+                            + " it may not change, itself or in a method of the same file that it calls, adds to or "
+                            + "removes"
+                            + " from a collection it may not change, or, if it is `pure`, prints to `System.out` or"
+                            + " `System.err`; a private field that only keeps a result (`if (hash == 0) hash = "
                             + "…`) may."
             );
         }
@@ -120,7 +123,7 @@ final class Annotations {
                     if (NullAnnotations.value(contract, "value") instanceof String text) {
                         try {
                             for (Clause c : Clause.parse(text))
-                                if (problem == null) problem = problem(c, e);
+                                if (problem == null) problem = Violations.problem(c, e);
                         } catch (IllegalArgumentException x) {
                             problem = x.getMessage();
                         }
@@ -184,12 +187,15 @@ final class Annotations {
                         for (String x : mutates.split(","))
                             allowed.add(x.strip().equals("param") ? "param1" : x.strip());
                     if (e.getKind() == ElementKind.CONSTRUCTOR) allowed.add("this");
-                    for (Effects.Change c : Effects.of(s, m, e)) {
-                        if (allowed.contains(c.owner())) continue;
+                    for (Effects.Change c : Effects.withCalls(s, m, e)) {
+                        if (allowed.contains(c.owner()) || !pure && c.owner().equals("io")) continue;
                         s.report(
                                 c.at(),
                                 "The contract says that the method " + (pure ? "is pure" : "only changes " + mutates)
-                                        + ", but it changes '" + s.text(c.at()) + "'"
+                                        + ", but it "
+                                        + (c.call() == null
+                                                ? "changes '" + s.text(c.at()) + "'"
+                                                : "calls '" + s.text(c.at()) + "()', which " + c.call())
                         );
                     }
                 }
@@ -203,108 +209,16 @@ final class Annotations {
                 }
 
                 private void body(MethodTree m, List<Clause> clauses, String of, Set<Tree> reported) {
-                    for (int k = 0; k < clauses.size(); k++) {
-                        Clause c = clauses.get(k);
-                        if (c.effect() == Clause.Effect.ANY) continue;
-                        Analysis a = new Analysis(s.types(), getCurrentPath(), Analysis.Mode.LENIENT);
-                        if (!a.run(c)) return;
-                        for (Analysis.Return r : a.returns()) {
-                            if (!r.certain() || mayMatch(clauses.subList(0, k), r) || !breaks(c, r)) continue;
-                            Tree at = r.tree() == null
-                                    ? m.getReturnType() == null ? m : m.getReturnType()
-                                    : r.tree().getExpression() == null ? r.tree() : r.tree().getExpression();
-                            if (reported.add(at)) s.report(at, "The contract clause '" + c + "'" + of + " is violated");
-                        }
+                    for (Violations.Violation x : Violations.of(s.types(), getCurrentPath(), clauses)) {
+                        ReturnTree r = x.at();
+                        Tree at = r == null
+                                ? m.getReturnType() == null ? m : m.getReturnType()
+                                : r.getExpression() == null ? r : r.getExpression();
+                        if (reported.add(at))
+                            s.report(at, "The contract clause '" + x.clause() + "'" + of + " is violated");
                     }
                 }
             }.run();
-        }
-
-        /**
-         * What is wrong with {@code c} on {@code e}, or null.
-         */
-        private static String problem(Clause c, ExecutableElement e) {
-            int params = e.getParameters().size();
-            if (c.args().size() != params) {
-                return "the method has " + params + (params == 1 ? " parameter" : " parameters")
-                        + ", but the clause '" + c + "' has " + c.args().size();
-            }
-            for (int k = 0; k < params; k++) {
-                VariableElement p = e.getParameters().get(k);
-                String wrong = wrong(c.args().get(k).name(), p.asType());
-                if (wrong != null)
-                    return "parameter '" + p.getSimpleName() + "' " + wrong + ", in the clause '" + c + "'";
-            }
-            TypeMirror type = e.getReturnType();
-            boolean nothing = type.getKind() == TypeKind.VOID;
-            return switch (c.effect()) {
-                case ANY, FAIL -> null;
-                case THIS -> nothing
-                        || e.getModifiers().contains(Modifier.STATIC)
-                        || e.getKind() == ElementKind.CONSTRUCTOR
-                        ? "'this' is only for instance methods that return something"
-                        : null;
-                case PARAM -> c.param() >= params
-                        ? "there is no parameter " + (c.param() + 1)
-                        : nothing ? "the method returns nothing, so its clauses can only end in 'fail'" : null;
-                case NEW -> nothing && e.getKind() == ElementKind.METHOD || type.getKind().isPrimitive()
-                        ? "'new' is only for methods that return an object"
-                        : null;
-                case NULL, NOT_NULL, TRUE, FALSE -> {
-                    if (nothing) yield "the method returns nothing, so its clauses can only end in 'fail'";
-                    String wrong = wrong(c.effect().name(), type);
-                    yield wrong == null ? null : "the result " + wrong + ", in the clause '" + c + "'";
-                }
-            };
-        }
-
-        private static String wrong(String constraint, TypeMirror type) {
-            boolean primitive = type.getKind().isPrimitive();
-            return switch (constraint) {
-                case "NULL", "NOT_NULL" -> primitive ? "is primitive and never null" : null;
-                case "TRUE", "FALSE" -> type.getKind() == TypeKind.BOOLEAN
-                        || type.getKind() == TypeKind.TYPEVAR
-                        || Set.of("Boolean", "Object").contains(type.toString().replaceAll(".*\\.", ""))
-                        ? null
-                        : "is not a boolean";
-                default -> null;
-            };
-        }
-
-        /**
-         * True if one of {@code clauses}, which come first, may be the one that is about the path to {@code r}.
-         */
-        private static boolean mayMatch(List<Clause> clauses, Analysis.Return r) {
-            for (Clause c : clauses) {
-                boolean no = false;
-                for (int k = 0; k < c.args().size(); k++) {
-                    no |= Boolean.FALSE.equals(Analysis.matches(c.args().get(k), r.arguments().get(k)));
-                }
-                if (!no) return true;
-            }
-            return false;
-        }
-
-        /**
-         * True if what {@code r} returns is certainly not what {@code c} says.
-         */
-        private static boolean breaks(Clause c, Analysis.Return r) {
-            Analysis.Val v = r.value();
-            return switch (c.effect()) {
-                case ANY -> false;
-                case FAIL -> true;
-                case NULL -> v.n() == Null.NON_NULL;
-                case NOT_NULL -> v.n() == Null.NULL;
-                case TRUE -> Boolean.FALSE.equals(v.bool());
-                case FALSE -> Boolean.TRUE.equals(v.bool());
-                case THIS -> v.n() == Null.NULL || v.origin() != null && !v.origin().equals("this");
-                case NEW -> v.n() == Null.NULL || v.origin() != null && !v.origin().equals("new");
-                case PARAM -> {
-                    Analysis.Val p = r.arguments().get(c.param());
-                    if (v.origin() != null) yield !v.origin().equals("param" + (c.param() + 1)) && v.id() != p.id();
-                    yield v.n() == Null.NULL && p.n() == Null.NON_NULL || v.n() == Null.NON_NULL && p.n() == Null.NULL;
-                }
-            };
         }
     }
 

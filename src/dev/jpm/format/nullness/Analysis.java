@@ -2578,8 +2578,8 @@ public final class Analysis {
         Contracts.Known known = e == null ? Contracts.Known.NOTHING : contracts.of(e);
         String key = call instanceof MethodInvocationTree ? key(call) : null;
         Val before = key == null ? null : s.vars().get(key);
-        if (!known.pure() && (mustFail || !constrained.isEmpty() && argTrees.stream().anyMatch(this::mayBeChecked)))
-            s = s.taint();
+        boolean checked = !constrained.isEmpty() && argTrees.stream().anyMatch(this::mayBeChecked);
+        if (!known.pure() && (checked || mustFail && !contracts.neverThrows(e))) s = s.taint();
         if (mode == Mode.LENIENT && e != null && known.clauses().isEmpty()) {
             s = asserted(e, s, args, argTrees, receiverTree);
             if (s == null) return List.of();

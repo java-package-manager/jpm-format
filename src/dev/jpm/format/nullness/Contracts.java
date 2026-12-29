@@ -36,6 +36,7 @@ import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
+import javax.lang.model.util.Elements;
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -215,6 +216,7 @@ public final class Contracts {
     private final Map<ExecutableElement, Known> known = new HashMap<>();
     private final Map<ExecutableElement, TreePath> bodies = new HashMap<>();
     private final Map<ExecutableElement, Boolean> pure = new HashMap<>();
+    private final Map<ExecutableElement, Boolean> returning = new HashMap<>();
     private final Set<ExecutableElement> busy = new HashSet<>();
     private final Map<ExecutableElement, Boolean> together = new HashMap<>();
     private final Map<ExecutableElement, Effects> effects = new HashMap<>();
@@ -264,6 +266,40 @@ public final class Contracts {
 
     private Known unseen(ExecutableElement m) {
         return new Known(jdkOrExplicit(m), false, explicitlyPure(m), List.of(), false, null);
+    }
+
+    /**
+     * What the body of {@code m} shows, whatever its own {@code @Contract} says; null if it can be overridden or has none.
+     */
+    public Known shown(ExecutableElement m) {
+        of(m);
+        if (!isInferred(m)) return null;
+        TreePath path = body(m);
+        Shown shown = infer(path, m);
+        return new Known(shown.clauses(), false, pure(m, new HashSet<>()), failures(path, m), shown.ends(), null);
+    }
+
+    /**
+     * True if the body of {@code m}, which may be null, shows that it returns whatever its arguments are.
+     */
+    boolean neverThrows(ExecutableElement m) {
+        if (m == null || !isInferred(m)) return false;
+        Boolean k = returning.get(m);
+        if (k != null) return k;
+        returning.put(m, false);
+        TreePath path = body(m);
+        Known seen = of(m);
+        List<Clause.Arg> any = Collections.nCopies(m.getParameters().size(), Clause.Arg.ANY);
+        Analysis a = new Analysis(ti, path, Analysis.Mode.INFER);
+        boolean out = !seen.fails()
+                && !seen.ends()
+                && (m.getKind() != ElementKind.CONSTRUCTOR || initializersAreQuiet(path))
+                && a.run(new Clause(any, Clause.Effect.FAIL, -1))
+                && !a.returns().isEmpty()
+                && !a.threw()
+                && a.returns().stream().allMatch(Analysis.Return::certain);
+        returning.put(m, out);
+        return out;
     }
 
     /**
@@ -545,7 +581,7 @@ public final class Contracts {
     /**
      * True if a call of {@code m} may run another method that overrides it.
      */
-    private static boolean overridable(ExecutableElement m) {
+    public static boolean overridable(ExecutableElement m) {
         Set<Modifier> mods = m.getModifiers();
         return m.getKind() != ElementKind.CONSTRUCTOR
                 && !mods.contains(Modifier.STATIC)
@@ -926,15 +962,27 @@ public final class Contracts {
         String owner = m.getEnclosingElement().toString(), name = m.getSimpleName().toString();
         if (PURE_CLASSES.contains(owner)) return m.getKind() == ElementKind.METHOD && !CHECKING.matcher(name).matches();
         if (READ_CLASSES.contains(owner)) return READS.contains(name);
+        if (owner.equals("java.lang.Record")) return m.getKind() == ElementKind.CONSTRUCTOR;
         if (owner.equals("java.lang.Object")) return m.getKind() == ElementKind.CONSTRUCTOR || name.equals("getClass");
+        if (onlySetsComponents(m)) return true;
         Boolean k = pure.get(m);
         if (k != null) return k;
-        if (overridable(m) || above.size() >= MAX_DEPTH || !above.add(m)) return false;
+        if (overridable(m) || m.getModifiers().contains(Modifier.SYNCHRONIZED)) return false;
+        if (above.size() >= MAX_DEPTH || !above.add(m)) return false;
         TreePath path = body(m);
         boolean out = path != null && computes(path, m.getKind() == ElementKind.CONSTRUCTOR, above);
         above.remove(m);
         if (out || above.isEmpty()) pure.put(m, out);
         return out;
+    }
+
+    /**
+     * True if {@code m} is the constructor that the compiler makes for a record.
+     */
+    private boolean onlySetsComponents(ExecutableElement m) {
+        return m.getKind() == ElementKind.CONSTRUCTOR
+                && m.getEnclosingElement().getKind() == ElementKind.RECORD
+                && ti.elements().getOrigin(m) == Elements.Origin.MANDATED;
     }
 
     private boolean computes(TreePath path, boolean constructor, Set<ExecutableElement> above) {
@@ -964,6 +1012,12 @@ public final class Contracts {
             public Void visitSynchronized(SynchronizedTree t, Void v) {
                 no();
                 return null;
+            }
+
+            @Override
+            public Void visitTry(TryTree t, Void v) {
+                if (!t.getResources().isEmpty()) no();
+                return super.visitTry(t, v);
             }
 
             @Override

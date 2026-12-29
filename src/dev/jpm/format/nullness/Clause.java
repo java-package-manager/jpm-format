@@ -95,6 +95,18 @@ public record Clause(List<Arg> args, Effect effect, int param) {
     }
 
     /**
+     * True if {@code o} says nothing that this clause does not say, too.
+     */
+    public boolean implies(Clause o) {
+        if (args.size() != o.args.size()) return false;
+        for (int k = 0; k < args.size(); k++)
+            if (args.get(k) != Arg.ANY && args.get(k) != o.args.get(k)) return false;
+        return o.effect == Effect.ANY
+                || effect == o.effect && param == o.param
+                || o.effect == Effect.NOT_NULL && (effect == Effect.NEW || effect == Effect.THIS);
+    }
+
+    /**
      * The arguments both {@code a} and {@code b} are about, or null if there are none.
      */
     private static List<Arg> common(List<Arg> a, List<Arg> b) {

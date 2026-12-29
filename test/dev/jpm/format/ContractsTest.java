@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -1183,16 +1184,44 @@ class ContractsTest {
                     »public static String a(String s) { if (s == null) throw new IllegalArgumentException(); return s.trim(); }
                     »static boolean b(Object o) { return o == null; }
                     private static boolean c(Object o) { return o == null; }
-                    @Contract("null -> true") static boolean d(Object o) { return o == null; }
-                    static @NotNull String e(String s) { return ""; }
-                    static int f(int n) { return n; }
-                }""";
+                    »@Contract("null -> true") static boolean d(Object o) { return o == null; }
+                    »static @NotNull String e(String s) { return ""; }
+                    »static int f(int n) { return n; }
+                    private int n; private volatile int v;
+                    »int g() { return n; }
+                    »Use h() { n++; return this; }
+                    »static Object i(Object o) { return new Object(); }
+                    »static List<String> j(String s) { System.out.println(s); return new ArrayList<>(); }
+                    int k() { return v; }
+                    int l() { return n++; }
+                    synchronized int m() { return n; }
+                    int n() { try (Res r = new Res()) { return n; } }
+                    void o() {}
+                    static int p(int n) { return Integer.parseInt("" + n); }
+                    static int q(int n) { if (n < 0) throw new IllegalArgumentException(); return n; }
+                    static final class Res implements AutoCloseable { public void close() { System.out.println(); } }
+                    record Point(int x, int y) { »int sum() { return x + y; } }
+                }
+                class Open { int a() { return 1; } }""";
         assertEquals(
-                List.of(
-                        "The contract 'null -> fail; _ -> !null' can be written as @Contract, so that callers know it",
-                        "The contract 'null -> true; !null -> false' can be written as @Contract, so that callers know "
-                                + "it"
-                ),
+                Stream.of(
+                                "@Contract(\"null -> fail; _ -> !null\")",
+                                "@Contract(value = \"null -> true; !null -> false\", pure = true)",
+                                null,
+                                "@Contract(pure = true)",
+                                "@Contract(pure = true)",
+                                "@Contract(pure = true)",
+                                "@Contract(\"-> this\")",
+                                "@Contract(value = \"_ -> new\", pure = true)",
+                                "@Contract(\"_ -> new\")",
+                                "@Contract(pure = true)"
+                        )
+                        .map(c -> c == null
+                                ? "The contract can be completed to @Contract(value = \"null -> true; !null -> "
+                                        + "false\", "
+                                        + "pure = true), so that callers know it"
+                                : "The contract can be written as " + c + ", so that callers know it")
+                        .toList(),
                 marked("MissingContract", "style", body)
         );
         String source =
@@ -1209,6 +1238,171 @@ class ContractsTest {
                     static boolean b(List<?> o) { return o == null; }
                 }
                 """, check(source, "MissingContract", "style").getFirst().fix().apply(source));
+    }
+
+    @Test
+    void contractsThatAreWrongOrSayTooLittle() throws IOException {
+        String body = """
+                public final class Use {
+                    private int n; private static final List<String> ALL = new ArrayList<>();
+                    »@Contract("null -> true; !null -> false") static boolean a(Object o) { return o == null; }
+                    »@Contract("null -> true") static boolean b(Object o) { return o != null; }
+                    »@Contract(value = "null -> true", pure = true) static boolean c(Object o, int k) { return o == null; }
+                    »@Contract("_ -> !null") static Object d(Object o) { return new Object(); }
+                    »@Contract(pure = true) int e() { return n++; }
+                    »@Contract(value = "-> new", pure = true) static Object f() { System.out.println(); return new Object(); }
+                    »@Contract(pure = true) static void g() {}
+                    »@Contract("null -> true") private static boolean h(Object o) { return o != null; }
+                    @Contract("null -> true") private static boolean i(Object o) { return o == null; }
+                    @Contract("null, null -> null; _, _ -> !null") static String j(String s, String t) { ALL.clear(); return s == null && t == null ? null : "a"; }
+                    »@Contract("null -> fail") static int k(Object o) { Lib.count++; Lib.take(""); return 1; }
+                    @Contract(pure = false) static int l() { return 1; }
+                    @Contract(mutates = "this") int m() { return 1; }
+                    @Contract("-> new") static Object o() { throw new UnsupportedOperationException(); }
+                    static Object p() { throw new UnsupportedOperationException("TODO"); }
+                    @Contract(value = "null -> null; _ -> !null", pure = true) static String q(String s) { return s == null ? null : "a"; }
+                    @Contract("nil -> true") static boolean r(Object o) { return o == null; }
+                }""";
+        String completed = "The contract can be completed to @Contract(%s), so that callers know it";
+        String wrong = "The contract is wrong; it is @Contract(%s)";
+        assertEquals(
+                List.of(
+                        completed.formatted("value = \"null -> true; !null -> false\", pure = true"),
+                        wrong.formatted("value = \"null -> false; !null -> true\", pure = true"),
+                        wrong.formatted("value = \"null, _ -> true; !null, _ -> false\", pure = true"),
+                        completed.formatted("value = \"_ -> new\", pure = true"),
+                        "The contract is wrong, and the method has none",
+                        wrong.formatted("\"-> new\""),
+                        "The contract is wrong, and the method has none",
+                        wrong.formatted("value = \"null -> false; !null -> true\", pure = true"),
+                        "The contract is wrong, and the method has none"
+                ),
+                marked("MissingContract", "style", body)
+        );
+    }
+
+    @Test
+    void formattingWritesAndCorrectsContracts() throws IOException {
+        String source = """
+                package q;
+
+                import org.jetbrains.annotations.Contract;
+
+                public final class Use {
+                    private int n;
+
+                    public static boolean a(Object o) {
+                        return o == null;
+                    }
+
+                    @Contract("null -> true")
+                    public static boolean b(Object o) {
+                        return o != null;
+                    }
+
+                    @Contract(pure = true)
+                    public int c() {
+                        return n++;
+                    }
+
+                    public int d() {
+                        return n;
+                    }
+                }
+                """;
+        write("q/Use.java", source);
+        Project project = new Project(dir, List.of(new Project.Module(dir, List.of(dir), List.of())), null);
+        Registry registry = Registry.builtins();
+        String config = "{\"linter\": {\"rules\": {\"style\": {\"MissingContract\": \"warn\"}}}}";
+        Engine engine = new Engine(
+                project,
+                Config.of(dir, Json.object(config, "test"), registry.rules),
+                registry,
+                true,
+                w -> {
+                }
+        );
+        String want = source.replace(
+                        "    public static boolean a(",
+                        "    @Contract(value = \"null -> true; !null -> false\", pure = true)\n    public static "
+                                + "boolean a("
+                )
+                .replace(
+                        "@Contract(\"null -> true\")",
+                        "@Contract(value = \"null -> false; !null -> true\", pure = true)"
+                )
+                .replace("    @Contract(pure = true)\n    public int c", "    public int c")
+                .replace("    public int d", "    @Contract(pure = true)\n    public int d");
+        assertEquals(want, engine.run("q/Use.java", source, Engine.Mode.FORMAT).output());
+        assertEquals(want, engine.run("q/Use.java", want, Engine.Mode.FORMAT).output());
+    }
+
+    @Test
+    void methodsThatDoNotFailAsTheirContractSays() throws IOException {
+        write("p/Availability.java", """
+                package p;
+                import org.jspecify.annotations.Nullable;
+                public sealed interface Availability<T extends @Nullable Object> {
+                    static final class Unknown<T extends @Nullable Object> implements Availability<T> {
+                        private final T value; private static int made; public Unknown(T value) { this.value = value; made++; }
+                    }
+                    final class Checked<T extends @Nullable Object> implements Availability<T> {
+                        public Checked(T value) { if (value == null) throw new IllegalArgumentException(); }
+                    }
+                }""");
+        String body = """
+                interface Use {
+                    record Available<T extends @org.jspecify.annotations.Nullable Object>(T value) {}
+                    final class Plain<T> { final T value; Plain(T value) { this.value = value; } }
+                    %s@Contract("_ -> fail") static <T extends @org.jspecify.annotations.Nullable Object> Available<T> a(final T value) { return new Available<>(value); }
+                    %s@Contract("_ -> fail") static <T> Plain<T> b(final T value) { return new Plain<>(value); }
+                    %s@Contract("_ -> fail") static <T> p.Availability<T> c(final T value) { return new p.Availability.Unknown<>(value); }
+                    @Contract("_ -> fail") static <T> p.Availability<T> d(final T value) { return new p.Availability.Checked<>(value); }
+                    @Contract("_ -> fail") static int e(Runnable r) { r.run(); return 1; }
+                    record Compact(Object value) { %sCompact { if (value == null) throw new IllegalArgumentException(); } }
+                    @Contract("_ -> fail") static Compact f(Object o) { return new Compact(o); }
+                }""";
+        marked("Contract", "correctness", body.formatted("", "", "", "")
+                .replace("return new Available<>", "return »new Available<>")
+                .replace("return new Plain<>", "return »new Plain<>")
+                .replace("return new p.Availability.Unknown<>", "return »new p.Availability.Unknown<>"));
+        assertEquals(
+                List.of(
+                        "The contract is wrong; it is @Contract(value = \"_ -> new\", pure = true)",
+                        "The contract is wrong; it is @Contract(value = \"_ -> new\", pure = true)",
+                        "The contract is wrong; it is @Contract(\"_ -> new\")",
+                        "The contract can be written as @Contract(\"null -> fail\"), so that callers know it"
+                ),
+                marked("MissingContract", "style", body.formatted("»", "»", "»", "»"))
+        );
+    }
+
+    @Test
+    void pureMethodsThatChangeSomethingByACall() throws IOException {
+        assertEquals(
+                List.of(
+                        "The contract says that the method is pure, but it calls 'System.out.println()', which prints",
+                        "The contract says that the method is pure, but it calls 'next()', which changes 'n'",
+                        "The contract says that the method is pure, but it calls 'twice()', which changes 'n'",
+                        "The contract says that the method is pure, but it changes 'all'",
+                        "The contract says that the method is pure, but it changes 'l'"
+                ),
+                marked("Contract", "correctness", """
+                        final class Use {
+                            int n; final List<String> all = new ArrayList<>(); private final Map<String, String> cache = new HashMap<>();
+                            @Contract(pure = true) int a() { »System.out.println(); return 1; }
+                            int next() { return n++; } int twice() { next(); return next(); }
+                            @Contract(pure = true) int b() { return »next(); }
+                            @Contract(pure = true) int c() { return »twice(); }
+                            @Contract(pure = true) int d() { »all.add(""); return 1; }
+                            @Contract(pure = true) int e(List<String> l) { »l.clear(); return 1; }
+                            @Contract(pure = true) int f() { List<String> l = new ArrayList<>(); l.add(""); return l.size(); }
+                            @Contract(pure = true) String g(String s) { String v = cache.get(s); if (v == null) cache.put(s, v = ""); return v; }
+                            @Contract(pure = true) int h(Use o) { o = new Use(); return o.next(); }
+                            @Contract(mutates = "this") int i() { System.out.println(); return next(); }
+                            @Contract(pure = true) int j(List<String> l) { l = new ArrayList<>(l); l.add(""); return l.size(); }
+                        }""")
+        );
     }
 
     @Test

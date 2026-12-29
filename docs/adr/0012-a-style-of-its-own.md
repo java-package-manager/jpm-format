@@ -38,6 +38,8 @@ breaks works, but they cannot be built on: they need javac's internals and a sec
 - More fixes that cannot change what the code does are applied without being named in `linter.quickFix`:
   `MissingOverrideAnnotation`, `FullyQualifiedNameCanBeImported`, `RedundantSuppression`, `RedundantTypeArguments`,
   `Convert2Diamond` and `RedundantCast`.
+- `MissingContract` is applied, too: contracts that are written once and never kept up mislead callers. A contract that its body
+  certainly breaks is changed to fit the body; `--check` reports it instead, for code where the body is what is wrong.
 
 ## Consequences
 

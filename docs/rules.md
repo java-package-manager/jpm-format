@@ -372,14 +372,24 @@ are reported by [NotNullFieldNotInitialized](inspections.md#notnullfieldnotiniti
 ### MissingContract
 
 _Needs types._ A warning by default, for what a module exports. A method whose body shows a contract that its callers cannot see
-if they do not have the source: the fix writes it as JetBrains' `@Contract`, such as
-`@Contract(value = "null -> true; !null -> false", pure = true)`, and imports it.
+if they do not have the source: the finding names the complete annotation, and the fix writes it as JetBrains' `@Contract` and
+imports it. `jpm format` applies the fix without `linter.quickFix`; turn the rule off to write contracts by hand. It has the clauses, `pure = true`, or both: `@Contract("_ -> new")`, `@Contract(pure = true)` or
+`@Contract(value = "null -> true; !null -> false", pure = true)`.
 
 - Where: only if `org.jetbrains.annotations.Contract` is on the class or module path. By default, the `public` and `protected`
   methods in the packages that the `module-info.java` exports to everyone, but not tests. In code without a `module-info.java`
   the rule reports nothing, unless the config turns it on: then all that are not private count there, as they do everywhere
   with `--all`.
-- Counted: methods and constructors that cannot be overridden and have no `@Contract` themselves.
+- Counted: methods and constructors that cannot be overridden. One whose body only throws an `UnsupportedOperationException` is
+  still to be written, and left alone.
+- An `@Contract` that is there is completed if the body shows all it says and more. One with a clause that the body does not
+  show stays, except that `pure = true` is added. One with `mutates` or `pure = false` is left as it is.
+- An `@Contract` that is certainly wrong is corrected, or removed if nothing is left of it, in every method, also one that is
+  not exported: a clause the body breaks or that does not fit the parameters or the result, and `pure = true` on a method that
+  changes something. Where the body does not show what the other clauses say, only
+  [Contract](inspections.md#contract) reports it, as it does for methods that can be overridden.
+- Pure: a method that returns something and whose body provably only computes it, so a getter is, too. It assigns nothing but
+  its own variables, throws nothing, does not synchronize or read `volatile` fields, and calls only methods that are pure.
 - What nullness annotations say already is left out. The numbers for which a method throws cannot be written as a contract.
 
 ### LocalCanBeFinal
