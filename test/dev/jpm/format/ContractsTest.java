@@ -223,6 +223,22 @@ class ContractsTest {
     }
 
     @Test
+    void contractsNarrowValuesThatAreHeldNowhere() throws IOException {
+        nullability("""
+                @org.jspecify.annotations.NullMarked
+                class Use {
+                    interface Services { <T> @Nullable T load(Class<T> type); }
+                    static native Services services();
+                    static Runnable a() { return Objects.requireNonNull(services().load(Runnable.class), "missing"); }
+                    static Runnable b() { return Objects.requireNonNull(services().load(Runnable.class)); }
+                    static Runnable c(Runnable other) { return Objects.requireNonNullElse(services().load(Runnable.class), other); }
+                    static Runnable d(Runnable other) { return Objects.requireNonNullElseGet(services().load(Runnable.class), () -> other); }
+                    static void e() { Lib.same(services().load(Runnable.class)).run(); }
+                    static Runnable f() { return »services().load(Runnable.class); }
+                }""");
+    }
+
+    @Test
     void contractsCarryNullThroughCalls() throws IOException {
         nullability("""
                 class Use {

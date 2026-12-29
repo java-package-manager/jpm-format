@@ -2778,6 +2778,7 @@ public final class Analysis {
             boolean spread
     ) {
         State x = s;
+        List<Val> known = new ArrayList<>(args);
         boolean guessed = false;
         for (Clause c : clauses) {
             if (c.args().size() != args.size() || e.isVarArgs() && !spread && c.args().getLast() != Clause.Arg.ANY)
@@ -2785,7 +2786,7 @@ public final class Analysis {
             List<Integer> open = new ArrayList<>();
             boolean no = false;
             for (int i = 0; i < args.size() && !no; i++) {
-                Boolean match = matches(c.args().get(i), x.now(args.get(i)));
+                Boolean match = matches(c.args().get(i), x.now(known.get(i)));
                 if (match == null) open.add(i);
                 else no = !match;
             }
@@ -2795,31 +2796,47 @@ public final class Analysis {
                     fails[0] |= !c.unconditional();
                     return;
                 }
-                out.add(new Out(x, result(c, e, x, receiver, args, receiverTree, null)));
+                out.add(new Out(x, result(c, e, x, receiver, known, receiverTree, null)));
                 return;
             }
-            Val undecided = x.now(args.get(open.getFirst()));
+            Val undecided = x.now(known.get(open.getFirst()));
             if (c.effect() != Clause.Effect.FAIL) {
-                State in = open.size() == 1 && c.args().get(open.getFirst()) != Clause.Arg.NULL
-                        ? given(x, undecided, c.args().get(open.getFirst()))
-                        : x;
-                out.add(new Out(in, result(c, e, in, receiver, args, receiverTree, undecided)));
+                State in = x;
+                List<Val> then = known;
+                if (open.size() == 1 && c.args().get(open.getFirst()) != Clause.Arg.NULL) {
+                    in = given(x, undecided, c.args().get(open.getFirst()));
+                    then = new ArrayList<>(known);
+                    then.set(open.getFirst(), given(undecided, c.args().get(open.getFirst())));
+                }
+                out.add(new Out(in, result(c, e, in, receiver, then, receiverTree, undecided)));
             }
             boolean unsure = mode == Mode.LENIENT && undecided.n() == Null.UNKNOWN;
             guessed |= unsure && c.effect() != Clause.Effect.FAIL;
             Clause.Arg otherwise = c.args().get(open.getFirst()).opposite();
-            if (open.size() == 1 && !(unsure && otherwise == Clause.Arg.NULL)) x = given(x, undecided, otherwise);
+            if (open.size() == 1 && !(unsure && otherwise == Clause.Arg.NULL)) {
+                x = given(x, undecided, otherwise);
+                known.set(open.getFirst(), given(undecided, otherwise));
+            }
         }
         Val v = returned(e, receiverTree);
         out.add(new Out(x, guessed && v.n() == Null.MAYBE ? unknown() : v));
     }
 
     private static State given(State s, Val v, Clause.Arg a) {
+        Val now = s.now(v);
+        return s.replace(now, given(now, a));
+    }
+
+    /**
+     * {@code v} if it is what {@code a} says. A state only knows the values that something in it has, so a call's result that
+     * is passed on at once has to be narrowed itself.
+     */
+    private static Val given(Val v, Clause.Arg a) {
         return switch (a) {
-            case ANY -> s;
-            case NULL -> refine(s, v, Null.NULL);
-            case NOT_NULL -> refine(s, v, Null.NON_NULL);
-            case TRUE, FALSE -> s.replace(v, new Val(v.id(), v.n(), a == Clause.Arg.TRUE, v.origin(), v.why()));
+            case ANY -> v;
+            case NULL -> v.n() == Null.NULL ? v : v.with(Null.NULL);
+            case NOT_NULL -> v.n() == Null.NON_NULL ? v : v.with(Null.NON_NULL);
+            case TRUE, FALSE -> new Val(v.id(), v.n(), a == Clause.Arg.TRUE, v.origin(), v.why());
         };
     }
 
