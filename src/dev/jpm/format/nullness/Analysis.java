@@ -2765,6 +2765,7 @@ public final class Analysis {
     /**
      * Adds what a call does by {@code clauses} to {@code out}, one path for each clause that may apply. If
      * {@link Mode#LENIENT}, an argument of which nothing is known is no reason to take a result for nullable.
+     * {@code fails} is set if the call fails by a clause and no clause before it may have applied and returned.
      */
     private void contract(
             List<Clause> clauses,
@@ -2793,7 +2794,7 @@ public final class Analysis {
             if (no) continue;
             if (open.isEmpty()) {
                 if (c.effect() == Clause.Effect.FAIL) {
-                    fails[0] |= !c.unconditional();
+                    fails[0] |= !c.unconditional() && out.isEmpty();
                     return;
                 }
                 out.add(new Out(x, result(c, e, x, receiver, known, receiverTree, null)));

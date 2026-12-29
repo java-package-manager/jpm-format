@@ -239,6 +239,21 @@ class ContractsTest {
     }
 
     @Test
+    void contractsThatFailOnOnePathDoNotAlwaysFail() throws IOException {
+        assertEquals(
+                List.of("The call to 'requireNonNullElse' always fails, according to its method contract"),
+                marked("DataFlowIssue", "correctness", """
+                        class Use {
+                            enum Kind { UNKNOWN; static native Kind of(String name); }
+                            Kind a(String s) { return Objects.requireNonNullElse(Kind.of(s), Kind.UNKNOWN); }
+                            Kind b(Kind k, Kind other) { return Objects.requireNonNullElse(k, other); }
+                            Kind c(String s) { return Objects.requireNonNullElseGet(Kind.of(s), () -> Kind.UNKNOWN); }
+                            Kind d() { return »Objects.requireNonNullElse(null, null); }
+                        }""")
+        );
+    }
+
+    @Test
     void contractsCarryNullThroughCalls() throws IOException {
         nullability("""
                 class Use {
