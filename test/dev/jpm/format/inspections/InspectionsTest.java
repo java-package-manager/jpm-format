@@ -60,6 +60,11 @@ class InspectionsTest {
                 class A { void f(List<String> l, Stream<String> s) { »l.stream().forEach(System.out::println); boolean b = »l.stream().filter(x -> x.isEmpty()).findFirst().isPresent() || »l.stream().filter(String::isEmpty).findAny().isEmpty();
                     b = »!l.stream().anyMatch(String::isEmpty) && »!s.noneMatch(String::isEmpty); long n = »s.collect(Collectors.counting()); Object[] o = »l.stream().toArray();
                     s = »Arrays.asList("a", "b").stream(); s.forEach(System.out::println); l.stream().filter(String::isEmpty).forEach(System.out::println); b = l.stream().findFirst().isPresent(); String[] a = {}; s = Arrays.asList(a).stream(); } }""");
+        MORE_CASES.put("SimplifyStreamApiCallChains/List.of", """
+                typed:import java.util.*; import java.util.stream.*;
+                class A { void f(String x, String[] a, int[] i, List<String> l) { Stream<String> s = »List.of(x, "b").stream(); s = »List.of(x).stream(); s = »List.of(a).stream();
+                    Stream<int[]> n = »List.of(i).stream(); var o = »List.<Object>of(x).stream(); long c = »List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11).stream().filter(y -> y > 2).count();
+                    s = List.<String>of().stream(); s = Set.of(x, "b").stream(); s = List.of(x).parallelStream(); s = List.copyOf(l).stream(); } }""");
         CASES.put("SimplifyOptionalCallChains", """
                 typed:import java.util.*;
                 class A { boolean f(Optional<String> o, List<String> l) { String s = »o.orElseGet(() -> null) + o.orElseGet(() -> ""); return »!o.isPresent() || »!o.isEmpty() || !l.isEmpty() || o.isPresent(); } }""");
@@ -1447,6 +1452,16 @@ class InspectionsTest {
                 "class A { boolean f(java.util.List<String> l) { return l.stream().filter(x -> "
                         + "x.isEmpty()).findFirst().isPresent(); } }",
                 "class A { boolean f(java.util.List<String> l) { return l.stream().anyMatch(x -> x.isEmpty()); } }"
+            },
+            {
+                "SimplifyStreamApiCallChains",
+                "import java.util.*; import java.util.stream.*; class A { long n = List.of(1, 2).stream().count(); }",
+                "import java.util.*; import java.util.stream.*; class A { long n = Stream.of(1, 2).count(); }"
+            },
+            {
+                "SimplifyStreamApiCallChains",
+                "import java.util.*; import java.util.stream.*; class A { Stream<?> s = List.<Object>of(1).stream(); }",
+                "import java.util.*; import java.util.stream.*; class A { Stream<?> s = Stream.<Object>of(1); }"
             },
             {
                 "SimplifyOptionalCallChains",

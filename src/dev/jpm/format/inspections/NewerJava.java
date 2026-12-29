@@ -41,6 +41,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * IntelliJ's inspections for code that a newer Java has a method or a statement for. Each is quiet in a module that is compiled
@@ -401,8 +402,7 @@ final class NewerJava {
                     String src = s.source();
                     if (s.comments().stream().anyMatch(c -> c.start() >= s.start(x) && c.end() <= s.end(i))) return;
                     Set<String> taken = Migrations.declared(Migrations.enclosingBody(getCurrentPath()));
-                    String key = List.of("k", "key", "x")
-                            .stream()
+                    String key = Stream.of("k", "key", "x")
                             .filter(n -> !taken.contains(n)
                                     && !Migrations.mentions(Migrations.enclosingBody(getCurrentPath()), n))
                             .findFirst()
@@ -609,8 +609,7 @@ final class NewerJava {
                             || uses(value, i.getName().toString()) != gets.size())
                         return;
                     Tree body = Migrations.enclosingBody(getCurrentPath());
-                    String name = List.of("x", "e", "element")
-                            .stream()
+                    String name = Stream.of("x", "e", "element")
                             .filter(n -> !Migrations.mentions(body, n) && !Migrations.declared(body).contains(n))
                             .findFirst()
                             .orElse(null);
@@ -700,8 +699,8 @@ final class NewerJava {
                             + " `filter(p).findFirst().isPresent()` (`anyMatch(p)`), `!s.anyMatch(p)` "
                             + "(`s.noneMatch(p)`),"
                             + " `collect(Collectors.counting())` (`count()`), `list.stream().toArray()`"
-                            + " (`list.toArray()`) and `Arrays.asList(a, b).stream()` (`Stream.of(a, b)`)."
-                            + " The fix rewrites it."
+                            + " (`list.toArray()`), `Arrays.asList(a, b).stream()` and `List.of(a, b).stream()`"
+                            + " (`Stream.of(a, b)`, which unlike `List.of` also takes `null`). The fix rewrites it."
             );
         }
 
@@ -752,14 +751,21 @@ final class NewerJava {
                         if (calls(s, m, STREAM, "toArray", 0))
                             shorter(m, then(first, "toArray()"), "stream().toArray()", "toArray()");
                     }
+                    int count = of.getArguments().size();
+                    boolean list = count > 0 && calls(s, of, "java.util.List", "of", count);
                     if (calls(s, m, "java.util.Collection", "stream", 0)
-                            && of.getArguments().size() > 1
-                            && calls(s, of, "java.util.Arrays", "asList", of.getArguments().size())) {
+                            && (list || count > 1 && calls(s, of, "java.util.Arrays", "asList", count))) {
                         List<String> args = of.getArguments().stream().map(s::text).toList();
+                        List<String> types = of.getTypeArguments().stream().map(s::text).toList();
                         shorter(
                                 m,
-                                named(s, STREAM) + ".of(" + String.join(", ", args) + ")",
-                                "Arrays.asList().stream()",
+                                named(s, STREAM)
+                                        + "."
+                                        + (types.isEmpty() ? "" : "<" + String.join(", ", types) + ">")
+                                        + "of("
+                                        + String.join(", ", args)
+                                        + ")",
+                                (list ? "List.of()" : "Arrays.asList()") + ".stream()",
                                 "Stream.of()"
                         );
                     }
@@ -869,8 +875,7 @@ final class NewerJava {
                         y = m.getArguments().getFirst();
                         how = "comparing";
                     } else {
-                        String type = List.of("Integer", "Long", "Double")
-                                .stream()
+                        String type = Stream.of("Integer", "Long", "Double")
                                 .filter(t -> calls(s, m, "java.lang." + t, "compare", 2))
                                 .findFirst()
                                 .orElse(null);

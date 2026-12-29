@@ -30,6 +30,7 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Java 21's {@code Math.clamp} where a value is bounded with {@code Math.max} and {@code Math.min}:
@@ -199,8 +200,7 @@ public final class MathClampMigration implements Lint {
         List<ExpressionTree> before = c.order().stream()
                 .filter(MathClampMigration::effects)
                 .toList();
-        List<ExpressionTree> after =
-                List.of(c.value(), c.lo(), c.hi()).stream().filter(MathClampMigration::effects).toList();
+        List<ExpressionTree> after = Stream.of(c.value(), c.lo(), c.hi()).filter(MathClampMigration::effects).toList();
         return !before.equals(after);
     }
 

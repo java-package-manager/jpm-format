@@ -1087,7 +1087,7 @@ A loop over a collection's iterator that only removes the elements a condition h
 
 ### SimplifyStreamApiCallChains
 
-Calls on a stream that a shorter chain does: `list.stream().forEach(f)` (`list.forEach(f)`), `filter(p).findFirst().isPresent()` (`anyMatch(p)`), `!s.anyMatch(p)` (`s.noneMatch(p)`), `collect(Collectors.counting())` (`count()`), `list.stream().toArray()` (`list.toArray()`) and `Arrays.asList(a, b).stream()` (`Stream.of(a, b)`). The fix rewrites it. **Needs types.** **Since Java 8.**
+Calls on a stream that a shorter chain does: `list.stream().forEach(f)` (`list.forEach(f)`), `filter(p).findFirst().isPresent()` (`anyMatch(p)`), `!s.anyMatch(p)` (`s.noneMatch(p)`), `collect(Collectors.counting())` (`count()`), `list.stream().toArray()` (`list.toArray()`), `Arrays.asList(a, b).stream()` and `List.of(a, b).stream()` (`Stream.of(a, b)`, which unlike `List.of` also takes `null`). The fix rewrites it. **Needs types.** **Since Java 8.**
 
 ### SimplifyOptionalCallChains
 

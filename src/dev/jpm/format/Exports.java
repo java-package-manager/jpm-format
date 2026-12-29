@@ -5,6 +5,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Palantir Java Format uses javac's internal classes, which the {@code jdk.compiler} module does not export.
@@ -13,8 +14,7 @@ import java.util.List;
  * start and lets tests run under any test launcher.
  */
 public final class Exports {
-    static final List<String> PACKAGES = List.of("api", "code", "file", "main", "parser", "tree", "util")
-            .stream()
+    static final List<String> PACKAGES = Stream.of("api", "code", "file", "main", "parser", "tree", "util")
             .map(p -> "com.sun.tools.javac." + p)
             .toList();
 
