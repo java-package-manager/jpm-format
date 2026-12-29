@@ -787,7 +787,7 @@ A private field that every method assigns before it reads it, so that it never k
 
 ### RedundantCast
 
-A cast to the type the expression has already: `(String) name` for a `String name`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it, and `jpm format` applies it without `linter.quickFix`. **Needs types.**
+A cast to the type the expression has already: `(String) name` for a `String name`, and one of `null` that no other overload takes, confirmed by javac: `(String) null`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it, and `jpm format` applies it without `linter.quickFix`. **Needs types.**
 
 ### SameParameterValue
 

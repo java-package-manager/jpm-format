@@ -1052,6 +1052,16 @@ class InspectionsTest {
                 typed:import java.util.function.*;
                 class A { String s() { return ""; } void f(Object[] a) { run(() -> (String) s()); run(() -> »(String) "a"); Supplier<String> x = () -> »(String) s(); }
                   void run(Runnable r) {} void run(Supplier<String> s) {} }""");
+        MORE_CASES.put("RedundantCast/null", """
+                typed:import java.util.*;
+                class A { interface World {} interface Player {} String t = »(String) null; A(String s) {} A(World w, int i) {} A(String s, int i) {}
+                  boolean has(String w, String p) { return true; } boolean has(World w, String p) { return true; } boolean has(String w, Player p) { return true; }
+                  String f(Player p) { has(»(String) null, p); has((String) null, "a"); has((World) null, "a"); has("w", (String) null); has("w", (Player) null); new A(»(String) null); new A((String) null, 1);
+                    var v = (String) null; String s; s = »(String) null; one(»(String) null); one(»(String) null).trim(); Arrays.asList((String) null); same((String) null).trim(); String u = same((String) null);
+                    many((Object) null); many((Object[]) null); more(»(String) null, "a"); pair(»(String) null, (String) null); number((Integer) null); one(/* why */ »(String) null);
+                    ((String) null).trim(); Runnable r = () -> one(»(String) null); return »(String) null; }
+                  int g() { int i = (Integer) null; return (Integer) null; } void number(int i) {} String one(String s) { return s; } <T> T same(T t) { return t; }
+                  void many(Object... o) {} void more(String s, Object... o) {} void pair(String a, String b) {} void pair(Integer a, Integer b) {} }""");
         MORE_CASES.put("RedundantTypeArguments/inferred otherwise", """
                 typed:import java.util.function.*;
                 class A { void f() { this.<Object>all("a"); this.»<String>all("a"); this.<Object>each("a", x -> g(x)); this.»<String>each("a", x -> g(x)); this.<Object>one("a"); }

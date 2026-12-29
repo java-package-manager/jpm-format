@@ -590,7 +590,7 @@ final class Redundant {
      * True if a value of any type can stand where {@code e}, a child of {@code path}'s leaf, is, and is converted as the
      * place asks for: an argument, or what is assigned, returned or cast.
      */
-    private static boolean converted(Scan s, TreePath path, ExpressionTree e) {
+    static boolean converted(Scan s, TreePath path, ExpressionTree e) {
         return switch (path.getLeaf()) {
             case MethodInvocationTree m -> m.getArguments().contains(e);
             case NewClassTree n -> n.getArguments().contains(e);

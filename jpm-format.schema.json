@@ -2496,7 +2496,7 @@
           "default": "warn"
         },
         "RedundantCast": {
-          "description": "A cast to the type the expression has already: `(String) name` for a `String name`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it, and `jpm format` applies it without `linter.quickFix`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantcast",
+          "description": "A cast to the type the expression has already: `(String) name` for a `String name`, and one of `null` that no other overload takes, confirmed by javac: `(String) null`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it, and `jpm format` applies it without `linter.quickFix`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantcast",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

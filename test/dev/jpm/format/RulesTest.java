@@ -984,6 +984,28 @@ class RulesTest {
     }
 
     @Test
+    void redundantCastsOfNullAreFixedTogether() {
+        String out = RuleTester.withBuiltins().withTypes().format("""
+                class A {
+                    String f(String a, String b) {
+                        f((String) null, (String) null);
+                        g((String) null, (String) null);
+                        return(String) null;
+                    }
+
+                    void g(String a, String b) {
+                    }
+
+                    void g(Integer a, Integer b) {
+                    }
+                }
+                """);
+        assertTrue(out.contains("f(null, null);"), out);
+        assertTrue(out.contains("g(null, (String) null);"), out);
+        assertTrue(out.contains("return null;"), out);
+    }
+
+    @Test
     void diamondsAndRedundantCastsAreFixedByDefault() {
         String out = RuleTester.withBuiltins().withTypes().format("""
                 import java.util.ArrayList;

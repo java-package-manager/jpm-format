@@ -10,16 +10,20 @@ import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.SwitchExpressionTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TypeCastTree;
 import com.sun.source.tree.UnaryTree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import dev.jpm.format.api.Fix;
 
+import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
@@ -28,7 +32,12 @@ import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * IntelliJ's inspections about calls and casts that something simpler does as well, or that cannot work.
@@ -295,7 +304,8 @@ final class Replacements {
                     "RedundantCast",
                     "complexity",
                     Types.REQUIRED,
-                    "A cast to the type the expression has already: `(String) name` for a `String name`. Casts that "
+                    "A cast to the type the expression has already: `(String) name` for a `String name`, and one of"
+                            + " `null` that no other overload takes, confirmed by javac: `(String) null`. Casts that "
                             + "choose an"
                             + " overload, a type argument or the type of a lambda are not reported. The fix removes "
                             + "it, and `jpm format` applies it without `linter.quickFix`."
@@ -304,11 +314,50 @@ final class Replacements {
 
         @Override
         protected void run(Scan s) {
+            Map<ExpressionTree, List<TypeCastTree>> passed = new LinkedHashMap<>();
             new Visitor(s) {
+                @Override
+                public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                    passed(m, m.getArguments());
+                    return super.visitMethodInvocation(m, v);
+                }
+
+                @Override
+                public Void visitNewClass(NewClassTree n, Void v) {
+                    if (n.getClassBody() == null) passed(n, n.getArguments());
+                    return super.visitNewClass(n, v);
+                }
+
+                /**
+                 * Notes the arguments of {@code call} that are a cast {@code null} and may do without: not variable arguments,
+                 * where a cast decides whether {@code null} is the array or in it.
+                 */
+                private void passed(ExpressionTree call, List<? extends ExpressionTree> args) {
+                    if (args.stream().noneMatch(a -> Scan.strip(a) instanceof TypeCastTree c && castsNull(s, c))
+                            || !(s.element(call) instanceof ExecutableElement x))
+                        return;
+                    List<TypeCastTree> casts = new ArrayList<>();
+                    for (int k = 0; k < args.size(); k++) {
+                        if (Scan.strip(args.get(k)) instanceof TypeCastTree c
+                                && castsNull(s, c)
+                                && !(x.isVarArgs() && k >= x.getParameters().size() - 1)
+                                && !infers(call, x, k)
+                                && !choosesOverload(s, x, args, k))
+                            casts.add(c);
+                    }
+                    if (!casts.isEmpty()) passed.put(call, casts);
+                }
+
                 @Override
                 public Void visitTypeCast(TypeCastTree c, Void v) {
                     ExpressionTree e = Scan.strip(c.getExpression());
                     TypeMirror to = s.type(c.getType()), from = s.type(e);
+                    if (castsNull(s, c)
+                            && !(parent() instanceof MethodInvocationTree)
+                            && !(parent() instanceof NewClassTree)
+                            && Redundant.converted(s, getCurrentPath().getParentPath(), c)
+                            && !toPrimitive(getCurrentPath().getParentPath()))
+                        reportNull(s, c);
                     if (to != null
                             && from != null
                             && s.typeUtils().isSameType(to, from)
@@ -340,7 +389,128 @@ final class Replacements {
                     }
                     return super.visitTypeCast(c, v);
                 }
+
+                /**
+                 * True if what is assigned or returned at {@code path} is unboxed.
+                 */
+                private boolean toPrimitive(TreePath path) {
+                    return switch (path.getLeaf()) {
+                        case VariableTree x -> s.primitive(x.getType()) != null;
+                        case AssignmentTree a -> s.primitive(a.getVariable()) != null;
+                        default -> {
+                            TreePath up = path;
+                            while (!(up.getLeaf() instanceof MethodTree)) up = up.getParentPath();
+                            yield s.primitive(((MethodTree) up.getLeaf()).getReturnType()) != null;
+                        }
+                    };
+                }
             }.run();
+            reportPassed(s, passed);
+        }
+
+        /**
+         * True if the argument {@code k} of {@code call}, a call of {@code x}, may decide a type argument.
+         */
+        private static boolean infers(ExpressionTree call, ExecutableElement x, int k) {
+            if (call instanceof NewClassTree n
+                    && n.getIdentifier() instanceof ParameterizedTypeTree t
+                    && t.getTypeArguments().isEmpty())
+                return true;
+            return !x.getTypeParameters().isEmpty()
+                    && !(x.getParameters().get(k).asType() instanceof DeclaredType d && d.getTypeArguments().isEmpty());
+        }
+
+        /**
+         * True if a method with the name of {@code x}, or another constructor, also takes {@code args} if the one at
+         * {@code k} is {@code null}. Even if Java would choose {@code x} without the cast, the cast says so.
+         */
+        private static boolean choosesOverload(
+                Scan s,
+                ExecutableElement x,
+                List<? extends ExpressionTree> args,
+                int k
+        ) {
+            for (Element e : s.elementUtils().getAllMembers((TypeElement) x.getEnclosingElement())) {
+                if (e instanceof ExecutableElement other
+                        && !other.equals(x)
+                        && other.getSimpleName().equals(x.getSimpleName())
+                        && other.getParameters().size() == args.size()
+                        && takes(s, other, args, k))
+                    return true;
+            }
+            return false;
+        }
+
+        private static boolean takes(Scan s, ExecutableElement x, List<? extends ExpressionTree> args, int k) {
+            for (int i = 0; i < args.size(); i++) {
+                TypeMirror to = x.getParameters().get(i).asType();
+                if (i == k) {
+                    if (to.getKind().isPrimitive()) return false;
+                    continue;
+                }
+                TypeMirror from = s.type(args.get(i));
+                if (from != null
+                        && standsAlone(s, Scan.strip(args.get(i)))
+                        && !s.typeUtils().isAssignable(s.typeUtils().erasure(from), s.typeUtils().erasure(to)))
+                    return false;
+            }
+            return true;
+        }
+
+        /**
+         * Reports the casts in {@code passed}, by the call they are passed to, without which javac finds the same call. If it
+         * does not without all those of a call, only the first it can do without is reported: another may be needed then.
+         */
+        private static void reportPassed(Scan s, Map<ExpressionTree, List<TypeCastTree>> passed) {
+            if (passed.isEmpty()) return;
+            List<Migrations.Change> all = new ArrayList<>();
+            passed.forEach((call, casts) -> all.add(without(s, call, casts)));
+            Set<Tree> done = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (Migrations.Change c : Migrations.confirmed(s, all, true)) {
+                done.add(c.node());
+                for (TypeCastTree cast : passed.get((ExpressionTree) c.node())) reportNull(s, cast);
+            }
+            List<Migrations.Change> single = new ArrayList<>();
+            passed.forEach((call, casts) -> {
+                if (casts.size() > 1 && !done.contains(call))
+                    for (TypeCastTree cast : casts) single.add(without(s, call, List.of(cast)));
+            });
+            if (single.isEmpty()) return;
+            for (Migrations.Change c : Migrations.confirmed(s, single, true))
+                if (done.add(c.node())) reportNull(s, (TypeCastTree) c.report());
+        }
+
+        /**
+         * {@code call} without {@code casts}, which are among its arguments.
+         */
+        private static Migrations.Change without(Scan s, ExpressionTree call, List<TypeCastTree> casts) {
+            int start = s.start(call);
+            List<Fix.Edit> edits = new ArrayList<>();
+            for (TypeCastTree c : casts) edits.add(new Fix.Edit(s.start(c) - start, s.end(c) - start, "null"));
+            return new Migrations.Change(
+                    call,
+                    Fix.apply(s.text(call), edits),
+                    String.valueOf(s.type(call)),
+                    casts.getFirst(),
+                    "",
+                    ""
+            );
+        }
+
+        private static boolean castsNull(Scan s, TypeCastTree c) {
+            return Scan.strip(c.getExpression()).getKind() == Tree.Kind.NULL_LITERAL
+                    && !s.text(c.getType()).contains("@")
+                    && !s.hasComment(c);
+        }
+
+        private static void reportNull(Scan s, TypeCastTree c) {
+            int start = s.start(c);
+            boolean joins = start > 0 && Character.isJavaIdentifierPart(s.source().charAt(start - 1));
+            s.report(
+                    c,
+                    "'null' needs no cast to '" + s.text(c.getType()) + "' here",
+                    s.replace("Remove the cast", c, joins ? " null" : "null")
+            );
         }
 
         /**
