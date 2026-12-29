@@ -15,6 +15,7 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import dev.jpm.format.FileContext;
 import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.TypeInfo;
@@ -320,10 +321,14 @@ public final class Deprecation implements Lint {
         }
 
         /**
-         * What the annotation of {@code e} says, for the end of the message.
+         * What the annotation of {@code e} and its Javadoc say, for the end of the message.
          */
         String details(Element e) {
-            return since(argument(e, "since")) + (forRemoval(e) ? " and marked for removal" : "");
+            String reason =
+                    DeprecationReason.of(ctx instanceof FileContext f ? f.javadoc(e) : ti.elements().getDocComment(e));
+            return since(argument(e, "since"))
+                    + (forRemoval(e) ? " and marked for removal" : "")
+                    + (reason.isEmpty() ? "" : ": " + reason);
         }
 
         static String since(Object version) {

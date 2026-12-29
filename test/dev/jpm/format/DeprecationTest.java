@@ -3,17 +3,24 @@ package dev.jpm.format;
 import dev.jpm.format.api.Finding;
 import dev.jpm.format.api.RuleTester;
 import dev.jpm.format.rules.Deprecation;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The rule {@code Deprecation}, on a project whose class {@code p.Api} has deprecated members of every kind.
@@ -111,7 +118,7 @@ class DeprecationTest {
                         "12:13 'helper()' is deprecated",
                         "13:27 'helper()' is deprecated",
                         "14:51 'Api()' is deprecated",
-                        "15:11 'documented()' is deprecated",
+                        "15:11 'documented()' is deprecated: by its Javadoc only",
                         "17:10 'OldAnnotation' is deprecated"
                 ),
                 uses("""
@@ -133,6 +140,105 @@ class DeprecationTest {
                         }
                         """)
         );
+    }
+
+    @Test
+    void theReasonComesFromTheSourcesOfALibrary() throws Exception {
+        write("build/lib/Lib.java", """
+                package lib;
+
+                import java.util.List;
+                import java.util.UUID;
+
+                public class Lib<T> {
+                    /**
+                     * Accounts.
+                     *
+                     * @param s a name
+                     * @deprecated Use {@link #accountsWithMembershipTo(String, UUID)} instead as the string
+                     *     return allows <b>ambiguity</b>.
+                     * @return names
+                     */
+                    @Deprecated
+                    public List<String> accountsMemberOf(String s, UUID... id) { return null; }
+                    /** @deprecated {@code a<b>} &amp; the {@linkplain Lib new one}
+                     *
+                     *  More. */
+                    @Deprecated(since = "2", forRemoval = true) public static class In { }
+                    /** @deprecated */ @Deprecated public void none(T t, List<? extends T> l) {}
+                    /** @deprecated <p>other <code>x</code><p>second */ @Deprecated public void none(T t, String s) {}
+                    @Deprecated public int undocumented;
+                }
+                """);
+        Path classes = Files.createDirectories(dir.resolve("classes")), source = dir.resolve("build/lib/Lib.java");
+        assertEquals(
+                0,
+                ToolProvider.getSystemJavaCompiler()
+                        .run(null, null, null, "-nowarn", "-d", classes.toString(), source.toString())
+        );
+        Path jar = dir.resolve("lib 1.jar"), sources = dir.resolve("lib-sources.jar");
+        zip(jar, classes);
+        zip(sources, dir.resolve("build"));
+        String use = """
+                package q;
+                class Use {
+                    void f(lib.Lib<String> l) {
+                        l.accountsMemberOf("", null, null);
+                        new lib.Lib.In();
+                        l.none("", java.util.List.of());
+                        l.none("", "");
+                        l.undocumented++;
+                    }
+                }
+                """;
+        write("src/q/Use.java", use);
+        List<Project.Module> modules = List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(jar)));
+        Project with = new Project(dir, modules, null, Map.of(jar, sources)), without = new Project(dir, modules, null);
+        assertEquals(
+                List.of(
+                        "4:11 'accountsMemberOf(String, UUID[])' is deprecated: Use "
+                                + "`#accountsWithMembershipTo(String, UUID)` instead as the string return allows "
+                                + "ambiguity.",
+                        "5:21 'In' is deprecated since 2 and marked for removal: `a<b>` & the new one",
+                        "6:11 'none(Object, List)' is deprecated",
+                        "7:11 'none(Object, String)' is deprecated: other `x`",
+                        "8:11 'undocumented' is deprecated"
+                ),
+                deprecated(with, use)
+        );
+        assertEquals("4:11 'accountsMemberOf(String, UUID[])' is deprecated", deprecated(without, use).getFirst());
+        assertNotEquals(without.classpathKey(), with.classpathKey(), "cached results are from other sources");
+    }
+
+    @Test
+    void theReasonComesFromTheSourcesOfTheJdk() throws IOException {
+        Assumptions.assumeTrue(Files.exists(Path.of(System.getProperty("java.home"), "lib", "src.zip")));
+        String found = findings("class Use { Object o = new Integer(1); }", "suspicious/Deprecation ").getFirst();
+        assertTrue(found.contains("deprecated since 9: It is rarely appropriate to use this constructor."), found);
+        assertTrue(found.contains("`#valueOf(int)`"), found);
+    }
+
+    private static void zip(Path zip, Path folder) throws IOException {
+        try (var out = new ZipOutputStream(Files.newOutputStream(zip)); var walk = Files.walk(folder)) {
+            for (Path f : walk.filter(Files::isRegularFile).toList()) {
+                out.putNextEntry(new ZipEntry(folder.relativize(f).toString().replace('\\', '/')));
+                out.write(Files.readAllBytes(f));
+            }
+        }
+    }
+
+    private List<String> deprecated(Project project, String text) {
+        Registry registry = Registry.builtins();
+        Config config = Config.of(dir, Json.object("{}", "test"), registry.rules);
+        Engine engine = new Engine(project, config, registry, true, w -> {
+        });
+        return engine.run("src/q/Use.java", text, Engine.Mode.CHECK)
+                .findings()
+                .stream()
+                .map(Finding::brief)
+                .filter(f -> f.contains("suspicious/Deprecation "))
+                .map(f -> f.replace("suspicious/Deprecation ", ""))
+                .toList();
     }
 
     @Test
@@ -263,6 +369,10 @@ class DeprecationTest {
                 RuleTester.of(new Deprecation())
                         .withTypes()
                         .findings("class A { int f() { return new java.util.Date().getYear(); } }")
+                        .stream()
+                        .map(f -> f.replaceFirst("deprecated: .*", "deprecated"))
+                        .toList(),
+                "the reason is there if the JDK has its sources"
         );
         assertEquals(List.of("8:11 'old(String, int[])' is deprecated"), uses("""
                 class Use {

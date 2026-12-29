@@ -9,6 +9,8 @@ import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.api.TypeInfo;
 
+import javax.lang.model.element.Element;
+import javax.lang.model.util.Elements;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +29,11 @@ public final class FileContext implements Context {
         Project.Checked check(String text);
 
         List<Project.Error> flowErrors(String text);
+
+        /**
+         * The Javadoc of {@code e}, which a class file has, from the library's sources, or null.
+         */
+        String javadoc(Element e, Elements elements);
 
         /**
          * The Java version the file is compiled for, or null if that is not known.
@@ -145,6 +152,17 @@ public final class FileContext implements Context {
      */
     public List<Project.Error> flowErrors(String text) {
         return javac == null ? null : javac.flowErrors(text);
+    }
+
+    /**
+     * The text of {@code e}'s Javadoc, from the project's sources, those of the library it is in or the JDK's, for
+     * built-in rules; null if it has none, or its sources are not there.
+     */
+    public String javadoc(Element e) {
+        TypeInfo ti = types().orElse(null);
+        if (ti == null) return null;
+        String own = ti.elements().getDocComment(e);
+        return own != null || javac == null ? own : javac.javadoc(e, ti.elements());
     }
 
     /**

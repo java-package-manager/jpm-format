@@ -17,6 +17,8 @@ import dev.jpm.format.rules.UnusedDeclaration;
 import dev.jpm.format.rules.UnusedImport;
 import dev.jpm.format.rules.WeakerAccess;
 
+import javax.lang.model.element.Element;
+import javax.lang.model.util.Elements;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -962,6 +964,11 @@ public final class Engine {
             @Override
             public List<Project.Error> flowErrors(String text) {
                 return project.flowErrors(file, text);
+            }
+
+            @Override
+            public String javadoc(Element e, Elements elements) {
+                return project.librarySources.javadoc(e, elements);
             }
 
             @Override

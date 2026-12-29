@@ -585,7 +585,10 @@ initializer, when its value has no side effects. Also suppressed by `unused`.
 
 _Needs types._ A warning by default. A use of a class, method, constructor or field that is deprecated, by
 `@Deprecated` or by a `@deprecated` Javadoc tag, in the project, its dependencies or the JDK. The message has the
-annotation's `since`, and says "marked for removal" for `forRemoval = true`. As in javac, a call of a deprecated
+annotation's `since`, says "marked for removal" for `forRemoval = true`, and ends with the first paragraph of the
+`@deprecated` Javadoc tag, which mostly says what to use instead. For a library that needs its sources jar, which jpm-format
+does not download: it is read if jpm has it, as it does once an IDE has loaded the project. The JDK's comes from its
+`src.zip`. As in javac, a call of a deprecated
 superclass constructor that is not written (`class B extends A {}`) is a use, and so is overriding or implementing a
 deprecated method, abstract ones included, unless the overriding method is deprecated too; a class that overrides it
 again further down is not reported.

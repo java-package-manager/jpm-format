@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -115,12 +116,32 @@ public final class Project {
      */
     public final String noTypesReason;
 
+    /**
+     * The sources of the libraries on the classpaths, as far as jpm has them.
+     */
+    final LibrarySources librarySources;
+
     private final AtomicReference<String> typeProblem;
     private final AtomicBoolean typeProblemTaken;
     private final Map<Path, String> sources;
 
     public Project(Path root, List<Module> modules, String noTypesReason) {
-        this(root, modules, noTypesReason, null, new AtomicReference<>(), new AtomicBoolean());
+        this(root, modules, noTypesReason, Map.of());
+    }
+
+    /**
+     * {@code librarySources}: the sources jar or folder of each library's jar that has one.
+     */
+    Project(Path root, List<Module> modules, String noTypesReason, Map<Path, Path> librarySources) {
+        this(
+                root,
+                modules,
+                noTypesReason,
+                null,
+                new LibrarySources(librarySources),
+                new AtomicReference<>(),
+                new AtomicBoolean()
+        );
     }
 
     private Project(
@@ -128,11 +149,13 @@ public final class Project {
             List<Module> modules,
             String noTypesReason,
             Map<Path, String> sources,
+            LibrarySources librarySources,
             AtomicReference<String> typeProblem,
             AtomicBoolean typeProblemTaken
     ) {
         this.root = root;
         this.sources = sources;
+        this.librarySources = librarySources;
         this.typeProblem = typeProblem;
         this.typeProblemTaken = typeProblemTaken;
         List<Module> sorted = new ArrayList<>(modules);
@@ -146,7 +169,8 @@ public final class Project {
      * now; javac finds no other source files.
      */
     Project withSources(Map<Path, String> sources) {
-        return new Project(root, modules, noTypesReason, Map.copyOf(sources), typeProblem, typeProblemTaken);
+        return new Project(root, modules, noTypesReason, Map.copyOf(sources), librarySources, typeProblem,
+                typeProblemTaken);
     }
 
     /**
@@ -251,9 +275,13 @@ public final class Project {
      */
     static Project fromModel(Path root, dev.jpm.api.model.Project p, Map<String, Classpaths> classpaths) {
         List<Module> mods = new ArrayList<>();
+        Map<Path, Path> librarySources = new HashMap<>();
         for (dev.jpm.api.model.Module m : p.modules()) {
             Classpaths c = classpaths.get(m.name());
             if (c == null) continue;
+            for (Package pkg : m.packages())
+                if (pkg.sources() != null)
+                    for (Path jar : pkg.jars()) librarySources.put(jar, pkg.sources());
             List<Path> srcs = new ArrayList<>();
             srcs.addAll(m.folders().sources());
             srcs.addAll(m.folders().tests());
@@ -268,7 +296,7 @@ public final class Project {
             mods.add(new Module(m.dir(), srcs, cp, m.javacArgs(), split, m.jdk() == null ? null : m.jdk().release()));
         }
         if (mods.isEmpty()) return untyped(root, "jpm reported no modules");
-        return new Project(root, mods, null);
+        return new Project(root, mods, null, librarySources);
     }
 
     /**
@@ -330,7 +358,7 @@ public final class Project {
 
     /**
      * A hash of every classpath, for the cache: the time each jar was changed, and each file in a folder, such as the
-     * classes of another module.
+     * classes of another module. The libraries' sources count, too: messages quote their Javadoc.
      */
     public String classpathKey() {
         StringBuilder sb = new StringBuilder();
@@ -345,6 +373,9 @@ public final class Project {
                 sb.append('\n');
             }
         }
+        new TreeMap<>(librarySources.byJar).forEach(
+                (jar, src) -> sb.append(jar).append('\0').append(src).append(stamp(src))
+        );
         return Hashing.sha256(sb.toString());
     }
 

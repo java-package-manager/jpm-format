@@ -27,6 +27,7 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   language server.
 - `src/dev/jpm/format/Project.java`: attribution with javac (ADR 0010). `ProjectRules.java`: what the project-wide rules
   need from each file; `ProjectIndex.java`: keeps it between runs (ADR 0011).
+- `src/dev/jpm/format/LibrarySources.java`: the Javadoc of libraries and the JDK, from their sources.
 - `src/dev/jpm/format/SpotlessSteps.java`: the steps of files other than Java and their defaults by extension.
   `NativeTools.java`: native formatters downloaded from their releases, pinned by SHA-256 and cached in
   `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. `Shfmt.java`: the `shell` step; `Dockerfmt.java`: the
