@@ -142,13 +142,25 @@ final class Strings {
     }
 
     static final class SizeReplaceableByIsEmpty extends Inspection {
+        private static final List<String> CONTAINERS =
+                List.of("java.util.Collection", "java.util.Map", "java.lang.CharSequence");
+        private static final Pattern COLLECTION = Pattern.compile(
+                "(Sequenced)?Collection|(Abstract|Array|Linked|CopyOnWriteArray)?List|Vector|Stack"
+                        + "|(Hash|LinkedHash|Tree|Enum|Sorted|Navigable|Sequenced|CopyOnWriteArray|ConcurrentSkipList)?Set"
+                        + "|(Hash|LinkedHash|Tree|Enum|Sorted|Navigable|Sequenced|WeakHash|IdentityHash|Concurrent"
+                        + "|ConcurrentHash|ConcurrentSkipList)?Map|Hashtable|Properties"
+                        + "|(Array|ConcurrentLinked|LinkedBlocking|Blocking)?Deque"
+                        + "|(Priority|Blocking|ConcurrentLinked|ArrayBlocking|LinkedBlocking|PriorityBlocking|Delay)?Queue"
+        );
+
         SizeReplaceableByIsEmpty() {
             super(
                     "SizeReplaceableByIsEmpty",
                     "style",
                     Types.OPTIONAL,
                     "`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types,"
-                            + " any type that has `isEmpty()`; without, only `size()`. The fix rewrites it."
+                            + " any collection, map or string; without, `size()` of a variable that the file"
+                            + " declares as a collection or map of the JDK. The fix rewrites it."
             );
         }
 
@@ -169,7 +181,7 @@ final class Strings {
                     ExpressionTree r = Scan.receiver(m);
                     Long k = Scan.integer(n);
                     if (r == null || k == null || r.toString().equals("this") || r.toString().equals("super")) return;
-                    if (s.typed() ? !hasMethod(s, s.type(r), "isEmpty") : Scan.name(m).equals("length")) return;
+                    if (s.typed() ? !typedContainer(r) : Scan.name(m).equals("length") || !declaredContainer(r)) return;
                     Tree.Kind op = b.getKind();
                     if (flipped)
                         op = switch (op) {
@@ -191,6 +203,26 @@ final class Strings {
                         String repl = (empty ? "" : "!") + Expressions.operand(s, r) + ".isEmpty()";
                         s.report(b, "'" + s.text(b) + "' can be '" + repl + "'", s.replace("Use isEmpty()", b, repl));
                     }
+                }
+
+                private boolean typedContainer(ExpressionTree r) {
+                    TypeMirror t = s.type(r);
+                    return CONTAINERS.stream().anyMatch(c -> s.isA(t, c)) && hasMethod(s, t, "isEmpty");
+                }
+
+                private boolean declaredContainer(ExpressionTree r) {
+                    if (!(Scan.strip(r) instanceof IdentifierTree
+                            || Scan.strip(r) instanceof MemberSelectTree f
+                                    && f.getExpression().toString().equals("this")))
+                        return false;
+                    String name = Scan.simpleName(r);
+                    VariableTree v = Scan.strip(r) instanceof IdentifierTree
+                            ? Expressions.local(getCurrentPath(), name)
+                            : null;
+                    if (v == null) v = Expressions.field(getCurrentPath(), name);
+                    return v != null
+                            && v.getType() != null
+                            && COLLECTION.matcher(Scan.simpleName(v.getType())).matches();
                 }
             }.run();
         }

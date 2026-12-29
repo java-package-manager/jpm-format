@@ -291,7 +291,7 @@ A `MessageFormat` pattern that the JDK rejects, or with a single `'`, after whic
 
 ### LoggingPlaceholderCountMatchesArgumentCount
 
-An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count). Without types, loggers are recognized by the names `log` and `logger`.
+An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count, nor does a last call or field whose type is not known, as it may be one). Without types, loggers are recognized by the names `log` and `logger`.
 
 ### JavadocReference
 
@@ -1019,7 +1019,7 @@ A static field or method used through an instance, `obj.staticMethod()`, which r
 
 ### SizeReplaceableByIsEmpty
 
-`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types, any type that has `isEmpty()`; without, only `size()`. The fix rewrites it.
+`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types, any collection, map or string; without, `size()` of a variable that the file declares as a collection or map of the JDK. The fix rewrites it.
 
 ### IndexOfReplaceableByContains
 

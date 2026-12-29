@@ -376,6 +376,16 @@ class InspectionsTest {
                 class A { boolean f(String s) { return »s.equals(""); } }""");
         CASES.put("SizeReplaceableByIsEmpty", """
                 class A { boolean f(java.util.List<String> l) { return »l.size() == 0 || »l.size() > 0; } }""");
+        MORE_CASES.put("SizeReplaceableByIsEmpty/not a collection", """
+                import java.util.*;
+                class A { Hologram h; Map<String, String> m; boolean f(Hologram hologram, Hologram list) { var x = g(); return hologram.size() == 0 || list.size() > 0 || h.size() == 0
+                  || g().size() == 0 || x.size() == 0 || other.size() == 0 || »m.size() == 0 || »this.m.size() > 0; }
+                  boolean i(List<Hologram> hologram) { return »hologram.size() == 0; } }""");
+        MORE_CASES.put("SizeReplaceableByIsEmpty/not a collection, with types", """
+                typed:import java.util.*;
+                class A { interface Page { int size(); boolean isEmpty(); } interface Hologram extends Iterable<Page> { int size(); }
+                  boolean f(Hologram h, Page p, Missing m, ArrayDeque<Page> q, String s, StringBuilder b, BitSet t) {
+                    return h.size() == 0 || p.size() == 0 || m.size() == 0 || t.size() == 0 || »q.size() == 0 || »s.length() == 0 || »b.length() > 0; } }""");
         CASES.put("IndexOfReplaceableByContains", """
                 class A { boolean f(String s) { return »s.indexOf("x") != -1 || s.indexOf('y') < 0 || »s.indexOf("z") < 0; } }""");
         MORE_CASES.put("IndexOfReplaceableByContains/a character", """
@@ -626,6 +636,18 @@ class InspectionsTest {
                 interface Logger { void warn(String m, Object... a); }
                 class A { Logger log; void g() throws java.io.IOException {}
                     void f(int a) { try { g(); } catch (java.io.IOException | RuntimeException e) { log.warn("failed {}", a, e); log.warn(»"{}", a, e, a); } } }""");
+        MORE_CASES.put("LoggingPlaceholderCountMatchesArgumentCount/a throwable from a call", """
+                class A { Logger logger; void f(java.util.List<Failure> failures, String a, String b, Throwable parseFailure) {
+                    failures.forEach(failure -> logger.error("Failed to convert {}", failure.item(), failure.cause()));
+                    logger.error("Failed to convert {}", a, failures.getFirst().error); logger.error("Failed {}", a, parseFailure);
+                    logger.error(»"Failed to convert {}", a, b); logger.error(»"Failed to convert {}", a, b, failures.getFirst().cause()); } }""");
+        MORE_CASES.put("LoggingPlaceholderCountMatchesArgumentCount/a throwable from a call, with types", """
+                typed:package org.slf4j;
+                interface Logger { void error(String m, Object... a); }
+                class A { record Failure(String item, Exception cause) {} Logger logger; void f(java.util.List<Failure> failures, Missing missing) {
+                    failures.forEach(failure -> logger.error("Failed to convert {}", failure.item(), failure.cause()));
+                    failures.forEach(failure -> logger.error(»"Failed to convert {}", failure.cause(), failure.item()));
+                    logger.error("Failed to convert {}", failures, missing.cause()); } }""");
         CASES.put("StringConcatenationArgumentToLogCall", """
                 class A { Logger log; void f(int a) { log.debug(»"a = " + a); log.debug("a = {}", a); log.error("a = " + a); log.info(»"a %d".formatted(a)); log.debug(»String.format("%d", a)); log.warn("%d".formatted(a)); } }""");
         CASES.put("DanglingJavadoc", """

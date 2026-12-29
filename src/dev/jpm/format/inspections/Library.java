@@ -247,9 +247,9 @@ final class Library {
                     "correctness",
                     Types.OPTIONAL,
                     "An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has"
-                            + " arguments (a last exception argument does not count). Without types, loggers are "
-                            + "recognized"
-                            + " by the names `log` and `logger`."
+                            + " arguments (a last exception argument does not count, nor does a last call or field"
+                            + " whose type is not known, as it may be one). Without types, loggers are recognized by"
+                            + " the names `log` and `logger`."
             );
         }
 
@@ -289,8 +289,9 @@ final class Library {
                 }
 
                 private boolean throwable(ExpressionTree e) {
-                    if (s.typed()) return s.isA(e, "java.lang.Throwable");
+                    if (s.type(e) != null) return s.isA(e, "java.lang.Throwable");
                     ExpressionTree x = Scan.strip(e);
+                    if (x instanceof MethodInvocationTree || x instanceof MemberSelectTree) return true;
                     if (x instanceof NewClassTree n)
                         return Expressions.throwableName(Scan.simpleName(n.getIdentifier()));
                     if (x instanceof IdentifierTree i) {
@@ -299,7 +300,9 @@ final class Library {
                                     && c.getParameter().getName().contentEquals(i.getName()))
                                 return true;
                         }
-                        return i.getName().toString().matches("e|ex|exc|t|th|throwable|exception|cause|error|err");
+                        return i.getName()
+                                .toString()
+                                .matches("e|ex|exc|t|th|err|(?i:.*(throwable|exception|cause|error|failure))");
                     }
                     return false;
                 }
