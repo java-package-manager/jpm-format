@@ -1050,7 +1050,7 @@
           "default": "warn"
         },
         "Convert2Diamond": {
-          "description": "`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments; without, only a variable's initializer that names the variable's own type with the same arguments. The fix replaces the arguments with `<>`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#convert2diamond",
+          "description": "`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments, and that it calls the same constructor; without, only a variable's initializer that names the variable's own type with the same arguments, with a fix if nothing is passed to the constructor. The fix replaces the arguments with `<>`, and `jpm format` applies it without `linter.quickFix`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#convert2diamond",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2433,7 +2433,7 @@
           "default": "warn"
         },
         "RedundantTypeArguments": {
-          "description": "Type arguments of a call that the compiler infers: `Arrays.<String>asList(\"a\")`. The fix removes them. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundanttypearguments",
+          "description": "Type arguments of a call that the compiler infers: `Arrays.<String>asList(\"a\")`. javac confirms that the call's parameters and result keep their types without them. The fix removes them, and `jpm format` applies it without `linter.quickFix`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundanttypearguments",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2496,7 +2496,7 @@
           "default": "warn"
         },
         "RedundantCast": {
-          "description": "A cast to the type the expression has already: `(String) name` for a `String name`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantcast",
+          "description": "A cast to the type the expression has already: `(String) name` for a `String name`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it, and `jpm format` applies it without `linter.quickFix`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantcast",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

@@ -955,6 +955,58 @@ class RulesTest {
     }
 
     @Test
+    void redundantTypeArgumentsAreRemovedByDefault() {
+        String in = """
+                import java.util.Arrays;
+                import java.util.Collections;
+                import java.util.List;
+
+                class A {
+                    List<List<String>> l = Arrays.<List<String>>asList(Collections.<String>emptyList());
+
+                    void f() {
+                        this.<Object>all("a");
+                    }
+
+                    @SafeVarargs
+                    private <T> void all(T... a) {
+                    }
+                }
+                """;
+        String out = RuleTester.withBuiltins().withTypes().format(in);
+        assertTrue(out.contains("l = Arrays.asList(Collections.emptyList());"), out);
+        assertTrue(out.contains("this.<Object>all(\"a\");"), "the array would be a String[]");
+        String off = RuleTester.withBuiltins()
+                .withTypes()
+                .config("{ \"linter\": { \"rules\": { \"complexity\": { \"RedundantTypeArguments\": \"off\" } } } }")
+                .format(in);
+        assertTrue(off.contains("Arrays.<List<String>>asList(Collections.<String>emptyList())"), off);
+    }
+
+    @Test
+    void diamondsAndRedundantCastsAreFixedByDefault() {
+        String out = RuleTester.withBuiltins().withTypes().format("""
+                import java.util.ArrayList;
+                import java.util.List;
+
+                class A {
+                    List<String> l = new ArrayList<String>();
+
+                    int f(String s, int a, int b, int[] c) {
+                        int n = (int) (a + b);
+                        int m = ((String) s).length() * (int) (a + b) + ((int[]) c)[0];
+                        int k = (/* why */ (String) s).length();
+                        return n + m + k;
+                    }
+                }
+                """);
+        assertTrue(out.contains("l = new ArrayList<>();"), out);
+        assertTrue(out.contains("int n = a + b;"), out);
+        assertTrue(out.contains("int m = s.length() * (a + b) + c[0];"), out);
+        assertTrue(out.contains("/* why */ (String) s"), out);
+    }
+
+    @Test
     void quickFixNamesAreChecked() {
         RuntimeException e = assertThrows(RuntimeException.class, () -> RuleTester.withBuiltins()
                 .config("{ \"linter\": { \"quickFix\": { \"correctness\": [\"MissingOverrideAnnotation\"] } } }")

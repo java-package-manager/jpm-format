@@ -147,7 +147,8 @@ way; `jpm format` applies the fixes of their findings, then formats the file aga
 code is laid out like the rest. A rule must be on to have findings to fix, a suppressed finding is not fixed, and a
 formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. The fixes of
 `TrailingComma` (a trailing comma in a JSON file), `UnnecessaryFullyQualifiedName`, `FullyQualifiedNameCanBeImported`,
-`MissingOverrideAnnotation`, `RedundantSuppression` and `UnnecessarySemicolon` are
+`MissingOverrideAnnotation`, `RedundantSuppression`, `RedundantTypeArguments`,
+`Convert2Diamond`, `RedundantCast` and `UnnecessarySemicolon` are
 applied without being named, since they cannot change what the file means; turn the rule off to keep what they
 remove. `--check` applies no fixes; it reports the findings. `wildcardThreshold` is off by default because
 merging imports into a wildcard can make names ambiguous; the rule `OnDemandImport` (off by default) reports

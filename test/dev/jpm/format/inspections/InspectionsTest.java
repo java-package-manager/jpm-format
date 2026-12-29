@@ -1043,6 +1043,19 @@ class InspectionsTest {
                 typed:import java.util.*;
                 class A { List<String> f(boolean b) { List<String> l = Arrays.»<String>asList("a"); g(Collections.<String>emptyList()); h(Collections.<String>emptyList());
                   var v = Collections.<String>emptyList(); this.»<String>h(l); return b ? List.»<String>of() : l; } void g(Object o) {} <T> void h(List<T> l) {} }""");
+        MORE_CASES.put("Convert2Diamond/another constructor", """
+                typed:import java.util.function.*;
+                class A { Two<Integer> a = new Two<Integer>(1.5); Two<Integer> d = new »Two<Integer>(); Box<Object> b = new »Box<Object>(1); Box<Object> c = new »Box<Object>("a", x -> g(x));
+                  void g(Object o) {} void g(String s) {}
+                  static class Box<T> { Box(T t) {} Box(T t, Consumer<T> c) {} } static class Two<T extends Number> { Two() {} Two(T t) {} Two(Object o) {} } }""");
+        MORE_CASES.put("RedundantCast/lambdas", """
+                typed:import java.util.function.*;
+                class A { String s() { return ""; } void f(Object[] a) { run(() -> (String) s()); run(() -> »(String) "a"); Supplier<String> x = () -> »(String) s(); }
+                  void run(Runnable r) {} void run(Supplier<String> s) {} }""");
+        MORE_CASES.put("RedundantTypeArguments/inferred otherwise", """
+                typed:import java.util.function.*;
+                class A { void f() { this.<Object>all("a"); this.»<String>all("a"); this.<Object>each("a", x -> g(x)); this.»<String>each("a", x -> g(x)); this.<Object>one("a"); }
+                  <T> void all(T... a) {} <T> void each(T t, Consumer<T> c) {} <T> void one(T t) {} void g(Object o) {} void g(String s) {} }""");
         CASES.put("UnnecessaryBoxing", """
                 typed:import java.util.*;
                 class A { Object f(int i, char c, boolean b, List<Integer> l, Integer w) { Integer x = »Integer.valueOf(i); Object o = »Boolean.valueOf(b); Object p = Integer.valueOf(c); long n = i;

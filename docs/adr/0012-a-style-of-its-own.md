@@ -36,7 +36,8 @@ breaks works, but they cannot be built on: they need javac's internals and a sec
 - The layout runs until its output no longer changes, at most twice more, so that formatting twice gives what formatting once
   gives.
 - More fixes that cannot change what the code does are applied without being named in `linter.quickFix`:
-  `MissingOverrideAnnotation`, `FullyQualifiedNameCanBeImported` and `RedundantSuppression`.
+  `MissingOverrideAnnotation`, `FullyQualifiedNameCanBeImported`, `RedundantSuppression`, `RedundantTypeArguments`,
+  `Convert2Diamond` and `RedundantCast`.
 
 ## Consequences
 

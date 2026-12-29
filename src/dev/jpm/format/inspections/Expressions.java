@@ -117,6 +117,20 @@ final class Expressions {
                 : "(" + t + ")";
     }
 
+    /**
+     * {@code e} as it can be written where {@code whole}, a child of {@code parent}, is now.
+     */
+    static String inPlaceOf(Scan s, Tree parent, Tree whole, ExpressionTree e) {
+        boolean alone = switch (parent) {
+            case MethodInvocationTree m -> m.getArguments().stream().anyMatch(a -> a == whole);
+            case NewClassTree n -> n.getArguments().stream().anyMatch(a -> a == whole);
+            case VariableTree _, ReturnTree _, AssignmentTree _, ParenthesizedTree _ -> true;
+            case ArrayAccessTree a -> a.getIndex() == whole;
+            case null, default -> false;
+        };
+        return alone ? s.text(Scan.strip(e)) : operand(s, e);
+    }
+
     static boolean comparison(Tree.Kind k) {
         return k == Tree.Kind.EQUAL_TO
                 || k == Tree.Kind.NOT_EQUAL_TO

@@ -1,6 +1,9 @@
 package dev.jpm.format.inspections;
 
+import com.sun.source.tree.ArrayAccessTree;
+import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.LambdaExpressionTree;
@@ -13,6 +16,8 @@ import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.SwitchExpressionTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TypeCastTree;
+import com.sun.source.tree.UnaryTree;
+import com.sun.source.util.TreePath;
 import dev.jpm.format.api.Fix;
 
 import javax.lang.model.element.ExecutableElement;
@@ -293,7 +298,7 @@ final class Replacements {
                     "A cast to the type the expression has already: `(String) name` for a `String name`. Casts that "
                             + "choose an"
                             + " overload, a type argument or the type of a lambda are not reported. The fix removes "
-                            + "it."
+                            + "it, and `jpm format` applies it without `linter.quickFix`."
             );
         }
 
@@ -309,26 +314,56 @@ final class Replacements {
                             && s.typeUtils().isSameType(to, from)
                             && standsAlone(s, e)
                             && !s.text(c.getType()).contains("@")
-                            && !s.hasComment(c)) {
-                        Tree whole = c;
+                            && !makesLambdaAValue(getCurrentPath(), e)) {
+                        TreePath at = getCurrentPath();
                         ExpressionTree inner = c.getExpression();
-                        if (parent() instanceof ParenthesizedTree p && !(e instanceof BinaryTree)) {
+                        if (parent() instanceof ParenthesizedTree && !(e instanceof BinaryTree)) {
                             Tree outer = getCurrentPath().getParentPath().getParentPath().getLeaf();
                             if (outer instanceof MemberSelectTree
                                     || outer instanceof TypeCastTree
+                                    || outer instanceof ArrayAccessTree
                                     || outer instanceof BinaryTree) {
-                                whole = p;
+                                at = at.getParentPath();
                             }
                         }
+                        Tree whole = at.getLeaf();
+                        if (s.hasComment(whole)) return super.visitTypeCast(c, v);
+                        String text = Expressions.inPlaceOf(s, at.getParentPath().getLeaf(), whole, inner);
+                        int start = s.start(whole);
+                        if (start > 0 && Character.isJavaIdentifierPart(s.source().charAt(start - 1)))
+                            text = " " + text;
                         s.report(
                                 c,
                                 "The expression is a '" + s.text(c.getType()) + "' already",
-                                s.replace("Remove the cast", whole, Expressions.operand(s, inner))
+                                s.replace("Remove the cast", whole, text)
                         );
                     }
                     return super.visitTypeCast(c, v);
                 }
             }.run();
+        }
+
+        /**
+         * True if the cast at {@code cast} is the body of a lambda that is passed to a call, and {@code e}, what it
+         * casts, can be a statement: without the cast the lambda also fits an interface whose method returns nothing, and
+         * the call may choose another overload.
+         */
+        private static boolean makesLambdaAValue(TreePath cast, ExpressionTree e) {
+            TreePath parent = cast.getParentPath();
+            if (!(parent.getLeaf() instanceof LambdaExpressionTree)) return false;
+            TreePath user = parent.getParentPath();
+            while (user.getLeaf() instanceof ParenthesizedTree || user.getLeaf() instanceof ConditionalExpressionTree)
+                user = user.getParentPath();
+            if (!(user.getLeaf() instanceof MethodInvocationTree || user.getLeaf() instanceof NewClassTree))
+                return false;
+            return switch (e) {
+                case MethodInvocationTree _, NewClassTree _, AssignmentTree _, CompoundAssignmentTree _ -> true;
+                case UnaryTree u -> switch (u.getKind()) {
+                    case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> true;
+                    default -> false;
+                };
+                default -> false;
+            };
         }
 
         /**

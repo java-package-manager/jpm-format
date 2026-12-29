@@ -122,14 +122,7 @@ final class Redundant {
          * {@code e} as it can be written where {@code whole} is now.
          */
         String inPlaceOf(ExpressionTree whole, ExpressionTree e) {
-            boolean alone = switch (parent()) {
-                case MethodInvocationTree m -> m.getArguments().contains(whole);
-                case NewClassTree n -> n.getArguments().contains(whole);
-                case VariableTree _, ReturnTree _, AssignmentTree _, ParenthesizedTree _ -> true;
-                case ArrayAccessTree a -> a.getIndex() == whole;
-                case null, default -> false;
-            };
-            return alone ? s.text(Scan.strip(e)) : Expressions.operand(s, e);
+            return Expressions.inPlaceOf(s, parent(), whole, e);
         }
     }
 
@@ -561,8 +554,9 @@ final class Redundant {
                     "RedundantTypeArguments",
                     "complexity",
                     Types.REQUIRED,
-                    "Type arguments of a call that the compiler infers: `Arrays.<String>asList(\"a\")`. The fix removes"
-                            + " them."
+                    "Type arguments of a call that the compiler infers: `Arrays.<String>asList(\"a\")`. javac confirms"
+                            + " that the call's parameters and result keep their types without them. The fix removes"
+                            + " them, and `jpm format` applies it without `linter.quickFix`."
             );
         }
 

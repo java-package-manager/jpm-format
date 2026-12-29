@@ -759,7 +759,7 @@ An array created only to be passed as variable arguments, which the call does it
 
 ### RedundantTypeArguments
 
-Type arguments of a call that the compiler infers: `Arrays.<String>asList("a")`. The fix removes them. **Needs types.**
+Type arguments of a call that the compiler infers: `Arrays.<String>asList("a")`. javac confirms that the call's parameters and result keep their types without them. The fix removes them, and `jpm format` applies it without `linter.quickFix`. **Needs types.**
 
 ### UnnecessaryBoxing
 
@@ -787,7 +787,7 @@ A private field that every method assigns before it reads it, so that it never k
 
 ### RedundantCast
 
-A cast to the type the expression has already: `(String) name` for a `String name`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it. **Needs types.**
+A cast to the type the expression has already: `(String) name` for a `String name`. Casts that choose an overload, a type argument or the type of a lambda are not reported. The fix removes it, and `jpm format` applies it without `linter.quickFix`. **Needs types.**
 
 ### SameParameterValue
 
@@ -1051,7 +1051,7 @@ A `switch` statement with `case ...:` labels whose cases all return a value, or 
 
 ### Convert2Diamond
 
-`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments; without, only a variable's initializer that names the variable's own type with the same arguments. The fix replaces the arguments with `<>`. **Since Java 7.**
+`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments. With types, javac confirms it for any `new` with type arguments, and that it calls the same constructor; without, only a variable's initializer that names the variable's own type with the same arguments, with a fix if nothing is passed to the constructor. The fix replaces the arguments with `<>`, and `jpm format` applies it without `linter.quickFix`. **Since Java 7.**
 
 ### Convert2Lambda
 

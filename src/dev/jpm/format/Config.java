@@ -79,7 +79,10 @@ public final class Config {
             "UnnecessarySemicolon",
             "MissingOverrideAnnotation",
             "FullyQualifiedNameCanBeImported",
-            "RedundantSuppression"
+            "RedundantSuppression",
+            "RedundantTypeArguments",
+            "Convert2Diamond",
+            "RedundantCast"
     );
 
     /**

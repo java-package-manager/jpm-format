@@ -105,7 +105,8 @@ final class Migrations {
 
     /**
      * As {@link #confirmed(Scan, List)}; with {@code sameCall}, each node is a call, and its replacement calls the same
-     * method.
+     * method or constructor with the same types for its parameters: they decide the type of an array of variable arguments, and what a
+     * lambda that is passed calls.
      */
     static List<Change> confirmed(Scan s, List<Change> changes, boolean sameCall) {
         List<Change> left = new ArrayList<>(changes);
@@ -159,13 +160,35 @@ final class Migrations {
             TypeMirror t = after.typeOf(p.getLeaf());
             if (t == null || !t.toString().equals(c.type())) return false;
             TreePath before = TreePath.getPath(s.root(), c.node());
-            if (before == null || sameCall && !same(s.element(before), after.trees().getElement(p))) return false;
+            if (before == null || sameCall && !sameCall(s, before, after, p)) return false;
             Tree call = before.getParentPath().getLeaf();
             if ((call instanceof MethodInvocationTree || call instanceof NewClassTree)
                     && !same(s.element(before.getParentPath()), after.trees().getElement(p.getParentPath())))
                 return false;
         }
         return true;
+    }
+
+    private static boolean sameCall(Scan s, TreePath before, TypeInfo after, TreePath p) {
+        if (before.getLeaf() instanceof NewClassTree)
+            return s.element(before) instanceof ExecutableElement was
+                    && after.trees().getElement(p) instanceof ExecutableElement is
+                    && was.getTypeParameters().isEmpty()
+                    && parameterTypes(was).equals(parameterTypes(is));
+        if (!same(s.element(before), after.trees().getElement(p))) return false;
+        if (!(before.getLeaf() instanceof MethodInvocationTree was)
+                || !(p.getLeaf() instanceof MethodInvocationTree is))
+            return true;
+        TypeMirror a = s.type(was.getMethodSelect()), b = after.typeOf(is.getMethodSelect());
+        return a != null && b != null && a.toString().equals(b.toString());
+    }
+
+    /**
+     * The declared types of {@code x}'s parameters. javac gives a constructor that is called with the diamond the type
+     * parameters of its class, so its {@code toString()} is another.
+     */
+    private static List<String> parameterTypes(ExecutableElement x) {
+        return x.getParameters().stream().map(p -> p.asType().toString()).toList();
     }
 
     private static boolean same(Element was, Element is) {
@@ -799,9 +822,11 @@ final class Migrations {
                     "style",
                     Types.OPTIONAL,
                     "`new ArrayList<String>()` where the diamond, `new ArrayList<>()`, infers the same type arguments."
-                            + " With types, javac confirms it for any `new` with type arguments; without, only a"
-                            + " variable's initializer that names the variable's own type with the same arguments. The"
-                            + " fix replaces the arguments with `<>`."
+                            + " With types, javac confirms it for any `new` with type arguments, and that it calls the"
+                            + " same constructor; without, only a variable's initializer that names the variable's own"
+                            + " type with the same arguments, with a fix if nothing is passed to the constructor. The"
+                            + " fix replaces the arguments with `<>`, and `jpm format` applies it without"
+                            + " `linter.quickFix`."
             );
         }
 
@@ -826,6 +851,7 @@ final class Migrations {
                             || nc.getClassBody() != null
                             || !nc.getTypeArguments().isEmpty()
                             || nc.getEnclosingExpression() != null
+                            || s.text(p).contains("@")
                             || s.hasComment(p)) {
                         return;
                     }
@@ -844,7 +870,8 @@ final class Migrations {
                         if (parent() instanceof VariableTree var
                                 && var.getInitializer() == nc
                                 && Scan.same(var.getType(), p)) {
-                            report(s, c);
+                            if (nc.getArguments().isEmpty()) report(s, c);
+                            else s.report(p, c.message());
                         }
                         return;
                     }
@@ -866,7 +893,7 @@ final class Migrations {
                             );
                 }
             }.run();
-            for (Change c : confirmed(s, changes)) report(s, c);
+            for (Change c : confirmed(s, changes, true)) report(s, c);
         }
 
         /**
