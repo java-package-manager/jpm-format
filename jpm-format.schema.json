@@ -978,7 +978,7 @@
           "default": "warn"
         },
         "SizeReplaceableByIsEmpty": {
-          "description": "`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types, any type that has `isEmpty()`; without, only `size()`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#sizereplaceablebyisempty",
+          "description": "`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types, any collection, map or string; without, `size()` of a variable that the file declares as a collection or map of the JDK. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#sizereplaceablebyisempty",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -1944,7 +1944,7 @@
           "default": "warn"
         },
         "LoggingPlaceholderCountMatchesArgumentCount": {
-          "description": "An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count). Without types, loggers are recognized by the names `log` and `logger`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#loggingplaceholdercountmatchesargumentcount",
+          "description": "An SLF4J or Log4j 2 call whose message has a different number of `{}` placeholders than it has arguments (a last exception argument does not count, nor does a last call or field whose type is not known, as it may be one). Without types, loggers are recognized by the names `log` and `logger`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#loggingplaceholdercountmatchesargumentcount",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

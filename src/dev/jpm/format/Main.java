@@ -176,15 +176,21 @@ public final class Main {
         ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
         pb.environment().put(HEAP, "1");
         try {
-            Process child = pb.start();
-            Runtime.getRuntime().addShutdownHook(new Thread(child::destroy));
-            return child.waitFor();
+            return waitFor(pb.start());
         } catch (IOException e) {
             return null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;
         }
+    }
+
+    /**
+     * Waits for {@code child}, which is told to end when this process is.
+     */
+    private static int waitFor(Process child) throws InterruptedException {
+        Runtime.getRuntime().addShutdownHook(new Thread(child::destroy));
+        return child.waitFor();
     }
 
     /**
@@ -211,7 +217,7 @@ public final class Main {
         ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
         if (child) pb.environment().put("JPM_FORMAT_CHILD", "1");
         try {
-            return pb.start().waitFor();
+            return waitFor(pb.start());
         } catch (IOException e) {
             throw new FormatException("could not start " + java + ": " + e.getMessage());
         } catch (InterruptedException e) {
