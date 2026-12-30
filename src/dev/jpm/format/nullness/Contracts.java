@@ -224,8 +224,11 @@ public final class Contracts {
     private final Map<Numbers, String> tried = new HashMap<>();
     private final Set<ExecutableElement> trying = new HashSet<>();
 
+    private final ClassFiles classFiles;
+
     private Contracts(TypeInfo ti) {
         this.ti = ti;
+        this.classFiles = new ClassFiles(ti);
     }
 
     /**
@@ -277,6 +280,13 @@ public final class Contracts {
         TreePath path = body(m);
         Shown shown = infer(path, m);
         return new Known(shown.clauses(), false, pure(m, new HashSet<>()), failures(path, m), shown.ends(), null);
+    }
+
+    /**
+     * True if {@code e} is a constant of a library or the JDK whose class file shows that it is never null.
+     */
+    boolean isNeverNull(Element e) {
+        return classFiles.isNeverNull(e);
     }
 
     /**

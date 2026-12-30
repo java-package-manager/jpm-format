@@ -350,6 +350,8 @@ says so. Values are followed through assignments, branches, loops, `switch`, `tr
   final classes) and whose source is in the project, what their body shows: `null -> fail`, `null -> true`, `_ -> !null`,
   `!null -> param1`. After `if (isBlank(s)) return;`, `s` is not `null`. The assertions of test and validation libraries, such
   as `assertNotNull` and `checkArgument`, are known by their names.
+- **Constants of libraries and the JDK**: a `static final` field that its class file shows to be set to an object, such as a new
+  one, a lambda, or the result of a static method that always returns one, is not `null`: so is `Locale.US`.
 - **The JDK**: `System.getProperty` (but not of the properties every JVM has), `getenv` and `console`, `File.listFiles`, `list`,
   `getParent` and `getParentFile`, `BufferedReader.readLine`, `getResource` and `getResourceAsStream` may return `null`. So may
   `Map.get`, and `peek` and `poll` of a queue, but there code often knows better, so they count only with the option `lookups`:

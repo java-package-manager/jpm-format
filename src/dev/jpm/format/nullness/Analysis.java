@@ -1879,7 +1879,9 @@ public final class Analysis {
     private Val declared(Element e) {
         if (mode == Mode.CERTAIN) return unknown();
         if (e.getKind() == ElementKind.ENUM_CONSTANT) return val(Null.NON_NULL);
-        return val(e, NullAnnotations.of(e));
+        Declared d = NullAnnotations.of(e);
+        if (d.value() == Null.UNKNOWN && !d.explicit() && contracts.isNeverNull(e)) return val(Null.NON_NULL);
+        return val(e, d);
     }
 
     private List<Out> select(MemberSelectTree m, State s) {
