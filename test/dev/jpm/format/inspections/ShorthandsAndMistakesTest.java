@@ -124,6 +124,40 @@ class ShorthandsAndMistakesTest {
                 typed:@interface T { int n() default 0; long l() default 5; String value() default ""; Class<?> c() default Object.class; String[] a() default {}; Thread.State s() default Thread.State.NEW; int must(); }
                 class A { @T(»n = 0, must = 0) void a() {} @T(must = 1, »l = 5, »c = Object.class) void b() {} @T(must = 1, »a = {}, »s = Thread.State.NEW, »value = "") void c() {} @T(must = 1, n = 1, a = "", c = A.class) void d() {}
                   @Deprecated»(since = "") void e() {} }""".replace("»(since", "(»since"));
+        CASES.put("AnonymousHasLambdaAlternative", """
+                typed:class A { int n; ThreadLocal<String> a = new »ThreadLocal<String>() { protected String initialValue() { return "a"; } }; Thread b = new »Thread() { public void run() { n++; } };
+                  Thread c = new Thread() { public void run() { setName("a"); } }; Thread d = new Thread("d") { public void run() { n++; } }; Thread e = new Thread() { int m; public void run() { m++; } };
+                  Runnable f = new Runnable() { public void run() { n++; } }; }""");
+        CASES.put("ObjectsEqualsCanBeSimplified", """
+                typed:import java.util.*;
+                class A { boolean f(String s, int i, int j, double d, Integer k) { return »Objects.equals("a", s) || »Objects.equals(i, j) || Objects.equals(d, d) || Objects.equals(i, k) || Objects.equals(s, "a"); } }""");
+        CASES.put("ReplaceNullCheck", """
+                typed:import java.util.*;
+                class A { String aLongEnoughNameOfField; String f(A other, String s) { String r = s == null ? "" : s; r = »other.aLongEnoughNameOfField == null ? "none" : other.aLongEnoughNameOfField;
+                    r = other.aLongEnoughNameOfField == null ? s : other.aLongEnoughNameOfField; r = other.aLongEnoughNameOfField == null ? null : other.aLongEnoughNameOfField; return »other.aLongEnoughNameOfField != null ? other.aLongEnoughNameOfField : "none"; } }""");
+        CASES.put("ListRemoveInLoop", """
+                typed:import java.util.*;
+                class A { void f(List<Object> l, int from, int to, Integer o) { »for (int i = from; i < to; i++) l.remove(from); for (int i = from; i < to; i++) l.remove(i); for (int i = 0; i < to; i++) { l.remove(o); }
+                    for (int i = 0; i < l.size(); i++) l.remove(0); for (int i = from; i <= to; i++) l.remove(from); } }""");
+        CASES.put("IfStatementMissingBreakInLoop", """
+                typed:import java.util.*;
+                class A { boolean g; boolean f(List<String> l, String s, int[] a) { boolean b = false; for (String x : l) { if »(x.equals(s)) { b = true; } } for (int i = 0; i < a.length; i++) if »(a[i] > 1) b = true;
+                    for (String x : l) if (x.equals(s)) g = true; for (String x : l) if (h(x)) b = true; for (String x : l) { if (x.equals(s)) { b = true; break; } } String last = ""; for (String x : l) if (x.equals(s)) last = x;
+                    for (String x : l) if (!b && x.isEmpty()) b = true; return b; } boolean h(String x) { return g = true; } }""");
+        CASES.put("SlowListContainsAll", """
+                typed:import java.util.*;
+                class A { static final List<String> ALL = List.of("a", "b"); boolean f(List<String> l, Set<String> s, Collection<String> c) { return »l.containsAll(c) || ALL.containsAll(l) || s.containsAll(l) || c.containsAll(l) || l.containsAll(List.of("a")) || List.of("a").containsAll(l); } }""");
+        CASES.put("MismatchedJavadocCode", """
+                typed:class A { /** @return true if it is */ »int a() { return 1; } /** @return {@code true} if it is */ boolean b() { return true; } /** @return null if none */ »int c() { return 1; }
+                  /** @return null if none */ String d() { return null; } /** @return false */ »void e() {} /** @return true if it is */ java.util.concurrent.Future<Boolean> f() { return null; } /** @return the true value */ int g() { return 1; } }""");
+        CASES.put("SuspiciousInvocationHandlerImplementation", """
+                typed:import java.lang.reflect.*;
+                class A { InvocationHandler a = »(p, m, x) -> null; InvocationHandler b = (p, m, x) -> m.invoke(this, x); InvocationHandler c = (p, m, x) -> { throw new UnsupportedOperationException(); };
+                  static class B implements InvocationHandler { public »Object invoke(Object p, Method m, Object[] x) { return 1; } } static class C { Object invoke(Object p, Method m, Object[] x) { return 1; } } }""");
+        CASES.put("WriteOnlyObject", """
+                typed:import java.util.*; import java.util.concurrent.atomic.*;
+                class A { void f(List<String> l) { AtomicInteger »n = new AtomicInteger(); l.forEach(x -> { n.incrementAndGet(); }); n.set(1); AtomicInteger m = new AtomicInteger(); m.set(1); g(m); AtomicInteger o = new AtomicInteger(); o.set(1); int p = o.get();
+                    BitSet »b = new BitSet(); b.set(1); AtomicInteger unused = new AtomicInteger(); } void g(Object o) {} }""");
     }
 
     @Test
@@ -178,6 +212,26 @@ class ShorthandsAndMistakesTest {
             {
                 "StringConcatenationInsideStringBufferAppend", "q.append(\"a\" + (x + 1) + s);",
                 "q.append(\"a\").append(x + 1).append(s);"
+            },
+            {"ObjectsEqualsCanBeSimplified", "a = !Objects.equals(x, x + 1);", "a = !(x == (x + 1));"},
+            {
+                "ListRemoveInLoop", "for (int z = 0; z < x; z++) { i.remove(0); }",
+                "if (x > 0) i.subList(0, x).clear();"
+            },
+            {
+                "IfStatementMissingBreakInLoop", "for (String z : i) if (z.isEmpty()) a = true;",
+                "for (String z : i) if (z.isEmpty()) { a = true; break; }"
+            },
+            {"SlowListContainsAll", "a = i.containsAll(i);", "a = new HashSet<>(i).containsAll(i);"},
+            {
+                "AnonymousHasLambdaAlternative",
+                "Thread z = new Thread() { public void run() { q.append(s); } };",
+                "Thread z = new Thread(() -> { q.append(s); });"
+            },
+            {
+                "AnonymousHasLambdaAlternative",
+                "ThreadLocal<String> z = new ThreadLocal<>() { protected String initialValue() { return \"\"; } };",
+                "ThreadLocal<String> z = ThreadLocal.withInitial(() -> \"\");"
             },
             {"StaticFieldReferencedViaSubclass", "x = Q.n;", "x = A.P.n;"}
         };

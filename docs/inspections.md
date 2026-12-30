@@ -1,7 +1,7 @@
 # IntelliJ inspections
 
 IntelliJ IDEA's Java inspections that are on by default, and a few that are not, reimplemented on javac's syntax
-tree: 308 of them.
+tree: 317 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -236,6 +236,14 @@ A cast of an array to one of a more specific type, `(Long[]) numbers`, which fai
 ### StaticInitializerReferencesSubClass
 
 A class that creates an object of its own subclass while it is initialized: `static final Parent NONE = new Child();`. Two threads that need one class each wait for each other forever. Private subclasses, which others cannot need first, are left alone. **Needs types.**
+
+### MismatchedJavadocCode
+
+Javadoc that says `@return true` where the method returns nothing, a number or a string, or `@return null` where it returns a primitive value. **Needs types.**
+
+### SuspiciousInvocationHandlerImplementation
+
+An `InvocationHandler` that never looks at which method was called: `hashCode()`, `equals()` and `toString()` of the proxy come to it too. One that only throws is meant to. **Needs types.**
 
 ### SubtractionInCompareTo
 
@@ -548,6 +556,10 @@ A variable or parameter whose name says that it is horizontal (`x`, `width`, `le
 ### PrimitiveArrayArgumentToVariableArgMethod
 
 A primitive array given to a method that takes any number of objects, `Arrays.asList(ints)` or `String.format("%s", ints)`: it is one argument, not one for each element. The fix casts it to `Object`, which says so. Calls by reflection are not reported. **Needs types.**
+
+### WriteOnlyObject
+
+A local `AtomicInteger`, `AtomicReference`, `LongAdder`, `BitSet`, `StringJoiner` or the like that is changed and never read. **Needs types.**
 
 ### ArrayEquality
 
@@ -873,6 +885,10 @@ Comparators that a shorter call makes: `c.thenComparing(Comparator.comparing(f))
 
 `for (int i = 0; i < a.length; i++) a[i] = v;` with the same literal, constant or local variable each time, which is `Arrays.fill(a, v)`. The fix rewrites it. **Needs types.**
 
+### ObjectsEqualsCanBeSimplified
+
+`Objects.equals(a, b)` where `a` cannot be `null`: a constant, which has its own `equals()`, or two whole numbers or booleans, which `==` compares. The fix rewrites it. **Needs types.**
+
 ### RedundantThrows
 
 A checked exception in a `throws` clause that nothing in the method throws. Only for methods and constructors that nothing outside the package uses and nothing overrides: private ones, those of private classes, and package-private ones that are static or final. The fix removes it from a method that only its file uses, if nothing there catches it. **Needs types.**
@@ -928,6 +944,18 @@ Code that does needless work.
 ### StringConcatenationInsideStringBufferAppend
 
 `builder.append("a" + b)`, which makes a string only to copy it: `builder.append("a").append(b)` does not. Constants are left alone, as the compiler joins them. The fix rewrites it. **Needs types.**
+
+### ListRemoveInLoop
+
+`for (int i = from; i < to; i++) list.remove(from);`, which moves the rest of the list each time: `list.subList(from, to).clear()` does so once. The fix rewrites it, with a check that there is something to remove. **Needs types.**
+
+### IfStatementMissingBreakInLoop
+
+`for (T x : all) if (x.equals(y)) found = true;`: nothing changes after the first match, so a `break` can follow. The fix adds it. **Needs types.**
+
+### SlowListContainsAll
+
+`list.containsAll(other)`, which goes through the list for each element of the other: a `HashSet` of it does not. Lists written out in place and constants are left alone. The fix makes the set. **Needs types.**
 
 ### InnerClassMayBeStatic
 
@@ -1152,6 +1180,14 @@ A static field or method used through an instance, `obj.staticMethod()`, which r
 ### Java8MapForEach
 
 `map.entrySet().forEach(e -> ...)` where the lambda only takes the key and the value from the entry: `map.forEach((key, value) -> ...)` has them at once. The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### AnonymousHasLambdaAlternative
+
+An anonymous `ThreadLocal` that only has an `initialValue()`, which is `ThreadLocal.withInitial(() -> ...)`, and an anonymous `Thread` that only has a `run()`, which is `new Thread(() -> ...)`. The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### ReplaceNullCheck
+
+`x == null ? "none" : x`, which is `Objects.requireNonNullElse(x, "none")`. As in IntelliJ, only reported where that is shorter, and only for a constant, which is not `null`. The fix rewrites it. **Needs types.** **Since Java 9.**
 
 ### SizeReplaceableByIsEmpty
 

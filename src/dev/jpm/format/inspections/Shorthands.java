@@ -4,6 +4,7 @@ import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.EnhancedForLoopTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ForLoopTree;
@@ -14,6 +15,7 @@ import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.ReturnTree;
@@ -24,9 +26,13 @@ import com.sun.source.tree.TypeCastTree;
 import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
+import dev.jpm.format.Project;
+import dev.jpm.format.api.Fix;
 
+import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
@@ -66,7 +72,13 @@ final class Shorthands {
                 new ExplicitArrayFilling(),
                 new MappingBeforeCount(),
                 new UsingRandomNextDoubleForRandomInteger(),
-                new StringConcatenationInsideStringBufferAppend()
+                new StringConcatenationInsideStringBufferAppend(),
+                new AnonymousHasLambdaAlternative(),
+                new ObjectsEqualsCanBeSimplified(),
+                new ReplaceNullCheck(),
+                new ListRemoveInLoop(),
+                new IfStatementMissingBreakInLoop(),
+                new SlowListContainsAll()
         );
     }
 
@@ -1046,6 +1058,373 @@ final class Shorthands {
                     } else {
                         out.add(e);
                     }
+                }
+            }.report();
+        }
+    }
+
+    static final class AnonymousHasLambdaAlternative extends Inspection {
+        AnonymousHasLambdaAlternative() {
+            super(
+                    "AnonymousHasLambdaAlternative",
+                    "style",
+                    Types.REQUIRED,
+                    "An anonymous `ThreadLocal` that only has an `initialValue()`, which is "
+                            + "`ThreadLocal.withInitial(() -> ...)`,"
+                            + " and an anonymous `Thread` that only has a `run()`, which is `new Thread(() -> ...)`. "
+                            + "The fix"
+                            + " rewrites it."
+            );
+        }
+
+        @Override
+        public int since() {
+            return 8;
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("initialValue", "run()")) return;
+            new Visitor(s) {
+                @Override
+                public Void visitNewClass(NewClassTree n, Void v) {
+                    if (n.getClassBody() != null && n.getArguments().isEmpty() && n.getEnclosingExpression() == null) {
+                        List<MethodTree> own = new ArrayList<>();
+                        boolean other = false;
+                        for (Tree m : n.getClassBody().getMembers()) {
+                            if (m instanceof MethodTree x && !x.getName().contentEquals("<init>")) own.add(x);
+                            else if (!(m instanceof MethodTree)) other = true;
+                        }
+                        if (!other && own.size() == 1) check(n, own.getFirst());
+                    }
+                    return super.visitNewClass(n, v);
+                }
+
+                private void check(NewClassTree n, MethodTree m) {
+                    if (!m.getParameters().isEmpty() || m.getBody() == null || selfish(m.getBody())) return;
+                    String to;
+                    if (s.is(n.getIdentifier(), "java.lang.Thread") && m.getName().contentEquals("run"))
+                        to = "new Thread(() -> " + s.text(m.getBody()) + ")";
+                    else if (String.valueOf(s.type(n.getIdentifier())).startsWith("java.lang.ThreadLocal<")
+                            && m.getName().contentEquals("initialValue"))
+                        to = "ThreadLocal.withInitial(() -> "
+                                + (m.getBody().getStatements().size() == 1
+                                        && m.getBody().getStatements().getFirst() instanceof ReturnTree r
+                                        ? s.text(r.getExpression())
+                                        : s.text(m.getBody()))
+                                + ")";
+                    else return;
+                    Fix fix = s.replace("Use a lambda", n, to);
+                    String changed = fix.apply(s.source());
+                    Project.Checked c = s.check(changed);
+                    if (c != null && !c.errors() && s.flows(changed))
+                        s.report(n.getIdentifier(), "A lambda can take the place of this class",
+                                s.hasComment(n) ? null : fix);
+                }
+
+                /**
+                 * True if {@code body} uses the object itself, or calls a method that may be its own.
+                 */
+                private boolean selfish(BlockTree body) {
+                    boolean[] found = {false};
+                    new TreeScanner<Void, Void>() {
+                        @Override
+                        public Void visitIdentifier(IdentifierTree i, Void v) {
+                            Element e = s.element(i);
+                            found[0] |= i.getName().contentEquals("this")
+                                    || i.getName().contentEquals("super")
+                                    || e != null
+                                            && e.getEnclosingElement() instanceof TypeElement t
+                                            && (t.getQualifiedName().contentEquals("java.lang.Thread")
+                                                    || t.getQualifiedName().contentEquals("java.lang.ThreadLocal")
+                                                    || t.getQualifiedName().contentEquals("java.lang.Object"));
+                            return null;
+                        }
+                    }.scan(body, null);
+                    return found[0];
+                }
+            }.run();
+        }
+    }
+
+    static final class ObjectsEqualsCanBeSimplified extends Inspection {
+        ObjectsEqualsCanBeSimplified() {
+            super(
+                    "ObjectsEqualsCanBeSimplified",
+                    "complexity",
+                    Types.REQUIRED,
+                    "`Objects.equals(a, b)` where `a` cannot be `null`: a constant, which has its own `equals()`, or "
+                            + "two whole"
+                            + " numbers or booleans, which `==` compares. The fix rewrites it."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("Objects")) return;
+            new Found(s) {
+                @Override
+                public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                    if (NewerJava.calls(s, m, "java.util.Objects", "equals", 2)) {
+                        ExpressionTree a = m.getArguments().getFirst(), b = m.getArguments().getLast();
+                        TypeKind kind = s.primitive(a);
+                        if (kind != null
+                                && kind == s.primitive(b)
+                                && kind != TypeKind.FLOAT
+                                && kind != TypeKind.DOUBLE)
+                            replace(
+                                    m,
+                                    placed(Expressions.operand(s, a) + " == " + Expressions.operand(s, b)),
+                                    m,
+                                    "'==' compares primitive values",
+                                    "Compare with '=='"
+                            );
+                        else if (constant(s, a) && s.is(a, "java.lang.String"))
+                            replace(
+                                    m,
+                                    Expressions.operand(s, a) + ".equals(" + s.text(b) + ")",
+                                    m,
+                                    "The constant is not null: call its 'equals()'",
+                                    "Call 'equals()'"
+                            );
+                    }
+                    return super.visitMethodInvocation(m, v);
+                }
+            }.report();
+        }
+    }
+
+    static final class ReplaceNullCheck extends Inspection {
+        ReplaceNullCheck() {
+            super(
+                    "ReplaceNullCheck",
+                    "style",
+                    Types.REQUIRED,
+                    "`x == null ? \"none\" : x`, which is `Objects.requireNonNullElse(x, \"none\")`. As in IntelliJ, "
+                            + "only"
+                            + " reported where that is shorter, and only for a constant, which is not `null`. The fix "
+                            + "rewrites it."
+            );
+        }
+
+        @Override
+        public int since() {
+            return 9;
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("null")) return;
+            new Found(s) {
+                @Override
+                public Void visitConditionalExpression(ConditionalExpressionTree c, Void v) {
+                    if (Scan.strip(c.getCondition()) instanceof BinaryTree b
+                            && (b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
+                            && Scan.isNull(b.getRightOperand())) {
+                        boolean isNull = b.getKind() == Tree.Kind.EQUAL_TO;
+                        ExpressionTree x = b.getLeftOperand();
+                        ExpressionTree same = isNull ? c.getFalseExpression() : c.getTrueExpression();
+                        ExpressionTree other = isNull ? c.getTrueExpression() : c.getFalseExpression();
+                        String to = NewerJava.named(s, "java.util.Objects") + ".requireNonNullElse("
+                                + s.text(Scan.strip(x)) + ", " + s.text(Scan.strip(other)) + ")";
+                        if (Scan.pure(x)
+                                && Scan.same(x, same)
+                                && !Scan.isNull(other)
+                                && constant(s, other)
+                                && to.length() < s.end(c) - s.start(c))
+                            replace(c, to, c, "'Objects.requireNonNullElse()' does this", "Use 'requireNonNullElse()'");
+                    }
+                    return super.visitConditionalExpression(c, v);
+                }
+            }.report();
+        }
+    }
+
+    /**
+     * The variable that {@code f} counts up by one from its initial value while it is less than something, or null.
+     */
+    private static VariableTree counter(Scan s, ForLoopTree f) {
+        return f.getInitializer().size() == 1
+                && f.getUpdate().size() == 1
+                && f.getInitializer().getFirst() instanceof VariableTree i
+                && i.getInitializer() != null
+                && Loops.step(s, f.getUpdate().getFirst(), s.element(i)) == 1
+                && Scan.strip(f.getCondition()) instanceof BinaryTree c
+                && c.getKind() == Tree.Kind.LESS_THAN
+                && Scan.strip(c.getLeftOperand()) instanceof IdentifierTree x
+                && x.getName().equals(i.getName())
+                ? i
+                : null;
+    }
+
+    static final class ListRemoveInLoop extends Inspection {
+        ListRemoveInLoop() {
+            super(
+                    "ListRemoveInLoop",
+                    "performance",
+                    Types.REQUIRED,
+                    "`for (int i = from; i < to; i++) list.remove(from);`, which moves the rest of the list each time:"
+                            + " `list.subList(from, to).clear()` does so once. The fix rewrites it, with a check that "
+                            + "there is"
+                            + " something to remove."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions(".remove(")) return;
+            new Visitor(s) {
+                @Override
+                public Void visitForLoop(ForLoopTree f, Void v) {
+                    VariableTree i = counter(s, f);
+                    List<? extends StatementTree> body = Scan.statements(f.getStatement());
+                    if (i != null
+                            && body.size() == 1
+                            && Scan.expression(body.getFirst()) instanceof MethodInvocationTree m
+                            && NewerJava.calls(s, m, "java.util.List", "remove", 1)
+                            && s.primitive(m.getArguments().getFirst()) == TypeKind.INT
+                            && Scan.pure(i.getInitializer())
+                            && Scan.same(i.getInitializer(), m.getArguments().getFirst())
+                            && Scan.strip(f.getCondition()) instanceof BinaryTree c
+                            && Scan.pure(c.getRightOperand())
+                            && Scan.pure(Scan.receiver(m))) {
+                        String from = s.text(i.getInitializer()), to = s.text(c.getRightOperand());
+                        String on = s.text(Scan.receiver(m));
+                        s.report(
+                                f,
+                                "The loop removes a range: 'subList().clear()' does so at once",
+                                s.hasComment(f)
+                                        ? null
+                                        : s.replace(
+                                                "Use 'subList().clear()'",
+                                                f,
+                                                "if (" + to + " > " + from + ") " + on + ".subList(" + from + ", " + to
+                                                        + ").clear();"
+                                        )
+                        );
+                    }
+                    return super.visitForLoop(f, v);
+                }
+            }.run();
+        }
+    }
+
+    static final class IfStatementMissingBreakInLoop extends Inspection {
+        IfStatementMissingBreakInLoop() {
+            super(
+                    "IfStatementMissingBreakInLoop",
+                    "performance",
+                    Types.REQUIRED,
+                    "`for (T x : all) if (x.equals(y)) found = true;`: nothing changes after the first match, so a "
+                            + "`break`"
+                            + " can follow. The fix adds it."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            new Visitor(s) {
+                @Override
+                public Void visitForLoop(ForLoopTree f, Void v) {
+                    if (counter(s, f) != null
+                            && Scan.strip(f.getCondition()) instanceof BinaryTree c
+                            && Scan.pure(c.getRightOperand()))
+                        check(f.getStatement());
+                    return super.visitForLoop(f, v);
+                }
+
+                @Override
+                public Void visitEnhancedForLoop(EnhancedForLoopTree f, Void v) {
+                    if (s.isArray(f.getExpression()) || s.isA(f.getExpression(), "java.util.Collection"))
+                        check(f.getStatement());
+                    return super.visitEnhancedForLoop(f, v);
+                }
+
+                private void check(StatementTree loop) {
+                    List<? extends StatementTree> body = Scan.statements(loop);
+                    if (body.size() != 1
+                            || !(body.getFirst() instanceof IfTree t)
+                            || t.getElseStatement() != null
+                            || !quiet(t.getCondition()))
+                        return;
+                    List<? extends StatementTree> then = Scan.statements(t.getThenStatement());
+                    if (then.size() != 1
+                            || !(Scan.expression(then.getFirst()) instanceof AssignmentTree a)
+                            || !(Scan.strip(a.getVariable()) instanceof IdentifierTree x)
+                            || !(s.element(x) instanceof VariableElement e)
+                            || e.getKind() == ElementKind.FIELD
+                            || !constant(s, a.getExpression())
+                            || Migrations.mentions(t.getCondition(), x.getName().toString()))
+                        return;
+                    String set = s.text(then.getFirst());
+                    s.report(
+                            t.getCondition(),
+                            "Nothing changes after the first match: the loop can end there",
+                            s.hasComment(t.getThenStatement())
+                                    ? null
+                                    : s.replace("Add 'break'", t.getThenStatement(), "{ " + set + " break; }")
+                    );
+                }
+
+                /**
+                 * True if evaluating {@code e} changes nothing: it calls nothing but {@code equals()} and the like.
+                 */
+                private boolean quiet(ExpressionTree e) {
+                    e = Scan.strip(e);
+                    return switch (e) {
+                        case MethodInvocationTree m -> Set.of("equals", "equalsIgnoreCase", "isEmpty", "startsWith",
+                                        "endsWith")
+                                .contains(Scan.name(m))
+                                && (Scan.receiver(m) == null || quiet(Scan.receiver(m)))
+                                && m.getArguments().stream().allMatch(this::quiet);
+                        case BinaryTree b -> quiet(b.getLeftOperand()) && quiet(b.getRightOperand());
+                        case UnaryTree u when u.getKind() == Tree.Kind.LOGICAL_COMPLEMENT -> quiet(u.getExpression());
+                        default -> Scan.pure(e);
+                    };
+                }
+            }.run();
+        }
+    }
+
+    static final class SlowListContainsAll extends Inspection {
+        SlowListContainsAll() {
+            super(
+                    "SlowListContainsAll",
+                    "performance",
+                    Types.REQUIRED,
+                    "`list.containsAll(other)`, which goes through the list for each element of the other: a `HashSet` "
+                            + "of it"
+                            + " does not. Lists written out in place and constants are left alone. The fix makes the "
+                            + "set."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("containsAll")) return;
+            new Found(s) {
+                @Override
+                public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
+                    if (NewerJava.calls(s, m, "java.util.List", "containsAll", 1)
+                            && !small(Scan.receiver(m))
+                            && !small(m.getArguments().getFirst()))
+                        replace(
+                                m,
+                                "new " + NewerJava.named(s, "java.util.HashSet") + "<>(" + s.text(Scan.receiver(m))
+                                        + ").containsAll(" + s.text(m.getArguments().getFirst()) + ")",
+                                m,
+                                "This goes through the list for each element: a 'HashSet' does not",
+                                "Use a 'HashSet'"
+                        );
+                    return super.visitMethodInvocation(m, v);
+                }
+
+                private boolean small(ExpressionTree e) {
+                    return s.element(Scan.strip(e)) instanceof VariableElement x
+                            && x.getModifiers().containsAll(Set.of(Modifier.STATIC, Modifier.FINAL))
+                            || Scan.callsStatic(Scan.strip(e), "List", "of")
+                            || Scan.callsStatic(Scan.strip(e), "Set", "of")
+                            || Scan.callsStatic(Scan.strip(e), "Arrays", "asList");
                 }
             }.report();
         }

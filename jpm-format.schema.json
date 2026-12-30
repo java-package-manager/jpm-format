@@ -1058,6 +1058,24 @@
           ],
           "default": "warn"
         },
+        "AnonymousHasLambdaAlternative": {
+          "description": "An anonymous `ThreadLocal` that only has an `initialValue()`, which is `ThreadLocal.withInitial(() -> ...)`, and an anonymous `Thread` that only has a `run()`, which is `new Thread(() -> ...)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#anonymoushaslambdaalternative",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ReplaceNullCheck": {
+          "description": "`x == null ? \"none\" : x`, which is `Objects.requireNonNullElse(x, \"none\")`. As in IntelliJ, only reported where that is shorter, and only for a constant, which is not `null`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#replacenullcheck",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "SizeReplaceableByIsEmpty": {
           "description": "`x.size() == 0` or `x.length() > 0` and the like, which `x.isEmpty()` says directly. With types, any collection, map or string; without, `size()` of a variable that the file declares as a collection or map of the JDK. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#sizereplaceablebyisempty",
           "allOf": [
@@ -1900,6 +1918,24 @@
         },
         "StaticInitializerReferencesSubClass": {
           "description": "A class that creates an object of its own subclass while it is initialized: `static final Parent NONE = new Child();`. Two threads that need one class each wait for each other forever. Private subclasses, which others cannot need first, are left alone. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#staticinitializerreferencessubclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MismatchedJavadocCode": {
+          "description": "Javadoc that says `@return true` where the method returns nothing, a number or a string, or `@return null` where it returns a primitive value. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mismatchedjavadoccode",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SuspiciousInvocationHandlerImplementation": {
+          "description": "An `InvocationHandler` that never looks at which method was called: `hashCode()`, `equals()` and `toString()` of the proxy come to it too. One that only throws is meant to. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspiciousinvocationhandlerimplementation",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2774,6 +2810,15 @@
           ],
           "default": "warn"
         },
+        "ObjectsEqualsCanBeSimplified": {
+          "description": "`Objects.equals(a, b)` where `a` cannot be `null`: a constant, which has its own `equals()`, or two whole numbers or booleans, which `==` compares. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#objectsequalscanbesimplified",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "RedundantThrows": {
           "description": "A checked exception in a `throws` clause that nothing in the method throws. Only for methods and constructors that nothing outside the package uses and nothing overrides: private ones, those of private classes, and package-private ones that are static or final. The fix removes it from a method that only its file uses, if nothing there catches it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantthrows",
           "allOf": [
@@ -3236,6 +3281,15 @@
           ],
           "default": "warn"
         },
+        "WriteOnlyObject": {
+          "description": "A local `AtomicInteger`, `AtomicReference`, `LongAdder`, `BitSet`, `StringJoiner` or the like that is changed and never read. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#writeonlyobject",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "ArrayEquality": {
           "description": "`a == b` on two arrays, which is true only for the same array; `Arrays.equals(a, b)` compares what is in them. Not reported in `equals()`, where it is a shortcut. The fix calls `Arrays.equals()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#arrayequality",
           "allOf": [
@@ -3529,6 +3583,33 @@
         },
         "StringConcatenationInsideStringBufferAppend": {
           "description": "`builder.append(\"a\" + b)`, which makes a string only to copy it: `builder.append(\"a\").append(b)` does not. Constants are left alone, as the compiler joins them. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringconcatenationinsidestringbufferappend",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ListRemoveInLoop": {
+          "description": "`for (int i = from; i < to; i++) list.remove(from);`, which moves the rest of the list each time: `list.subList(from, to).clear()` does so once. The fix rewrites it, with a check that there is something to remove. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#listremoveinloop",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IfStatementMissingBreakInLoop": {
+          "description": "`for (T x : all) if (x.equals(y)) found = true;`: nothing changes after the first match, so a `break` can follow. The fix adds it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#ifstatementmissingbreakinloop",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SlowListContainsAll": {
+          "description": "`list.containsAll(other)`, which goes through the list for each element of the other: a `HashSet` of it does not. Lists written out in place and constants are left alone. The fix makes the set. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#slowlistcontainsall",
           "allOf": [
             {
               "$ref": "#/definitions/rule"

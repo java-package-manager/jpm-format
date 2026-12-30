@@ -6,7 +6,9 @@ import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ConditionalExpressionTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.LiteralTree;
@@ -35,6 +37,8 @@ import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Inspections of code that compiles and does something else than it looks like, or fails when it runs.
@@ -62,7 +66,10 @@ final class Mistakes {
                 new StaticMethodReferencedViaSubclass(),
                 new StaticFieldReferencedViaSubclass(),
                 new InnerClassReferencedViaSubclass(),
-                new DefaultAnnotationParam()
+                new DefaultAnnotationParam(),
+                new MismatchedJavadocCode(),
+                new SuspiciousInvocationHandlerImplementation(),
+                new WriteOnlyObject()
         );
     }
 
@@ -850,6 +857,167 @@ final class Mistakes {
                         return value instanceof Number n && !(n instanceof Double) && !(n instanceof Float)
                                 && n.longValue() == number;
                     return e instanceof LiteralTree l && value.equals(l.getValue());
+                }
+            }.run();
+        }
+    }
+
+    static final class MismatchedJavadocCode extends Inspection {
+        private static final Pattern RETURNS =
+                Pattern.compile("@return\\s+(?:\\{@code\\s+|<code>|<tt>)?(true|false|null)\\b");
+
+        MismatchedJavadocCode() {
+            super(
+                    "MismatchedJavadocCode",
+                    "correctness",
+                    Types.REQUIRED,
+                    "Javadoc that says `@return true` where the method returns nothing, a number or a string, or"
+                            + " `@return null` where it returns a primitive value."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("@return")) return;
+            new Visitor(s) {
+                @Override
+                public Void visitMethod(MethodTree m, Void v) {
+                    String doc = m.getReturnType() == null ? null : s.types().trees().getDocComment(getCurrentPath());
+                    TypeMirror type = doc == null ? null : s.type(m.getReturnType());
+                    if (type != null) {
+                        Matcher says = RETURNS.matcher(doc);
+                        if (says.find() && !fits(says.group(1), type))
+                            s.report(
+                                    m.getReturnType(),
+                                    "The Javadoc says this returns '" + says.group(1) + "', but it returns '" + type
+                                            + "'"
+                            );
+                    }
+                    return super.visitMethod(m, v);
+                }
+
+                private boolean fits(String value, TypeMirror type) {
+                    TypeKind kind = type.getKind();
+                    if (kind == TypeKind.VOID) return false;
+                    if (value.equals("null")) return !kind.isPrimitive();
+                    return kind == TypeKind.BOOLEAN
+                            || !kind.isPrimitive() && !type.toString().equals("java.lang.String");
+                }
+            }.run();
+        }
+    }
+
+    static final class SuspiciousInvocationHandlerImplementation extends Inspection {
+        SuspiciousInvocationHandlerImplementation() {
+            super(
+                    "SuspiciousInvocationHandlerImplementation",
+                    "correctness",
+                    Types.REQUIRED,
+                    "An `InvocationHandler` that never looks at which method was called: `hashCode()`, `equals()` and"
+                            + " `toString()` of the proxy come to it too. One that only throws is meant to."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("InvocationHandler", "newProxyInstance")) return;
+            new Visitor(s) {
+                @Override
+                public Void visitLambdaExpression(LambdaExpressionTree l, Void v) {
+                    if (l.getParameters().size() == 3 && s.is(l, "java.lang.reflect.InvocationHandler"))
+                        check(l, l.getParameters().get(1), l.getBody());
+                    return super.visitLambdaExpression(l, v);
+                }
+
+                @Override
+                public Void visitMethod(MethodTree m, Void v) {
+                    if (m.getName().contentEquals("invoke")
+                            && m.getParameters().size() == 3
+                            && m.getBody() != null
+                            && s.is(m.getParameters().get(1).getType(), "java.lang.reflect.Method")
+                            && s.element(m) instanceof ExecutableElement e
+                            && e.getEnclosingElement() instanceof TypeElement t
+                            && s.isA(t.asType(), "java.lang.reflect.InvocationHandler"))
+                        check(m.getReturnType(), m.getParameters().get(1), m.getBody());
+                    return super.visitMethod(m, v);
+                }
+
+                private void check(Tree at, VariableTree method, Tree body) {
+                    if (Migrations.mentions(body, method.getName().toString())
+                            || body instanceof BlockTree b
+                                    && b.getStatements().size() == 1
+                                    && b.getStatements().getFirst() instanceof ThrowTree)
+                        return;
+                    s.report(at, "'hashCode()', 'equals()' and 'toString()' come here too: look at the method");
+                }
+            }.run();
+        }
+    }
+
+    static final class WriteOnlyObject extends Inspection {
+        private static final Set<String> OWN_STATE = Set.of(
+                "java.util.concurrent.atomic.AtomicInteger",
+                "java.util.concurrent.atomic.AtomicLong",
+                "java.util.concurrent.atomic.AtomicBoolean",
+                "java.util.concurrent.atomic.AtomicReference",
+                "java.util.concurrent.atomic.LongAdder",
+                "java.util.concurrent.atomic.DoubleAdder",
+                "java.util.BitSet",
+                "java.util.StringJoiner"
+        );
+
+        WriteOnlyObject() {
+            super(
+                    "WriteOnlyObject",
+                    "suspicious",
+                    Types.REQUIRED,
+                    "A local `AtomicInteger`, `AtomicReference`, `LongAdder`, `BitSet`, `StringJoiner` or the like "
+                            + "that is"
+                            + " changed and never read."
+            );
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("Atomic", "Adder", "BitSet", "StringJoiner")) return;
+            new Visitor(s) {
+                @Override
+                public Void visitVariable(VariableTree x, Void v) {
+                    if (s.element(x) instanceof VariableElement e
+                            && e.getKind() == ElementKind.LOCAL_VARIABLE
+                            && Scan.strip(x.getInitializer()) instanceof NewClassTree n
+                            && n.getClassBody() == null
+                            && s.typeUtils().erasure(e.asType()) instanceof DeclaredType t
+                            && OWN_STATE.contains(t.toString()))
+                        check(x, e);
+                    return super.visitVariable(x, v);
+                }
+
+                private void check(VariableTree x, VariableElement e) {
+                    int[] uses = {0, 0};
+                    new TreeScanner<Void, Void>() {
+                        @Override
+                        public Void visitExpressionStatement(ExpressionStatementTree t, Void v) {
+                            if (Scan.strip(t.getExpression()) instanceof MethodInvocationTree m
+                                    && Scan.receiver(m) instanceof IdentifierTree i
+                                    && e.equals(s.element(i))
+                                    && m.getArguments().stream()
+                                            .noneMatch(a -> Scan.strip(a) instanceof LambdaExpressionTree))
+                                uses[0]++;
+                            return super.visitExpressionStatement(t, v);
+                        }
+
+                        @Override
+                        public Void visitIdentifier(IdentifierTree i, Void v) {
+                            if (i.getName().equals(x.getName()) && e.equals(s.element(i))) uses[1]++;
+                            return null;
+                        }
+                    }.scan(parent(), null);
+                    if (uses[0] > 0 && uses[0] == uses[1]) {
+                        int at = Migrations.nameAt(s, x);
+                        s.report(at, at + x.getName().length(), "'" + x.getName() + "' is changed but never read",
+                                null);
+                    }
                 }
             }.run();
         }
