@@ -41,11 +41,11 @@ public final class ModuleApi {
     }
 
     /**
-     * True if the rule {@code id}, which by default is about what a module exports, looks at all of a file: with {@code --all},
-     * and if the config turns it on where there is no {@code module}.
+     * True if the rule {@code id}, which by default is about what a module exports, looks at all of a file:
+     * if the config turns it on where there is no {@code module}.
      */
     public static boolean everything(FileContext ctx, ModuleElement module, String id) {
-        return ctx.everywhere() || module == null && ctx.settings().rules().containsKey(id);
+        return module == null && ctx.settings().rules().containsKey(id);
     }
 
     /**

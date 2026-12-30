@@ -1418,8 +1418,17 @@ class ContractsTest {
                         .count(),
                 "still reported"
         );
-        engine.all = true;
-        String all = engine.run("q/Use.java", want, Engine.Mode.FORMAT).output();
+        String asked = "{\"linter\": {\"rules\": {\"style\": {\"MissingContract\": \"warn\"}}, "
+                + "\"quickFix\": {\"style\": [\"MissingContract\"]}}}";
+        Engine fixing = new Engine(
+                project,
+                Config.of(dir, Json.object(asked, "test"), registry.rules),
+                registry,
+                true,
+                w -> {
+                }
+        );
+        String all = fixing.run("q/Use.java", want, Engine.Mode.FORMAT).output();
         assertEquals(
                 want.replace(
                                 "@Contract(\"null -> true\")",

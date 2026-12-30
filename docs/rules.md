@@ -268,7 +268,7 @@ something was added.
 - Where: what other modules can use, that is the `public` and `protected` declarations in the packages that the
   `module-info.java` exports to everyone. Tests are left alone. In code without a `module-info.java` the rule reports nothing,
   unless the config turns it on (`"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`): then everything counts
-  there, as it does everywhere with `--all`.
+  there.
 - Counted: the Javadoc of types, methods, constructors, fields and enum constants, of a module, and of the package in
   `package-info.java`. A member is reported also when its class has the tag.
 - Left alone: declarations without Javadoc, methods with `@Override`, Javadoc that is only `{@inheritDoc}`, record
@@ -380,12 +380,11 @@ imports it. `jpm format` applies the fix without `linter.quickFix`; turn the rul
 
 - Where: only if `org.jetbrains.annotations.Contract` is on the class or module path. By default, the `public` and `protected`
   methods in the packages that the `module-info.java` exports to everyone, but not tests. In code without a `module-info.java`
-  the rule reports nothing, unless the config turns it on: then all that are not private count there, as they do everywhere
-  with `--all`.
+  the rule reports nothing, unless the config turns it on: then all that are not private count there.
 - Counted: methods and constructors that cannot be overridden. One whose body only throws an `UnsupportedOperationException` is
   still to be written, and left alone.
 - `jpm format` never changes an `@Contract` that is there: it may say what a person knows better. What follows is reported, with
-  a fix that is offered, and applied only if the rule is in `linter.quickFix` or with `--all`.
+  a fix that is offered, and applied only if the rule is in `linter.quickFix`.
 - An `@Contract` that is there can be completed if the body shows all it says and more. One with a clause that the body does not
   show stays, except that `pure = true` is added. One with `mutates` or `pure = false` is left as it is.
 - An `@Contract` that is certainly wrong is reported in every method, also one that is not exported; the fix corrects it, or

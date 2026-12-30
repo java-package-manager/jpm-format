@@ -9,8 +9,8 @@ import java.util.List;
  * offered (in the language server and the JSON and SARIF reports), and applied by {@code jpm format} only for some built-in
  * rules and those in {@code linter.quickFix}.
  *
- * @param onlyIfAsked true if {@code jpm format} applies it only if the config names the rule in {@code linter.quickFix}, or
- *                    with {@code --all}, also if it applies the rule's other fixes
+ * @param onlyIfAsked true if {@code jpm format} applies it only if the config names the rule in {@code linter.quickFix},
+ *                    also if it applies the rule's other fixes
  */
 public record Fix(String description, List<Edit> edits, boolean onlyIfAsked) {
     public Fix(String description, List<Edit> edits) {

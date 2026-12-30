@@ -115,7 +115,7 @@ class ProjectIndexTest {
         }
         Map<String, List<String>> out = new HashMap<>();
         engine()
-                .projectFindings(all, Engine.Mode.CHECK, index, open)
+                .projectFindings(all, index, open)
                 .forEach((rel, fs) -> out.put(rel, fs.stream().map(Finding::brief).toList()));
         return out;
     }

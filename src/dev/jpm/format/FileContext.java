@@ -48,7 +48,6 @@ public final class FileContext implements Context {
     private final Supplier<TypeInfo> types;
     private final List<Finding> sink;
     private final Javac javac;
-    private final boolean everywhere;
     private Source layoutInput;
 
     FileContext(
@@ -59,7 +58,7 @@ public final class FileContext implements Context {
             Supplier<TypeInfo> types,
             List<Finding> sink
     ) {
-        this(src, rule, level, settings, types, sink, null, false);
+        this(src, rule, level, settings, types, sink, null);
     }
 
     FileContext(
@@ -69,11 +68,9 @@ public final class FileContext implements Context {
             Config.Settings settings,
             Supplier<TypeInfo> types,
             List<Finding> sink,
-            Javac javac,
-            boolean everywhere
+            Javac javac
     ) {
         this.javac = javac;
-        this.everywhere = everywhere;
         this.src = src;
         this.rule = rule;
         this.level = level;
@@ -86,7 +83,7 @@ public final class FileContext implements Context {
      * This context for another version of the file.
      */
     public FileContext with(String text) {
-        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, javac, everywhere)
+        return new FileContext(new Source(src.path, text), rule, level, settings, types, sink, javac)
                 .layoutInput(layoutInput);
     }
 
@@ -104,13 +101,6 @@ public final class FileContext implements Context {
      */
     public Source layoutInput() {
         return layoutInput != null ? layoutInput : src;
-    }
-
-    /**
-     * True with {@code --all}: a rule that by default only looks at some code looks at all of it.
-     */
-    public boolean everywhere() {
-        return everywhere;
     }
 
     /**

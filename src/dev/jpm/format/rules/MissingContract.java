@@ -39,8 +39,7 @@ import java.util.stream.Collectors;
  * {@code jpm format} applies, writes it as JetBrains' {@code @Contract}. One that is there is a person's to change: if it says
  * too little or the body certainly breaks it, that is reported and the fix offered. Those that are wrong are reported
  * everywhere. Else only where that is on the class or module path, for methods that cannot be overridden and that a module
- * exports. With {@code --all}, and where there is no {@code module-info.java} but the config turns the rule on, all that are not
- * private count. Needs types.
+ * exports. Where there is no {@code module-info.java} but the config turns the rule on, all that are not private count. Needs types.
  */
 public final class MissingContract implements Lint {
     public static final String ID = "MissingContract";

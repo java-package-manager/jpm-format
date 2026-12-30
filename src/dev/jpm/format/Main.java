@@ -54,8 +54,6 @@ public final class Main {
               --lines <a>:<b>     Only what touches these lines of the one file given (may be repeated)
               --changed           Only what touches lines changed since the last commit in git
               --since <ref>       Only what touches lines changed since the branch left <ref>, such as origin/main
-              --all               With --check, run every lint rule, also those that are off; without it, apply
-                                  the fixes of every rule that is on, not only those in linter.quickFix
               --no-cache          Ignore and do not write .cache/format/
               --threads <n>       Files processed in parallel (default: one per CPU)
               --version, --help
@@ -293,7 +291,6 @@ public final class Main {
             int threads,
             String stdinPath,
             List<Path> paths,
-            boolean all,
             List<Lines.Range> lines,
             boolean changed,
             String since
@@ -301,7 +298,7 @@ public final class Main {
     }
 
     static Options parse(List<String> args) {
-        boolean check = false, debug = false, cache = true, all = false;
+        boolean check = false, debug = false, cache = true;
         boolean changed = false;
         String reporter = null, stdin = null, since = null;
         List<Lines.Range> lines = new ArrayList<>();
@@ -312,7 +309,6 @@ public final class Main {
             switch (a) {
                 case "--check" -> check = true;
                 case "--debug" -> debug = true;
-                case "--all" -> all = true;
                 case "--no-cache" -> cache = false;
                 case "--changed" -> changed = true;
                 case "--since" -> since = value(args, ++i, a);
@@ -343,11 +339,10 @@ public final class Main {
                 check,
                 reporter,
                 debug,
-                cache && !debug && !all,
+                cache && !debug,
                 Math.max(1, threads),
                 stdin,
                 paths,
-                all,
                 lines,
                 changed || since != null,
                 since
@@ -369,7 +364,6 @@ public final class Main {
         Path cwd = Path.of("").toAbsolutePath();
         Path root = Project.findRoot(cwd);
         Workspace ws = Workspace.open(root, o.debug(), Main::warn);
-        ws.engine.all = o.all();
 
         if (o.stdinPath() != null) {
             String text;
@@ -423,7 +417,7 @@ public final class Main {
             results = files.stream().map(byFile::get).toList();
             List<String> rels = results.stream().map(Engine.Result::path).toList();
             Map<String, List<Finding>> project =
-                    pool.submit(() -> ws.engine.projectFindings(rels, mode, index, Map.of())).get();
+                    pool.submit(() -> ws.engine.projectFindings(rels, index, Map.of())).get();
             if (!project.isEmpty())
                 results = results.stream().map(r -> withFindings(r, project.get(r.path()))).toList();
             if (lines != null)
