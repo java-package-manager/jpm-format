@@ -43,7 +43,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * A use of a deprecated class, method, constructor or field, or a method that overrides a deprecated one. Needs types.
+ * A use of a deprecated class, method, constructor or field, or a method that overrides a deprecated one that is not
+ * abstract. Needs types.
  * What is reported is a subset of javac's {@code deprecation} and {@code removal} warnings, so that a
  * {@code @SuppressWarnings} this rule needs is never redundant to {@link RedundantSuppression}: nothing in the
  * outermost class that declares the element, in code that is deprecated itself, in imports, or for the enum constant of
@@ -187,7 +188,8 @@ public final class Deprecation implements Lint {
         }
 
         /**
-         * The deprecated methods {@code m} overrides that javac warns about at {@code m}. One that a superclass has
+         * The deprecated methods {@code m} overrides that javac warns about at {@code m}, without the abstract ones: a
+         * class has to implement those, so there is nothing its author could do instead. One that a superclass has
          * overridden already is that class's matter, unless this class names its interface again.
          */
         private List<ExecutableElement> overridden(ExecutableElement m) {
@@ -202,6 +204,7 @@ public final class Deprecation implements Lint {
                 todo.addAll(supertypes(type));
                 for (ExecutableElement other : ElementFilter.methodsIn(type.getEnclosedElements())) {
                     if (!other.getSimpleName().equals(m.getSimpleName())
+                            || other.getModifiers().contains(Modifier.ABSTRACT)
                             || !matches(other)
                             || !ti.elements().overrides(m, other, owner))
                         continue;

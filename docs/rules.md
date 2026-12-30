@@ -603,13 +603,14 @@ annotation's `since`, says "marked for removal" for `forRemoval = true`, and end
 `@deprecated` Javadoc tag, which mostly says what to use instead. For a library that needs its sources jar, which jpm-format
 does not download: it is read if jpm has it, as it does once an IDE has loaded the project. The JDK's comes from its
 `src.zip`. As in javac, a call of a deprecated
-superclass constructor that is not written (`class B extends A {}`) is a use, and so is overriding or implementing a
-deprecated method, abstract ones included, unless the overriding method is deprecated too; a class that overrides it
-again further down is not reported.
+superclass constructor that is not written (`class B extends A {}`) is a use, and so is overriding a deprecated method
+that has a body, unless the overriding method is deprecated too; a class that overrides it again further down is not
+reported.
 
 Not reported: uses in the outermost class that declares the element, in imports, in a class, method or field that is
 itself deprecated, and the enum constant a `case` names. javac does warn about elements marked for removal in deprecated
-code; this rule does not. What does not resolve is not reported, and neither are packages, modules and
+code; this rule does not. It also warns about implementing a deprecated abstract method; this rule does not, as a class
+has to implement it and could only suppress the warning. What does not resolve is not reported, and neither are packages, modules and
 the element names in an annotation (`n` in `@Ann(n = 1)`).
 
 `@SuppressWarnings("deprecation")` suppresses it for elements that are not marked for removal, and

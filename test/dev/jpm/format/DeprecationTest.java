@@ -331,10 +331,7 @@ class DeprecationTest {
                         "5:29 'Api(int)' is deprecated and marked for removal",
                         "7:17 Overrides 'Api.old(String, int[])', which is deprecated",
                         "8:17 Overrides 'Api.removed()', which is deprecated since 3 and marked for removal",
-                        "11:49 Overrides 'I.i()', which is deprecated",
                         "11:68 Overrides 'I.d()', which is deprecated",
-                        "12:58 Overrides 'Abs.a()', which is deprecated",
-                        "13:49 Overrides 'I.i()', which is deprecated",
                         "13:68 Overrides 'I.d()', which is deprecated",
                         "14:26 'Api(int)' is deprecated and marked for removal"
                 ),
@@ -352,7 +349,8 @@ class DeprecationTest {
                         abstract class H implements Api.J { public void i() {} public void d() {} }
                         class K { Object o = new Api(1) {}; }
                         class L extends Api { L() { super(""); } @Deprecated public void old(String s, int... r) {} }
-                        """)
+                        """),
+                "not the abstract ones, which have to be implemented"
         );
     }
 
@@ -463,7 +461,11 @@ class DeprecationTest {
         }
         Set<Integer> onlyJavac = new TreeSet<>(javac);
         onlyJavac.removeAll(found);
-        assertEquals(Set.of(45), onlyJavac, "a use for removal in deprecated code");
+        assertEquals(
+                Set.of(37, 39, 41, 42, 45),
+                onlyJavac,
+                "implementations of abstract methods, and a use for removal in deprecated code"
+        );
         found.removeAll(javac);
         assertEquals(Set.of(), found);
     }
