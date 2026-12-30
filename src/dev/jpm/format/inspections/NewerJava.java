@@ -74,7 +74,7 @@ final class NewerJava {
      * True if {@code call} calls {@code name} of the class {@code owner} or, if it is not static, of one of its subclasses, with
      * {@code args} arguments.
      */
-    private static boolean calls(Scan s, Tree call, String owner, String name, int args) {
+    static boolean calls(Scan s, Tree call, String owner, String name, int args) {
         if (!Scan.calls(call, name, args) || !(s.element(call) instanceof ExecutableElement e)) return false;
         if (e.getModifiers().contains(Modifier.STATIC))
             return e.getEnclosingElement() instanceof TypeElement t && t.getQualifiedName().contentEquals(owner);

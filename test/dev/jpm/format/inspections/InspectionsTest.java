@@ -1142,6 +1142,7 @@ class InspectionsTest {
         for (Inspection i : Inspections.all())
             if (!CASES.containsKey(i.id())
                     && !SafetyInspectionsTest.CASES.containsKey(i.id())
+                    && !ShorthandsAndMistakesTest.CASES.containsKey(i.id())
                     && !Builtins.PROJECT.contains(i.id()))
                 missing.add(i.id());
         assertTrue(missing.isEmpty(), "no test case for " + missing);
@@ -1155,6 +1156,7 @@ class InspectionsTest {
         Map<String, String> cases = new LinkedHashMap<>(CASES);
         cases.putAll(MORE_CASES);
         cases.putAll(SafetyInspectionsTest.CASES);
+        cases.putAll(ShorthandsAndMistakesTest.CASES);
         for (Map.Entry<String, String> c : cases.entrySet()) {
             Inspection i = byId.get(c.getKey().split("/")[0]);
             if (i == null) {

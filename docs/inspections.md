@@ -1,7 +1,7 @@
 # IntelliJ inspections
 
 IntelliJ IDEA's Java inspections that are on by default, and a few that are not, reimplemented on javac's syntax
-tree: 274 of them.
+tree: 308 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -181,6 +181,62 @@ A call such as `list.contains(o)` or `map.get(key)` with an object that cannot b
 
 A `byte` returned from an `InputStream`'s `read()`, which has to return 0 to 255: bytes from 128 on become negative, and 255 becomes -1, the end of the stream. The fix adds `& 0xFF`. **Needs types.**
 
+### NullThrown
+
+`throw null`, which throws a `NullPointerException` that says nothing.
+
+### CovariantEquals
+
+`equals(Person other)` in a class without `equals(Object)`: collections and `Objects.equals()` do not call it.
+
+### ClassExplicitlyAnnotation
+
+A class or an interface that extends an annotation interface, which does not make it an annotation. Subclasses of an `AnnotationLiteral` are meant to. **Needs types.**
+
+### EscapedSpace
+
+The escape `\s` anywhere but at the end of a line in a text block, or in a row of them: it is a space, and not the `\\s` of a regular expression.
+
+### NegativeIntConstantInLongContext
+
+A hexadecimal `int` constant that is negative where a `long` is needed: `x & 0xFFFFFFFF` leaves the `long` `x` as it is, as the constant is -1. `0xFFFFFFFFL` is the lower 32 bits. **Needs types.**
+
+### StringTokenizerDelimiter
+
+A character twice in the delimiters of a `StringTokenizer`: it splits at each of the characters, not at the whole string. **Needs types.**
+
+### UseOfIndexZeroInJDBCResultSet
+
+Column 0 of a `ResultSet` or parameter 0 of a `PreparedStatement`: they count from 1. **Needs types.**
+
+### ScheduledThreadPoolExecutorWithZeroCoreThreads
+
+A `ScheduledThreadPoolExecutor` with no core threads, which may have no thread to run its tasks. **Needs types.**
+
+### ExternalizableWithoutPublicNoArgConstructor
+
+An `Externalizable` class without a public constructor that takes no arguments: reading one fails with an `InvalidClassException`. One with a `writeReplace()` is not read itself. **Needs types.**
+
+### SerializableRecordContainsIgnoredMembers
+
+`readObject()`, `writeObject()`, `serialPersistentFields` and the like in a serializable record: serialization ignores them there. **Needs types.**
+
+### EndlessStream
+
+`Stream.iterate(0, i -> i + 1).toList()`: a stream without an end, from `iterate()` or `generate()`, given to an operation that needs all of it. It lacks a `limit()` or `takeWhile()`. **Needs types.**
+
+### SuspiciousTernaryOperatorInVarargsCall
+
+`String.format("%s", all ? array : "none")`: with an array in only one branch, the array is passed as one argument, not as the arguments. **Needs types.**
+
+### SuspiciousArrayCast
+
+A cast of an array to one of a more specific type, `(Long[]) numbers`, which fails unless the array was made as one. The results of calls are left alone, as are generic arrays. **Needs types.**
+
+### StaticInitializerReferencesSubClass
+
+A class that creates an object of its own subclass while it is initialized: `static final Parent NONE = new Child();`. Two threads that need one class each wait for each other forever. Private subclasses, which others cannot need first, are left alone. **Needs types.**
+
 ### SubtractionInCompareTo
 
 `return a - b;` in `compareTo()` or a `Comparator`: the difference of a large and a negative number overflows, and `(int) (a - b)` drops the digits that tell the two apart. Lengths, sizes, indexes, characters and other numbers that cannot be that large are not reported. The fix uses `Integer.compare(a, b)` or the same for `Long`, `Double` or `Float`. **Needs types.** **Off by default.**
@@ -216,6 +272,10 @@ A loop that counts away from its bound, `for (int i = n; i > 0; i++)`: it either
 ### UnreachableCatch
 
 A `catch` of a checked exception that the clauses before it leave nothing for: `catch (IOException e)` after `catch (FileNotFoundException e)` where the `try` throws no other `IOException`. The fix removes it. **Needs types.**
+
+### ThrowableSupplierOnlyThrowException
+
+`o.orElseThrow(() -> { throw new X(); })`: the lambda should return the exception. The fix makes it `() -> new X()`. **Needs types.**
 
 ### DoubleCheckedLocking
 
@@ -741,6 +801,10 @@ A null check next to an `instanceof` of the same value, `x != null && x instance
 
 `Optional.ofNullable(null)`, which is `Optional.empty()`, or `Optional.ofNullable` of a literal or new object, which is never null: `Optional.of`.
 
+### DefaultAnnotationParam
+
+An annotation's element set to the value it has anyway: `@Test(timeout = 0)`. The fix removes it. **Needs types.**
+
 ### StringOperationCanBeSimplified
 
 Calls that make the string they already have: `name.toString()`, `new String(name)`, `name.substring(0)`, the end in `name.substring(2, name.length())`, and `builder.toString().substring(1, 3)`, which the builder can do itself. A `new String(...)` that is compared with `==` or kept in a `static final` field is meant to be another object. The fix removes the call. **Needs types.**
@@ -768,6 +832,46 @@ Type arguments of a call that the compiler infers: `Arrays.<String>asList("a")`.
 ### UnnecessaryUnboxing
 
 `x.intValue()` on an `Integer`, and the like, where the compiler unboxes the value itself: assigned to a primitive, in arithmetic, as a condition. Calls that choose an overload, and those in a comparison that would compare objects without them, are not reported. The fix removes the call. **Needs types.**
+
+### SimplifiableBooleanExpression
+
+`!(a ^ b)`, which is `a == b`, and `a && b || !a`, which is `!a || b`. The fix rewrites it. **Needs types.**
+
+### ExcessiveRangeCheck
+
+Two comparisons of a whole number that leave one value: `x > 2 && x < 4` is `x == 3`, and `x < 3 || x > 3` is `x != 3`. The fix rewrites it. **Needs types.**
+
+### RedundantLengthCheck
+
+`if (a.length > 0)` around nothing but `for (T x : a)`: the loop does nothing for an empty array. The fix removes the check. **Needs types.**
+
+### ExcessiveLambdaUsage
+
+A lambda that returns a constant, given to a method that has a twin for a value: `o.orElseGet(() -> "")` is `o.orElse("")`. Also `Objects.requireNonNullElseGet()` and `Objects.requireNonNull()`. The fix passes the value. **Needs types.**
+
+### RedundantUnmodifiable
+
+`Collections.unmodifiableList()` and the like around what cannot be modified anyway: `List.of()`, `List.copyOf()`, `Collections.emptyList()`, `Collections.singletonList()`, another such wrapper, or `stream.toList()`. The fix removes the wrapper. **Needs types.**
+
+### RedundantComparatorComparing
+
+Comparators that a shorter call makes: `c.thenComparing(Comparator.comparing(f))` is `c.thenComparing(f)`, `Comparator.comparing(Map.Entry::getKey)` is `Map.Entry.comparingByKey()`, and `Collections.max(l, Comparator.reverseOrder())` is `Collections.min(l)`. The fix rewrites it. **Needs types.**
+
+### RedundantFileCreation
+
+`new FileInputStream(new File("a"))`, and the same for the other streams, readers and writers that take a path themselves. The fix passes the path. **Needs types.**
+
+### RedundantJavaTimeOperations
+
+`a.compareTo(b) > 0` on a `LocalDate`, `LocalTime`, `LocalDateTime` or `Instant`, which is `a.isAfter(b)`, and the same for the other comparisons with 0. The fix rewrites it. **Needs types.**
+
+### UseHashCodeMethodInspection
+
+`(int) (x ^ (x >>> 32))`, which is `Long.hashCode(x)`. The fix rewrites it. **Needs types.** **Since Java 8.**
+
+### ExplicitArrayFilling
+
+`for (int i = 0; i < a.length; i++) a[i] = v;` with the same literal, constant or local variable each time, which is `Arrays.fill(a, v)`. The fix rewrites it. **Needs types.**
 
 ### RedundantThrows
 
@@ -812,6 +916,18 @@ Code that does needless work.
 ### BusyWait
 
 `Thread.sleep()` in a loop, which waits by polling; a lock, condition or blocking queue waits for the event.
+
+### MappingBeforeCount
+
+`stream.map(f).count()`: a mapping changes no count, and `count()` may leave it out. The fix removes it. **Needs types.**
+
+### UsingRandomNextDoubleForRandomInteger
+
+`(int) (random.nextDouble() * n)`: `random.nextInt(n)` is faster and spreads the numbers evenly. The fix rewrites it when `n` is an `int`. **Needs types.**
+
+### StringConcatenationInsideStringBufferAppend
+
+`builder.append("a" + b)`, which makes a string only to copy it: `builder.append("a").append(b)` does not. Constants are left alone, as the compiler joins them. The fix rewrites it. **Needs types.**
 
 ### InnerClassMayBeStatic
 
@@ -1016,6 +1132,26 @@ An exception printed with `System.out.println(e)` or `System.err.println(e)`, wh
 ### AccessStaticViaInstance
 
 A static field or method used through an instance, `obj.staticMethod()`, which reads as if it depended on `obj`. The fix uses the class. **Needs types.**
+
+### StaticMethodReferencedViaSubclass
+
+`Child.create()` for a static method that `Parent` declares. The fix names the class that has it. **Needs types.**
+
+### StaticFieldReferencedViaSubclass
+
+`Child.MAX` for a static field that `Parent` declares. The fix names the class that has it. **Needs types.**
+
+### InnerClassReferencedViaSubclass
+
+`Child.Entry` for a nested class that `Parent` declares. The fix names the class that has it. **Needs types.**
+
+### BigDecimalLegacyMethod
+
+`BigDecimal.divide()` and `setScale()` with a number for the rounding mode, such as `BigDecimal.ROUND_UP`. The fix passes the `RoundingMode`. **Needs types.**
+
+### Java8MapForEach
+
+`map.entrySet().forEach(e -> ...)` where the lambda only takes the key and the value from the entry: `map.forEach((key, value) -> ...)` has them at once. The fix rewrites it. **Needs types.** **Since Java 8.**
 
 ### SizeReplaceableByIsEmpty
 
