@@ -32,6 +32,7 @@ Facts for AI agents working on jpm-format. Reasons are in [CONTRIBUTING.md](CONT
   `NativeTools.java`: native formatters downloaded from their releases, pinned by SHA-256 and cached in
   `~/.cache/jpm-format/tools/` (ADR 0009); `Oxfmt.java`: the `oxfmt` step, Markdown's default. `Shfmt.java`: the `shell` step; `Dockerfmt.java`: the
   `dockerfile` step; `Buf.java`, `Biome.java`, `Ruff.java`, `Gofumpt.java`, `ClangFormat.java` and `Sqruff.java`: steps that are not defaults.
+  `NodeTools.java`: `prettier` and `eslint` from the project's npm (ADR 0016). `GitBuild.java`: other styles from a branch (ADR 0017).
   `EditorConfig.java`: the project's `.editorconfig` files (ADR 0013). `Lines.java`: `--lines`, `--changed` and `--since`. Tests never download:
   those that do are tagged `live` and need `JPM_FORMAT_LIVE=1`.
 - `src/dev/jpm/format/style/`: the `jpm` style (ADR 0012, ADR 0014). `Layout`, with `Tokens` and `Syntax`: spacing and indents; `Breaks` and

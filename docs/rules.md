@@ -62,7 +62,16 @@ import rules, `LicenseHeader` and the linter still do.
 It can also name a formatter that is not on a Maven repository: the URL of a jar (`https://`, or `file:`), with
 `#sha256=<hex>` after it to pin what is downloaded (kept in `.cache/format/formatters/`), or a Git repository
 that jpm builds, `"github:author/formatter[@<version>|#<branch>]"` (also `gitlab:` and `codeberg:`; its newest
-tag without either; needs jpm 0.15.0 or newer, with the project's `dir`). The jar is either a build of Palantir
+tag without either; needs jpm 0.15.0 or newer, with the project's `dir`).
+
+After `#` can also be a tag or a full commit, and the repository need not be a jpm project. Palantir Java Format, google-java-format
+and their forks build with Gradle or Maven, and jpm-format builds them so: `"github:google/google-java-format#master"`. That
+needs `git` and the repository's wrapper (`gradlew`, `mvnw`) or `gradle` or `mvn` on `PATH`, runs on JDK 21 (`JPM_FORMAT_JAVA_HOME`
+names another) and takes minutes, once per commit; the jars are kept in `~/.cache/jpm-format/formatters/`. A branch is looked up
+once a day, so the output can change with it: name a commit to pin it. Building runs the repository's code, so only name one you
+trust ([ADR 0017](adr/0017-formatters-from-a-branch.md)).
+
+The jar is either a build of Palantir
 Java Format or google-java-format (their `Formatter` class, with their defaults), or a jpm-format rule set: a
 `RuleSet` listed in `META-INF/services/dev.jpm.format.api.RuleSet` whose `Formatter` rules then run in place of
 the layout engine, in the order they register, each on the previous one's output.

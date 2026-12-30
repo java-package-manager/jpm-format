@@ -69,6 +69,13 @@ jobs:
         with:
           java: "25"
 
+      # Only Oracle GraalVM has the parallel collector G1, and only on Linux (ADR 0015)
+      - name: Use Oracle GraalVM's G1
+        if: runner.os == 'Linux'
+        run: |
+          jpm jvm install oracle-graalvm-25
+          echo "NATIVE_IMAGE_OPTIONS=--gc=G1" >> "$GITHUB_ENV"
+
       - name: Build
         run: jpm build --bundle --native
 

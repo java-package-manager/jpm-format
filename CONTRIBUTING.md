@@ -27,7 +27,8 @@ Markdown.
 
 **The native binary** (`NativeImage`, `SpotlessWorker`): jpm builds it with a GraalVM of jpm-format's `"java"` (25),
 so the javac inside it reads the class files of projects on Java 25 and older; for a newer project the binary runs
-the command on a JVM of that Java. CI builds it with Mandrel 25. When several GraalVMs 25 are installed, the
+the command on a JVM of that Java. CI builds it with Oracle GraalVM 25 and its G1 on Linux
+([ADR 0015](docs/adr/0015-what-a-full-run-waits-for.md)), elsewhere with the GraalVM jpm installs. When several GraalVMs 25 are installed, the
 `Native` line of `jpm build --native` names the one it took.
 
 ```sh

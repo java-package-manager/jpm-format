@@ -203,6 +203,8 @@ public final class Config {
             h.append(e.dir()).append(e.root());
             for (EditorConfig.Section x : e.sections()) h.append(x.files()).append(x.properties());
         }
+        h.append(ExternalFormatter.commits(rootConfig));
+        for (Scoped s : modules) h.append(ExternalFormatter.commits(s.config()));
         h.append(extraHash);
         this.hash = Hashing.sha256(h.toString());
         validate(rootConfig, "config");
