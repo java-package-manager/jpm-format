@@ -36,8 +36,9 @@ import java.util.stream.Collectors;
 
 /**
  * Methods whose body shows a contract, or that they are pure, which callers without the source cannot see: the fix, which
- * {@code jpm format} applies, writes it as JetBrains' {@code @Contract}, or completes the one that is there. Contracts that the
- * body certainly breaks are corrected everywhere. Else only where that is on the class or module path, for methods that cannot be overridden and that a module
+ * {@code jpm format} applies, writes it as JetBrains' {@code @Contract}. One that is there is a person's to change: if it says
+ * too little or the body certainly breaks it, that is reported and the fix offered. Those that are wrong are reported
+ * everywhere. Else only where that is on the class or module path, for methods that cannot be overridden and that a module
  * exports. With {@code --all}, and where there is no {@code module-info.java} but the config turns the rule on, all that are not
  * private count. Needs types.
  */
@@ -172,9 +173,10 @@ public final class MissingContract implements Lint {
                                 : wrong || isPure && !pure
                                 ? "The contract is wrong; it is " + better
                                 : "The contract can be completed to " + better + ", so that callers know it",
-                        none
+                        (none
                                 ? Fix.delete("Remove @Contract", from, end)
-                                : Fix.replace("Change to " + better, from, to, "@" + name + text)
+                                : Fix.replace("Change to " + better, from, to, "@" + name + text))
+                                .ifAsked()
                 );
             }
 

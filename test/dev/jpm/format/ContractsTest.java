@@ -1282,7 +1282,7 @@ class ContractsTest {
     }
 
     @Test
-    void formattingWritesAndCorrectsContracts() throws IOException {
+    void formattingWritesContractsButChangesNone() throws IOException {
         String source = """
                 package q;
 
@@ -1308,6 +1308,11 @@ class ContractsTest {
                     public int d() {
                         return n;
                     }
+
+                    @Contract("_ -> !null")
+                    public static Object e(Object o) {
+                        return new Object();
+                    }
                 }
                 """;
         write("q/Use.java", source);
@@ -1327,14 +1332,29 @@ class ContractsTest {
                         "    @Contract(value = \"null -> true; !null -> false\", pure = true)\n    public static "
                                 + "boolean a("
                 )
-                .replace(
-                        "@Contract(\"null -> true\")",
-                        "@Contract(value = \"null -> false; !null -> true\", pure = true)"
-                )
-                .replace("    @Contract(pure = true)\n    public int c", "    public int c")
                 .replace("    public int d", "    @Contract(pure = true)\n    public int d");
         assertEquals(want, engine.run("q/Use.java", source, Engine.Mode.FORMAT).output());
         assertEquals(want, engine.run("q/Use.java", want, Engine.Mode.FORMAT).output());
+        assertEquals(
+                3,
+                engine.run("q/Use.java", want, Engine.Mode.FORMAT)
+                        .findings()
+                        .stream()
+                        .filter(f -> f.rule().equals("MissingContract") && f.fix().onlyIfAsked())
+                        .count(),
+                "still reported"
+        );
+        engine.all = true;
+        String all = engine.run("q/Use.java", want, Engine.Mode.FORMAT).output();
+        assertEquals(
+                want.replace(
+                                "@Contract(\"null -> true\")",
+                                "@Contract(value = \"null -> false; !null -> true\", pure = true)"
+                        )
+                        .replace("    @Contract(pure = true)\n    public int c", "    public int c")
+                        .replace("@Contract(\"_ -> !null\")", "@Contract(value = \"_ -> new\", pure = true)"),
+                all
+        );
     }
 
     @Test

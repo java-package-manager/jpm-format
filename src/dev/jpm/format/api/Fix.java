@@ -6,9 +6,17 @@ import java.util.List;
 
 /**
  * A change that resolves a finding: text edits on the file's source. Fixes on plain lint findings are only
- * offered (in the language server and the JSON and SARIF reports), never applied by {@code jpm format}.
+ * offered (in the language server and the JSON and SARIF reports), and applied by {@code jpm format} only for some built-in
+ * rules and those in {@code linter.quickFix}.
+ *
+ * @param onlyIfAsked true if {@code jpm format} applies it only if the config names the rule in {@code linter.quickFix}, or
+ *                    with {@code --all}, also if it applies the rule's other fixes
  */
-public record Fix(String description, List<Edit> edits) {
+public record Fix(String description, List<Edit> edits, boolean onlyIfAsked) {
+    public Fix(String description, List<Edit> edits) {
+        this(description, edits, false);
+    }
+
     /**
      * Replaces {@code [start, end)} with {@code replacement}.
      */
@@ -20,6 +28,13 @@ public record Fix(String description, List<Edit> edits) {
 
     public Fix {
         edits = List.copyOf(edits);
+    }
+
+    /**
+     * This fix, but {@link #onlyIfAsked}.
+     */
+    public Fix ifAsked() {
+        return new Fix(description, edits, true);
     }
 
     public static Fix replace(String description, int start, int end, String replacement) {

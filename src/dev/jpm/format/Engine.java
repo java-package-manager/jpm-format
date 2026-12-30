@@ -157,7 +157,7 @@ public final class Engine {
         for (int round = 0; round < QUICK_FIX_ROUNDS; round++) {
             List<Fix.Edit> edits = new ArrayList<>();
             for (Finding f : cur.findings()) {
-                if (f.fix() == null || !(all || settings.quickFix(f.rule()))) continue;
+                if (f.fix() == null || !(all || settings.quickFix(f.rule(), f.fix()))) continue;
                 List<Fix.Edit> all = new ArrayList<>(edits);
                 all.addAll(f.fix().edits());
                 if (disjoint(all)) edits.addAll(f.fix().edits());

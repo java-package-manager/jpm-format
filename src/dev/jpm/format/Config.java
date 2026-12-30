@@ -1,5 +1,6 @@
 package dev.jpm.format;
 
+import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Formatter;
 import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Rules;
@@ -153,6 +154,13 @@ public final class Config {
          */
         public boolean quickFix(String id) {
             return quickFix.contains(id) || QUICK_FIX_ALWAYS.contains(id);
+        }
+
+        /**
+         * As {@link #quickFix(String)}, for {@code fix}, which may be one that is only applied if the config names the rule.
+         */
+        boolean quickFix(String id, Fix fix) {
+            return fix.onlyIfAsked() ? quickFix.contains(id) : quickFix(id);
         }
 
         public Map<String, Object> options(String id) {

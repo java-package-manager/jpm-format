@@ -150,7 +150,8 @@ formatter such as `UnusedImport` always applies its changes, so naming it change
 `MissingOverrideAnnotation`, `RedundantSuppression`, `RedundantTypeArguments`,
 `Convert2Diamond`, `RedundantCast`, `UnnecessarySemicolon` and `MissingContract` are
 applied without being named, since they cannot change what the file means; turn the rule off to keep what they
-remove. `--check` applies no fixes; it reports the findings. `wildcardThreshold` is off by default because
+remove. `MissingContract` only adds annotations that way: it reports an `@Contract` that is there and wrong, but leaves it.
+`--check` applies no fixes; it reports the findings. `wildcardThreshold` is off by default because
 merging imports into a wildcard can make names ambiguous; the rule `OnDemandImport` (off by default) reports
 wildcard imports instead, and cannot be on together with `wildcardThreshold`.
 

@@ -382,10 +382,12 @@ imports it. `jpm format` applies the fix without `linter.quickFix`; turn the rul
   with `--all`.
 - Counted: methods and constructors that cannot be overridden. One whose body only throws an `UnsupportedOperationException` is
   still to be written, and left alone.
-- An `@Contract` that is there is completed if the body shows all it says and more. One with a clause that the body does not
+- `jpm format` never changes an `@Contract` that is there: it may say what a person knows better. What follows is reported, with
+  a fix that is offered, and applied only if the rule is in `linter.quickFix` or with `--all`.
+- An `@Contract` that is there can be completed if the body shows all it says and more. One with a clause that the body does not
   show stays, except that `pure = true` is added. One with `mutates` or `pure = false` is left as it is.
-- An `@Contract` that is certainly wrong is corrected, or removed if nothing is left of it, in every method, also one that is
-  not exported: a clause the body breaks or that does not fit the parameters or the result, and `pure = true` on a method that
+- An `@Contract` that is certainly wrong is reported in every method, also one that is not exported; the fix corrects it, or
+  removes it if nothing is left of it: a clause the body breaks or that does not fit the parameters or the result, and `pure = true` on a method that
   changes something. Where the body does not show what the other clauses say, only
   [Contract](inspections.md#contract) reports it, as it does for methods that can be overridden.
 - Pure: a method that returns something and whose body provably only computes it, so a getter is, too. It assigns nothing but
