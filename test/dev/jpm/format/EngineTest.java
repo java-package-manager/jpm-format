@@ -9,6 +9,7 @@ import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.RuleTester;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.api.Severity;
+import dev.jpm.format.api.TypeInfo;
 import dev.jpm.format.rules.JavaFormat;
 import dev.jpm.format.rules.PointlessBooleanExpression;
 import dev.jpm.format.rules.UnusedLocalVariable;
@@ -898,7 +899,7 @@ class EngineTest {
                 new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
-        FileContext.Javac javac = ws.engine.javac(new Source("src/com/acme/A.java", code));
+        FileContext.Javac javac = ws.engine.javac(new Source("src/com/acme/A.java", code), null);
         String shortened = code.replace("java.util.List", "List");
         Project.Checked first = javac.check(shortened);
         assertTrue(first.errors(), "List is not imported");
@@ -910,9 +911,40 @@ class EngineTest {
         assertNotSame(first, javac.check(shortened), "only the last versions are kept");
         assertNotSame(
                 first,
-                ws.engine.javac(new Source("src/com/acme/A.java", code)).check(shortened),
+                ws.engine.javac(new Source("src/com/acme/A.java", code), null).check(shortened),
                 "each file has its own"
         );
+    }
+
+    @Test
+    void aFileWithErrorsIsNotCheckedAgain() throws IOException {
+        Project typed =
+                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Workspace ws = Workspace.open(dir, typed, false, w -> {
+        });
+        String code = "package com.acme;\n\nimport missing.Dep;\n\nclass A {\n}\n";
+        Path file = write("src/com/acme/A.java", code);
+        Source source = new Source("src/com/acme/A.java", code);
+        TypeInfo types = typed.attribute(file, code);
+        assertTrue(typed.hasErrors(types));
+        assertNull(ws.engine.javac(source, () -> types).check(code + "\n"));
+        FileContext.Javac unknown = ws.engine.javac(source, null);
+        assertTrue(unknown.check(code + "\n").errors());
+        assertTrue(unknown.check(code + "\n\n").errors());
+        assertNull(unknown.check(code + "\n\n\n"), "the file itself has errors");
+    }
+
+    @Test
+    void errorsAreKnownForEveryFileOfABatch() throws IOException {
+        Project typed =
+                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Map<Path, String> texts = new HashMap<>();
+        for (int i = 0; i < 150; i++) {
+            String code = "package com.acme;\n\nimport missing.Dep;\n\nclass A" + i + " {\n}\n";
+            texts.put(write("src/com/acme/A" + i + ".java", code), code);
+        }
+        assertEquals(texts.keySet(), typed.attributeWithErrors(texts).errors());
+        assertTrue(typed.attributeAll(texts).values().stream().allMatch(typed::hasErrors));
     }
 
     @Test

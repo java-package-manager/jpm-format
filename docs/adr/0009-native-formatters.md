@@ -78,7 +78,13 @@ native programs, published per platform, and their npm packages need Node, which
 - For these six the SHA-256s were computed from the files when they were pinned. Those of ruff and clang-format also match
   what the project publishes beside them, and Biome's binaries are the ones in its npm packages.
 - gofmt and black have no native binaries of their own: gofumpt's output is valid gofmt output, and ruff formats as Black does.
-- Kotlin and Groovy have none either: ktfmt and ktlint are jars, so they stay Spotless's steps on a JVM.
+- Kotlin and Groovy have none either: ktfmt, ktlint and Groovy-Eclipse are jars, so they stay Spotless's steps on a JVM. They are
+  defaults all the same: a Kotlin file in a jpm project is the project's own code, and only a project that has one starts a JVM for
+  it. The steps `kotlin` and `groovy` are ktfmt in Kotlin's own style and Groovy-Eclipse with spaces: ktfmt's default is
+  Meta's style and Groovy-Eclipse's indents with tabs, which nobody expects unasked. `ktfmt` and `greclipse` stay as they were.
+  `*.gradle` is no default, since a jpm project has such files only for another build.
+- The jars of these defaults, and of `gherkinUtils`, count as a tool that cannot be had when jpm cannot download them: a warning, not
+  an error, and no second try for ten minutes. A step a `"files"` entry names still fails the run.
 
 ## Why
 
@@ -91,7 +97,8 @@ native programs, published per platform, and their npm packages need Node, which
 - Rejected:
   - Keeping `flexmark` beside oxfmt: its output is the reason for the change, and its settings were the largest part
     of the Spotless code jpm-format maintained.
-  - oxfmt's or Biome's npm packages: they need Node and npm, which jpm projects do not have.
+  - oxfmt's or Biome's npm packages: they need Node and npm, which jpm projects do not have. (A project that does have them can run its
+    own Prettier and ESLint, [ADR 0016](0016-prettier-and-eslint-from-npm.md).)
   - dprint's Wasm plugins on a Wasm runtime in Java: one binary for every platform, but a runtime to write or depend
     on, and jpm-format has no dependencies besides the JDK and jpm's API.
   - Letting jpm download the tools: jpm has no notion of a tool per platform yet, and the tool is a detail of one

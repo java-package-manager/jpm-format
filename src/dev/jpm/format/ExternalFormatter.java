@@ -36,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * A Java formatter picked by name in {@code java.style}: {@code palantir[@<version>]} (Palantir Java Format,
@@ -169,9 +170,7 @@ public final class ExternalFormatter {
 
     private static Object create(Spec spec) {
         if (spec.name().equals("jar") || spec.name().equals("git")) {
-            List<Path> jars = spec.name().equals("jar")
-                    ? List.of(download(spec))
-                    : resolve(spec.root(), Map.of(spec.key(), spec.version()));
+            List<Path> jars = spec.name().equals("jar") ? List.of(download(spec)) : git(spec);
             return any(spec, jars);
         }
         String version = spec.name().equals("eclipse") ? SPOTLESS : spec.version();
@@ -189,6 +188,39 @@ public final class ExternalFormatter {
         } catch (ReflectiveOperationException | LinkageError e) {
             throw new FormatException("could not start " + spec.name() + " " + spec.version() + ": " + e, e);
         }
+    }
+
+    /**
+     * The commits of the branches that {@code "style"} values in {@code config} name, which results in the cache depend on;
+     * nothing for one that cannot be looked up.
+     */
+    static String commits(Object config) {
+        if (config instanceof List<?> l)
+            return l.stream().map(ExternalFormatter::commits).collect(Collectors.joining());
+        if (!(config instanceof Map<?, ?> m)) return "";
+        StringBuilder out = new StringBuilder();
+        m.forEach((k, v) -> {
+            if (!(v instanceof String style)) {
+                out.append(commits(v));
+                return;
+            }
+            Matcher g = GIT.matcher(style);
+            if (!k.equals("style") || !g.matches() || g.group(2) == null || !g.group(2).startsWith("#")) return;
+            try {
+                out.append(GitBuild.commit(g.group(1), g.group(2).substring(1))).append('\n');
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (IOException | FormatException ignored) {
+            }
+        });
+        return out.toString();
+    }
+
+    private static List<Path> git(Spec spec) {
+        List<Path> built = spec.version().startsWith("#")
+                ? GitBuild.jars(spec.key(), spec.version().substring(1))
+                : null;
+        return built != null ? built : resolve(spec.root(), Map.of(spec.key(), spec.version()));
     }
 
     /**
@@ -212,7 +244,7 @@ public final class ExternalFormatter {
         }
     }
 
-    private static final List<String> KNOWN =
+    static final List<String> KNOWN =
             List.of("com.palantir.javaformat.java.Formatter", "com.google.googlejavaformat.java.Formatter");
 
     /**

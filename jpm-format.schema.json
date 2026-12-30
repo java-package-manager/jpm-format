@@ -64,6 +64,12 @@
     "dockerfile": {
       "$ref": "#/definitions/dockerfile"
     },
+    "kotlin": {
+      "$ref": "#/definitions/kotlin"
+    },
+    "groovy": {
+      "$ref": "#/definitions/groovy"
+    },
     "imports": {
       "$ref": "#/definitions/imports"
     },
@@ -374,6 +380,36 @@
           "description": "A space after redirect operators: > file",
           "type": "boolean",
           "default": false
+        }
+      }
+    },
+    "kotlin": {
+      "description": "Settings of the kotlin step, which formats *.kt and *.kts with ktfmt in Kotlin's own style; ktfmt's indent (4) and line width (100) when not set",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        }
+      }
+    },
+    "groovy": {
+      "description": "Settings of the groovy step, which formats *.groovy with Groovy-Eclipse",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
@@ -970,6 +1006,69 @@
         },
         "AccessStaticViaInstance": {
           "description": "A static field or method used through an instance, `obj.staticMethod()`, which reads as if it depended on `obj`. The fix uses the class. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#accessstaticviainstance",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StaticMethodReferencedViaSubclass": {
+          "description": "`Child.create()` for a static method that `Parent` declares. The fix names the class that has it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#staticmethodreferencedviasubclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StaticFieldReferencedViaSubclass": {
+          "description": "`Child.MAX` for a static field that `Parent` declares. The fix names the class that has it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#staticfieldreferencedviasubclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "InnerClassReferencedViaSubclass": {
+          "description": "`Child.Entry` for a nested class that `Parent` declares. The fix names the class that has it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#innerclassreferencedviasubclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "BigDecimalLegacyMethod": {
+          "description": "`BigDecimal.divide()` and `setScale()` with a number for the rounding mode, such as `BigDecimal.ROUND_UP`. The fix passes the `RoundingMode`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#bigdecimallegacymethod",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "Java8MapForEach": {
+          "description": "`map.entrySet().forEach(e -> ...)` where the lambda only takes the key and the value from the entry: `map.forEach((key, value) -> ...)` has them at once. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#java8mapforeach",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "AnonymousHasLambdaAlternative": {
+          "description": "An anonymous `ThreadLocal` that only has an `initialValue()`, which is `ThreadLocal.withInitial(() -> ...)`, and an anonymous `Thread` that only has a `run()`, which is `new Thread(() -> ...)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#anonymoushaslambdaalternative",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ReplaceNullCheck": {
+          "description": "`x == null ? \"none\" : x`, which is `Objects.requireNonNullElse(x, \"none\")`. As in IntelliJ, only reported where that is shorter, and only for a constant, which is not `null`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#replacenullcheck",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -1700,6 +1799,150 @@
           ],
           "default": "warn"
         },
+        "NullThrown": {
+          "description": "`throw null`, which throws a `NullPointerException` that says nothing. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#nullthrown",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "CovariantEquals": {
+          "description": "`equals(Person other)` in a class without `equals(Object)`: collections and `Objects.equals()` do not call it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#covariantequals",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ClassExplicitlyAnnotation": {
+          "description": "A class or an interface that extends an annotation interface, which does not make it an annotation. Subclasses of an `AnnotationLiteral` are meant to. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#classexplicitlyannotation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EscapedSpace": {
+          "description": "The escape `\\s` anywhere but at the end of a line in a text block, or in a row of them: it is a space, and not the `\\\\s` of a regular expression. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#escapedspace",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "NegativeIntConstantInLongContext": {
+          "description": "A hexadecimal `int` constant that is negative where a `long` is needed: `x & 0xFFFFFFFF` leaves the `long` `x` as it is, as the constant is -1. `0xFFFFFFFFL` is the lower 32 bits. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#negativeintconstantinlongcontext",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StringTokenizerDelimiter": {
+          "description": "A character twice in the delimiters of a `StringTokenizer`: it splits at each of the characters, not at the whole string. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringtokenizerdelimiter",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UseOfIndexZeroInJDBCResultSet": {
+          "description": "Column 0 of a `ResultSet` or parameter 0 of a `PreparedStatement`: they count from 1. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#useofindexzeroinjdbcresultset",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ScheduledThreadPoolExecutorWithZeroCoreThreads": {
+          "description": "A `ScheduledThreadPoolExecutor` with no core threads, which may have no thread to run its tasks. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#scheduledthreadpoolexecutorwithzerocorethreads",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ExternalizableWithoutPublicNoArgConstructor": {
+          "description": "An `Externalizable` class without a public constructor that takes no arguments: reading one fails with an `InvalidClassException`. One with a `writeReplace()` is not read itself. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#externalizablewithoutpublicnoargconstructor",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SerializableRecordContainsIgnoredMembers": {
+          "description": "`readObject()`, `writeObject()`, `serialPersistentFields` and the like in a serializable record: serialization ignores them there. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#serializablerecordcontainsignoredmembers",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "EndlessStream": {
+          "description": "`Stream.iterate(0, i -> i + 1).toList()`: a stream without an end, from `iterate()` or `generate()`, given to an operation that needs all of it. It lacks a `limit()` or `takeWhile()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#endlessstream",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SuspiciousTernaryOperatorInVarargsCall": {
+          "description": "`String.format(\"%s\", all ? array : \"none\")`: with an array in only one branch, the array is passed as one argument, not as the arguments. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspiciousternaryoperatorinvarargscall",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SuspiciousArrayCast": {
+          "description": "A cast of an array to one of a more specific type, `(Long[]) numbers`, which fails unless the array was made as one. The results of calls are left alone, as are generic arrays. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspiciousarraycast",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StaticInitializerReferencesSubClass": {
+          "description": "A class that creates an object of its own subclass while it is initialized: `static final Parent NONE = new Child();`. Two threads that need one class each wait for each other forever. Private subclasses, which others cannot need first, are left alone. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#staticinitializerreferencessubclass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MismatchedJavadocCode": {
+          "description": "Javadoc that says `@return true` where the method returns nothing, a number or a string, or `@return null` where it returns a primitive value. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mismatchedjavadoccode",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SuspiciousInvocationHandlerImplementation": {
+          "description": "An `InvocationHandler` that never looks at which method was called: `hashCode()`, `equals()` and `toString()` of the proxy come to it too. One that only throws is meant to. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#suspiciousinvocationhandlerimplementation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "SubtractionInCompareTo": {
           "description": "`return a - b;` in `compareTo()` or a `Comparator`: the difference of a large and a negative number overflows, and `(int) (a - b)` drops the digits that tell the two apart. Lengths, sizes, indexes, characters and other numbers that cannot be that large are not reported. The fix uses `Integer.compare(a, b)` or the same for `Long`, `Double` or `Float`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#subtractionincompareto",
           "allOf": [
@@ -1774,6 +2017,15 @@
         },
         "UnreachableCatch": {
           "description": "A `catch` of a checked exception that the clauses before it leave nothing for: `catch (IOException e)` after `catch (FileNotFoundException e)` where the `try` throws no other `IOException`. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unreachablecatch",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ThrowableSupplierOnlyThrowException": {
+          "description": "`o.orElseThrow(() -> { throw new X(); })`: the lambda should return the exception. The fix makes it `() -> new X()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#throwablesupplieronlythrowexception",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2396,6 +2648,15 @@
           ],
           "default": "warn"
         },
+        "DefaultAnnotationParam": {
+          "description": "An annotation's element set to the value it has anyway: `@Test(timeout = 0)`. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#defaultannotationparam",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "StringOperationCanBeSimplified": {
           "description": "Calls that make the string they already have: `name.toString()`, `new String(name)`, `name.substring(0)`, the end in `name.substring(2, name.length())`, and `builder.toString().substring(1, 3)`, which the builder can do itself. A `new String(...)` that is compared with `==` or kept in a `static final` field is meant to be another object. The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringoperationcanbesimplified",
           "allOf": [
@@ -2452,6 +2713,105 @@
         },
         "UnnecessaryUnboxing": {
           "description": "`x.intValue()` on an `Integer`, and the like, where the compiler unboxes the value itself: assigned to a primitive, in arithmetic, as a condition. Calls that choose an overload, and those in a comparison that would compare objects without them, are not reported. The fix removes the call. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#unnecessaryunboxing",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SimplifiableBooleanExpression": {
+          "description": "`!(a ^ b)`, which is `a == b`, and `a && b || !a`, which is `!a || b`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#simplifiablebooleanexpression",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ExcessiveRangeCheck": {
+          "description": "Two comparisons of a whole number that leave one value: `x > 2 && x < 4` is `x == 3`, and `x < 3 || x > 3` is `x != 3`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#excessiverangecheck",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantLengthCheck": {
+          "description": "`if (a.length > 0)` around nothing but `for (T x : a)`: the loop does nothing for an empty array. The fix removes the check. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantlengthcheck",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ExcessiveLambdaUsage": {
+          "description": "A lambda that returns a constant, given to a method that has a twin for a value: `o.orElseGet(() -> \"\")` is `o.orElse(\"\")`. Also `Objects.requireNonNullElseGet()` and `Objects.requireNonNull()`. The fix passes the value. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#excessivelambdausage",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantUnmodifiable": {
+          "description": "`Collections.unmodifiableList()` and the like around what cannot be modified anyway: `List.of()`, `List.copyOf()`, `Collections.emptyList()`, `Collections.singletonList()`, another such wrapper, or `stream.toList()`. The fix removes the wrapper. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantunmodifiable",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantComparatorComparing": {
+          "description": "Comparators that a shorter call makes: `c.thenComparing(Comparator.comparing(f))` is `c.thenComparing(f)`, `Comparator.comparing(Map.Entry::getKey)` is `Map.Entry.comparingByKey()`, and `Collections.max(l, Comparator.reverseOrder())` is `Collections.min(l)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantcomparatorcomparing",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantFileCreation": {
+          "description": "`new FileInputStream(new File(\"a\"))`, and the same for the other streams, readers and writers that take a path themselves. The fix passes the path. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantfilecreation",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "RedundantJavaTimeOperations": {
+          "description": "`a.compareTo(b) > 0` on a `LocalDate`, `LocalTime`, `LocalDateTime` or `Instant`, which is `a.isAfter(b)`, and the same for the other comparisons with 0. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#redundantjavatimeoperations",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UseHashCodeMethodInspection": {
+          "description": "`(int) (x ^ (x >>> 32))`, which is `Long.hashCode(x)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#usehashcodemethodinspection",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ExplicitArrayFilling": {
+          "description": "`for (int i = 0; i < a.length; i++) a[i] = v;` with the same literal, constant or local variable each time, which is `Arrays.fill(a, v)`. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#explicitarrayfilling",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ObjectsEqualsCanBeSimplified": {
+          "description": "`Objects.equals(a, b)` where `a` cannot be `null`: a constant, which has its own `equals()`, or two whole numbers or booleans, which `==` compares. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#objectsequalscanbesimplified",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -2921,6 +3281,15 @@
           ],
           "default": "warn"
         },
+        "WriteOnlyObject": {
+          "description": "A local `AtomicInteger`, `AtomicReference`, `LongAdder`, `BitSet`, `StringJoiner` or the like that is changed and never read. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#writeonlyobject",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "ArrayEquality": {
           "description": "`a == b` on two arrays, which is true only for the same array; `Arrays.equals(a, b)` compares what is in them. Not reported in `equals()`, where it is a shortcut. The fix calls `Arrays.equals()`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#arrayequality",
           "allOf": [
@@ -3187,6 +3556,60 @@
         },
         "BusyWait": {
           "description": "`Thread.sleep()` in a loop, which waits by polling; a lock, condition or blocking queue waits for the event. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#busywait",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "MappingBeforeCount": {
+          "description": "`stream.map(f).count()`: a mapping changes no count, and `count()` may leave it out. The fix removes it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#mappingbeforecount",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "UsingRandomNextDoubleForRandomInteger": {
+          "description": "`(int) (random.nextDouble() * n)`: `random.nextInt(n)` is faster and spreads the numbers evenly. The fix rewrites it when `n` is an `int`. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#usingrandomnextdoubleforrandominteger",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "StringConcatenationInsideStringBufferAppend": {
+          "description": "`builder.append(\"a\" + b)`, which makes a string only to copy it: `builder.append(\"a\").append(b)` does not. Constants are left alone, as the compiler joins them. The fix rewrites it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#stringconcatenationinsidestringbufferappend",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "ListRemoveInLoop": {
+          "description": "`for (int i = from; i < to; i++) list.remove(from);`, which moves the rest of the list each time: `list.subList(from, to).clear()` does so once. The fix rewrites it, with a check that there is something to remove. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#listremoveinloop",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "IfStatementMissingBreakInLoop": {
+          "description": "`for (T x : all) if (x.equals(y)) found = true;`: nothing changes after the first match, so a `break` can follow. The fix adds it. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#ifstatementmissingbreakinloop",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
+        "SlowListContainsAll": {
+          "description": "`list.containsAll(other)`, which goes through the list for each element of the other: a `HashSet` of it does not. Lists written out in place and constants are left alone. The fix makes the set. https://github.com/java-package-manager/jpm-format/blob/main/docs/inspections.md#slowlistcontainsall",
           "allOf": [
             {
               "$ref": "#/definitions/rule"
@@ -3633,7 +4056,11 @@
             "ruff",
             "gofumpt",
             "clangFormat",
-            "sqruff"
+            "sqruff",
+            "kotlin",
+            "groovy",
+            "prettier",
+            "eslint"
           ]
         },
         {
@@ -3724,6 +4151,18 @@
         },
         {
           "$ref": "#/definitions/step.sqruff"
+        },
+        {
+          "$ref": "#/definitions/step.kotlin"
+        },
+        {
+          "$ref": "#/definitions/step.groovy"
+        },
+        {
+          "$ref": "#/definitions/step.prettier"
+        },
+        {
+          "$ref": "#/definitions/step.eslint"
         }
       ]
     },
@@ -4385,6 +4824,88 @@
         }
       }
     },
+    "step.kotlin": {
+      "description": "Kotlin with ktfmt in Kotlin's own style, with the kotlin section's settings as its options; the default for *.kt and *.kts",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "kotlin"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "lineWidth": {
+          "description": "The line length to wrap at (100 by default)",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 1000
+        }
+      }
+    },
+    "step.groovy": {
+      "description": "Groovy with Groovy-Eclipse, with the groovy section's settings as its options; the default for *.groovy",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "groovy"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "lineWidth": {
+          "description": "The line length to wrap at (120 by default)",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 1000
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        }
+      }
+    },
+    "step.prettier": {
+      "description": "The Prettier the project installed with npm, with its plugins, config and .prettierignore",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "prettier"
+        }
+      }
+    },
+    "step.eslint": {
+      "description": "The ESLint the project installed with npm, with its plugins and config: applies its fixes and reports the rest",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "eslint"
+        }
+      }
+    },
     "override": {
       "type": "object",
       "required": [
@@ -4425,6 +4946,12 @@
         },
         "dockerfile": {
           "$ref": "#/definitions/dockerfile"
+        },
+        "kotlin": {
+          "$ref": "#/definitions/kotlin"
+        },
+        "groovy": {
+          "$ref": "#/definitions/groovy"
         },
         "imports": {
           "$ref": "#/definitions/imports"

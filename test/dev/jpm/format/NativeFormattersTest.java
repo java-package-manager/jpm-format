@@ -9,13 +9,16 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -228,6 +231,79 @@ class NativeFormattersTest {
                 """, format("a.sql", "SELECT u.id,count(*) FROM users u\nWHERE u.id=1 ;\n"));
         assertEquals(2, run("b.sql", "SELECT 1;\nSELEC a FROM b;\n").findings().getFirst().line());
         assertEquals(List.of(), warnings);
+    }
+
+    @Test
+    void kotlinAndGroovyAreFormattedByDefault() throws IOException {
+        assertEquals(List.of("kotlin"), defaults("src/A.kt"));
+        assertEquals(List.of("kotlin"), defaults("build.gradle.kts"));
+        assertEquals(List.of("groovy"), defaults("src/A.groovy"));
+        assertEquals(List.of(), defaults("build.gradle"));
+        config("{ \"default\": { \"lineWidth\": 90 }, \"kotlin\": { \"indentWidth\": 2 },"
+                + " \"groovy\": { \"useTabs\": true } }");
+        assertArrayEquals(new Integer[]{2, 90}, SpotlessSteps.ktfmtOptions(open().config.steps("A.kt").getFirst()));
+        assertArrayEquals(
+                new Integer[]{null, null},
+                SpotlessSteps.ktfmtOptions(new SpotlessSteps.Step("kotlin", null, Map.of()))
+        );
+        assertEquals(
+                List.of(
+                        "org.eclipse.jdt.core.formatter.tabulation.char=tab",
+                        "org.eclipse.jdt.core.formatter.tabulation.size=4",
+                        "org.eclipse.jdt.core.formatter.indentation.size=4",
+                        "org.eclipse.jdt.core.formatter.lineSplit=90"
+                ),
+                SpotlessSteps.greclipsePreferences(open().config.steps("A.groovy").getFirst())
+        );
+    }
+
+    @Test
+    void aStepWhoseJarsCannotBeHadIsSkippedAndNotTriedForEveryFile() throws Exception {
+        List<String> asked = new ArrayList<>();
+        SpotlessSteps.Fn fn = new SpotlessSteps.OnDemand(() -> {
+            asked.add("made");
+            return (text, file) -> {
+                throw new IllegalStateException(new FormatException("jpm could not resolve ktfmt"));
+            };
+        });
+        for (int i = 0; i < 2; i++) {
+            NativeTools.Unavailable e =
+                    assertThrows(NativeTools.Unavailable.class, () -> fn.format("a", new File("a.kt")));
+            assertEquals("jpm could not resolve ktfmt", e.getMessage());
+        }
+        assertEquals(List.of("made"), asked);
+        SpotlessSteps.Fn bad = new SpotlessSteps.OnDemand(() -> (text, file) -> {
+            throw new IllegalStateException("2:7: error: Expecting ')'");
+        });
+        assertThrows(IllegalStateException.class, () -> bad.format("a", new File("a.kt")));
+    }
+
+    @Test
+    @Tag("live")
+    @EnabledIfEnvironmentVariable(named = "JPM_FORMAT_LIVE", matches = "1")
+    void ktfmtFormatsKotlinInItsOwnStyle() throws IOException {
+        Files.writeString(dir.resolve("project.jsonc"), "{ \"name\": \"a\", \"version\": \"1.0.0\" }");
+        assertEquals("""
+                class A(val x: Int) {
+                    fun f(y: Int): Int {
+                        return x + y
+                    }
+                }
+                """, format("A.kt", "class A(val x:Int){\n fun f( y : Int ):Int{ return x+y }\n}\n"));
+        config("{ \"kotlin\": { \"indentWidth\": 2, \"lineWidth\": 20 } }");
+        assertEquals("""
+                fun f(
+                  a: Int,
+                  b: Int,
+                ) {}
+                """, format("A.kt", "fun f(a: Int, b: Int) {}\n"));
+        assertSyntaxErrorAt(run("A.kt", "package a\nfun f( {\n"), 2);
+        assertEquals(List.of(), warnings);
+    }
+
+    private static void assertSyntaxErrorAt(Engine.Result r, int line) {
+        assertTrue(r.syntaxError());
+        assertEquals(line, r.findings().getFirst().line());
     }
 
     private static String fails(String message) {

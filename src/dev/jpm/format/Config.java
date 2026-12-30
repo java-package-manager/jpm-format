@@ -203,6 +203,8 @@ public final class Config {
             h.append(e.dir()).append(e.root());
             for (EditorConfig.Section x : e.sections()) h.append(x.files()).append(x.properties());
         }
+        h.append(ExternalFormatter.commits(rootConfig));
+        for (Scoped s : modules) h.append(ExternalFormatter.commits(s.config()));
         h.append(extraHash);
         this.hash = Hashing.sha256(h.toString());
         validate(rootConfig, "config");
@@ -621,7 +623,9 @@ public final class Config {
             "toml",
             "yaml",
             "shell",
-            "dockerfile"
+            "dockerfile",
+            "kotlin",
+            "groovy"
     );
     static final Set<String> FORMATTER = Set.of(
             "enabled",
@@ -659,9 +663,8 @@ public final class Config {
         keys(c, TOP, where);
         keys(obj(c.get("default"), "default"), DEFAULTS, where + ": default");
         keys(obj(c.get("java"), "java"), FORMATTER, where + ": java");
-        for (String format : List.of("json", "xml", "properties", "toml", "yaml", "shell", "dockerfile")) {
-            keys(obj(c.get(format), format), SpotlessSteps.FORMAT_OPTIONS.get(format), where + ": " + format);
-        }
+        SpotlessSteps.FORMAT_OPTIONS.forEach((format, known) ->
+                keys(obj(c.get(format), format), known, where + ": " + format));
         keys(obj(c.get("imports"), "imports"), IMPORTS, where + ": imports");
         Map<String, Object> li = obj(c.get("linter"), "linter");
         keys(li, LINTER, where + ": linter");

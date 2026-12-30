@@ -183,6 +183,8 @@ class SchemaTest {
                 "yaml",
                 "shell",
                 "dockerfile",
+                "kotlin",
+                "groovy",
                 "imports",
                 "linter",
                 "override",

@@ -428,8 +428,17 @@ These run where a `"files"` entry asks for them, not by default, each from a nat
 `"dialect"`. Do not turn it on for migrations that have run: Flyway and Liquibase compare their checksums, which formatting
 changes.
 
-Cucumber's `*.feature` files are formatted out of the box too, by Spotless's `gherkinUtils` step, which jpm
-downloads the first time. A `"files"` entry that includes a file replaces its default, and `"steps": []` turns it
+Kotlin (`*.kt`, `*.kts`), Groovy (`*.groovy`) and Cucumber's `*.feature` files are formatted out of the box too, by jars jpm
+downloads the first time (needs jpm 0.15.0 or newer) and a JVM that starts only when there is such a file:
+
+- Kotlin by [ktfmt](https://github.com/facebook/ktfmt) in Kotlin's own style (`--kotlinlang-style`): indent 4 and lines of up to
+  100 characters, unless `"kotlin"`, `"default"` or an `.editorconfig` sets another.
+- Groovy by [Groovy-Eclipse](https://github.com/groovy/groovy-eclipse), with an indent of 4 spaces and lines of up to 120
+  characters unless `"groovy"`, `"default"` or an `.editorconfig` sets another. Gradle's `*.gradle` files stay as they are unless a
+  `"files"` entry names them.
+- `*.feature` by Spotless's `gherkinUtils` step.
+
+When the jars cannot be had, these files stay as they are, with one warning, as for the native formatters. A `"files"` entry that includes a file replaces its default, and `"steps": []` turns it
 off.
 
 oxfmt also formats JavaScript, TypeScript, JSX, CSS, SCSS, Less, HTML, Vue, GraphQL and more, but only where a
@@ -442,6 +451,24 @@ end's own tools ([ADR 0009](docs/adr/0009-native-formatters.md)).
   { "include": ["**/*.md"], "steps": [{ "step": "oxfmt", "options": { "proseWrap": "always", "printWidth": 120 } }] }
 ]
 ```
+
+### Prettier and ESLint
+
+For a front end that uses them already, the `prettier` and `eslint` steps run what the project installed with npm, with its
+versions, plugins, config and ignore files:
+
+```jsonc
+"files": [
+  { "include": ["frontend/src/**/*.ts", "frontend/src/**/*.vue"], "steps": ["prettier", "eslint"] },
+  { "include": ["frontend/src/**/*.css"], "steps": ["prettier"] }
+]
+```
+
+They come from the `node_modules` nearest to a file, up to the project's root, and need `node` on `PATH`; jpm-format installs
+neither. `eslint` applies ESLint's fixes and reports the problems that are left, errors as errors and warnings as warnings. ESLint
+looks for its config from the folder of that `node_modules`. Without Node or `node_modules`, the files stay as they are, with a
+warning. The results are not cached, since they depend on more than the files
+([ADR 0016](docs/adr/0016-prettier-and-eslint-from-npm.md)).
 
 ### Settings per file type
 
@@ -467,10 +494,12 @@ a section named after a type sets that type's settings, and its own options:
 | `toml`       | as `yaml`                                                                                                                                                                                                                                                                                                                                                                                               |
 | `shell`      | `indentWidth` (2), `useTabs`, and shfmt's options: `binaryNextLine` (`&&` and `\|` start a continued line), `caseIndent` (the patterns of a `case` are indented), `spaceRedirects` (`> file`), all off                                                                                                                                                                                                  |
 | `dockerfile` | `indentWidth` (4), `useTabs`, and `spaceRedirects` (`> file`), off                                                                                                                                                                                                                                                                                                                                      |
+| `kotlin`     | `indentWidth` and `lineWidth`; those of ktfmt's Kotlin style (4, 100) when not set                                                                                                                                                                                                                                                                                                                      |
+| `groovy`     | `indentWidth` (4), `lineWidth` (120), `useTabs`                                                                                                                                                                                                                                                                                                                                                         |
 | `properties` | `wrap`: values longer than `lineWidth` go on over `\` continuation lines, `indentWidth` (4) in; `encoding`: `"ISO-8859-1"` writes characters outside ASCII as Unicode escapes, `"UTF-8"` writes those escapes as the characters; `maxBlankLines`, `lineWidth`                                                                                                                                           |
 
 A `"files"` entry (below) that includes a file replaces these defaults, and one with `"steps": []` turns them off;
-the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (these two run oxfmt), `shell` (shfmt) and `dockerfile` (dockerfmt), which take the options
+the built-in steps are `properties`, `json`, `xml`, `yaml` and `toml` (these two run oxfmt), `shell` (shfmt), `dockerfile` (dockerfmt), `kotlin` (ktfmt) and `groovy` (Groovy-Eclipse), which take the options
 above (`indent` for `indentWidth`):
 
 ```jsonc
@@ -501,7 +530,11 @@ would change.
 
 | Step                                       | Formats                                                                                                                                    | Options                                                                                                                                                                                                                             |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ktfmt[@<version>]`                        | Kotlin, with ktfmt                                                                                                                         |                                                                                                                                                                                                                                     |
+| `kotlin`                                   | Kotlin, with ktfmt in Kotlin's own style (by default)                                                                                      | `indent` (4), `lineWidth` (100)                                                                                                                                                                                                     |
+| `groovy`                                   | Groovy, with Groovy-Eclipse (by default)                                                                                                   | `indent` (4), `lineWidth` (120), `useTabs`                                                                                                                                                                                          |
+| `prettier`                                 | what the project's own Prettier formats ([Prettier and ESLint](#prettier-and-eslint))                                                      |                                                                                                                                                                                                                                     |
+| `eslint`                                   | JavaScript, TypeScript and more, with the project's own ESLint                                                                             |                                                                                                                                                                                                                                     |
+| `ktfmt[@<version>]`                        | Kotlin, with ktfmt in its default (Meta) style                                                                                             |                                                                                                                                                                                                                                     |
 | `ktlint[@<version>]`                       | Kotlin, with ktlint                                                                                                                        |                                                                                                                                                                                                                                     |
 | `scalafmt[@<version>]`                     | Scala, with scalafmt                                                                                                                       | `config`: a `.scalafmt.conf`                                                                                                                                                                                                        |
 | `jacksonJson`, `jsonSimple`                | JSON                                                                                                                                       | `jsonSimple`: `indent` (default 4)                                                                                                                                                                                                  |
@@ -544,7 +577,7 @@ A step takes its formatter's version after `@` (or as `"version"`), else Spotles
   builds the same binary into `dist/jpm-format`. It has javac inside it, which reads the platform classes
   (`java.base` and the rest) from a JDK on disk: `JPM_JAVA_HOME` or `JAVA_HOME` when it is JDK 25, else
   `jpm java home 25`. What loads jars at run time runs on a JVM: custom rules, another `java.style` and
-  `jpm format test` move the whole command there, and Spotless's steps (Gherkin, `"files"`) run in one
+  `jpm format test` move the whole command there, and Spotless's steps (Kotlin, Groovy, Gherkin, `"files"`) run in one
   JVM the binary starts only when a file needs them. That JVM is `JPM_FORMAT_CLASSPATH` (on the JDK above) if set,
   else the classpath and `java` jpm passes every extension it starts (`JPM_EXTENSION_CLASSPATH`,
   `JPM_EXTENSION_JAVA`, jpm 0.25.0 and newer), else `jpm-format-<version>-bundle.jar` next to the binary

@@ -9,6 +9,7 @@ import dev.jpm.format.files.PropertiesFormat;
 import dev.jpm.format.files.XmlFormat;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -24,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -69,6 +71,10 @@ final class SpotlessSteps {
      * The steps jpm-format knows, with the options each takes besides {@code step} and {@code version}.
      */
     static final Map<String, Set<String>> STEPS = Map.ofEntries(
+            Map.entry("kotlin", Set.of("indent", "lineWidth")),
+            Map.entry("groovy", Set.of("indent", "lineWidth", "useTabs")),
+            Map.entry("prettier", Set.of()),
+            Map.entry("eslint", Set.of()),
             Map.entry("ktfmt", Set.of()),
             Map.entry("ktlint", Set.of()),
             Map.entry("scalafmt", Set.of("config")),
@@ -127,6 +133,10 @@ final class SpotlessSteps {
      * the names of the {@code formatter} settings.
      */
     static final Map<String, Set<String>> FORMAT_OPTIONS = Map.of(
+            "kotlin",
+            Set.of("indentWidth", "lineWidth"),
+            "groovy",
+            Set.of("indentWidth", "lineWidth", "useTabs"),
             "properties",
             Set.of("maxBlankLines", "lineWidth", "indentWidth", "wrap", "encoding"),
             "json",
@@ -164,6 +174,9 @@ final class SpotlessSteps {
             Map.entry("sh", "shell"),
             Map.entry("bash", "shell"),
             Map.entry("feature", "gherkinUtils"),
+            Map.entry("kt", "kotlin"),
+            Map.entry("kts", "kotlin"),
+            Map.entry("groovy", "groovy"),
             Map.entry("dockerfile", "dockerfile")
     );
 
@@ -202,6 +215,10 @@ final class SpotlessSteps {
     }
 
     static final Set<String> NO_VERSION = Set.of(
+            "kotlin",
+            "groovy",
+            "prettier",
+            "eslint",
             "jsonSimple",
             "jacksonJson",
             "jacksonYaml",
@@ -239,6 +256,75 @@ final class SpotlessSteps {
      */
     interface Batch extends Fn {
         void prepare(Map<File, String> files);
+    }
+
+    /**
+     * A step made when a file needs it, which is skipped as a native tool is when its jars cannot be had, and tried again
+     * later ({@link NativeTools#RETRY_NANOS}). Spotless gets a formatter's jars with the first file, so the first failure
+     * to download counts too.
+     */
+    static final class OnDemand implements Fn {
+        private final Supplier<Fn> maker;
+        private Fn made;
+        private String failure;
+        private long failedAt;
+
+        OnDemand(Supplier<Fn> maker) {
+            this.maker = maker;
+        }
+
+        @Override
+        public String format(String text, File file) throws Exception {
+            try {
+                return made().format(text, file);
+            } catch (Exception e) {
+                String reason = unavailable(e);
+                if (reason == null) throw e;
+                synchronized (this) {
+                    made = null;
+                    failure = reason;
+                    failedAt = System.nanoTime();
+                }
+                throw new NativeTools.Unavailable(reason);
+            }
+        }
+
+        private synchronized Fn made() {
+            if (failure != null && System.nanoTime() - failedAt < NativeTools.RETRY_NANOS)
+                throw new NativeTools.Unavailable(failure);
+            failure = null;
+            if (made == null) made = maker.get();
+            return made;
+        }
+
+        private static String unavailable(Throwable e) {
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                if (t instanceof FormatException || t instanceof IOException || t instanceof NativeTools.Unavailable)
+                    return t.getMessage() == null ? t.toString() : t.getMessage();
+                if (t.getCause() == t) break;
+            }
+            return null;
+        }
+    }
+
+    /**
+     * A step that also reports what it cannot fix. {@code check} is true when the messages belong to the text given and
+     * not to the one it made. Its results depend on files jpm-format does not know, so they are never cached.
+     */
+    interface Linting extends Fn {
+        Linted lint(String text, File file, boolean check) throws Exception;
+    }
+
+    /**
+     * The text a {@link Linting} step made and what it reports.
+     */
+    record Linted(String text, List<Message> messages) {
+    }
+
+    /**
+     * Something a {@link Linting} step reports at a 1-based line and column.
+     */
+    record Message(int line, int column, Severity severity, String text) {
     }
 
     /**
@@ -297,6 +383,14 @@ final class SpotlessSteps {
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
     private SpotlessSteps() {
+    }
+
+    /**
+     * Forgets the steps made, for tests.
+     */
+    static void reset() {
+        MADE.clear();
+        WARNED.clear();
     }
 
     /**
@@ -430,12 +524,26 @@ final class SpotlessSteps {
         String cur = crlf ? text.replace("\r\n", "\n") : text;
         File file = root.resolve(rel).toAbsolutePath().toFile();
         boolean partial = false;
+        String unix = cur;
         List<String> ran = new ArrayList<>();
+        Map<Message, String> messages = new LinkedHashMap<>();
         for (Step s : steps) {
             Fn fn = made(root, s);
             try {
-                String next = fn.format(cur, file);
-                if (next != null) cur = next;
+                if (fn instanceof Linting linting) {
+                    partial = true;
+                    boolean check = mode == Engine.Mode.CHECK;
+                    Linted linted = linting.lint(cur, file, check);
+                    String at = check ? cur : linted.text();
+                    for (Message m : linted.messages()) {
+                        String message = s.name() + ": " + m.text();
+                        messages.put(new Message(m.line(), m.column(), m.severity(), message), at);
+                    }
+                    cur = linted.text();
+                } else {
+                    String next = fn.format(cur, file);
+                    if (next != null) cur = next;
+                }
                 ran.add(s.name());
             } catch (NativeTools.Unavailable e) {
                 partial = true;
@@ -444,29 +552,18 @@ final class SpotlessSteps {
                             s.name() + " is not available, so files it formats are left as they are: " + e.getMessage()
                     );
             } catch (SyntaxError e) {
-                int start = offset(cur, e.line, e.column);
-                int[] at = position(cur, start);
-                Finding f = new Finding(
-                        Registry.PARSE_ERROR,
-                        "syntax",
-                        Severity.ERROR,
-                        rel,
-                        start,
-                        start,
-                        at[0],
-                        at[1],
-                        at[0],
-                        at[1],
-                        s.name() + ": " + e.getMessage(),
-                        null
-                );
-                return new Engine.Result(rel, text, text, List.of(f), true);
+                return syntaxError(s, rel, text, cur, e);
             } catch (FormatException e) {
                 throw e;
             } catch (Exception e) {
                 Throwable cause = e;
                 while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
                 String message = cause.getMessage() == null ? cause.toString() : cause.getMessage();
+                Matcher parse = KTFMT_ERROR.matcher(message);
+                if (parse.find()) {
+                    int line = Integer.parseInt(parse.group(1)), column = Integer.parseInt(parse.group(2));
+                    return syntaxError(s, rel, text, cur, new SyntaxError(parse.group(3), line, column));
+                }
                 return new Engine.Result(rel, text, text, failed(s.name(), rel, cur, message), false, true);
             }
         }
@@ -494,7 +591,60 @@ final class SpotlessSteps {
                 ));
             }
         }
+        String shown = mode == Engine.Mode.CHECK ? unix : cur;
+        messages.forEach((m, in) -> findings.add(finding(rel, m, in, shown, crlf)));
         return new Engine.Result(rel, text, mode == Engine.Mode.FORMAT ? out : text, findings, false, partial);
+    }
+
+    /**
+     * The finding of a message about the text {@code in}, at the same place of {@code shown}, the text of the file as the
+     * run leaves it.
+     */
+    private static Finding finding(String rel, Message m, String in, String shown, boolean crlf) {
+        int start = moved(in, shown, offset(in, m.line(), m.column()));
+        int[] at = position(shown, start);
+        int real = crlf ? start + at[0] - 1 : start;
+        return new Finding(RULE, "style", m.severity(), rel, real, real, at[0], at[1], at[0], at[1], m.text(), null);
+    }
+
+    /**
+     * Where the character at {@code offset} of {@code from} is in {@code to}: if its line changed, the start of the line
+     * at the same place among those that replaced it.
+     */
+    static int moved(String from, String to, int offset) {
+        int shift = 0;
+        for (LineDiff.Hunk h : LineDiff.hunks(from, to)) {
+            if (h.start() > offset || h.start() == offset && h.end() == offset) break;
+            if (offset < h.end()) {
+                int line = position(from.substring(h.start(), h.end()), offset - h.start())[0];
+                int lines = (int) h.replacement().lines().count();
+                return h.start() + shift + offset(h.replacement(), Math.min(line, Math.max(1, lines)), 1);
+            }
+            shift += h.replacement().length() - (h.end() - h.start());
+        }
+        return Math.min(to.length(), offset + shift);
+    }
+
+    private static final Pattern KTFMT_ERROR = Pattern.compile("^(\\d+):(\\d+): error: (.+)");
+
+    private static Engine.Result syntaxError(Step s, String rel, String text, String cur, SyntaxError e) {
+        int start = offset(cur, e.line, e.column);
+        int[] at = position(cur, start);
+        Finding f = new Finding(
+                Registry.PARSE_ERROR,
+                "syntax",
+                Severity.ERROR,
+                rel,
+                start,
+                start,
+                at[0],
+                at[1],
+                at[0],
+                at[1],
+                s.name() + ": " + e.getMessage(),
+                null
+        );
+        return new Engine.Result(rel, text, text, List.of(f), true);
     }
 
     private static final Pattern AT_LINE = Pattern.compile("L(\\d+)(?::(\\d+))?: (.+)");
@@ -689,20 +839,86 @@ final class SpotlessSteps {
                 String settings = Sqruff.settings(word(s, "dialect", "ansi"), width(s), number(s, "indent", 4));
                 return Sqruff.fn(config, settings, () -> NativeTools.binary(Sqruff.TOOL));
             }
+            case "prettier" -> {
+                return NodeTools.prettier(root);
+            }
+            case "eslint" -> {
+                return NodeTools.eslint(root);
+            }
             case "oxfmt" -> {
                 return Oxfmt.fn(root, s, () -> NativeTools.binary(Oxfmt.TOOL));
             }
             default -> {
             }
         }
+        if (s.name().equals("kotlin")) ktfmtOptions(s);
+        if (s.name().equals("groovy")) greclipsePreferences(s);
+        if (s.name().equals("gherkinUtils")) number(s, "indent", 2);
+        return isDefault(s) ? new OnDemand(() -> spotless(root, s)) : spotless(root, s);
+    }
+
+    /**
+     * True for the steps on a JVM that files get unasked, whose jars may be impossible to have without failing the run.
+     */
+    private static boolean isDefault(Step s) {
+        return s.version() == null && Set.of("kotlin", "groovy", "gherkinUtils").contains(s.name());
+    }
+
+    /**
+     * The indent and line width the {@code kotlin} step gives ktfmt; null is that of Kotlin's own style, 4 and 100.
+     */
+    static Integer[] ktfmtOptions(Step s) {
+        Integer indent = s.options().containsKey("indent") ? number(s, "indent", 4) : null;
+        return new Integer[]{indent, s.options().containsKey("lineWidth") ? width(s) : null};
+    }
+
+    /**
+     * The preferences the {@code groovy} step gives Groovy-Eclipse, whose own indent is a tab.
+     */
+    static List<String> greclipsePreferences(Step s) {
+        int indent = number(s, "indent", 4);
+        String jdt = "org.eclipse.jdt.core.formatter.";
+        return List.of(
+                jdt + "tabulation.char=" + (Boolean.TRUE.equals(flag(s, "useTabs")) ? "tab" : "space"),
+                jdt + "tabulation.size=" + indent,
+                jdt + "indentation.size=" + indent,
+                jdt + "lineSplit=" + width(s)
+        );
+    }
+
+    private static Fn spotless(Path root, Step s) {
         if (NativeImage.active()) return SpotlessWorker.fn(root, s);
-        ClassLoader loader =
-                s.name().equals("greclipse") ? ExternalFormatter.spotlessExtra(root) : ExternalFormatter.spotless(root);
+        ClassLoader loader = Set.of("greclipse", "groovy").contains(s.name())
+                ? ExternalFormatter.spotlessExtra(root)
+                : ExternalFormatter.spotless(root);
         Object provisioner = ExternalFormatter.provisioner(loader, root);
         Class<?> prov;
         try {
             prov = loader.loadClass("com.diffplug.spotless.Provisioner");
             Object step = switch (s.name()) {
+                case "kotlin" -> {
+                    Class<?> c = loader.loadClass("com.diffplug.spotless.kotlin.KtfmtStep");
+                    Class<?> style = loader.loadClass(c.getName() + "$Style");
+                    Class<?> commas = loader.loadClass(c.getName() + "$TrailingCommaManagementStrategy");
+                    Class<?> options = loader.loadClass(c.getName() + "$KtfmtFormattingOptions");
+                    Integer[] own = ktfmtOptions(s);
+                    Object o = options.getConstructor(
+                                    Integer.class,
+                                    Integer.class,
+                                    Integer.class,
+                                    Boolean.class,
+                                    commas
+                            )
+                            .newInstance(own[1], own[0], own[0], null, null);
+                    yield c.getMethod("create", String.class, prov, style, options)
+                            .invoke(
+                                    null,
+                                    c.getMethod("defaultVersion").invoke(null),
+                                    provisioner,
+                                    style.getField("KOTLINLANG").get(null),
+                                    o
+                            );
+                }
                 case "ktfmt" -> versioned(loader, "kotlin.KtfmtStep", s, prov, provisioner);
                 case "ktlint" -> versioned(loader, "kotlin.KtLintStep", s, prov, provisioner);
                 case "scalafmt" -> {
@@ -739,7 +955,7 @@ final class SpotlessSteps {
                             : (String) gherkin.getMethod("defaultVersion").invoke(null);
                     yield gherkin.getMethod("create", c, String.class, prov).invoke(null, config, v, provisioner);
                 }
-                case "greclipse" -> {
+                case "greclipse", "groovy" -> {
                     Class<?> p2 = loader.loadClass("com.diffplug.spotless.extra.P2Provisioner");
                     Object builder =
                             loader.loadClass("com.diffplug.spotless.extra.groovy.GrEclipseFormatterStep")
@@ -749,6 +965,8 @@ final class SpotlessSteps {
                     if (s.version() != null) b.getMethod("setVersion", String.class).invoke(builder, s.version());
                     File config = configFile(root, s);
                     if (config != null) b.getMethod("setPreferences", Iterable.class).invoke(builder, List.of(config));
+                    if (s.name().equals("groovy"))
+                        b.getMethod("setPropertyPreferences", List.class).invoke(builder, greclipsePreferences(s));
                     yield b.getMethod("build").invoke(builder);
                 }
                 case "sortPom" -> {

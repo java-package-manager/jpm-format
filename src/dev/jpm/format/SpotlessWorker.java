@@ -19,7 +19,8 @@ import java.util.Map;
  * started when the first file needs one, so a run that formats no such file starts no JVM. The image writes a
  * request per line to the JVM's standard input, a JSON object with the project root, the step, the file and its
  * text; the JVM answers on its standard output with a line {@code {"text": ...}}, or {@code {"error": ...}} with
- * {@code "fatal": true} for a {@link FormatException}. It ends when its standard input closes, as it does when the
+ * {@code "fatal": true} for a {@link FormatException} and {@code "unavailable": true} for a step whose jars cannot be
+ * had. It ends when its standard input closes, as it does when the
  * image exits.
  */
 final class SpotlessWorker {
@@ -59,14 +60,15 @@ final class SpotlessWorker {
         if (line == null) throw new IOException("the JVM that runs Spotless's steps stopped");
         Map<String, Object> answer = Json.object(line, "the Spotless worker's answer");
         if (answer.get("error") instanceof String error) {
+            if (Boolean.TRUE.equals(answer.get("unavailable"))) throw new NativeTools.Unavailable(error);
             if (Boolean.TRUE.equals(answer.get("fatal"))) throw new FormatException(error);
-            throw new IOException(error);
+            throw new IllegalStateException(error);
         }
         return (String) answer.get("text");
     }
 
     private static void start() throws IOException {
-        String what = "Spotless's steps (Markdown, Gherkin and the steps in \"files\")";
+        String what = "Spotless's steps (Kotlin, Groovy, Gherkin and the steps in \"files\")";
         NativeImage.Jvm jvm = NativeImage.jvm(what);
         List<String> cmd = Main.jvm(jvm.classpath(), jvm.javaOrJdk());
         cmd.add(FLAG);
@@ -100,6 +102,9 @@ final class SpotlessWorker {
                 SpotlessSteps.Fn fn =
                         made.computeIfAbsent(root + "\n" + step, k -> SpotlessSteps.factory.apply(root, step));
                 answer.put("text", fn.format((String) req.get("text"), new File((String) req.get("file"))));
+            } catch (NativeTools.Unavailable e) {
+                answer.put("error", e.getMessage());
+                answer.put("unavailable", true);
             } catch (FormatException e) {
                 answer.put("error", e.getMessage());
                 answer.put("fatal", true);

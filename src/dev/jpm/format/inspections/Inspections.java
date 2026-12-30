@@ -17,10 +17,12 @@ public final class Inspections {
         out.addAll(Expressions.all());
         out.addAll(Calls.all());
         out.addAll(Values.all());
+        out.addAll(Mistakes.all());
         out.addAll(Comparisons.all());
         out.addAll(Contents.all());
         out.addAll(Loops.all());
         out.addAll(Redundant.all());
+        out.addAll(Shorthands.all());
         out.addAll(Members.all());
         out.addAll(Concurrency.all());
         out.addAll(Monitors.all());
