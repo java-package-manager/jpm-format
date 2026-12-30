@@ -1,5 +1,37 @@
 # jpm-format
 
+## 0.25.0
+
+### Minor Changes
+
+- `java.style` takes a branch, tag or commit of a repository that builds with Gradle or Maven, such as `"github:google/google-java-format#master"`
+- `SimplifyStreamApiCallChains` also reports `List.of(a, b).stream()`, which is `Stream.of(a, b)`, and its fix keeps explicit type arguments
+- Remove `--all`: to try a rule that is off, turn it on in `linter.rules`, and to apply the fixes of a rule, name it in `linter.quickFix`. Scripts that pass `--all` now fail with "Unknown option"
+- Deprecation ends its message with the reason the @deprecated Javadoc tag gives, such as what to use instead: from the project's sources, a library's sources jar if jpm has it, and the JDK's src.zip
+- Add the lint rule ObsoleteApiUsage: uses of classes, methods, constructors and fields that are marked @Obsolete, such as with JetBrains' @ApiStatus.Obsolete in Paper's API
+- Format Kotlin (`*.kt`, `*.kts`, with ktfmt in Kotlin's own style) and Groovy (`*.groovy`, with Groovy-Eclipse) by default, with the sections `kotlin` and `groovy` for their settings. A `"files"` entry with `"steps": []` turns that off
+- `jpm format` writes missing `@Contract` annotations: `MissingContract`'s fix is applied without `linter.quickFix`, but one that is there is never changed, only reported, with a fix to apply by hand. It names the complete annotation, such as `@Contract(value = "_ -> new", pure = true)`, also reports methods that are provably pure but have no other contract, and contracts that are wrong or say too little. `Contract` also reports `pure` methods that print, change a collection, or call a method of the same file that changes something. `Contract` also reports `-> fail` on methods that return after calling only what never throws, such as a constructor that sets fields. Methods that are `synchronized` or close resources no longer count as pure
+- Add 39 inspections about threads, memory and speed, such as CheckThenActOnConcurrentMap, SafeLock, ClosedResourceReturned and QuadraticListAccess. AutoCloseableResource also reports what Files, Arena and Executors open and nothing closes, and StringConcatenationArgumentToLogCall messages built with String.format.
+- 43 more of IntelliJ's inspections, such as `EndlessStream`, `NegativeIntConstantInLongContext`, `DefaultAnnotationParam`, `ExplicitArrayFilling` and `StringConcatenationInsideStringBufferAppend`
+- Add the steps `prettier` and `eslint`, which run the Prettier and ESLint a project installed with npm, with their plugins and config; `eslint` also reports what it cannot fix
+- The jpm style keeps the line breaks between arguments, parameters, operators and calls of a chain while the lines fit, and breaks no more than it needs otherwise: arguments and parameters share lines instead of getting one each, and a chain that fits is not broken. A `)` gets a line of its own whenever the first argument starts one, and `java.arrayIndentWidth` (default `indentWidth`) sets the indent of the elements of an array initializer
+- `jpm format` removes redundant type arguments of calls (RedundantTypeArguments) and redundant casts (RedundantCast), and replaces explicit type arguments with the diamond (Convert2Diamond), by default. The rules no longer report what could change the code: type arguments without which a call's parameters would get other types or `new` would call another constructor, and casts that decide which overload a lambda is passed to
+
+### Patch Changes
+
+- RedundantSuppression no longer fails with a ConcurrentModificationException in some files
+- `jpm format` on a JVM of its own ends that JVM when it is told to end, so format on save leaves none behind
+- `RedundantCast` reports and removes casts of `null`: where it is assigned or returned, and where it is passed and no other overload fits, as in `has((String) null, player)` if the other `has` takes no player
+- `Nullability` no longer reports what `Objects.requireNonNull` and other methods with a contract return when their argument is a call's result, as in `Objects.requireNonNull(services.load(Service.class))`
+- The Linux binaries collect garbage on several threads: a check of 370 files takes 8.6 s instead of 12.3 s on 4 cores
+- `LoggingPlaceholderCountMatchesArgumentCount` no longer counts a last argument such as `failure.cause()` when its type is not known, since it may be the exception
+- `DataFlowIssue` no longer says that `Objects.requireNonNullElse(a, b)` always fails when nothing is known of its arguments: it only fails if both are null
+- `Nullability` knows from the class files of libraries and the JDK which of their constants are never `null`, such as `Locale.US`. So it no longer reports `audience.getOrDefault(Identity.LOCALE, Locale.US)`, whose `@Contract` says `_, !null -> !null`
+- Files with compile errors, such as those of a missing dependency, are checked faster: javac no longer looks at them again for fixes it cannot confirm
+- Deprecation no longer reports methods that implement a deprecated abstract method: a class has to implement it, so the warning could only be suppressed
+- `SizeReplaceableByIsEmpty` only reports collections, maps and strings: `hologram.size() == 0` on a class of your own may have no `isEmpty()`, or one that means something else
+- Formatting a whole project is about three times as fast: the project is loaded from jpm's cache when project.lock is up to date, and the native binary collects garbage less often
+
 ## 0.24.0
 
 ### Minor Changes
