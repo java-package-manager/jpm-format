@@ -20,3 +20,4 @@ have no comments (see [0001](0001-decisions-live-in-adrs.md)).
 | [0013](0013-editorconfig.md)                                 | `.editorconfig` applies where the config says nothing                     |
 | [0014](0014-sensible-line-breaks-stay.md)                    | Sensible line breaks stay: what 0012 made worse                           |
 | [0015](0015-what-a-full-run-waits-for.md)                    | What a full run waits for: the project load and the collector             |
+| [0016](0016-prettier-and-eslint-from-npm.md)                 | Prettier and ESLint are the project's own, from npm                       |

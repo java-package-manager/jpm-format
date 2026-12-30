@@ -64,6 +64,12 @@
     "dockerfile": {
       "$ref": "#/definitions/dockerfile"
     },
+    "kotlin": {
+      "$ref": "#/definitions/kotlin"
+    },
+    "groovy": {
+      "$ref": "#/definitions/groovy"
+    },
     "imports": {
       "$ref": "#/definitions/imports"
     },
@@ -374,6 +380,36 @@
           "description": "A space after redirect operators: > file",
           "type": "boolean",
           "default": false
+        }
+      }
+    },
+    "kotlin": {
+      "description": "Settings of the kotlin step, which formats *.kt and *.kts with ktfmt in Kotlin's own style; ktfmt's indent (4) and line width (100) when not set",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        }
+      }
+    },
+    "groovy": {
+      "description": "Settings of the groovy step, which formats *.groovy with Groovy-Eclipse",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentWidth": {
+          "$ref": "#/definitions/indentWidth"
+        },
+        "lineWidth": {
+          "$ref": "#/definitions/lineWidth"
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
         }
       }
     },
@@ -3633,7 +3669,11 @@
             "ruff",
             "gofumpt",
             "clangFormat",
-            "sqruff"
+            "sqruff",
+            "kotlin",
+            "groovy",
+            "prettier",
+            "eslint"
           ]
         },
         {
@@ -3724,6 +3764,18 @@
         },
         {
           "$ref": "#/definitions/step.sqruff"
+        },
+        {
+          "$ref": "#/definitions/step.kotlin"
+        },
+        {
+          "$ref": "#/definitions/step.groovy"
+        },
+        {
+          "$ref": "#/definitions/step.prettier"
+        },
+        {
+          "$ref": "#/definitions/step.eslint"
         }
       ]
     },
@@ -4385,6 +4437,88 @@
         }
       }
     },
+    "step.kotlin": {
+      "description": "Kotlin with ktfmt in Kotlin's own style, with the kotlin section's settings as its options; the default for *.kt and *.kts",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "kotlin"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "lineWidth": {
+          "description": "The line length to wrap at (100 by default)",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 1000
+        }
+      }
+    },
+    "step.groovy": {
+      "description": "Groovy with Groovy-Eclipse, with the groovy section's settings as its options; the default for *.groovy",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "groovy"
+        },
+        "indent": {
+          "description": "Spaces per indent level, 0 to 16",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 4
+        },
+        "lineWidth": {
+          "description": "The line length to wrap at (120 by default)",
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 1000
+        },
+        "useTabs": {
+          "description": "Indent with tabs",
+          "type": "boolean"
+        }
+      }
+    },
+    "step.prettier": {
+      "description": "The Prettier the project installed with npm, with its plugins, config and .prettierignore",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "prettier"
+        }
+      }
+    },
+    "step.eslint": {
+      "description": "The ESLint the project installed with npm, with its plugins and config: applies its fixes and reports the rest",
+      "type": "object",
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "const": "eslint"
+        }
+      }
+    },
     "override": {
       "type": "object",
       "required": [
@@ -4425,6 +4559,12 @@
         },
         "dockerfile": {
           "$ref": "#/definitions/dockerfile"
+        },
+        "kotlin": {
+          "$ref": "#/definitions/kotlin"
+        },
+        "groovy": {
+          "$ref": "#/definitions/groovy"
         },
         "imports": {
           "$ref": "#/definitions/imports"
