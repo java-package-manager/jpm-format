@@ -29,6 +29,7 @@ import javax.tools.StandardLocation;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -601,7 +603,11 @@ public final class Project {
             noteUnreadable(diags);
             Trees trees = Trees.instance(task);
             Map<Path, TypeInfo> out = new HashMap<>();
+            Set<URI> wrong = new HashSet<>();
+            for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics())
+                if (d.getKind() == Diagnostic.Kind.ERROR && d.getSource() != null) wrong.add(d.getSource().toUri());
             for (CompilationUnitTree cu : cus) {
+                if (wrong.contains(cu.getSourceFile().toUri())) withErrors.add(cu);
                 out.put(
                         Path.of(cu.getSourceFile().toUri()),
                         new TypeInfo(cu, trees, task.getTypes(), task.getElements())
@@ -612,6 +618,19 @@ public final class Project {
             noteFailure(e);
             return Map.of();
         }
+    }
+
+    /**
+     * The files javac reported an error in when it attributed them.
+     */
+    private final Set<CompilationUnitTree> withErrors =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    /**
+     * True if javac reported an error in a file when it attributed it for {@code types}.
+     */
+    boolean hasErrors(TypeInfo types) {
+        return types != null && withErrors.contains(types.tree());
     }
 
     /**
@@ -861,6 +880,8 @@ public final class Project {
         List<String> opts = new ArrayList<>(List.of(
                 "-proc:none",
                 "-Xlint:none",
+                "-Xmaxerrs",
+                "0",
                 "-implicit:none",
                 "-XDshould-stop.ifError=ATTR",
                 "-XDshould-stop.ifNoError=ATTR"

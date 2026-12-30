@@ -386,7 +386,7 @@ public final class Engine {
         boolean clean = p.clean();
         List<int[]> protectedRegions = null;
         List<Finding> formatting = new ArrayList<>();
-        FileContext.Javac javac = javac(cur);
+        FileContext.Javac javac = javac(cur, types);
         for (Active a : rules) {
             if (a.rule() instanceof Formatter && (mode == Mode.FORMAT || clean)) continue;
             List<Finding> sink = new ArrayList<>();
@@ -940,11 +940,18 @@ public final class Engine {
     static final int CHECKS_KEPT = 4;
 
     /**
+     * After this many versions of a file with errors, the file itself is checked: javac may report one in another file that
+     * it uses, or have stopped reporting them.
+     */
+    private static final int CHECKS_BEFORE_ORIGINAL = 2;
+
+    /**
      * {@link FileContext.Javac} for a file, shared by the rules that run on it; null without types. No warnings are
      * given for a lint category that a rule of the run is named after or reads as an alias, since its suppressions are
-     * that rule's too. The last {@value #CHECKS_KEPT} versions checked are kept.
+     * that rule's too. The last {@value #CHECKS_KEPT} versions checked are kept. A file javac reports errors in is not checked
+     * at all: every version of it has them too, and the rules need one that has none.
      */
-    FileContext.Javac javac(Source s) {
+    FileContext.Javac javac(Source s, Supplier<TypeInfo> types) {
         if (!project.typed()) return null;
         Path file = project.root.resolve(s.path);
         Map<String, Project.Checked> checked = new LinkedHashMap<>(CHECKS_KEPT * 2, 0.75f, true) {
@@ -954,6 +961,9 @@ public final class Engine {
             }
         };
         return new FileContext.Javac() {
+            private int failed;
+            private Boolean broken;
+
             @Override
             public List<Long> warnings(String text, String lint) {
                 for (Lint r : registry.rules.all())
@@ -979,9 +989,15 @@ public final class Engine {
 
             @Override
             public synchronized Project.Checked check(String text) {
+                if (broken == null && types != null && project.hasErrors(types.get())) broken = true;
+                if (Boolean.TRUE.equals(broken)) return null;
                 if (checked.containsKey(text)) return checked.get(text);
                 Project.Checked c = project.check(file, text);
                 checked.put(text, c);
+                if (broken == null && (c == null || c.errors()) && ++failed == CHECKS_BEFORE_ORIGINAL) {
+                    Project.Checked original = project.check(file, s.text);
+                    broken = original == null || original.errors();
+                }
                 return c;
             }
         };

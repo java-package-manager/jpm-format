@@ -18,6 +18,10 @@ that was formatting:
   when the lock is out of date or something is not cached, and writes nothing; only then is it loaded as before.
 - For a project or folder, the native binary starts itself again with `-Xmn` and `-Xms`: a sixth of the largest heap for new objects, at most
   4 GB. Named files, `--stdin` and the language server run as before.
+- A file in which javac reports an error is not attributed again to confirm a fix: the rules that ask need a version without errors, and
+  a missing dependency is missing in each. javac is told to report every error, not the first 100, so that this is known of all files
+  attributed together. A project of 184 files with missing dependencies and many qualified names takes 19 s instead of 27 s, with the
+  same findings.
 - The Linux binaries of a release are built with Oracle GraalVM and `--gc=G1`, which collects on several threads. CI passes that in
   `NATIVE_IMAGE_OPTIONS`, not `"nativeArgs"`: those apply to every native-image, and one without G1 fails on the option. A binary that
   jpm builds on the user's machine, and those for macOS and Windows, keep the serial collector.
