@@ -277,7 +277,7 @@ something was added.
 - Where: what other modules can use, that is the `public` and `protected` declarations in the packages that the
   `module-info.java` exports to everyone. Tests are left alone. In code without a `module-info.java` the rule reports nothing,
   unless the config turns it on (`"linter": { "rules": { "style": { "MissingSinceTag": "warn" } } }`): then everything counts
-  there, as it does everywhere with `--all`.
+  there.
 - Counted: the Javadoc of types, methods, constructors, fields and enum constants, of a module, and of the package in
   `package-info.java`. A member is reported also when its class has the tag.
 - Left alone: declarations without Javadoc, methods with `@Override`, Javadoc that is only `{@inheritDoc}`, record
@@ -359,6 +359,8 @@ says so. Values are followed through assignments, branches, loops, `switch`, `tr
   final classes) and whose source is in the project, what their body shows: `null -> fail`, `null -> true`, `_ -> !null`,
   `!null -> param1`. After `if (isBlank(s)) return;`, `s` is not `null`. The assertions of test and validation libraries, such
   as `assertNotNull` and `checkArgument`, are known by their names.
+- **Constants of libraries and the JDK**: a `static final` field that its class file shows to be set to an object, such as a new
+  one, a lambda, or the result of a static method that always returns one, is not `null`: so is `Locale.US`.
 - **The JDK**: `System.getProperty` (but not of the properties every JVM has), `getenv` and `console`, `File.listFiles`, `list`,
   `getParent` and `getParentFile`, `BufferedReader.readLine`, `getResource` and `getResourceAsStream` may return `null`. So may
   `Map.get`, and `peek` and `poll` of a queue, but there code often knows better, so they count only with the option `lookups`:
@@ -387,12 +389,11 @@ imports it. `jpm format` applies the fix without `linter.quickFix`; turn the rul
 
 - Where: only if `org.jetbrains.annotations.Contract` is on the class or module path. By default, the `public` and `protected`
   methods in the packages that the `module-info.java` exports to everyone, but not tests. In code without a `module-info.java`
-  the rule reports nothing, unless the config turns it on: then all that are not private count there, as they do everywhere
-  with `--all`.
+  the rule reports nothing, unless the config turns it on: then all that are not private count there.
 - Counted: methods and constructors that cannot be overridden. One whose body only throws an `UnsupportedOperationException` is
   still to be written, and left alone.
 - `jpm format` never changes an `@Contract` that is there: it may say what a person knows better. What follows is reported, with
-  a fix that is offered, and applied only if the rule is in `linter.quickFix` or with `--all`.
+  a fix that is offered, and applied only if the rule is in `linter.quickFix`.
 - An `@Contract` that is there can be completed if the body shows all it says and more. One with a clause that the body does not
   show stays, except that `pure = true` is added. One with `mutates` or `pure = false` is left as it is.
 - An `@Contract` that is certainly wrong is reported in every method, also one that is not exported; the fix corrects it, or
@@ -610,13 +611,14 @@ annotation's `since`, says "marked for removal" for `forRemoval = true`, and end
 `@deprecated` Javadoc tag, which mostly says what to use instead. For a library that needs its sources jar, which jpm-format
 does not download: it is read if jpm has it, as it does once an IDE has loaded the project. The JDK's comes from its
 `src.zip`. As in javac, a call of a deprecated
-superclass constructor that is not written (`class B extends A {}`) is a use, and so is overriding or implementing a
-deprecated method, abstract ones included, unless the overriding method is deprecated too; a class that overrides it
-again further down is not reported.
+superclass constructor that is not written (`class B extends A {}`) is a use, and so is overriding a deprecated method
+that has a body, unless the overriding method is deprecated too; a class that overrides it again further down is not
+reported.
 
 Not reported: uses in the outermost class that declares the element, in imports, in a class, method or field that is
 itself deprecated, and the enum constant a `case` names. javac does warn about elements marked for removal in deprecated
-code; this rule does not. What does not resolve is not reported, and neither are packages, modules and
+code; this rule does not. It also warns about implementing a deprecated abstract method; this rule does not, as a class
+has to implement it and could only suppress the warning. What does not resolve is not reported, and neither are packages, modules and
 the element names in an annotation (`n` in `@Ann(n = 1)`).
 
 `@SuppressWarnings("deprecation")` suppresses it for elements that are not marked for removal, and

@@ -565,7 +565,7 @@ class Lsp {
             texts.put(uri, text);
             open.put(Path.of(URI.create(uri)).toAbsolutePath().normalize(), text);
             String rel = rel(uri);
-            if (!ws.config.ignored(rel) && ws.engine.projectWide(rel, Engine.Mode.CHECK)) report.add(rel);
+            if (!ws.config.ignored(rel) && ws.engine.projectWide(rel)) report.add(rel);
         });
         if (report.isEmpty() && projectWide.isEmpty()) return;
         boolean first = index == null;
@@ -576,7 +576,7 @@ class Lsp {
         projects.execute(() -> {
             Map<String, List<Finding>> found = Map.of();
             try {
-                found = now.engine.projectFindings(report, Engine.Mode.CHECK, kept, open);
+                found = now.engine.projectFindings(report, kept, open);
                 if (first) kept.save();
             } catch (RuntimeException | StackOverflowError e) {
                 log("project-wide rules: " + e);

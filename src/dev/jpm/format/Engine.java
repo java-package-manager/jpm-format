@@ -85,13 +85,6 @@ public final class Engine {
     private final AtomicBoolean warnedTypes = new AtomicBoolean();
     private final AtomicBoolean warnedProject = new AtomicBoolean();
 
-    /**
-     * {@code --all}: in {@link Mode#CHECK}, every lint rule runs, those that are off at a warning (or their own
-     * severity); in {@link Mode#FORMAT}, the fixes of every rule that is on are applied, as if all were in
-     * {@code linter.quickFix}. Formatters keep their levels.
-     */
-    volatile boolean all;
-
     public Engine(Project project, Config config, Registry registry, boolean debug, Consumer<String> warn) {
         this.project = project;
         this.config = config;
@@ -106,21 +99,12 @@ public final class Engine {
     private record Active(Lint rule, Severity level) {
     }
 
-    /**
-     * The level {@code r} runs at for a file in {@code mode}, with {@link #all}.
-     */
-    private Severity level(Config.Settings s, Lint r, Mode mode) {
-        Severity lv = s.level(r, registry.builtin(r));
-        if (lv != Severity.OFF || !all || mode != Mode.CHECK || r instanceof Formatter) return lv;
-        return r.severity() == Severity.OFF ? Severity.WARN : r.severity();
-    }
-
-    private List<Active> active(Config.Settings s, Mode mode) {
+    private List<Active> active(Config.Settings s) {
         List<Active> out = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         for (Lint r : registry.rules.all()) {
             if (Registry.internal(r)) continue;
-            Severity lv = level(s, r, mode);
+            Severity lv = s.level(r, registry.builtin(r));
             if (lv == Severity.OFF) continue;
             if (r.typeAware() && !project.typed()) {
                 skipped.add(r.id());
@@ -157,7 +141,7 @@ public final class Engine {
         for (int round = 0; round < QUICK_FIX_ROUNDS; round++) {
             List<Fix.Edit> edits = new ArrayList<>();
             for (Finding f : cur.findings()) {
-                if (f.fix() == null || !(all || settings.quickFix(f.rule(), f.fix()))) continue;
+                if (f.fix() == null || !settings.quickFix(f.rule(), f.fix())) continue;
                 List<Fix.Edit> all = new ArrayList<>(edits);
                 all.addAll(f.fix().edits());
                 if (disjoint(all)) edits.addAll(f.fix().edits());
@@ -261,7 +245,7 @@ public final class Engine {
             }
             return Pending.done(new Result(rel, text, text, findings, true));
         }
-        List<Active> rules = active(settings, mode);
+        List<Active> rules = active(settings);
         Source cur = src;
         List<Finding> piped = new ArrayList<>();
         Pipeline formatted = pipeline(src, settings, rules, mode == Mode.FORMAT ? findings : piped);
@@ -282,8 +266,8 @@ public final class Engine {
         boolean removeCommas = mode == Mode.FORMAT
                 && comma != null
                 && TrailingComma.applies(rel)
-                && level(settings, comma, mode) != Severity.OFF
-                && (all || settings.quickFix(TrailingComma.ID));
+                && settings.level(comma, registry.builtin(comma)) != Severity.OFF
+                && settings.quickFix(TrailingComma.ID);
         Result formatted = SpotlessSteps.run(
                 config.root,
                 steps,
@@ -294,7 +278,7 @@ public final class Engine {
         );
         String linted = mode == Mode.FORMAT ? formatted.output() : text;
         List<Finding> findings = new ArrayList<>(formatted.findings());
-        if (!formatted.syntaxError()) findings.addAll(fileLints(rel, linted, settings, mode));
+        if (!formatted.syntaxError()) findings.addAll(fileLints(rel, linted, settings));
         findings.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
         return new Result(
                 rel,
@@ -311,7 +295,7 @@ public final class Engine {
      * {@link JsonComment}) on {@code text}, with the file's {@code jpm-ignore} comments applied: {@code //} and
      * {@code /* *}{@code /} in JSON, {@code #} lines in YAML, TOML and {@code .properties} ({@code !} too).
      */
-    private List<Finding> fileLints(String rel, String text, Config.Settings settings, Mode mode) {
+    private List<Finding> fileLints(String rel, String text, Config.Settings settings) {
         List<Active> ran = new ArrayList<>();
         List<Finding> out = new ArrayList<>();
         for (String id : List.of(TrailingComma.ID, DuplicateKey.ID, JsonComment.ID)) {
@@ -322,7 +306,7 @@ public final class Engine {
                 case DuplicateKey.ID -> DuplicateKey.applies(rel);
                 default -> JsonComment.applies(rel);
             };
-            Severity level = applies ? level(settings, rule, mode) : Severity.OFF;
+            Severity level = applies ? settings.level(rule, registry.builtin(rule)) : Severity.OFF;
             if (level == Severity.OFF) continue;
             ran.add(new Active(rule, level));
             List<TrailingComma.Problem> problems = switch (id) {
@@ -363,7 +347,7 @@ public final class Engine {
      */
     public List<Finding> lintFile(String rel, String text) {
         if (config.steps(rel).isEmpty()) return List.of();
-        List<Finding> out = new ArrayList<>(fileLints(rel, text, config.settings(rel), Mode.CHECK));
+        List<Finding> out = new ArrayList<>(fileLints(rel, text, config.settings(rel)));
         out.sort(Comparator.comparingInt(Finding::start).thenComparing(Finding::rule));
         return out;
     }
@@ -390,8 +374,7 @@ public final class Engine {
         for (Active a : rules) {
             if (a.rule() instanceof Formatter && (mode == Mode.FORMAT || clean)) continue;
             List<Finding> sink = new ArrayList<>();
-            FileContext ctx =
-                    new FileContext(cur, a.rule(), a.level(), settings, types, sink, javac, all && mode == Mode.CHECK);
+            FileContext ctx = new FileContext(cur, a.rule(), a.level(), settings, types, sink, javac);
             try {
                 if (a.rule() instanceof Formatter f && defaultCheck(f)) {
                     Source at = cur;
@@ -524,31 +507,31 @@ public final class Engine {
     /**
      * True if one of the project-wide rules is on in the file {@code rel}.
      */
-    boolean projectWide(String rel, Mode mode) {
-        return !projectLevels(rel, mode).isEmpty();
+    boolean projectWide(String rel) {
+        return !projectLevels(rel).isEmpty();
     }
 
     /**
      * The levels of the project-wide rules ({@link Builtins#PROJECT}) that are on in the file {@code rel}, by id; empty if
      * none is.
      */
-    private Map<String, Severity> projectLevels(String rel, Mode mode) {
+    private Map<String, Severity> projectLevels(String rel) {
         if (!rel.endsWith(".java") || !project.typed()) return Map.of();
         Config.Settings settings = config.settings(rel);
         Map<String, Severity> out = new HashMap<>();
         for (String id : Builtins.PROJECT) {
             Lint rule = registry.rules.get(id);
-            Severity level = rule == null ? Severity.OFF : level(settings, rule, mode);
+            Severity level = rule == null ? Severity.OFF : settings.level(rule, registry.builtin(rule));
             if (level != Severity.OFF) out.put(id, level);
         }
         return out;
     }
 
     /**
-     * As {@link #projectFindings(List, Mode, ProjectIndex, Map)}, of the files as they are on disk and without an index.
+     * As {@link #projectFindings(List, ProjectIndex, Map)}, of the files as they are on disk and without an index.
      */
-    public Map<String, List<Finding>> projectFindings(List<String> report, Mode mode) {
-        return projectFindings(report, mode, new ProjectIndex(), Map.of());
+    public Map<String, List<Finding>> projectFindings(List<String> report) {
+        return projectFindings(report, new ProjectIndex(), Map.of());
     }
 
     /**
@@ -559,15 +542,10 @@ public final class Engine {
      * parallel; when javac reports an error in any of them, or cannot attribute one, nothing is reported, as a use
      * may be missing. A change to {@code private} is checked with javac in its file. Fixes are offered, never applied.
      */
-    Map<String, List<Finding>> projectFindings(
-            List<String> report,
-            Mode mode,
-            ProjectIndex index,
-            Map<Path, String> open
-    ) {
+    Map<String, List<Finding>> projectFindings(List<String> report, ProjectIndex index, Map<Path, String> open) {
         Map<String, Map<String, Severity>> levels = new HashMap<>();
         for (String rel : report) {
-            Map<String, Severity> of = projectLevels(rel, mode);
+            Map<String, Severity> of = projectLevels(rel);
             if (!of.isEmpty()) levels.put(rel, of);
         }
         if (levels.isEmpty()) return Map.of();

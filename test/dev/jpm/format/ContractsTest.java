@@ -27,6 +27,8 @@ class ContractsTest {
     @TempDir
     Path dir;
 
+    private List<Path> classpath = List.of();
+
     @BeforeEach
     void annotations() throws IOException {
         String use = "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) public @interface ";
@@ -122,7 +124,7 @@ class ContractsTest {
 
     private List<Finding> check(String source, String rule, String category) throws IOException {
         write("q/Use.java", source);
-        Project project = new Project(dir, List.of(new Project.Module(dir, List.of(dir), List.of())), null);
+        Project project = new Project(dir, List.of(new Project.Module(dir, List.of(dir), classpath)), null);
         Registry registry = Registry.builtins();
         String config = "{\"linter\": {\"rules\": {\"" + category + "\": {\"" + rule + "\": \"warn\"}}}}";
         Engine engine = new Engine(
@@ -271,12 +273,84 @@ class ContractsTest {
                     private static void stop() { throw new IllegalStateException(); }
                     interface Pointers { @Contract("_, !null -> !null") @Nullable String get(String k, @Nullable String other); }
                     void j(Pointers p, String t) { p.get("", t).trim(); »p.get("", null).trim(); t.trim(); }
+                    interface Audience { @Contract("_, null -> _; _, !null -> !null") @Nullable String get(String k, @Nullable String other); }
+                    void m(Audience a, String t, @Nullable String n) { a.get("", "").trim(); a.get("", java.io.File.separator).trim(); »a.get("", t).trim(); »a.get("", null).trim(); »a.get("", n).trim(); }
                     interface Offline { @Nullable String place(); } interface Entity { @NotNull String place(); } interface Player extends Offline, Entity {}
                     void k(Player p, Offline o) { p.place().trim(); »o.place().trim(); }
                     void l(boolean b, String[] all) { String pair = b ? "" : null; for (String s : all) { if (s == pair) s.trim(); } }
                     void i(@Nullable String s) { if (s == null) round(3); »s.trim(); }
                     private static int round(int n) { return n == 0 ? 0 : square(n - 1); }
                     private static int square(int n) { return n == 0 ? 0 : round(n - 1); }
+                }""");
+    }
+
+    @Test
+    void constantsOfLibrariesThatAreNeverNullAreKnown() throws IOException {
+        Path sources = Files.createDirectories(dir.resolve("library/src/lib"));
+        Path classes = Files.createDirectories(dir.resolve("library/classes"));
+        Files.writeString(sources.resolve("Known.java"), """
+                package lib;
+                public class Known {
+                    public static final Object CREATED, STORED, TERNARY, CAUGHT, SWITCHED;
+                    public static final Object NEW = new Object(), ALIAS = NEW, NONE = null, FIRST = early();
+                    public static final String TEXT = "a", JOINED = "a" + new Object();
+                    public static final Runnable LAMBDA = () -> {};
+                    public static final int[] ARRAY = new int[2];
+                    public static final Object NESTED = Holder.IT, ELEMENT = new Object[] {null}[0], PASSED = same(null), FOUND = find(1);
+                    public static final Object ROUND = round(1), AHEAD = Known.LATER, LATER = new Object();
+                    public static Object open = new Object();
+                    static {
+                        CREATED = create();
+                        Object o = new Object();
+                        o.hashCode();
+                        STORED = o;
+                        TERNARY = System.nanoTime() > 0 ? null : new Object();
+                        Object c;
+                        try { c = new Object(); c.hashCode(); } catch (RuntimeException e) { c = null; }
+                        CAUGHT = c;
+                        SWITCHED = switch ((int) System.nanoTime()) { case 1 -> null; default -> new Object(); };
+                    }
+                    private static Object create() { Object o = new Object(); o.hashCode(); return o; }
+                    private static Object early() { return null; }
+                    private static Object same(Object o) { return o; }
+                    private static Object find(long n) { if (n > 1) return null; return new Object(); }
+                    private static Object round(int n) { return n > 5 ? new Object() : round(n + 1); }
+                    private static class Holder { static final Object IT = new Object(); }
+                }""");
+        assertEquals(
+                0,
+                ToolProvider.getSystemJavaCompiler()
+                        .run(null, null, null, "-d", classes.toString(), sources.resolve("Known.java").toString())
+        );
+        Files.delete(sources.resolve("Known.java"));
+        classpath = List.of(classes);
+        nullability("""
+                class Use {
+                    interface Audience { @Contract("_, null -> _; _, !null -> !null") @Nullable Object get(String k, @Nullable Object other); }
+                    void a(Audience a) {
+                        a.get("", Locale.US).hashCode();
+                        a.get("", java.nio.charset.StandardCharsets.UTF_8).hashCode();
+                        a.get("", lib.Known.CREATED).hashCode();
+                        a.get("", lib.Known.STORED).hashCode();
+                        a.get("", lib.Known.NEW).hashCode();
+                        a.get("", lib.Known.ALIAS).hashCode();
+                        a.get("", lib.Known.TEXT).hashCode();
+                        a.get("", lib.Known.JOINED).hashCode();
+                        a.get("", lib.Known.LAMBDA).hashCode();
+                        a.get("", lib.Known.ARRAY).hashCode();
+                        a.get("", lib.Known.NESTED).hashCode();
+                        »a.get("", lib.Known.TERNARY).hashCode();
+                        »a.get("", lib.Known.CAUGHT).hashCode();
+                        »a.get("", lib.Known.SWITCHED).hashCode();
+                        »a.get("", lib.Known.NONE).hashCode();
+                        »a.get("", lib.Known.FIRST).hashCode();
+                        »a.get("", lib.Known.ELEMENT).hashCode();
+                        »a.get("", lib.Known.PASSED).hashCode();
+                        »a.get("", lib.Known.FOUND).hashCode();
+                        »a.get("", lib.Known.ROUND).hashCode();
+                        »a.get("", lib.Known.AHEAD).hashCode();
+                        »a.get("", lib.Known.open).hashCode();
+                    }
                 }""");
     }
 
@@ -1344,8 +1418,17 @@ class ContractsTest {
                         .count(),
                 "still reported"
         );
-        engine.all = true;
-        String all = engine.run("q/Use.java", want, Engine.Mode.FORMAT).output();
+        String asked = "{\"linter\": {\"rules\": {\"style\": {\"MissingContract\": \"warn\"}}, "
+                + "\"quickFix\": {\"style\": [\"MissingContract\"]}}}";
+        Engine fixing = new Engine(
+                project,
+                Config.of(dir, Json.object(asked, "test"), registry.rules),
+                registry,
+                true,
+                w -> {
+                }
+        );
+        String all = fixing.run("q/Use.java", want, Engine.Mode.FORMAT).output();
         assertEquals(
                 want.replace(
                                 "@Contract(\"null -> true\")",

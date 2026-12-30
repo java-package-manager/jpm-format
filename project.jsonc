@@ -56,9 +56,6 @@
           },
           "--reporter": { "argument": "name", "description": "pretty (default), json, sarif or github" },
           "--debug": { "description": "Run every formatter twice and report those whose output changes" },
-          "--all": {
-            "description": "With --check, run every lint rule, also those that are off; without it, apply the fixes of every rule that is on"
-          },
           "--lines": {
             "argument": "lines",
             "repeatable": true,
@@ -88,9 +85,6 @@
         "options": {
           "--reporter": { "argument": "name", "description": "pretty (default), json, sarif or github" },
           "--debug": { "description": "Run every formatter twice and report those whose output changes" },
-          "--all": {
-            "description": "With --check, run every lint rule, also those that are off; without it, apply the fixes of every rule that is on"
-          },
           "--lines": {
             "argument": "lines",
             "repeatable": true,
@@ -119,7 +113,6 @@
         "options": {
           "--reporter": { "argument": "name", "description": "pretty (default), json, sarif or github" },
           "--debug": { "description": "Run every formatter twice and report those whose output changes" },
-          "--all": { "description": "Run every lint rule, also those that are off" },
           "--lines": {
             "argument": "lines",
             "repeatable": true,

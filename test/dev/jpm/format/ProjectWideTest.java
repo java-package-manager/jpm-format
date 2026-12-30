@@ -36,14 +36,13 @@ class ProjectWideTest {
         Project p = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
         Engine engine = Workspace.open(dir, p, false, warnings::add).engine;
         List<String> report = List.of("src/a/A.java");
-        List<Finding> plain = engine.projectFindings(report, Engine.Mode.CHECK).getOrDefault("src/a/A.java", List.of());
+        List<Finding> plain = engine.projectFindings(report).getOrDefault("src/a/A.java", List.of());
         ProjectIndex index = ProjectIndex.open(dir);
-        engine.projectFindings(report, Engine.Mode.CHECK, index, Map.of());
+        engine.projectFindings(report, index, Map.of());
         index.save();
         assertEquals(
                 plain,
-                engine.projectFindings(report, Engine.Mode.CHECK, ProjectIndex.open(dir), Map.of())
-                        .getOrDefault("src/a/A.java", List.of())
+                engine.projectFindings(report, ProjectIndex.open(dir), Map.of()).getOrDefault("src/a/A.java", List.of())
         );
         assertEquals(List.of(), warnings);
         return plain.stream().filter(f -> f.rule().equals(rule)).map(Finding::brief).toList();

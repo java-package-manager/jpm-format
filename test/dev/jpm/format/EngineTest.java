@@ -330,8 +330,7 @@ class EngineTest {
         );
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
-        Map<String, List<Finding>> found =
-                ws.engine.projectFindings(List.of("src/a/Shape.java", "src/a/User.java"), Engine.Mode.CHECK);
+        Map<String, List<Finding>> found = ws.engine.projectFindings(List.of("src/a/Shape.java", "src/a/User.java"));
         assertEquals(
                 List.of("4:9 correctness/UnusedDeclaration Method 'f()' is never used"),
                 found.get("src/a/User.java").stream().map(Finding::brief).toList()
@@ -356,16 +355,12 @@ class EngineTest {
                 "package a;\n\nclass User {\n    // jpm-ignore lint/correctness/UnusedDeclaration: kept\n    public "
                         + "int x;\n}\n"
         );
-        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/User.java"), Engine.Mode.CHECK));
+        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/User.java")));
         write("src/a/Broken.java", "package a;\n\nclass Broken { int f() { return missing(); } }\n");
+        assertEquals(Map.of(), ws.engine.projectFindings(List.of("src/a/Shape.java")), "an error may hide a use");
         assertEquals(
                 Map.of(),
-                ws.engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK),
-                "an error may hide a use"
-        );
-        assertEquals(
-                Map.of(),
-                open().engine.projectFindings(List.of("src/a/Shape.java"), Engine.Mode.CHECK),
+                open().engine.projectFindings(List.of("src/a/Shape.java")),
                 "off by default and needs types"
         );
     }
@@ -381,8 +376,7 @@ class EngineTest {
                 new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
         Map<String, List<Finding>> found = Workspace.open(dir, typed, false, w -> {
         }).engine.projectFindings(
-                List.of("src/api/A.java", "src/data/A.java", "src/impl/A.java"),
-                Engine.Mode.CHECK
+                List.of("src/api/A.java", "src/data/A.java", "src/impl/A.java")
         );
         List<String> kept = List.of(
                 "6:9 correctness/UnusedDeclaration Field 'own' is never used",
@@ -393,10 +387,9 @@ class EngineTest {
         assertEquals(4, found.get("src/impl/A.java").size(), "on by default");
     }
 
-    private List<String> styles(Project.Module module, boolean all, String rel) throws IOException {
+    private List<String> styles(Project.Module module, String rel) throws IOException {
         Workspace ws = Workspace.open(dir, new Project(dir, List.of(module), null), false, w -> {
         });
-        ws.engine.all = all;
         Set<String> rules = Set.of(
                 "MissingSinceTag",
                 "MissingSerialAnnotation",
@@ -466,25 +459,23 @@ class EngineTest {
         write("test/api/T.java", "package api;\n\n/** Docs. */\npublic class T {}\n");
         assertEquals(
                 Stream.of(4, 6, 13, 15, 18, 22, 24).map(n -> n + " MissingSinceTag").toList(),
-                styles(module, false, "src/api/A.java")
+                styles(module, "src/api/A.java")
         );
-        assertEquals(List.of("2 MissingSinceTag"), styles(module, false, "src/api/package-info.java"));
-        assertEquals(List.of("2 MissingSinceTag"), styles(module, false, "src/module-info.java"));
+        assertEquals(List.of("2 MissingSinceTag"), styles(module, "src/api/package-info.java"));
+        assertEquals(List.of("2 MissingSinceTag"), styles(module, "src/module-info.java"));
         for (String rel : List.of(
                 "src/impl/A.java",
                 "src/impl/package-info.java",
                 "src/friends/A.java",
                 "test/api/T.java"
         ))
-            assertEquals(List.of(), styles(module, false, rel), rel);
-        assertEquals(12, styles(module, true, "src/impl/A.java").size());
-        assertEquals(List.of("4 MissingSinceTag"), styles(module, true, "test/api/T.java"));
+            assertEquals(List.of(), styles(module, rel), rel);
         write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"MissingSinceTag\": \"error\" } } } }");
-        assertEquals(List.of(), styles(module, false, "src/impl/A.java"), "still only what is exported");
+        assertEquals(List.of(), styles(module, "src/impl/A.java"), "still only what is exported");
         write("src/module-info.java", "module m {\n}\n");
-        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
+        assertEquals(List.of(), styles(module, "src/api/A.java"));
         Files.delete(dir.resolve("src/module-info.java"));
-        assertEquals(12, styles(module, false, "src/impl/A.java").size(), "without a module, the config decides");
+        assertEquals(12, styles(module, "src/impl/A.java").size(), "without a module, the config decides");
     }
 
     @Test
@@ -498,7 +489,7 @@ class EngineTest {
                     new Project.Module(dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release);
             assertEquals(
                     release != null && release < 14 ? List.of() : List.of("2 MissingSerialAnnotation"),
-                    styles(module, false, "src/A.java")
+                    styles(module, "src/A.java")
             );
         }
     }
@@ -534,7 +525,7 @@ class EngineTest {
         for (int release : List.of(8, 11, 17)) {
             Project.Module module =
                     new Project.Module(dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release);
-            assertEquals(want.get(release), styles(module, false, "src/A.java"));
+            assertEquals(want.get(release), styles(module, "src/A.java"));
         }
     }
 
@@ -567,20 +558,18 @@ class EngineTest {
         write("src/module-info.java", "module m {\n    exports api;\n}\n");
         write("src/api/A.java", code.formatted("api"));
         write("src/impl/A.java", code.formatted("impl"));
-        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
-        assertEquals(List.of(), styles(module, true, "src/api/A.java"), "it cannot be written");
+        assertEquals(List.of(), styles(module, "src/api/A.java"));
         write(
                 "src/org/jetbrains/annotations/Contract.java",
                 "package org.jetbrains.annotations;\n\npublic @interface Contract {\n    String value();\n}\n"
         );
-        assertEquals(List.of("4 MissingContract"), styles(module, false, "src/api/A.java"));
-        assertEquals(List.of(), styles(module, false, "src/impl/A.java"));
+        assertEquals(List.of("4 MissingContract"), styles(module, "src/api/A.java"));
+        assertEquals(List.of(), styles(module, "src/impl/A.java"));
         List<String> every = List.of("4 MissingContract", "8 MissingContract", "17 MissingContract");
-        assertEquals(every, styles(module, true, "src/impl/A.java"));
         Files.delete(dir.resolve("src/module-info.java"));
-        assertEquals(List.of(), styles(module, false, "src/api/A.java"));
+        assertEquals(List.of(), styles(module, "src/api/A.java"));
         write("jpm-format.jsonc", "{ \"linter\": { \"rules\": { \"style\": { \"MissingContract\": \"warn\" } } } }");
-        assertEquals(every, styles(module, false, "src/api/A.java"), "without a module, the config decides");
+        assertEquals(every, styles(module, "src/api/A.java"), "without a module, the config decides");
     }
 
     /**
@@ -602,7 +591,7 @@ class EngineTest {
         );
         List<String> warnings = new ArrayList<>();
         Map<String, List<Finding>> found = Workspace.open(dir, typed, false, warnings::add)
-                .engine.projectFindings(List.of("src/a/A.java"), Engine.Mode.CHECK);
+                .engine.projectFindings(List.of("src/a/A.java"));
         assertEquals(List.of(), warnings);
         assertEquals(1, found.get("src/a/A.java").size());
     }
@@ -639,7 +628,7 @@ class EngineTest {
                 new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
         List<Finding> found = Workspace.open(dir, typed, false, w -> {
         })
-                .engine.projectFindings(List.of("src/a/A.java"), Engine.Mode.CHECK)
+                .engine.projectFindings(List.of("src/a/A.java"))
                 .get("src/a/A.java");
         assertEquals(
                 List.of(
@@ -761,8 +750,7 @@ class EngineTest {
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
         Map<String, List<Finding>> found = ws.engine.projectFindings(
-                List.of("test/a/ShapeTest.java", "test/a/Factories.java", "test/a/OldTest.java"),
-                Engine.Mode.CHECK
+                List.of("test/a/ShapeTest.java", "test/a/Factories.java", "test/a/OldTest.java")
         );
         assertEquals(
                 Map.of(
@@ -818,8 +806,7 @@ class EngineTest {
         );
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
-        Map<String, List<Finding>> found =
-                ws.engine.projectFindings(List.of("src/com/acme/Shape.java"), Engine.Mode.CHECK);
+        Map<String, List<Finding>> found = ws.engine.projectFindings(List.of("src/com/acme/Shape.java"));
         assertEquals(
                 List.of("8:16 correctness/UnusedDeclaration Method 'unused()' is never used"),
                 found.get("src/com/acme/Shape.java").stream().map(Finding::brief).toList()
@@ -1661,31 +1648,6 @@ class EngineTest {
                 toml.stream().map(Finding::brief).toList()
         );
         assertEquals(Severity.ERROR, toml.getFirst().severity(), "TOML forbids it");
-    }
-
-    @Test
-    void allRunsEveryLintInCheckAndAppliesTheFixesOfThoseThatAreOnInFormat() throws IOException {
-        write("project.jsonc", "{}");
-        Workspace ws = open();
-        String code = "/**\n * See https://example.com.\n */\nclass A {\n    void f(int p) {\n    }\n}\n";
-        List<String> plain = ws.engine.run("A.java", code, Engine.Mode.CHECK)
-                .findings()
-                .stream()
-                .map(Finding::rule)
-                .toList();
-        assertEquals(List.of("BareJavadocUrl"), plain);
-        assertEquals(code, ws.engine.run("A.java", code, Engine.Mode.FORMAT).output(), "the fix is offered only");
-        ws.engine.all = true;
-        List<Finding> every = ws.engine.run("A.java", code, Engine.Mode.CHECK).findings();
-        assertEquals(
-                List.of("BareJavadocUrl", "MissingSinceTag", "LocalCanBeFinal"),
-                every.stream().map(Finding::rule).toList()
-        );
-        assertEquals(Severity.WARN, every.get(1).severity(), "an off rule reports at a warning");
-        String formatted = ws.engine.run("A.java", code, Engine.Mode.FORMAT).output();
-        assertTrue(formatted.contains("<a href=\"https://example.com\">https://example.com</a>"), formatted);
-        assertTrue(formatted.contains("void f(int p)"), "an off rule's fix is not applied");
-        assertTrue(Main.parse(List.of("--all")).all());
     }
 
     @Test

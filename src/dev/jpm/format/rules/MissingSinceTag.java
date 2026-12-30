@@ -28,8 +28,8 @@ import java.util.regex.Pattern;
 /**
  * Javadoc without an {@code @since} block tag, on a type, method, constructor, field, enum constant, module, or the
  * package of a {@code package-info.java}. Only what other modules can use: the public and protected declarations in packages
- * that the {@code module-info.java} exports. With {@code --all}, and where there is no {@code module-info.java} but the config
- * turns the rule on, everything counts. Declarations without Javadoc are left alone, and so are methods with
+ * that the {@code module-info.java} exports. Where there is no {@code module-info.java} but the config turns the
+ * rule on, everything counts. Declarations without Javadoc are left alone, and so are methods with
  * {@code @Override} and Javadoc that is only {@code {@inheritDoc}}. Members count also when their class has the tag. There is
  * no fix, as the version is not known.
  */
