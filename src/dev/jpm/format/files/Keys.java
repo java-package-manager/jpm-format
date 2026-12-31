@@ -198,8 +198,9 @@ public final class Keys {
         return key;
     }
 
-    private static final Pattern TOML_TABLE =
-            Pattern.compile("^[ \\t]*(\\[\\[?)[ \\t]*([^\\[\\]]+?)[ \\t]*(]]?)[ \\t]*(#.*)?$");
+    private static final Pattern TOML_TABLE = Pattern.compile(
+            "^[ \\t]*(\\[\\[?)[ \\t]*([^\\[\\]]+?)[ \\t]*(]]?)[ \\t]*(#.*)?$"
+    );
     private static final Pattern TOML_KEY = Pattern.compile(
             "^[ \\t]*((?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*')(?:[ \\t]*\\.[ "
                     + "\\t]*(?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'))*)[ \\t]*="

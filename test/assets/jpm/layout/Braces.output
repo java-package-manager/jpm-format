@@ -9,7 +9,9 @@ public class Braces {
     record R2(int a) {
     }
 
-    record R3(int a) {
+    record R3(
+            int a
+    ) {
     }
 
     class C1 {

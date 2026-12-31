@@ -435,8 +435,8 @@ final class Expressions {
                 private boolean sameType(ExpressionTree lit, ExpressionTree other) {
                     if (!floating(lit)) {
                         Long n = Scan.integer(lit);
-                        boolean isLong =
-                                Scan.strip(lit) instanceof LiteralTree l && l.getKind() == Tree.Kind.LONG_LITERAL;
+                        boolean isLong = Scan.strip(lit) instanceof LiteralTree l
+                                && l.getKind() == Tree.Kind.LONG_LITERAL;
                         return n != null && (!isLong || s.primitive(other) == TypeKind.LONG);
                     }
                     TypeKind k = s.primitive(other);
@@ -580,8 +580,8 @@ final class Expressions {
                         String repl = b.getKind() == Tree.Kind.EQUAL_TO
                                 ? type + ".isNaN(" + s.text(other) + ")"
                                 : b.getKind() == Tree.Kind.NOT_EQUAL_TO
-                                ? "!" + type + ".isNaN(" + s.text(other) + ")"
-                                : null;
+                                        ? "!" + type + ".isNaN(" + s.text(other) + ")"
+                                        : null;
                         s.report(
                                 b,
                                 "Comparison with NaN is always " + (b.getKind() == Tree.Kind.NOT_EQUAL_TO),
@@ -1502,8 +1502,8 @@ final class Expressions {
                     String name = e instanceof IdentifierTree i
                             ? i.getName().toString()
                             : e instanceof MemberSelectTree m && m.getExpression().toString().equals("this")
-                            ? m.getIdentifier().toString()
-                            : null;
+                                    ? m.getIdentifier().toString()
+                                    : null;
                     if (name != null) {
                         VariableTree f = field(getCurrentPath(), name);
                         if (f != null && !f.getModifiers().getFlags().contains(Modifier.FINAL)) {
@@ -1632,8 +1632,8 @@ final class Expressions {
                     String name = target instanceof IdentifierTree i
                             ? i.getName().toString()
                             : target instanceof MemberSelectTree m && m.getExpression().toString().equals("this")
-                            ? m.getIdentifier().toString()
-                            : null;
+                                    ? m.getIdentifier().toString()
+                                    : null;
                     if (name == null || synchronizedAround()) return;
                     VariableTree f = field(getCurrentPath(), name);
                     if (f != null && f.getModifiers().getFlags().contains(Modifier.VOLATILE)) {

@@ -79,8 +79,7 @@ public final class Nullability implements Lint {
                     case UNBOXING -> "Unboxing of '" + operand + "' may produce 'NullPointerException'";
                     case ARGUMENT -> target(
                             e,
-                            "Argument '" + operand + "' may be null, but parameter '" + e.target().getSimpleName()
-                                    + "' is "
+                            "Argument '" + operand + "' may be null, but " + parameter(e)
                     );
                     case RETURN -> target(e, "'" + operand + "' may be null, but the method's result is ");
                     case ASSIGNMENT -> target(
@@ -90,8 +89,9 @@ public final class Nullability implements Lint {
                     default -> null;
                 };
                 if (problem == null) continue;
-                String why =
-                        v.why() != null ? ": " + v.why() : v.n() == Null.NULL ? ": it is null on a path to here" : "";
+                String why = v.why() != null
+                        ? ": " + v.why()
+                        : v.n() == Null.NULL ? ": it is null on a path to here" : "";
                 Tree where = e.kind() == Analysis.Kind.DEREFERENCE ? e.tree() : e.operand();
                 ctx.report(
                         (int) at.getStartPosition(ti.tree(), where),
@@ -109,6 +109,12 @@ public final class Nullability implements Lint {
     private static String target(Analysis.Event e, String message) {
         NullAnnotations.Declared d = NullAnnotations.of(e.target());
         return d.value() == Null.NON_NULL ? message + d.why() : null;
+    }
+
+    private static String parameter(Analysis.Event e) {
+        return NullAnnotations.refusing(e.target()) != null
+                ? "an argument is "
+                : "parameter '" + e.target().getSimpleName() + "' is ";
     }
 
     private static String dereference(Tree t, String operand) {

@@ -64,8 +64,9 @@ final class Biome {
             )
     );
 
-    private static final Pattern ERROR =
-            Pattern.compile(":(?<line>\\d+):(?<column>\\d+) parse .*\\R\\s*[×x] (?<message>.+)");
+    private static final Pattern ERROR = Pattern.compile(
+            ":(?<line>\\d+):(?<column>\\d+) parse .*\\R\\s*[×x] (?<message>.+)"
+    );
 
     private Biome() {
     }

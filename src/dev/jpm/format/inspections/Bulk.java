@@ -386,20 +386,13 @@ final class Bulk {
 
     static final class WrapperTypeMayBePrimitive extends Inspection {
         private static final Map<String, String> PRIMITIVES = Map.of(
-                "Boolean",
-                "boolean",
-                "Byte",
-                "byte",
-                "Double",
-                "double",
-                "Float",
-                "float",
-                "Integer",
-                "int",
-                "Long",
-                "long",
-                "Short",
-                "short"
+                "Boolean", "boolean",
+                "Byte", "byte",
+                "Double", "double",
+                "Float", "float",
+                "Integer", "int",
+                "Long", "long",
+                "Short", "short"
         );
 
         WrapperTypeMayBePrimitive() {

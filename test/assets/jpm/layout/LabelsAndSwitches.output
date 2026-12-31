@@ -82,7 +82,8 @@ class E {
                     }
         for (var x : y)
             e:
-                    foo(a, b);
+                    foo(a,
+                            b);
         for (var x : y)
             e:{
                 foo();
@@ -117,24 +118,23 @@ class E {
         }
         switch (x) {
         }
-        if (x)
-            switch (x) {
-            }
-        if (x)
-            switch (x) {
-            }
+        if (x) switch (x) {
+        }
+        if (x) switch (x) {
+        }
         else foo();
-        for (var x : y)
-            switch (x) {
-            }
+        for (var x : y) switch (x) {
+        }
         int i = switch (x) {
         };
         foo(switch (x) {
         }, 1);
-        foo(a, switch (x) {
-        });
-        var longer = a + switch (x) {
-        };
+        foo(a,
+                switch (x) {
+                });
+        var longer = a
+                + switch (x) {
+                };
         Runnable r = () -> {
             switch (x) {
             }
@@ -144,7 +144,8 @@ class E {
         l:
         switch (x) {
         }
-        switch (foo(a, b)) {
+        switch (foo(a,
+                b)) {
         }
         for (var x : y) v = switch (x) {
         };
@@ -170,8 +171,8 @@ class F {
                 c();
             }
         else {
-                d();
-            }
+            d();
+        }
         if (a)
             while (b) {
                 c();
@@ -197,17 +198,15 @@ class F {
                     {
                         b();
                     }
-        if (a)
-            switch (b) {
-                case 1:
-                    c();
-            }
+        if (a) switch (b) {
+            case 1:
+                c();
+        }
         else d();
-        do
-            switch (b) {
-                case 1:
-                    c();
-            } while (a);
+        do switch (b) {
+            case 1:
+                c();
+        } while (a);
         do
             l:{
                 b();

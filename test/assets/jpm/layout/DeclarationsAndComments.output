@@ -10,7 +10,8 @@ class G {
     G() {
     }
 
-    void m(Object in, int c) throws java.io.IOException, IllegalStateException {
+    void m(Object in, int c) throws java.io.IOException,
+            IllegalStateException {
         @SuppressWarnings("unchecked") final String s = (String) in;
         switch (c) {
             case 1:

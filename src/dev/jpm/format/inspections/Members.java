@@ -49,8 +49,9 @@ import java.util.regex.Pattern;
  * Inspections of members that declare more than they need: exceptions, an outer instance, a field for a local value.
  */
 final class Members {
-    private static final Set<String> PLAIN_ANNOTATIONS =
-            Set.of("java.lang.Override", "java.lang.Deprecated", "java.lang.SuppressWarnings", "java.lang.SafeVarargs");
+    private static final Set<String> PLAIN_ANNOTATIONS = Set.of(
+            "java.lang.Override", "java.lang.Deprecated", "java.lang.SuppressWarnings", "java.lang.SafeVarargs"
+    );
 
     private Members() {
     }
@@ -82,8 +83,9 @@ final class Members {
     }
 
     static final class RedundantThrows extends Inspection {
-        private static final Set<String> SERIAL =
-                Set.of("readObject", "writeObject", "readObjectNoData", "writeReplace", "readResolve");
+        private static final Set<String> SERIAL = Set.of(
+                "readObject", "writeObject", "readObjectNoData", "writeReplace", "readResolve"
+        );
 
         RedundantThrows() {
             super(
@@ -238,8 +240,9 @@ final class Members {
     }
 
     static final class InnerClassMayBeStatic extends Inspection {
-        private static final Pattern AFTER_ACCESS =
-                Pattern.compile("\\b(final|sealed|strictfp|class)\\b|\\bnon-sealed\\b");
+        private static final Pattern AFTER_ACCESS = Pattern.compile(
+                "\\b(final|sealed|strictfp|class)\\b|\\bnon-sealed\\b"
+        );
 
         InnerClassMayBeStatic() {
             super(

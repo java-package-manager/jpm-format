@@ -24,12 +24,9 @@ class NativeImageTest {
     @Test
     void jpmFormatClasspathComesFirst() {
         NativeImage.Jvm j = jvm(Map.of(
-                "JPM_FORMAT_CLASSPATH",
-                "/dev/format.jar",
-                "JPM_EXTENSION_CLASSPATH",
-                "/jpm/format.jar",
-                "JPM_EXTENSION_JAVA",
-                "/jdk/bin/java"
+                "JPM_FORMAT_CLASSPATH", "/dev/format.jar",
+                "JPM_EXTENSION_CLASSPATH", "/jpm/format.jar",
+                "JPM_EXTENSION_JAVA", "/jdk/bin/java"
         ));
         assertEquals(new NativeImage.Jvm("/dev/format.jar", null), j);
     }

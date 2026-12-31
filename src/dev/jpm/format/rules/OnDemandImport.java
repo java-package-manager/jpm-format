@@ -106,8 +106,9 @@ public final class OnDemandImport implements Lint {
         if (start < 0 || end <= start) return null;
         StringBuilder lines = new StringBuilder();
         for (String q : used) lines.append(lines.isEmpty() ? "" : "\n").append("import ").append(q).append(';');
-        Fix.Edit edit =
-                lines.isEmpty() ? lineDeletion(ctx.source(), start, end) : new Fix.Edit(start, end, lines.toString());
+        Fix.Edit edit = lines.isEmpty()
+                ? lineDeletion(ctx.source(), start, end)
+                : new Fix.Edit(start, end, lines.toString());
         String text = Fix.apply(ctx.source(), List.of(edit));
         Project.Checked checked = ((FileContext) ctx).check(text);
         if (checked == null || checked.errors()) return null;
@@ -158,8 +159,9 @@ public final class OnDemandImport implements Lint {
                     .append('.')
                     .append(m)
                     .append(';');
-        Fix.Edit edit =
-                lines.isEmpty() ? lineDeletion(ctx.source(), start, end) : new Fix.Edit(start, end, lines.toString());
+        Fix.Edit edit = lines.isEmpty()
+                ? lineDeletion(ctx.source(), start, end)
+                : new Fix.Edit(start, end, lines.toString());
         Project.Checked checked = ((FileContext) ctx).check(Fix.apply(ctx.source(), List.of(edit)));
         if (checked == null || checked.errors()) return null;
         int delta = edit.replacement().length() - (edit.end() - edit.start());

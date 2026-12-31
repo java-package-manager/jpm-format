@@ -3,7 +3,8 @@ import a.B;
 class Members {
     /** Doc. */
     @Deprecated // c
-    int a = 1 + 2;
+    int a = 1
+            + 2;
     @Deprecated // c
     int b;
     @Deprecated /* c */
@@ -47,7 +48,10 @@ class Members {
             int c) {
     }
 
-    void o(@A int a, int b) {
+    void o(
+            @A int a,
+            int b
+    ) {
     }
 
     record P(@A int a, @A int b) {

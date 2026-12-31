@@ -596,8 +596,9 @@ final class Shorthands {
     }
 
     static final class RedundantJavaTimeOperations extends Inspection {
-        private static final Set<String> TYPES =
-                Set.of("java.time.LocalDate", "java.time.LocalTime", "java.time.LocalDateTime", "java.time.Instant");
+        private static final Set<String> TYPES = Set.of(
+                "java.time.LocalDate", "java.time.LocalTime", "java.time.LocalDateTime", "java.time.Instant"
+        );
 
         RedundantJavaTimeOperations() {
             super(
@@ -819,8 +820,9 @@ final class Shorthands {
     }
 
     static final class ExplicitArrayFilling extends Inspection {
-        private static final Map<TypeKind, String> NARROW =
-                Map.of(TypeKind.BYTE, "(byte) ", TypeKind.SHORT, "(short) ", TypeKind.CHAR, "(char) ");
+        private static final Map<TypeKind, String> NARROW = Map.of(
+                TypeKind.BYTE, "(byte) ", TypeKind.SHORT, "(short) ", TypeKind.CHAR, "(char) "
+        );
 
         ExplicitArrayFilling() {
             super(

@@ -62,18 +62,17 @@ final class Trees2 {
      * True if an identifier named {@code name} appears under {@code root}.
      */
     static boolean usesIdentifier(Tree root, String name) {
-        Boolean found =
-                new TreeScanner<Boolean, Void>() {
-                    @Override
-                    public Boolean visitIdentifier(IdentifierTree t, Void v) {
-                        return t.getName().contentEquals(name);
-                    }
+        Boolean found = new TreeScanner<Boolean, Void>() {
+            @Override
+            public Boolean visitIdentifier(IdentifierTree t, Void v) {
+                return t.getName().contentEquals(name);
+            }
 
-                    @Override
-                    public Boolean reduce(Boolean a, Boolean b) {
-                        return (a != null && a) || (b != null && b);
-                    }
-                }.scan(root, null);
+            @Override
+            public Boolean reduce(Boolean a, Boolean b) {
+                return (a != null && a) || (b != null && b);
+            }
+        }.scan(root, null);
         return found != null && found;
     }
 

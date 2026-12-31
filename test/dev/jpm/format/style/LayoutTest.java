@@ -65,7 +65,8 @@ class LayoutTest {
                 """
                         class A {
                             int f() {
-                                String s = "a" + "b" + "c";
+                                String s = "a" + "b"
+                                        + "c";
                                 return -1;
                             }
                         }
@@ -91,12 +92,15 @@ class LayoutTest {
                         """,
                 """
                         class A {
-                            Object o =
-                                    new Lookup(new String[][]{
-                                        {"a", "b"},
-                                    })
-                                            .with(new Lookup(X))
-                                            .with(Y);
+                            Object o = new Lookup(new String[][]{
+                                {"a", "b"},
+                            })
+                                    .with(
+                                            new Lookup(X)
+                                    )
+                                    .with(
+                                            Y
+                                    );
                         }
                         """
         );
@@ -124,10 +128,15 @@ class LayoutTest {
                 """
                         class A {
                             boolean f() {
-                                if (!allowSigns && (c == 'd' || c == 'D')) {
-                                    return a && b;
+                                if (!allowSigns
+                                        && (c == 'd'
+                                                || c == 'D')) {
+                                    return a
+                                            && b;
                                 }
-                                return x && m(chars, pos);
+                                return x
+                                        && m(chars,
+                                                pos);
                             }
                         }
                         """

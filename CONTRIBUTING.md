@@ -52,6 +52,18 @@ The style is in `src/dev/jpm/format/style/` ([ADR 0012](docs/adr/0012-a-style-of
 unformatted code (`.input`) and what becomes of it (`.output`); `LayoutTest` runs them. After a change to the style,
 `UPDATE_DOCS=1 jpm test` writes the outputs anew: read their diff, and format a few real projects with both versions.
 
+**The comparison with IntelliJ** ([ADR 0019](docs/adr/0019-compared-with-intellij.md)) formats real projects from Maven Central
+(`checks/parity/corpus.txt`) with jpm-format, then the result with IntelliJ IDEA's command-line formatter, and counts the lines IntelliJ
+changes. The count in `checks/parity/baseline.txt` may only go down, unless an ADR says why it goes up.
+
+```sh
+jpm build --bundle                                        # the jar the comparison runs
+java checks/Parity.java --idea <IntelliJ home> --show 10  # the count, and the 10 files that differ most
+java checks/Parity.java --idea <IntelliJ home> --update   # store a lower count
+```
+
+The IntelliJ home is the folder with `bin/format.sh` (or `IDEA_HOME`). It uses a config folder of its own, not that of your IDE.
+
 ## Rules for the code
 
 - No `//` or `/* */` comments in the code

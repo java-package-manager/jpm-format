@@ -154,8 +154,9 @@ class MismatchedCollections extends Inspection {
     /**
      * Views that things can be removed through, but not added.
      */
-    private static final Set<String> REMOVING_VIEWS =
-            Set.of("entrySet", "keySet", "values", "descendingKeySet", "navigableKeySet");
+    private static final Set<String> REMOVING_VIEWS = Set.of(
+            "entrySet", "keySet", "values", "descendingKeySet", "navigableKeySet"
+    );
     /**
      * Views that do all the collection does.
      */
@@ -542,8 +543,8 @@ class MismatchedCollections extends Inspection {
 
         private void use(String name) {
             TreePath path = outermost(getCurrentPath());
-            boolean target =
-                    path.getParentPath().getLeaf() instanceof AssignmentTree a && a.getVariable() == path.getLeaf();
+            boolean target = path.getParentPath().getLeaf() instanceof AssignmentTree a
+                    && a.getVariable() == path.getLeaf();
             (target ? assigned : read).add(name);
             List<Usage> named = byName.get(name);
             if (named == null) return;

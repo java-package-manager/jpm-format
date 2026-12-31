@@ -106,8 +106,8 @@ final class NativeTools {
         String o = os.startsWith("linux")
                 ? "linux"
                 : os.startsWith("mac") || os.startsWith("darwin")
-                ? "macos"
-                : os.startsWith("windows") ? "windows" : null;
+                        ? "macos"
+                        : os.startsWith("windows") ? "windows" : null;
         String a = switch (arch) {
             case "amd64", "x86_64", "x64" -> "x64";
             case "aarch64", "arm64" -> "arm64";

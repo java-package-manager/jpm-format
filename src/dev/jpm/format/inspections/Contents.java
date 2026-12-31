@@ -321,8 +321,8 @@ final class Contents {
                     Object n = a.getInitializers() != null
                             ? Long.valueOf(a.getInitializers().size())
                             : a.getDimensions().isEmpty()
-                            ? null
-                            : Constants.of(s.types(), a.getDimensions().getFirst());
+                                    ? null
+                                    : Constants.of(s.types(), a.getDimensions().getFirst());
                     Element e = s.element(t);
                     if (e != null && e.getKind() == ElementKind.LOCAL_VARIABLE && n instanceof Long length)
                         out.put(e, length);

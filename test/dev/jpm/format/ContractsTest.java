@@ -1,6 +1,7 @@
 package dev.jpm.format;
 
 import dev.jpm.format.api.Finding;
+import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Severity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The rules about nullness annotations and method contracts, on a project that has the annotations of JetBrains, JSpecify
@@ -62,6 +64,14 @@ class ContractsTest {
         write("org/jetbrains/annotations/Contract.java", """
                 package org.jetbrains.annotations;
                 public @interface Contract { String value() default ""; boolean pure() default false; String mutates() default ""; }""");
+        write(
+                "org/jetbrains/annotations/Unmodifiable.java",
+                "package org.jetbrains.annotations; " + use + "Unmodifiable {}"
+        );
+        write(
+                "org/jetbrains/annotations/UnmodifiableView.java",
+                "package org.jetbrains.annotations; " + use + "UnmodifiableView {}"
+        );
         write(
                 "org/jetbrains/annotations/Range.java",
                 "package org.jetbrains.annotations; " + use + "Range { long from(); long to(); }"
@@ -447,8 +457,8 @@ class ContractsTest {
     void nullabilityWarnsByDefault() throws IOException {
         Registry registry = Registry.builtins();
         Project project = new Project(dir, List.of(new Project.Module(dir, List.of(dir), List.of())), null);
-        Engine engine =
-                new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true, w -> {
+        Engine engine = new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true,
+                w -> {
                 });
         String source = "package q; class Use { int f() { return p.Lib.find(\"\").length(); } }";
         write("q/Use.java", source);
@@ -589,9 +599,9 @@ class ContractsTest {
                                 + "-2",
                         "The call to 'newFixedThreadPool' always fails: it throws if argument 1 is less than 1, and it "
                                 + "is 0",
-                        "The call to 'of' always fails, according to its method contract",
-                        "The call to 'of' always fails, according to its method contract",
-                        "The call to 'of' always fails, according to its method contract",
+                        "Passing a value that is always null to 'List.of()', which throws for it",
+                        "Passing a value that is always null to 'List.of()', which throws for it",
+                        "Passing 'null' to 'Map.of()', which throws for it",
                         "The call to 'substring' always fails: '3' is greater than '2'",
                         "The call to 'sub' always fails: it throws for 'from' 5 and 'to' 3"
                 ),
@@ -600,9 +610,9 @@ class ContractsTest {
                             void a(String s) { s.repeat(0); s = »s.repeat(-1); }
                             void b() { new ArrayList<String>(0); new ArrayList<>(List.of()); »new ArrayList<String>(-2); }
                             void c() { »java.util.concurrent.Executors.newFixedThreadPool(0); }
-                            void d() { List.of("a", "b"); »List.of(null); }
-                            void e(String s) { if (s == null) »List.of("a", s); }
-                            void f() { »Map.of("a", null); }
+                            void d() { List.of("a", "b"); List.of(»null); }
+                            void e(String s) { if (s == null) List.of("a", »s); }
+                            void f() { Map.of("a", »null); }
                             void g(String s) { s.substring(2, 2); »s.substring(3, 2); }
                             void h(int n) { sub(3, 5); sub(n, 3); sub(3, 3); »sub(5, 3); }
                             private static int sub(int from, int to) { if (from > to) throw new IllegalArgumentException(); return to - from; }
@@ -1315,6 +1325,109 @@ class ContractsTest {
     }
 
     @Test
+    void typesThatAreMissingBreakNoRule() throws IOException {
+        String source = "package q; class Use { static gone.Key<String> k; void f(gone.Missing m) { m.get(k).b(); } }";
+        assertEquals(List.of(), check(source, "InnerClassReferencedViaSubclass", "style"));
+        assertEquals(List.of(), check(source, "StaticMethodReferencedViaSubclass", "style"));
+    }
+
+    @Test
+    void collectionsThatCannotBeModified() throws IOException {
+        List<String> found = marked("MissingUnmodifiable", "style", """
+                final class Use {
+                    private final List<String> copy; private final List<String> given; private List<String> cached;
+                    private static final Map<String, String> MAP = new HashMap<>();
+                    Use(List<String> l) { copy = List.copyOf(l); given = l; }
+                    »List<String> copy() { return copy; }
+                    List<String> given() { return given; }
+                    »List<String> cached() { if (cached == null) cached = copy.stream().toList(); return cached; }
+                    static <T> »Set<T> generic(T t) { return Set.of(t); }
+                    public »java.util.List<String> qualified() { return List.of(); }
+                    »Set<String> collect() { return copy.stream().collect(java.util.stream.Collectors.toUnmodifiableSet()); }
+                    Set<String> modifiable() { return copy.stream().collect(java.util.stream.Collectors.toSet()); }
+                    »Map<String, String> map() { return Collections.unmodifiableMap(MAP); }
+                    »Set<String> keys() { return map().keySet(); }
+                    »List<String> choose(int k) { return switch (k) { case 1 -> List.of(); case 2 -> { yield copy; } default -> null; }; }
+                    »List<String> either(boolean b) { return b ? List.of() : Collections.unmodifiableList(given); }
+                    List<String> mixed(boolean b) { if (b) return new ArrayList<>(); return List.of(); }
+                    »List<String> own() { var out = new ArrayList<String>(); for (String s : copy) out.add(s); return Collections.unmodifiableList(out); }
+                    »List<String> leaks() { var out = new ArrayList<String>(); copy.forEach(s -> out.add(s)); return Collections.unmodifiableList(out); }
+                    »List<String> local(boolean b) { List<String> l; if (b) l = List.of(); else l = List.of("a"); return l; }
+                    List<String> loop(List<List<String>> all) { for (List<String> l : all) { if (l.isEmpty()) l = List.of(); return l; } return List.of(); }
+                    »List<String> again(int n) { return n == 0 ? List.of() : again(n - 1); }
+                    List<String> none() { return null; }
+                    List<String> fails() { throw new UnsupportedOperationException(); }
+                    Object object() { return List.of(); }
+                    private List<String> hidden() { return List.of(); }
+                    @Unmodifiable List<String> said() { return List.of(); }
+                    @UnmodifiableView List<String> less() { return List.of(); }
+                    static class Open { List<String> any() { return List.of(); } final »List<String> fixed() { return List.of(); } }
+                    interface I { default List<String> any() { return List.of(); } static »List<String> fixed() { return List.of(); } }
+                }""");
+        assertEquals(
+                List.of("map", "keys", "either", "leaks"),
+                found.stream()
+                        .filter(m -> m.contains("@UnmodifiableView"))
+                        .map(m -> m.split("'")[1])
+                        .toList()
+        );
+    }
+
+    @Test
+    void unmodifiableIsWrittenBeforeTheType() throws IOException {
+        String source = """
+                package q;
+
+                final class Use {
+                    public static <T> java.util.List<T> of(T t) { return java.util.List.of(t); }
+                }
+                """;
+        assertEquals("""
+                package q;
+
+                import org.jetbrains.annotations.Unmodifiable;
+
+                final class Use {
+                    public static <T> java.util.@Unmodifiable List<T> of(T t) { return java.util.List.of(t); }
+                }
+                """, check(source, "MissingUnmodifiable", "style").getFirst().fix().apply(source));
+    }
+
+    @Test
+    void collectionsThatTakeNoNull() throws IOException {
+        assertEquals(
+                List.of(
+                        "Argument 's' may be null, but an argument is never null in 'List.of()': it is null on a path "
+                                + "to "
+                                + "here",
+                        "Argument 's' may be null, but an argument is never null in 'Map.of()': 's' is annotated as "
+                                + "@Nullable",
+                        "Argument 's' may be null, but an argument is never null in 'Set.of()': 's' is annotated as "
+                                + "@Nullable"
+                ),
+                nullability("""
+                        class Use {
+                            void a(boolean b) { String s = b ? "a" : null; List.of(»s); s.trim(); }
+                            void b(@Nullable String s) { Map.of("a", »s); }
+                            void c(@Nullable String s) { Set.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", »s); }
+                            void d(@Nullable String s) { Arrays.asList("a", s); if (s != null) List.of(s); }
+                        }""")
+        );
+        assertEquals(
+                List.of(
+                        "Passing a value that is always null to 'List.of()', which throws for it",
+                        "Passing a value that is always null to 'Map.ofEntries()', which throws for it"
+                ),
+                marked("DataFlowIssue", "correctness", """
+                        class Use {
+                            void a() { List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", »null); }
+                            void b() { Map.ofEntries(Map.entry("a", "b"), »null); }
+                            void c(String... all) { List.of(all); }
+                        }""")
+        );
+    }
+
+    @Test
     void contractsThatAreWrongOrSayTooLittle() throws IOException {
         String body = """
                 public final class Use {
@@ -1353,6 +1466,45 @@ class ContractsTest {
                 ),
                 marked("MissingContract", "style", body)
         );
+    }
+
+    @Test
+    void aContractIsWrittenBelowOverrideAndDeprecated() throws IOException {
+        String source = """
+                package q;
+
+                import org.jetbrains.annotations.Contract;
+
+                public final class Use {
+                    private int n;
+
+                    @Override
+                    @Deprecated
+                    public int hashCode() {
+                        return n;
+                    }
+
+                    @Override public String toString() {
+                        return "" + n;
+                    }
+                }
+                """;
+        write("q/Use.java", source);
+        Project project = new Project(dir, List.of(new Project.Module(dir, List.of(dir), List.of())), null);
+        Registry registry = Registry.builtins();
+        String config = "{\"linter\": {\"rules\": {\"style\": {\"MissingContract\": \"warn\"}}}}";
+        Config settings = Config.of(dir, Json.object(config, "test"), registry.rules);
+        Engine engine = new Engine(project, settings, registry, true, w -> {
+        });
+        List<Fix.Edit> edits = engine.run("q/Use.java", source, Engine.Mode.CHECK)
+                .findings()
+                .stream()
+                .filter(f -> f.rule().equals("MissingContract"))
+                .flatMap(f -> f.fix().edits().stream())
+                .toList();
+        String fixed = Fix.apply(source, edits);
+        assertTrue(fixed.contains("    @Deprecated\n    @Contract(pure = true)\n    public int hashCode"), fixed);
+        assertTrue(fixed.contains("    @Override @Contract("), fixed);
     }
 
     @Test

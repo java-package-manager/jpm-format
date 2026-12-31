@@ -65,10 +65,8 @@ public final class AutoCloseableResource implements Lint {
                     "newOutputStream",
                     "walk"
             ),
-            "java.nio.channels.FileChannel",
-            Set.of("open"),
-            "java.lang.foreign.Arena",
-            Set.of("ofConfined", "ofShared"),
+            "java.nio.channels.FileChannel", Set.of("open"),
+            "java.lang.foreign.Arena", Set.of("ofConfined", "ofShared"),
             "java.util.concurrent.Executors",
             Set.of(
                     "newFixedThreadPool",
@@ -119,8 +117,9 @@ public final class AutoCloseableResource implements Lint {
     /**
      * Calls on a stream that read it to its end and give something else.
      */
-    private static final Set<String> READS =
-            Set.of("collect", "findAny", "findFirst", "max", "min", "reduce", "toArray", "toList");
+    private static final Set<String> READS = Set.of(
+            "collect", "findAny", "findFirst", "max", "min", "reduce", "toArray", "toList"
+    );
 
     @Override
     public String id() {
@@ -267,9 +266,9 @@ public final class AutoCloseableResource implements Lint {
                                 ? "The threads of '" + var.getName()
                                         + "' never end: use try-with-resources or 'shutdown()'"
                                 : from instanceof NewClassTree nc
-                                ? "'" + Scan.simpleName(nc.getIdentifier())
-                                        + "' is never closed: use try-with-resources"
-                                : "What '" + name(from) + "' opens is never closed: use try-with-resources",
+                                        ? "'" + Scan.simpleName(nc.getIdentifier())
+                                                + "' is never closed: use try-with-resources"
+                                        : "What '" + name(from) + "' opens is never closed: use try-with-resources",
                         null
                 );
             }

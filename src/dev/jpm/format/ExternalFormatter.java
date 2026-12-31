@@ -69,14 +69,10 @@ public final class ExternalFormatter {
      */
     static volatile BiFunction<Spec, String, String> stub;
     private static final Map<String, String> KEYS = Map.of(
-            "palantir",
-            "com.palantir.javaformat:palantir-java-format",
-            "open-java-format",
-            "dev.openjavaformat:open-java-format",
-            "google-java-format",
-            "com.google.googlejavaformat:google-java-format",
-            "eclipse",
-            "com.diffplug.spotless:spotless-lib-extra"
+            "palantir", "com.palantir.javaformat:palantir-java-format",
+            "open-java-format", "dev.openjavaformat:open-java-format",
+            "google-java-format", "com.google.googlejavaformat:google-java-format",
+            "eclipse", "com.diffplug.spotless:spotless-lib-extra"
     );
     private static final Map<String, Object> FORMATTERS = new ConcurrentHashMap<>();
 
@@ -244,8 +240,9 @@ public final class ExternalFormatter {
         }
     }
 
-    static final List<String> KNOWN =
-            List.of("com.palantir.javaformat.java.Formatter", "com.google.googlejavaformat.java.Formatter");
+    static final List<String> KNOWN = List.of(
+            "com.palantir.javaformat.java.Formatter", "com.google.googlejavaformat.java.Formatter"
+    );
 
     /**
      * The formatter in jars from a URL or a Git repository: Palantir's or google-java-format's (a fork or a build of

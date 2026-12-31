@@ -154,7 +154,8 @@ class RulesTest {
                 import a.B;
                 import static x.Y.z;
                 class A {}
-                """, t.format("import a.B;\nimport java.util.Map;\nimport static x.Y.z;\nimport java.util.List;\nclass " + "A " + "{}\n"));
+                """, t.format("import a.B;\nimport java.util.Map;\nimport static x.Y.z;\nimport java.util.List;\nclass "
+                + "A " + "{}\n"));
     }
 
     @Test
@@ -981,6 +982,54 @@ class RulesTest {
                 .config("{ \"linter\": { \"rules\": { \"complexity\": { \"RedundantTypeArguments\": \"off\" } } } }")
                 .format(in);
         assertTrue(off.contains("Arrays.<List<String>>asList(Collections.<String>emptyList())"), off);
+    }
+
+    @Test
+    void typeArgumentsWithAWildcardThatJavacWritesOutAreRedundant() {
+        String out = RuleTester.withBuiltins().withTypes().format("""
+                import java.util.Optional;
+                import java.util.function.Supplier;
+
+                class A {
+                    static <T> Optional<T> of(Supplier<? extends T> s) {
+                        return Optional.of(s.get());
+                    }
+
+                    Object f(boolean b, Object o, Optional<?> other) {
+                        return A.<Optional<?>>of(() -> b ? Optional.of(o) : other).<Object>flatMap(x -> x);
+                    }
+
+                    Object g(String s) {
+                        return A.<Object>of(() -> s).map(x -> x);
+                    }
+                }
+                """);
+        assertTrue(out.contains("A.of(() -> b ? Optional.of(o) : other)"), out);
+        assertTrue(out.contains("A.<Object>of(() -> s)"), "it would be an Optional<String>");
+    }
+
+    @Test
+    void linesAreBrokenAsTheyAreAfterTheFixes() {
+        String out = RuleTester.withBuiltins().withTypes().format("""
+                import java.util.List;
+                import java.util.stream.Stream;
+
+                class A {
+                    List<String> f(List<String> theLines) {
+                        return theLines.stream()
+                                .flatMap(theLine -> split(theLine, (String) null, (String) null, (String) null, (String) null, "a"))
+                                .toList();
+                    }
+
+                    Stream<String> split(String a, String b, String c, String d, String e, String f) {
+                        return Stream.of(a);
+                    }
+                }
+                """);
+        assertTrue(
+                out.contains("                .flatMap(theLine -> split(theLine, null, null, null, null, \"a\"))\n"),
+                out
+        );
     }
 
     @Test

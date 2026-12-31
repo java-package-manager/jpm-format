@@ -21,7 +21,8 @@ class F {
                 break;
         }
         Object o = new Builder()
-                .with(a, b)
+                .with(a,
+                        b)
                 .build();
         // a very long comment that goes past the right margin of one hundred and twenty columns, which IntelliJ leaves
         // alone

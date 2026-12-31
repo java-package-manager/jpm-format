@@ -57,8 +57,9 @@ final class Sqruff {
             )
     );
 
-    private static final Pattern ERROR =
-            Pattern.compile("(?m)^L: *(?<line>\\d+) \\| P: *(?<column>\\d+) \\| *(?:\\?{4}|LXR) \\| (?<message>.+)");
+    private static final Pattern ERROR = Pattern.compile(
+            "(?m)^L: *(?<line>\\d+) \\| P: *(?<column>\\d+) \\| *(?:\\?{4}|LXR) \\| (?<message>.+)"
+    );
 
     private Sqruff() {
     }

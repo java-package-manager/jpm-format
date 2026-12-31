@@ -119,8 +119,9 @@ final class Costs {
     }
 
     static final class KeySetIterationMayUseEntrySet extends Inspection {
-        private static final Set<String> READS =
-                Set.of("containsKey", "get", "getOrDefault", "isEmpty", "keySet", "size");
+        private static final Set<String> READS = Set.of(
+                "containsKey", "get", "getOrDefault", "isEmpty", "keySet", "size"
+        );
 
         KeySetIterationMayUseEntrySet() {
             super(
@@ -196,8 +197,8 @@ final class Costs {
 
                         @Override
                         public Void visitBinary(BinaryTree b, Void v) {
-                            boolean shortens =
-                                    b.getKind() == Tree.Kind.CONDITIONAL_AND || b.getKind() == Tree.Kind.CONDITIONAL_OR;
+                            boolean shortens = b.getKind() == Tree.Kind.CONDITIONAL_AND
+                                    || b.getKind() == Tree.Kind.CONDITIONAL_OR;
                             return shortens ? scan(b.getLeftOperand(), v) : super.visitBinary(b, v);
                         }
 
@@ -338,8 +339,9 @@ final class Costs {
     }
 
     static final class UnbufferedIo extends Inspection {
-        private static final List<String> RAW =
-                List.of("java.io.FileInputStream", "java.io.FileOutputStream", "java.io.RandomAccessFile");
+        private static final List<String> RAW = List.of(
+                "java.io.FileInputStream", "java.io.FileOutputStream", "java.io.RandomAccessFile"
+        );
 
         UnbufferedIo() {
             super(

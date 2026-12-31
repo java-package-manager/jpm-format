@@ -2,7 +2,6 @@ package dev.jpm.format.rules;
 
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
-import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
@@ -31,7 +30,6 @@ import javax.lang.model.element.ModuleElement;
 import javax.lang.model.type.TypeKind;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -113,7 +111,7 @@ public final class MissingContract implements Lint {
                         start,
                         end,
                         "The contract can be written as @" + annotation + ", so that callers know it",
-                        fix(start, annotation)
+                        fix(place(m, start), annotation)
                 );
             }
 
@@ -170,8 +168,8 @@ public final class MissingContract implements Lint {
                         none
                                 ? "The contract is wrong, and the method has none"
                                 : wrong || isPure && !pure
-                                ? "The contract is wrong; it is " + better
-                                : "The contract can be completed to " + better + ", so that callers know it",
+                                        ? "The contract is wrong; it is " + better
+                                        : "The contract can be completed to " + better + ", so that callers know it",
                         (none
                                 ? Fix.delete("Remove @Contract", from, end)
                                 : Fix.replace("Change to " + better, from, to, "@" + name + text))
@@ -190,19 +188,27 @@ public final class MissingContract implements Lint {
                 return null;
             }
 
+            /**
+             * Where the annotation goes: at the {@code start} of {@code m}, or after its {@code @Override} and
+             * {@code @Deprecated}.
+             */
+            private int place(MethodTree m, int start) {
+                int place = start;
+                for (AnnotationTree a : m.getModifiers().getAnnotations()) {
+                    String name = a.getAnnotationType().toString();
+                    if (!name.equals("Override") && !name.equals("Deprecated")) continue;
+                    place = (int) at.getEndPosition(ti.tree(), a);
+                    while (Character.isWhitespace(ctx.source().charAt(place))) place++;
+                }
+                return place;
+            }
+
             private Fix fix(int start, String annotation) {
                 List<Fix.Edit> edits = new ArrayList<>();
-                boolean imported = false, other = false;
-                for (ImportTree i : ti.tree().getImports()) {
-                    String n = i.getQualifiedIdentifier().toString();
-                    if (i.isStatic()) continue;
-                    imported |= n.equals(CONTRACT) || n.equals("org.jetbrains.annotations.*");
-                    other |= n.endsWith(".Contract") && !n.equals(CONTRACT);
-                }
+                String name = QualifiedNames.imported(ctx.source(), ti, CONTRACT, edits);
                 String indent = Trees2.indentAt(ctx.source(), start);
-                String name = other ? CONTRACT.substring(0, CONTRACT.lastIndexOf('.') + 1) : "";
-                edits.add(new Fix.Edit(start, start, "@" + name + annotation + (indent == null ? " " : "\n" + indent)));
-                if (!imported && !other) edits.add(QualifiedNames.importEdit(ctx.source(), ti, Set.of(CONTRACT)));
+                String text = "@" + name + annotation.substring("Contract".length());
+                edits.add(new Fix.Edit(start, start, text + (indent == null ? " " : "\n" + indent)));
                 return new Fix("Add @" + annotation, edits);
             }
         }.scan(new TreePath(ti.tree()), null);

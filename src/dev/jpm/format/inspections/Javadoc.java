@@ -74,8 +74,10 @@ final class Javadoc {
         while (true) {
             while (k < src.length() && Character.isWhitespace(src.charAt(k))) k++;
             int at = k;
-            Comments.Comment c =
-                    s.comments().stream().filter(x -> x.start() == at && !isJavadoc(x)).findFirst().orElse(null);
+            Comments.Comment c = s.comments().stream()
+                    .filter(x -> x.start() == at && !isJavadoc(x))
+                    .findFirst()
+                    .orElse(null);
             if (c == null) return k;
             k = c.end();
         }
@@ -114,8 +116,9 @@ final class Javadoc {
         }
     }
 
-    private static final Pattern TAG =
-            Pattern.compile("^\\s*\\*?\\s*@(param|return|returns)\\b\\s*(<?[\\w$]*>?)", Pattern.MULTILINE);
+    private static final Pattern TAG = Pattern.compile(
+            "^\\s*\\*?\\s*@(param|return|returns)\\b\\s*(<?[\\w$]*>?)", Pattern.MULTILINE
+    );
 
     static final class JavadocDeclaration extends Inspection {
         JavadocDeclaration() {

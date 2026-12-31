@@ -8,7 +8,7 @@ import dev.jpm.format.api.Context;
  * Blank lines the code already had stay, up to {@code java.maxBlankLines}, also at the start and the end of a block,
  * but not in an empty one.
  *
- * <p>The layout engine changes only whitespace, and divides long strings and comments ({@link LongText}). Walking its input
+ * <p>The layout engine changes only whitespace, and divides long comments ({@link LongText}). Walking its input
  * and output side by side lines up every gap between two characters; where the output still breaks the line but has
  * fewer blank lines than the input had, they are put back. Gaps the layout engine joined into one line stay joined.
  */
@@ -56,15 +56,10 @@ public final class KeepBlankLines implements StyleRule {
     }
 
     /**
-     * The end of what {@link LongText} adds at {@code k} where it divides a string or a comment, or -1.
+     * The end of what {@link LongText} adds at {@code k} where it divides a comment, or -1.
      */
     private static int added(String out, int k) {
-        if (out.startsWith("//", k)) return k + 2;
-        if (out.charAt(k) != '"') return -1;
-        int plus = skipSpace(out, k + 1);
-        if (!out.startsWith("+", plus)) return -1;
-        int next = skipSpace(out, plus + 1);
-        return out.startsWith("\"", next) ? next + 1 : -1;
+        return out.startsWith("//", k) ? k + 2 : -1;
     }
 
     /**

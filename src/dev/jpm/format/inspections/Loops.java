@@ -96,8 +96,9 @@ final class Loops {
                 private void check(Tree loop, ExpressionTree condition) {
                     Set<Element> read = new LinkedHashSet<>();
                     if (!reads(condition, read) || read.isEmpty()) return;
-                    Set<Element> changed =
-                            Contents.assigned(s, loop instanceof ForLoopTree f ? f.getStatement() : loop);
+                    Set<Element> changed = Contents.assigned(
+                            s, loop instanceof ForLoopTree f ? f.getStatement() : loop
+                    );
                     if (loop instanceof ForLoopTree f)
                         for (StatementTree u : f.getUpdate()) changed.addAll(Contents.assigned(s, u));
                     changed.retainAll(read);
@@ -245,8 +246,9 @@ final class Loops {
                     Tree before = t.getCatches().getFirst();
                     for (CatchTree c : t.getCatches()) {
                         Tree type = c.getParameter().getType();
-                        List<? extends Tree> types =
-                                type instanceof UnionTypeTree u ? u.getTypeAlternatives() : List.of(type);
+                        List<? extends Tree> types = type instanceof UnionTypeTree u
+                                ? u.getTypeAlternatives()
+                                : List.of(type);
                         for (Tree x : types) {
                             TypeMirror caught = s.type(x);
                             if (caught == null) return;

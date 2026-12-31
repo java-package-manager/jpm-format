@@ -52,8 +52,9 @@ class LspProjectRulesTest {
         user = dir.resolve("src/a/User.java").toUri().toString();
         PipedOutputStream out = new PipedOutputStream();
         fromServer = new PipedInputStream(out, 1 << 20);
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         Lsp lsp = new Lsp(new PipedInputStream(toServer, 1 << 20), out, d -> List.of(), Runnable::run) {
             @Override
             Project load(Path root) {
@@ -95,8 +96,9 @@ class LspProjectRulesTest {
             StringBuilder head = new StringBuilder();
             while (!head.toString().endsWith("\r\n\r\n")) head.append((char) fromServer.read());
             int length = Integer.parseInt(head.substring(head.indexOf(":") + 1).strip());
-            Map<String, Object> m =
-                    Json.object(new String(fromServer.readNBytes(length), StandardCharsets.UTF_8), "test");
+            Map<String, Object> m = Json.object(
+                    new String(fromServer.readNBytes(length), StandardCharsets.UTF_8), "test"
+            );
             if (!"textDocument/publishDiagnostics".equals(m.get("method"))) continue;
             Map<?, ?> params = (Map<?, ?>) m.get("params");
             if (!uri.equals(params.get("uri"))) continue;

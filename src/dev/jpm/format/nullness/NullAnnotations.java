@@ -19,8 +19,9 @@ import java.util.Set;
  * or its type, JSR 305's nicknames for them, and the defaults that a method, class, package or module sets.
  */
 public final class NullAnnotations {
-    private static final Set<String> NON_NULL =
-            Set.of("NonNull", "NotNull", "Nonnull", "NonNullDecl", "RecentlyNonNull");
+    private static final Set<String> NON_NULL = Set.of(
+            "NonNull", "NotNull", "Nonnull", "NonNullDecl", "RecentlyNonNull"
+    );
     private static final Set<String> NULLABLE = Set.of(
             "Nullable",
             "CheckForNull",
@@ -30,8 +31,9 @@ public final class NullAnnotations {
             "RecentlyNullable",
             "MonotonicNonNull"
     );
-    private static final Set<String> UNKNOWN =
-            Set.of("UnknownNullability", "UnknownNullness", "PolyNull", "NullnessUnspecified");
+    private static final Set<String> UNKNOWN = Set.of(
+            "UnknownNullability", "UnknownNullness", "PolyNull", "NullnessUnspecified"
+    );
 
     /**
      * What a declaration says: {@code why} is the annotation it comes from, {@code explicit} whether that is on the
@@ -45,7 +47,8 @@ public final class NullAnnotations {
     }
 
     /**
-     * What the annotations say about the variable {@code e}, or about what the method {@code e} returns. No default makes a
+     * What the annotations say about the variable {@code e}, or about what the method {@code e} returns, and that the
+     * parameters of {@code List.of} and the like take no null. No default makes a
      * {@code Void} non-null, as {@code null} is all it can be.
      */
     public static Declared of(Element e) {
@@ -59,7 +62,21 @@ public final class NullAnnotations {
             return explicit(a, n);
         }
         Declared onType = ofType(type);
-        return onType.explicit() ? onType : ofDefault(e);
+        if (onType.explicit()) return onType;
+        String refusing = refusing(e);
+        return refusing == null ? ofDefault(e) : new Declared(Null.NON_NULL, "never null in '" + refusing + "'", false);
+    }
+
+    /**
+     * The method of the JDK whose parameter {@code e} is, such as {@code List.of()}, if it throws for null, or null. The JDK's
+     * parameters have no names to report.
+     */
+    public static String refusing(Element e) {
+        return e.getKind() == ElementKind.PARAMETER
+                && e.getEnclosingElement() instanceof ExecutableElement m
+                && Library.refusesNull(m)
+                ? m.getEnclosingElement().getSimpleName() + "." + m.getSimpleName() + "()"
+                : null;
     }
 
     /**

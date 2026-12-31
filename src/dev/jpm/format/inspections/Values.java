@@ -238,8 +238,9 @@ final class Values {
     }
 
     static final class SuspiciousNameCombination extends Inspection {
-        private static final List<Set<String>> GROUPS =
-                List.of(Set.of("x", "width", "left", "right"), Set.of("y", "height", "top", "bottom"));
+        private static final List<Set<String>> GROUPS = List.of(
+                Set.of("x", "width", "left", "right"), Set.of("y", "height", "top", "bottom")
+        );
 
         SuspiciousNameCombination() {
             super(
@@ -450,8 +451,8 @@ final class Values {
 
                 private void check(MethodInvocationTree m, ExpressionTree r, TypeElement type) {
                     String qualified = type.getQualifiedName().toString(), name = type.getSimpleName().toString();
-                    boolean builder =
-                            qualified.equals("java.lang.StringBuilder") || qualified.equals("java.lang.StringBuffer");
+                    boolean builder = qualified.equals("java.lang.StringBuilder")
+                            || qualified.equals("java.lang.StringBuffer");
                     if (!builder && !qualified.startsWith("java.util.concurrent.atomic.")) return;
                     ExpressionTree arg = m.getArguments().getFirst();
                     TypeMirror given = s.type(arg);

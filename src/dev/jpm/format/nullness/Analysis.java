@@ -343,8 +343,9 @@ public final class Analysis {
      */
     private static final Pattern COMPARED = Pattern.compile("[124] .+ \\? .+");
     private static final Pattern ASSERTS_NULL = Pattern.compile("assertNull");
-    private static final Pattern ASSERTS_TRUE =
-            Pattern.compile("assertTrue|checkArgument|checkState|isTrue|verify|validState");
+    private static final Pattern ASSERTS_TRUE = Pattern.compile(
+            "assertTrue|checkArgument|checkState|isTrue|verify|validState"
+    );
     private static final Pattern ASSERTS_FALSE = Pattern.compile("assertFalse");
 
     /**
@@ -778,7 +779,8 @@ public final class Analysis {
                 String base = key(a.getExpression());
                 yield base == null ? null : base + "[" + a.getIndex() + "]";
             }
-            case MethodInvocationTree m when mode == Mode.LENIENT && m.getArguments().stream().allMatch(this::simple) -> {
+            case MethodInvocationTree m when mode == Mode.LENIENT
+                    && m.getArguments().stream().allMatch(this::simple) -> {
                 String base = m.getMethodSelect() instanceof MemberSelectTree s
                         ? isValue(s.getExpression()) ? key(s.getExpression()) : s.getExpression().toString()
                         : "this";
@@ -1471,8 +1473,9 @@ public final class Analysis {
                 for (ExpressionTree d : n.getDimensions()) states = after(states, x -> evalUnboxed(d, x));
                 if (n.getInitializers() != null)
                     for (ExpressionTree x : n.getInitializers()) states = after(states, y -> eval(x, y));
-                Size size =
-                        mode == Mode.CERTAIN && n.getInitializers() != null ? sized(n.getInitializers().size()) : null;
+                Size size = mode == Mode.CERTAIN && n.getInitializers() != null
+                        ? sized(n.getInitializers().size())
+                        : null;
                 yield states.stream().map(x -> new Out(x, nonNull("new").with(size))).toList();
             }
             case LambdaExpressionTree l -> {
@@ -1507,10 +1510,10 @@ public final class Analysis {
                         out.add(new Out(o.s(), number(Constants.of(ti, u))));
                         continue;
                     }
-                    boolean up =
-                            u.getKind() == Tree.Kind.PREFIX_INCREMENT || u.getKind() == Tree.Kind.POSTFIX_INCREMENT;
-                    boolean first =
-                            u.getKind() == Tree.Kind.PREFIX_INCREMENT || u.getKind() == Tree.Kind.PREFIX_DECREMENT;
+                    boolean up = u.getKind() == Tree.Kind.PREFIX_INCREMENT
+                            || u.getKind() == Tree.Kind.POSTFIX_INCREMENT;
+                    boolean first = u.getKind() == Tree.Kind.PREFIX_INCREMENT
+                            || u.getKind() == Tree.Kind.PREFIX_DECREMENT;
                     Range is = range(u.getExpression(), o.v()), all = Range.of(type(u.getExpression()));
                     Range then = is == null ? null : is.with(up ? Tree.Kind.PLUS : Tree.Kind.MINUS, Range.of(1));
                     Val v = then == null || !then.within(all) ? val(Null.NON_NULL) : val(Null.NON_NULL).with(then);
@@ -1992,8 +1995,8 @@ public final class Analysis {
             End end = !adds
                     ? null
                     : l.end() != null && l.end().how() == EQUAL && y != null && y.from() >= 0
-                    ? l.end()
-                    : r.end() != null && r.end().how() == EQUAL && x != null && x.from() >= 0 ? r.end() : null;
+                            ? l.end()
+                            : r.end() != null && r.end().how() == EQUAL && x != null && x.from() >= 0 ? r.end() : null;
             if (end != null) v = v.with(new End(end.of(), PAST, end.time()));
         }
         return out == null || !out.within(all) || out.equals(all) ? v : v.with(out);
@@ -2005,8 +2008,9 @@ public final class Analysis {
      */
     private List<Out> operands(BinaryTree b, State s, Tree result) {
         boolean equality = b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO;
-        boolean unbox =
-                equality ? isPrimitive(b.getLeftOperand()) || isPrimitive(b.getRightOperand()) : !isReference(b);
+        boolean unbox = equality
+                ? isPrimitive(b.getLeftOperand()) || isPrimitive(b.getRightOperand())
+                : !isReference(b);
         List<Out> out = new ArrayList<>();
         for (Out l : unbox ? evalUnboxed(b.getLeftOperand(), s) : eval(b.getLeftOperand(), s)) {
             for (Out r : unbox ? evalUnboxed(b.getRightOperand(), l.s()) : eval(b.getRightOperand(), l.s())) {
@@ -2059,7 +2063,7 @@ public final class Analysis {
                 return new Split(limit(yes), r.no());
             }
             case BinaryTree b
-                    when(b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
+                    when (b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
                             && (isNull(b.getLeftOperand()) || isNull(b.getRightOperand())) -> {
                 ExpressionTree x = isNull(b.getRightOperand()) ? b.getLeftOperand() : b.getRightOperand();
                 boolean eq = b.getKind() == Tree.Kind.EQUAL_TO;
@@ -2145,8 +2149,9 @@ public final class Analysis {
                             && Library.asksWords(asks)
                             && (isStatic(asks) || m.getMethodSelect() instanceof MemberSelectTree)) {
                         Boolean said = v.bool() != null ? v.bool() : said(m, asks, o.s());
-                        boolean constant =
-                                asked(m, asks).stream().allMatch(x -> x == null || Constants.of(ti, x) != null);
+                        boolean constant = asked(m, asks).stream().allMatch(
+                                x -> x == null || Constants.of(ti, x) != null
+                        );
                         if (!constant) event(Kind.TEST, e, null, null, new Val(0, Null.NON_NULL, said, null, null));
                         if (said != null) {
                             (said ? yes : no).add(asked(e, said, o.s()));
@@ -2370,8 +2375,8 @@ public final class Analysis {
         for (State x : eq ? yes : no) {
             boolean known = l.n() == Null.NULL || l.n() == Null.NON_NULL;
             boolean other = r.n() == Null.NULL || r.n() == Null.NON_NULL;
-            boolean guess =
-                    mode == Mode.LENIENT && (leftNull && r.n() == Null.UNKNOWN || rightNull && l.n() == Null.UNKNOWN);
+            boolean guess = mode == Mode.LENIENT
+                    && (leftNull && r.n() == Null.UNKNOWN || rightNull && l.n() == Null.UNKNOWN);
             same.add(guess ? x : known ? refine(x, r, l.n()) : other ? refine(x, l, r.n()) : x);
         }
         for (State x : eq ? no : yes) {
@@ -2525,9 +2530,15 @@ public final class Analysis {
             List<Val> values = new ArrayList<>();
             for (int k = 0; k < a.values().size(); k++) {
                 Val v = x.now(a.values().get(k));
-                if (e != null
-                        && k < e.getParameters().size()
-                        && !(e.isVarArgs() && k == e.getParameters().size() - 1)) {
+                if (e != null && e.isVarArgs() && k >= e.getParameters().size() - 1) {
+                    if (Library.refusesNull(e)) {
+                        VariableElement p = e.getParameters().getLast();
+                        event(Kind.ARGUMENT, args.get(k), args.get(k), p, sure(x, v));
+                        Out t = taken(NullAnnotations.of(p), new Out(x, v));
+                        x = t.s();
+                        v = t.v();
+                    }
+                } else if (e != null && k < e.getParameters().size()) {
                     VariableElement p = e.getParameters().get(k);
                     if (!p.asType().getKind().isPrimitive()) {
                         event(Kind.ARGUMENT, args.get(k), args.get(k), p, sure(x, v));
@@ -3020,8 +3031,9 @@ public final class Analysis {
                         if (lambdas == 0) leave(r, new Out(s, unknown()));
                         continue;
                     }
-                    boolean primitive =
-                            lambdas == 0 && method != null && method.getReturnType().getKind().isPrimitive();
+                    boolean primitive = lambdas == 0
+                            && method != null
+                            && method.getReturnType().getKind().isPrimitive();
                     for (Out o : primitive ? evalUnboxed(r.getExpression(), s) : eval(r.getExpression(), s)) {
                         if (lambdas > 0) continue;
                         if (!primitive && method != null)
@@ -3433,8 +3445,8 @@ public final class Analysis {
             s = refine(s, v, Null.NON_NULL);
         }
         Set<String> own = words(c);
-        boolean rest =
-                c.getLabels().isEmpty() || c.getLabels().stream().anyMatch(DefaultCaseLabelTree.class::isInstance);
+        boolean rest = c.getLabels().isEmpty()
+                || c.getLabels().stream().anyMatch(DefaultCaseLabelTree.class::isInstance);
         if (!withNull && (rest || own.size() == c.getLabels().size())) {
             s = among(s, s.now(v), rest ? words : own, rest);
             if (s == null) return List.of();

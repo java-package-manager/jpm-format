@@ -80,7 +80,8 @@ final class Syntax {
             SIMPLE_ENUM = 9;
 
     /**
-     * Where a line starts. {@code LABELED}: the statement of a label that is itself a body without braces, which stays on the label's line.
+     * Where a line starts. {@code CASE_LEVEL}: a statement of a {@code case} group that starts with a block, at the label's
+     * indent, as the block's <code>}</code> is. {@code LABELED}: the statement of a label that is itself a body without braces, which stays on the label's line.
      */
     static final byte STATEMENT = 1,
             CASE = 2,
@@ -88,7 +89,8 @@ final class Syntax {
             BODY = 4,
             ANNOTATED = 5,
             ENUM_CONSTANT = 6,
-            LABELED = 7;
+            LABELED = 7,
+            CASE_LEVEL = 8;
 
     /**
      * {@code PARAMETER}: what follows an annotation of a parameter or record component, which lines up with the
@@ -98,8 +100,15 @@ final class Syntax {
      * label's indent. {@code CALL}: the {@code (} of a method call.
      * {@code UNION}: the {@code (} of a {@code catch} of several types, which wrap after a {@code |} where a line would
      * end past the line width. {@code MEMBER_COMMENT}: a comment right before a member or top-level type.
+     * {@code GUARD}: the {@code (} after a {@code when}.
      */
-    static final int PARAMETER = 1, STATEMENT_END = 2, CASE_END = 4, CALL = 8, UNION = 16, MEMBER_COMMENT = 32;
+    static final int PARAMETER = 1,
+            STATEMENT_END = 2,
+            CASE_END = 4,
+            CALL = 8,
+            UNION = 16,
+            MEMBER_COMMENT = 32,
+            GUARD = 64;
 
     private static final Set<String> TYPE_USE_NULLNESS = Set.of(
             "org.jspecify.annotations.Nullable",
@@ -264,7 +273,8 @@ final class Syntax {
                 case ">" -> {
                     if (role[i] != BIN && !angles.isEmpty()) {
                         int o = angles.pop();
-                        if (o > 0 && tokens.get(o - 1).op(".")) role[i] = TYPE_ARGS_CLOSE;
+                        if (o > 0 && (tokens.get(o - 1).op(".") || tokens.get(o - 1).op("::")))
+                            role[i] = TYPE_ARGS_CLOSE;
                     }
                 }
                 default -> {
@@ -379,8 +389,9 @@ final class Syntax {
             for (Tree t : top) {
                 statement(t);
                 if (t instanceof ClassTree) leadingComments(t);
-                boolean imports =
-                        previous != null && previous.getKind() == Tree.Kind.IMPORT && t.getKind() == Tree.Kind.IMPORT;
+                boolean imports = previous != null
+                        && previous.getKind() == Tree.Kind.IMPORT
+                        && t.getKind() == Tree.Kind.IMPORT;
                 if (previous != null && !imports && s(t) >= 0) {
                     int i = index(e(previous));
                     int end = e(previous);
@@ -762,8 +773,9 @@ final class Syntax {
             if (!firstConstant) brace[index[body]] = SIMPLE_ENUM;
             for (Tree m : t.getMembers()) {
                 if (s(m) < 0 || s(m) < body) continue;
-                boolean constant =
-                        t.getKind() == Tree.Kind.ENUM && m instanceof VariableTree vt && isEnumConstantSyntax(vt);
+                boolean constant = t.getKind() == Tree.Kind.ENUM
+                        && m instanceof VariableTree vt
+                        && isEnumConstantSyntax(vt);
                 if (constant) {
                     members.add(m);
                     int i = code(s(m));
@@ -1033,7 +1045,7 @@ final class Syntax {
         public Void visitExpressionStatement(ExpressionStatementTree t, Void v) {
             int i = index(e(t)) - 1;
             byte st = start[index[at(code(s(t)))]];
-            if (i > 0 && tokens.get(i).op(";") && (st == STATEMENT || st == CASE_STATEMENT)) {
+            if (i > 0 && tokens.get(i).op(";") && (st == STATEMENT || st == CASE_STATEMENT || st == CASE_LEVEL)) {
                 flags[index[at(i)]] |= STATEMENT_END;
             }
             return super.visitExpressionStatement(t, v);
@@ -1080,6 +1092,11 @@ final class Syntax {
                         if (first < tokens.size() && k < tokens.size()) alignTo[index[at(k)]] = at(first);
                     }
                 }
+                if (c.getGuard() != null && !labels.isEmpty()) {
+                    int when = code(e(labels.getLast())), open = when + 1;
+                    if (open < tokens.size() && tokens.get(when).word("when") && tokens.get(open).op("("))
+                        flags[index[at(open)]] |= GUARD;
+                }
                 if (c.getCaseKind() == CaseTree.CaseKind.RULE && c.getBody() != null) {
                     flags[index[at(index(e(c)) - 1)]] |= CASE_END;
                     int b = code(s(c.getBody()));
@@ -1098,14 +1115,15 @@ final class Syntax {
                         int end = index(e(last)) - 1;
                         if (ends && end >= 0) flags[index[at(end)]] |= CASE_END;
                     }
-                    boolean first = true;
+                    boolean first = true, level = false;
                     for (StatementTree st : c.getStatements()) {
                         int k = code(s(st));
                         if (k >= tokens.size()) continue;
                         int sat = at(k);
                         boolean block = st instanceof BlockTree;
                         if (block && first && colon >= 0 && k == colon + 1) joinBefore[index[sat]] = true;
-                        start[index[sat]] = CASE_STATEMENT;
+                        level |= first && block;
+                        start[index[sat]] = level ? CASE_LEVEL : CASE_STATEMENT;
                         breakBefore[index[sat]] = !(first && block);
                         first = false;
                     }

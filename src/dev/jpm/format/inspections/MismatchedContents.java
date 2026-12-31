@@ -28,13 +28,15 @@ final class MismatchedContents {
     }
 
     static final class MismatchedStringBuilderQueryUpdate extends MismatchedCollections {
-        private static final List<String> BUILDERS =
-                List.of("java.lang.StringBuilder", "java.lang.StringBuffer", "java.util.StringJoiner");
+        private static final List<String> BUILDERS = List.of(
+                "java.lang.StringBuilder", "java.lang.StringBuffer", "java.util.StringJoiner"
+        );
         /**
          * Methods that may add something and return the builder.
          */
-        private static final Set<String> ADDING =
-                Set.of("add", "append", "appendCodePoint", "insert", "repeat", "replace");
+        private static final Set<String> ADDING = Set.of(
+                "add", "append", "appendCodePoint", "insert", "repeat", "replace"
+        );
         /**
          * Methods that change the builder, but add nothing to an empty one, and return it.
          */

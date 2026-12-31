@@ -105,15 +105,19 @@ public class Spacing<T extends Comparable<? super T>> {
                 ? b
                 // mid
                 : c;
-        foo(a, b, () -> bar());
+        foo(a,
+                b, () ->
+                        bar());
         foo(new Object() {
             void q() {
             }
         }, 1);
-        x = foo(1).bar(new int[]{
-            1,
-            2
-        });
-        return a && b;
+        x = foo(1)
+                .bar(new int[]{
+                    1,
+                    2
+                });
+        return a
+                && b;
     }
 }

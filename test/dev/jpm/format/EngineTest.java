@@ -372,8 +372,9 @@ class EngineTest {
         write("src/module-info.java", "module m {\n    exports api;\n    opens data;\n}\n");
         for (String pkg : List.of("api", "data", "impl"))
             write("src/" + pkg + "/A.java", "package " + pkg + ";\n\npublic class A {\n" + members);
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         Map<String, List<Finding>> found = Workspace.open(dir, typed, false, w -> {
         }).engine.projectFindings(
                 List.of("src/api/A.java", "src/data/A.java", "src/impl/A.java")
@@ -485,8 +486,9 @@ class EngineTest {
                 "class A implements java.io.Serializable {\n    private static final long serialVersionUID = 1;\n}\n"
         );
         for (Integer release : new Integer[]{null, 14, 11}) {
-            Project.Module module =
-                    new Project.Module(dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release);
+            Project.Module module = new Project.Module(
+                    dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release
+            );
             assertEquals(
                     release != null && release < 14 ? List.of() : List.of("2 MissingSerialAnnotation"),
                     styles(module, "src/A.java")
@@ -515,16 +517,14 @@ class EngineTest {
                 }
                 """);
         Map<Integer, List<String>> want = Map.of(
-                8,
-                List.of(),
-                11,
-                List.of("7 ReadWriteStringCanBeUsed"),
-                17,
-                List.of("7 ReadWriteStringCanBeUsed", "12 PatternVariableCanBeUsed")
+                8, List.of(),
+                11, List.of("7 ReadWriteStringCanBeUsed"),
+                17, List.of("7 ReadWriteStringCanBeUsed", "12 PatternVariableCanBeUsed")
         );
         for (int release : List.of(8, 11, 17)) {
-            Project.Module module =
-                    new Project.Module(dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release);
+            Project.Module module = new Project.Module(
+                    dir, List.of(dir.resolve("src")), List.of(), List.of(), null, release
+            );
             assertEquals(want.get(release), styles(module, "src/A.java"));
         }
     }
@@ -624,8 +624,9 @@ class EngineTest {
                 "package b;\n\nclass B {\n    static int two = new a.A().two;\n    static int n = two + B.n;\n}\n"
         );
         write("src/a/C.java", "package a;\n\nclass C {\n    static int n = A.sum(null) + new A().four;\n}\n");
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         List<Finding> found = Workspace.open(dir, typed, false, w -> {
         })
                 .engine.projectFindings(List.of("src/a/A.java"))
@@ -745,8 +746,9 @@ class EngineTest {
                     }
                 }
                 """);
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("test")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("test")), List.of())), null
+        );
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
         Map<String, List<Finding>> found = ws.engine.projectFindings(
@@ -857,12 +859,14 @@ class EngineTest {
                 + "            return false;\n        }\n    }\n}\n";
         write("src/com/acme/Base.java", base);
         write("src/com/acme/Cow.java", cow);
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
-        List<Map.Entry<String, String>> files =
-                List.of(Map.entry("src/com/acme/Base.java", base), Map.entry("src/com/acme/Cow.java", cow));
+        List<Map.Entry<String, String>> files = List.of(
+                Map.entry("src/com/acme/Base.java", base), Map.entry("src/com/acme/Cow.java", cow)
+        );
         List<List<String>> alone = new ArrayList<>();
         for (Map.Entry<String, String> f : files) {
             alone.add(ws.engine.run(f.getKey(), f.getValue(), Engine.Mode.CHECK)
@@ -895,8 +899,9 @@ class EngineTest {
     void rulesThatCheckTheSameVersionOfAFileShareOneJavacTask() throws IOException {
         String code = "package com.acme;\n\nclass A {\n    java.util.List<String> names;\n}\n";
         write("src/com/acme/A.java", code);
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
         FileContext.Javac javac = ws.engine.javac(new Source("src/com/acme/A.java", code), null);
@@ -918,8 +923,9 @@ class EngineTest {
 
     @Test
     void aFileWithErrorsIsNotCheckedAgain() throws IOException {
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
         String code = "package com.acme;\n\nimport missing.Dep;\n\nclass A {\n}\n";
@@ -936,8 +942,9 @@ class EngineTest {
 
     @Test
     void errorsAreKnownForEveryFileOfABatch() throws IOException {
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         Map<Path, String> texts = new HashMap<>();
         for (int i = 0; i < 150; i++) {
             String code = "package com.acme;\n\nimport missing.Dep;\n\nclass A" + i + " {\n}\n";
@@ -964,8 +971,9 @@ class EngineTest {
         Files.write(cls, bytes);
         String code = "package com.acme;\n\npublic class A extends com.lib.Base {\n    public void f() {\n    }\n}\n";
         write("src/com/acme/A.java", code);
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(lib))), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of(lib))), null
+        );
         List<String> warnings = new ArrayList<>();
         Workspace ws = Workspace.open(dir, typed, false, warnings::add);
         ws.engine.run("src/com/acme/A.java", code, Engine.Mode.CHECK);
@@ -981,8 +989,9 @@ class EngineTest {
     @Test
     void aModuleDeclarationOutsideAModularSourceFolderIsAttributedWithoutAWarning() throws IOException {
         write("src/com/acme/A.java", "package com.acme;\n\nclass A {\n}\n");
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         List<String> warnings = new ArrayList<>();
         Workspace ws = Workspace.open(dir, typed, false, warnings::add);
         ws.engine.run("X.java", "module com.acme {\n}\n", Engine.Mode.CHECK);
@@ -1219,8 +1228,9 @@ class EngineTest {
         assertEquals("^1.2", ExternalFormatter.parse("github:me/fmt@^1.2", root, null).version());
         assertEquals("#main", ExternalFormatter.parse("codeberg:me/fmt#main", root, null).version());
         assertEquals("github:me/repo/fmt", ExternalFormatter.parse("github:me/repo/fmt#main", root, null).key());
-        ExternalFormatter.Spec jar =
-                ExternalFormatter.parse("https://example.com/f.jar#sha256=" + "a".repeat(64), root, null);
+        ExternalFormatter.Spec jar = ExternalFormatter.parse(
+                "https://example.com/f.jar#sha256=" + "a".repeat(64), root, null
+        );
         assertEquals(new ExternalFormatter.Spec("jar", "https://example.com/f.jar", "a".repeat(64), root, null), jar);
         assertNull(ExternalFormatter.parse("https://example.com/f.jar", root, null).version());
         assertThrows(FormatException.class, () -> ExternalFormatter.parse("https://example.com/f.zip", root, null));
@@ -1274,8 +1284,9 @@ class EngineTest {
         write("jpm-format.jsonc", "{ \"java\": { \"style\": \"" + jarFile.toUri() + "#sha256=" + sha + "\" } }");
         Config.Settings s = open().config.settings("A.java");
         assertFalse(s.ownStyle());
-        FileContext ctx =
-                new FileContext(new Source("A.java", "class a {}\n"), null, Severity.ERROR, s, null, new ArrayList<>());
+        FileContext ctx = new FileContext(
+                new Source("A.java", "class a {}\n"), null, Severity.ERROR, s, null, new ArrayList<>()
+        );
         assertEquals("class A {}\n", ExternalFormatter.format(s.externalFormatter(), ctx));
         assertTrue(Files.isDirectory(dir.resolve(".cache/format/formatters")), "the jar is kept in the cache");
         write(
@@ -1283,8 +1294,9 @@ class EngineTest {
                 "{ \"java\": { \"style\": \"" + jarFile.toUri() + "#sha256=" + "0".repeat(64) + "\" } }"
         );
         Config.Settings wrong = open().config.settings("A.java");
-        FormatException e =
-                assertThrows(FormatException.class, () -> ExternalFormatter.format(wrong.externalFormatter(), ctx));
+        FormatException e = assertThrows(
+                FormatException.class, () -> ExternalFormatter.format(wrong.externalFormatter(), ctx)
+        );
         assertTrue(e.getMessage().contains("has SHA-256 " + sha), e.getMessage());
     }
 
@@ -1666,10 +1678,8 @@ class EngineTest {
         assertEquals(
                 new SpotlessSteps.Step("jsonSimple", null, Map.of("indent", 2L)),
                 SpotlessSteps.parse(List.of(Map.of(
-                                "include",
-                                List.of("*.json"),
-                                "steps",
-                                List.of(Map.of("step", "jsonSimple", "indent", 2L))
+                                "include", List.of("*.json"),
+                                "steps", List.of(Map.of("step", "jsonSimple", "indent", 2L))
                         )))
                         .getFirst()
                         .steps()
@@ -1777,8 +1787,9 @@ class EngineTest {
         assertEquals(ids.indexOf("JavaFormat") - 1, ids.indexOf("Banner"));
         assertTrue(ids.contains("NoPrintln"));
 
-        Engine.Result r =
-                ws.engine.run("src/A.java", "class A { void f() { System.out.println(); } }", Engine.Mode.FORMAT);
+        Engine.Result r = ws.engine.run(
+                "src/A.java", "class A { void f() { System.out.println(); } }", Engine.Mode.FORMAT
+        );
         assertEquals("// banner\nclass A {\n    void f() {\n        System.out.println();\n    }\n}\n", r.output());
         assertEquals(List.of("4:9 custom/NoPrintln No println"), r.findings().stream().map(Finding::brief).toList());
         assertEquals(Severity.ERROR, r.findings().getFirst().severity());
@@ -1860,8 +1871,9 @@ class EngineTest {
         ByteArrayOutputStream json = new ByteArrayOutputStream();
         Reporter.named("json").report(rs, sum, ws.registry, new PrintStream(json, true, StandardCharsets.UTF_8));
         Map<String, Object> parsed = Json.object(json.toString(StandardCharsets.UTF_8), "json");
-        @SuppressWarnings("unchecked") List<Map<String, Object>> fs =
-                (List<Map<String, Object>>) parsed.get("findings");
+        @SuppressWarnings("unchecked") List<Map<String, Object>> fs = (List<Map<String, Object>>) parsed.get(
+                "findings"
+        );
         assertEquals(r.findings(), fs.stream().map(Reporter::fromJson).toList());
 
         ByteArrayOutputStream sarif = new ByteArrayOutputStream();
@@ -2030,14 +2042,13 @@ class EngineTest {
             asked.add(d);
             return List.of();
         };
-        int code =
-                new Lsp(
-                        new ByteArrayInputStream(in.toString().getBytes(StandardCharsets.UTF_8)),
-                        new ByteArrayOutputStream(),
-                        checker,
-                        Runnable::run
-                )
-                        .run();
+        int code = new Lsp(
+                new ByteArrayInputStream(in.toString().getBytes(StandardCharsets.UTF_8)),
+                new ByteArrayOutputStream(),
+                checker,
+                Runnable::run
+        )
+                .run();
         assertEquals(0, code);
         assertEquals(List.of(), asked);
     }
@@ -2082,14 +2093,13 @@ class EngineTest {
                     .append(m);
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        int code =
-                new Lsp(
-                        new ByteArrayInputStream(in.toString().getBytes(StandardCharsets.UTF_8)),
-                        out,
-                        checker,
-                        Runnable::run
-                )
-                        .run();
+        int code = new Lsp(
+                new ByteArrayInputStream(in.toString().getBytes(StandardCharsets.UTF_8)),
+                out,
+                checker,
+                Runnable::run
+        )
+                .run();
         assertEquals(0, code);
         assertEquals(List.of(dir, dir), asked);
         String o = out.toString(StandardCharsets.UTF_8);
@@ -2100,25 +2110,18 @@ class EngineTest {
             if ("textDocument/publishDiagnostics".equals(msg.get("method"))) published.add(msg.get("params"));
         }
         Map<String, Object> expected = Map.of(
-                "uri",
-                uri,
+                "uri", uri,
                 "diagnostics",
                 List.of(Map.of(
                         "range",
                         Map.of(
-                                "start",
-                                Map.of("line", 2L, "character", 2L),
-                                "end",
-                                Map.of("line", 2L, "character", 32L)
+                                "start", Map.of("line", 2L, "character", 2L),
+                                "end", Map.of("line", 2L, "character", 32L)
                         ),
-                        "severity",
-                        2L,
-                        "source",
-                        "jpm",
-                        "code",
-                        "dependencies",
-                        "message",
-                        "g:a is not pinned (use a range)"
+                        "severity", 2L,
+                        "source", "jpm",
+                        "code", "dependencies",
+                        "message", "g:a is not pinned (use a range)"
                 ))
         );
         List<Object> withProblems = published.stream()
@@ -2168,24 +2171,19 @@ class EngineTest {
                 .filter(m -> "textDocument/publishDiagnostics".equals(m.get("method")))
                 .map(m -> m.get("params"))
                 .toList();
-        Map<String, Object> line2 =
-                Map.of("start", Map.of("line", 1L, "character", 0L), "end", Map.of("line", 1L, "character", 5L));
+        Map<String, Object> line2 = Map.of(
+                "start", Map.of("line", 1L, "character", 0L), "end", Map.of("line", 1L, "character", 5L)
+        );
         assertEquals(
                 List.of(Map.of(
-                        "uri",
-                        uri,
+                        "uri", uri,
                         "diagnostics",
                         List.of(Map.of(
-                                "range",
-                                line2,
-                                "severity",
-                                1L,
-                                "source",
-                                "jpm-format",
-                                "code",
-                                "style/SpotlessSteps",
-                                "message",
-                                "Not formatted by properties"
+                                "range", line2,
+                                "severity", 1L,
+                                "source", "jpm-format",
+                                "code", "style/SpotlessSteps",
+                                "message", "Not formatted by properties"
                         ))
                 )),
                 published,
@@ -2198,13 +2196,10 @@ class EngineTest {
                 List.of(Map.of(
                         "range",
                         Map.of(
-                                "start",
-                                Map.of("line", 0L, "character", 0L),
-                                "end",
-                                Map.of("line", 3L, "character", 0L)
+                                "start", Map.of("line", 0L, "character", 0L),
+                                "end", Map.of("line", 3L, "character", 0L)
                         ),
-                        "newText",
-                        "a=1\nb=2\nc=3\n"
+                        "newText", "a=1\nb=2\nc=3\n"
                 )),
                 results.get(2L),
                 o

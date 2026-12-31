@@ -53,8 +53,8 @@ class Blocks // c
             p();
         } catch (final IllegalArgumentException | IllegalStateException | UnsupportedOperationException |
                        ArithmeticException e) {
-        } catch (IllegalArgumentException | IllegalStateException |
-                                                        UnsupportedOperationException | ClassCastException eee) {
+        } catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException |
+                 ClassCastException eee) {
         }
     }
 
@@ -95,8 +95,9 @@ class Blocks // c
     }
 
     int f(Object o) {
-        return new F(o, 1) + g(a, new F(b, () -> {
-            c();
-        }));
+        return new F(o,
+                1) + g(a, new F(b, () -> {
+                    c();
+                }));
     }
 }

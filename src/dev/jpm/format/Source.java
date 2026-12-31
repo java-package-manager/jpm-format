@@ -122,8 +122,8 @@ public final class Source {
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         List<JavaFileObject> objects = new ArrayList<>();
         for (Source s : files) objects.add(fileObject(s.path, s.text));
-        JavacTask task =
-                (JavacTask) JAVAC.getTask(quiet(), null, diags, List.of("-proc:none", "-Xlint:none"), null, objects);
+        JavacTask task = (JavacTask) JAVAC.getTask(quiet(), null, diags, List.of("-proc:none", "-Xlint:none"), null,
+                objects);
         List<CompilationUnitTree> trees = new ArrayList<>();
         try {
             for (CompilationUnitTree u : task.parse()) trees.add(u);

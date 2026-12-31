@@ -6,6 +6,7 @@ import dev.jpm.format.api.Lint;
 import dev.jpm.format.api.Rules;
 import dev.jpm.format.api.Severity;
 import dev.jpm.format.rules.MissingContract;
+import dev.jpm.format.rules.MissingUnmodifiable;
 import dev.jpm.format.rules.OnDemandImport;
 import dev.jpm.format.rules.TrailingComma;
 import dev.jpm.format.style.StyleRule;
@@ -68,8 +69,9 @@ public final class Config {
     /**
      * The default groups: all other imports, then javax.* and java.*, then static imports.
      */
-    static final List<List<String>> DEFAULT_GROUPS =
-            List.of(List.of("*"), List.of("javax.*", "java.*"), List.of("static *"));
+    static final List<List<String>> DEFAULT_GROUPS = List.of(
+            List.of("*"), List.of("javax.*", "java.*"), List.of("static *")
+    );
 
     /**
      * The rules whose fixes {@code jpm format} applies without {@code linter.quickFix}: their fixes cannot change what
@@ -85,7 +87,8 @@ public final class Config {
             "RedundantTypeArguments",
             "Convert2Diamond",
             "RedundantCast",
-            MissingContract.ID
+            MissingContract.ID,
+            MissingUnmodifiable.ID
     );
 
     /**
@@ -473,8 +476,9 @@ public final class Config {
      * What {@code "default"} takes: the settings every file type has, which apply to each type that does not set them
      * itself.
      */
-    static final Set<String> DEFAULTS =
-            Set.of("lineWidth", "indentWidth", "continuationIndentWidth", "maxBlankLines", "useTabs");
+    static final Set<String> DEFAULTS = Set.of(
+            "lineWidth", "indentWidth", "continuationIndentWidth", "maxBlankLines", "useTabs"
+    );
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> effective(String rel) {
@@ -520,8 +524,9 @@ public final class Config {
         }
         Object ec = f.get("eclipseConfig");
         if (ec != null && !(ec instanceof String)) throw new FormatException("java.eclipseConfig must be a path");
-        ExternalFormatter.Spec external =
-                ExternalFormatter.parse(style, root, ec == null ? null : root.resolve((String) ec));
+        ExternalFormatter.Spec external = ExternalFormatter.parse(
+                style, root, ec == null ? null : root.resolve((String) ec)
+        );
         int maxBlank = range(f.getOrDefault("maxBlankLines", 1L), "java.maxBlankLines", 1, 10);
         String header = null;
         Object h = f.get("licenseHeader");

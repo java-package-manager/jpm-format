@@ -42,8 +42,9 @@ final class Uninitialized extends Inspection {
     private static final Pattern FILLED = Pattern.compile(
             "Entity|Embeddable|MappedSuperclass|Document|Data|Value|Builder|\\w*Constructor|\\w*Properties|\\w*Config\\w*"
     );
-    private static final Set<String> SAYS_NOTHING =
-            Set.of("Override", "SuppressWarnings", "Deprecated", "Contract", "ApiStatus");
+    private static final Set<String> SAYS_NOTHING = Set.of(
+            "Override", "SuppressWarnings", "Deprecated", "Contract", "ApiStatus"
+    );
 
     Uninitialized() {
         super(
@@ -147,8 +148,8 @@ final class Uninitialized extends Inspection {
                 new TreeScanner<Void, Void>() {
                     @Override
                     public Void visitMethodInvocation(MethodInvocationTree t, Void v) {
-                        found[0] |=
-                                t.getMethodSelect() instanceof IdentifierTree i && i.getName().contentEquals("this");
+                        found[0] |= t.getMethodSelect() instanceof IdentifierTree i
+                                && i.getName().contentEquals("this");
                         return super.visitMethodInvocation(t, v);
                     }
                 }.scan(m.getBody(), null);

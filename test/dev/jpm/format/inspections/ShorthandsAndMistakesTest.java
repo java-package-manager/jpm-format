@@ -162,13 +162,12 @@ class ShorthandsAndMistakesTest {
 
     @Test
     void fixesDoTheSame() {
-        String head =
-                "import java.io.*;\nimport java.math.*;\nimport java.time.*;\nimport java.util.*;\nimport "
-                        + "java.util.stream.*;\n"
-                        + "class A { static class P { static int n; } static class Q extends P {} void f(boolean a, "
-                        + "boolean b, int x, long l, String s, String[] t, byte[] y, "
-                        + "Optional<String> o, Map<String, Integer> m, List<String> i, StringBuilder q, BigDecimal d, "
-                        + "LocalDate e, Random r) throws Exception { ";
+        String head = "import java.io.*;\nimport java.math.*;\nimport java.time.*;\nimport java.util.*;\nimport "
+                + "java.util.stream.*;\n"
+                + "class A { static class P { static int n; } static class Q extends P {} void f(boolean a, "
+                + "boolean b, int x, long l, String s, String[] t, byte[] y, "
+                + "Optional<String> o, Map<String, Integer> m, List<String> i, StringBuilder q, BigDecimal d, "
+                + "LocalDate e, Random r) throws Exception { ";
         String[][] all = {
             {"SimplifiableBooleanExpression", "a = !(a ^ b);", "a = a == b;"},
             {"SimplifiableBooleanExpression", "a = b && !(a ^ x > 1);", "a = b && (a == (x > 1));"},

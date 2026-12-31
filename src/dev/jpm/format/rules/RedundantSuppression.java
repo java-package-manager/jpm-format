@@ -45,8 +45,9 @@ public final class RedundantSuppression implements Lint {
     /**
      * javac's lint categories whose suppressions are judged.
      */
-    static final List<String> KEYS =
-            List.of("unchecked", "deprecation", "removal", "cast", "fallthrough", "serial", "rawtypes");
+    static final List<String> KEYS = List.of(
+            "unchecked", "deprecation", "removal", "cast", "fallthrough", "serial", "rawtypes"
+    );
 
     /**
      * One use of a key: the literal, the values of its annotation and the declaration the annotation is on.

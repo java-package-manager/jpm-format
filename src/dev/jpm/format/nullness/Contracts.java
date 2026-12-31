@@ -428,8 +428,8 @@ public final class Contracts {
         List<Failure> failures = path == null
                 ? Library.failures(m)
                 : clauses.stream().anyMatch(c -> c.unconditional() && c.effect() == Clause.Effect.FAIL)
-                ? List.of()
-                : failures(path, m);
+                        ? List.of()
+                        : failures(path, m);
         return new Known(
                 clauses,
                 explicit,

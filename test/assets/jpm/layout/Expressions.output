@@ -26,7 +26,9 @@ class Expressions {
                 .projectName(plugin.getName())
                 .scheduler(
                         (task, initialDelay, period, unit) ->
-                                server.getScheduler().schedule(plugin, task, toTicks(initialDelay, unit), true)::cancel
+                                server.getScheduler().schedule(
+                                        plugin, task, toTicks(initialDelay, unit), true
+                                )::cancel
                 )
                 .scheduler(
                         (task, initialDelay, period, unit) ->
@@ -39,12 +41,14 @@ class Expressions {
     }
 
     void anonymous() {
-        add(new List<Empty>(minecraft, this.width, height - 2, HEIGHT, 1) {
+        add(new List<Empty>(minecraft, this.width, height - 2,
+                HEIGHT, 1) {
         });
         add(a, new List<Empty>(b) {
             int f;
         });
-        Object o = new List<Empty>(a, b) {
+        Object o = new List<Empty>(a,
+                b) {
             int f;
         };
     }

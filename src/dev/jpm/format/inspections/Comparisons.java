@@ -179,8 +179,8 @@ final class Comparisons {
                         String of = m.getName().contentEquals("compareTo") && m.getParameters().size() == 1
                                 ? "java.lang.Comparable"
                                 : m.getName().contentEquals("compare") && m.getParameters().size() == 2
-                                ? "java.util.Comparator"
-                                : null;
+                                        ? "java.util.Comparator"
+                                        : null;
                         if (of != null && s.isA(e.getEnclosingElement().asType(), of)) results(m.getBody());
                     }
                     return super.visitMethod(m, v);

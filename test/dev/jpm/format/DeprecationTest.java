@@ -87,8 +87,8 @@ class DeprecationTest {
         String text = "package q; " + source;
         write("q/Use.java", text);
         Registry registry = Registry.builtins();
-        Engine engine =
-                new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true, w -> {
+        Engine engine = new Engine(project, Config.of(dir, Json.object("{}", "test"), registry.rules), registry, true,
+                w -> {
                 });
         return engine.run("q/Use.java", text, Engine.Mode.CHECK)
                 .findings()

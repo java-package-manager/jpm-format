@@ -751,8 +751,8 @@ final class Declarations {
                     VariableTree f = serialVersionUid(c);
                     if (f != null) {
                         Set<Modifier> m = f.getModifiers().getFlags();
-                        boolean isLong =
-                                f.getType() instanceof PrimitiveTypeTree p && p.getPrimitiveTypeKind() == TypeKind.LONG;
+                        boolean isLong = f.getType() instanceof PrimitiveTypeTree p
+                                && p.getPrimitiveTypeKind() == TypeKind.LONG;
                         if (!m.contains(Modifier.STATIC) || !m.contains(Modifier.FINAL) || !isLong) {
                             int at = s.source().indexOf("serialVersionUID", s.end(f.getType()));
                             s.report(at, at + 16, "'serialVersionUID' is not declared 'static final long'", null);
@@ -913,8 +913,9 @@ final class Declarations {
             new Visitor(s) {
                 @Override
                 public Void visitClass(ClassTree c, Void v) {
-                    boolean cloneable =
-                            c.getImplementsClause().stream().anyMatch(t -> Scan.simpleName(t).equals("Cloneable"));
+                    boolean cloneable = c.getImplementsClause().stream().anyMatch(
+                            t -> Scan.simpleName(t).equals("Cloneable")
+                    );
                     boolean hasClone = c.getMembers().stream().anyMatch(m -> m instanceof MethodTree mt
                             && mt.getName().contentEquals("clone")
                             && mt.getParameters().isEmpty());
@@ -1057,18 +1058,17 @@ final class Declarations {
     }
 
     static boolean uses(Tree root, String name) {
-        Boolean found =
-                new TreeScanner<Boolean, Void>() {
-                    @Override
-                    public Boolean visitIdentifier(IdentifierTree t, Void v) {
-                        return t.getName().contentEquals(name);
-                    }
+        Boolean found = new TreeScanner<Boolean, Void>() {
+            @Override
+            public Boolean visitIdentifier(IdentifierTree t, Void v) {
+                return t.getName().contentEquals(name);
+            }
 
-                    @Override
-                    public Boolean reduce(Boolean a, Boolean b) {
-                        return Boolean.TRUE.equals(a) || Boolean.TRUE.equals(b);
-                    }
-                }.scan(root, null);
+            @Override
+            public Boolean reduce(Boolean a, Boolean b) {
+                return Boolean.TRUE.equals(a) || Boolean.TRUE.equals(b);
+            }
+        }.scan(root, null);
         return Boolean.TRUE.equals(found);
     }
 
@@ -1185,8 +1185,9 @@ final class Declarations {
                                     && s.start(ctor) >= 0
                                     && ctor.getModifiers().getAnnotations().isEmpty()
                                     && !s.hasComment(ctor.getBody())) {
-                                boolean compact =
-                                        !s.source().substring(s.start(ctor), s.start(ctor.getBody())).contains("(");
+                                boolean compact = !s.source()
+                                        .substring(s.start(ctor), s.start(ctor.getBody()))
+                                        .contains("(");
                                 List<? extends StatementTree> st = ctor.getBody().getStatements();
                                 boolean redundant = compact ? st.isEmpty() : assignsEach(st, ctor, components);
                                 if (redundant) {
@@ -1400,10 +1401,12 @@ final class Declarations {
                                     && topLevelOnce(statics.getFirst(), n)
                                     && ctors.stream().noneMatch(ct -> assigns(ct.getBody(), n) > 0);
                         } else {
-                            boolean byInit =
-                                    inits.stream().filter(b -> !b.isStatic()).anyMatch(b -> topLevelOnce(b, n));
-                            List<MethodTree> real =
-                                    ctors.stream().filter(ct -> s.start(ct) >= 0 && !delegates(ct)).toList();
+                            boolean byInit = inits.stream()
+                                    .filter(b -> !b.isStatic())
+                                    .anyMatch(b -> topLevelOnce(b, n));
+                            List<MethodTree> real = ctors.stream()
+                                    .filter(ct -> s.start(ct) >= 0 && !delegates(ct))
+                                    .toList();
                             if (byInit) {
                                 ok = ctors.stream().noneMatch(ct -> assigns(ct.getBody(), n) > 0);
                             } else {

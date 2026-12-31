@@ -474,8 +474,8 @@ final class Sharing {
                 private boolean isParallel(ExpressionTree chain) {
                     boolean parallel = false;
                     for (ExpressionTree e = Scan.strip(chain);
-                            e instanceof MethodInvocationTree m;
-                            e = Scan.strip(Scan.receiver(m))) {
+                         e instanceof MethodInvocationTree m;
+                         e = Scan.strip(Scan.receiver(m))) {
                         if (Scan.calls(m, "sequential", 0)) return false;
                         parallel |= Scan.calls(m, "parallelStream", 0) || Scan.calls(m, "parallel", 0);
                     }
@@ -745,8 +745,9 @@ final class Sharing {
                 private boolean check(Tree t, Element map) {
                     if (!(t instanceof MethodInvocationTree m)) return false;
                     ExpressionTree on = Scan.receiver(m);
-                    boolean change =
-                            CHANGES.contains(Scan.name(m)) && on != null && map.equals(s.element(Scan.strip(on)));
+                    boolean change = CHANGES.contains(Scan.name(m))
+                            && on != null
+                            && map.equals(s.element(Scan.strip(on)));
                     if (!change && !(Where.isField(map) && isAgain(m, on))) return false;
                     s.report(
                             m,

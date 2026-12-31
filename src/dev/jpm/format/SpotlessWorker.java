@@ -99,8 +99,9 @@ final class SpotlessWorker {
                         (String) req.get("version"),
                         (Map<String, Object>) req.get("options")
                 );
-                SpotlessSteps.Fn fn =
-                        made.computeIfAbsent(root + "\n" + step, k -> SpotlessSteps.factory.apply(root, step));
+                SpotlessSteps.Fn fn = made.computeIfAbsent(
+                        root + "\n" + step, k -> SpotlessSteps.factory.apply(root, step)
+                );
                 answer.put("text", fn.format((String) req.get("text"), new File((String) req.get("file"))));
             } catch (NativeTools.Unavailable e) {
                 answer.put("error", e.getMessage());

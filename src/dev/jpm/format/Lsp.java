@@ -299,10 +299,8 @@ class Lsp {
                         Map.of("codeActionKinds", List.of("quickfix", FIX_ALL), "resolveProvider", resolvesEdits)
                 );
                 return Map.of(
-                        "capabilities",
-                        caps,
-                        "serverInfo",
-                        Map.of("name", "jpm-format", "version", Main.VERSION)
+                        "capabilities", caps,
+                        "serverInfo", Map.of("name", "jpm-format", "version", Main.VERSION)
                 );
             }
             case "initialized", "$/cancelRequest", "$/setTrace", "workspace/didChangeConfiguration", "exit" -> {

@@ -137,15 +137,23 @@ public final class Engine {
     private Result quickFix(Result r) {
         if (r.syntaxError() || r.findings().isEmpty() || !r.path().endsWith(".java")) return r;
         Config.Settings settings = config.settings(r.path());
+        if (edits(r, settings).isEmpty()) return r;
         Result cur = r;
+        String source = r.original();
         for (int round = 0; round < QUICK_FIX_ROUNDS; round++) {
-            List<Fix.Edit> edits = new ArrayList<>();
-            for (Finding f : cur.findings()) {
-                if (f.fix() == null || !settings.quickFix(f.rule(), f.fix())) continue;
-                List<Fix.Edit> all = new ArrayList<>(edits);
-                all.addAll(f.fix().edits());
-                if (disjoint(all)) edits.addAll(f.fix().edits());
-            }
+            Result asItIs = once(r.path(), source, Mode.CHECK);
+            List<Fix.Edit> edits = asItIs.syntaxError() ? List.of() : edits(asItIs, settings);
+            String fixed = Fix.apply(source, edits);
+            if (fixed.equals(source) || !new Source(r.path(), fixed).errors().isEmpty()) break;
+            source = fixed;
+        }
+        if (!source.equals(r.original())) {
+            Result next = once(r.path(), source, Mode.FORMAT);
+            if (!next.syntaxError())
+                cur = new Result(r.path(), r.original(), next.output(), next.findings(), false);
+        }
+        for (int round = 0; round < QUICK_FIX_ROUNDS; round++) {
+            List<Fix.Edit> edits = edits(cur, settings);
             if (edits.isEmpty()) return cur;
             String fixed = Fix.apply(cur.output(), edits);
             if (fixed.equals(cur.output()) || !new Source(r.path(), fixed).errors().isEmpty()) return cur;
@@ -154,6 +162,20 @@ public final class Engine {
             cur = new Result(r.path(), r.original(), next.output(), next.findings(), false);
         }
         return cur;
+    }
+
+    /**
+     * The edits of the fixes in {@code r} that are applied without asking, but of those that overlap only the first.
+     */
+    private static List<Fix.Edit> edits(Result r, Config.Settings settings) {
+        List<Fix.Edit> edits = new ArrayList<>();
+        for (Finding f : r.findings()) {
+            if (f.fix() == null || !settings.quickFix(f.rule(), f.fix())) continue;
+            List<Fix.Edit> all = new ArrayList<>(edits);
+            all.addAll(f.fix().edits());
+            if (disjoint(all)) edits.addAll(f.fix().edits());
+        }
+        return edits;
     }
 
     /**
@@ -441,8 +463,9 @@ public final class Engine {
         Formatter blame = formatted.lastChange();
         if (blame == null) return differences;
         Lint rule = registry.rules.get(blame.id());
-        FileContext ctx =
-                new FileContext(src, rule, settings.level(rule, registry.builtin(rule)), settings, null, differences);
+        FileContext ctx = new FileContext(
+                src, rule, settings.level(rule, registry.builtin(rule)), settings, null, differences
+        );
         wrap(blame, () -> formatted.out().text).check(ctx);
         List<String> order = registry.rules.all().stream().map(Lint::id).toList();
         List<Finding> ordered = new ArrayList<>(own);
@@ -588,11 +611,12 @@ public final class Engine {
         for (List<String> g : todo.values())
             for (int k = 0; k < g.size(); k += size) chunks.add(g.subList(k, Math.min(g.size(), k + size)));
         Map<String, ProjectIndex.Entry> fresh = new ConcurrentHashMap<>();
-        boolean attributed =
-                chunks.parallelStream().allMatch(c -> attributeFacts(snapshot, keys, c, files, texts, fresh));
+        boolean attributed = chunks.parallelStream().allMatch(
+                c -> attributeFacts(snapshot, keys, c, files, texts, fresh)
+        );
         if (!attributed) return unjudged(null);
-        boolean unchanged =
-                files.values().stream().allMatch(Files::isRegularFile) && classpath.equals(project.classpathKey());
+        boolean unchanged = files.values().stream().allMatch(Files::isRegularFile)
+                && classpath.equals(project.classpathKey());
         ProjectIndex known = unchanged ? index : new ProjectIndex();
         if (!unchanged)
             for (String rel : texts.keySet())
@@ -840,9 +864,8 @@ public final class Engine {
             Config.Settings settings,
             List<Finding> findings
     ) {
-        FileContext ctx =
-                new FileContext(cur, f, Severity.ERROR, settings, typesFor(cur), new ArrayList<>())
-                        .layoutInput(layoutInput);
+        FileContext ctx = new FileContext(cur, f, Severity.ERROR, settings, typesFor(cur), new ArrayList<>())
+                .layoutInput(layoutInput);
         String out;
         try {
             out = f.format(ctx);
@@ -858,9 +881,8 @@ public final class Engine {
         if (debug && !out.equals(cur.text)) {
             Source once = new Source(cur.path, out);
             if (once.errors().isEmpty()) {
-                FileContext c2 =
-                        new FileContext(once, f, Severity.ERROR, settings, typesFor(once), new ArrayList<>())
-                                .layoutInput(layoutInput);
+                FileContext c2 = new FileContext(once, f, Severity.ERROR, settings, typesFor(once), new ArrayList<>())
+                        .layoutInput(layoutInput);
                 String twice;
                 try {
                     twice = Regions.restore(once, f.format(c2));

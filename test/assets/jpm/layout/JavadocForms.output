@@ -65,16 +65,21 @@ class Doc {
     int m;
     /**
      * Text.
-     * */
+     *
+     */
     int n;
     /**
-     * Text. */
+     * Text.
+     */
     int o;
-    /** Text.
+    /**
+     * Text.
      */
     int p;
-    /** Text.
-     * More. */
+    /**
+     * Text.
+     * More.
+     */
     int q;
     /**
      * @param a   the:

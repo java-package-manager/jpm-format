@@ -273,8 +273,8 @@ public final class Deprecation implements Lint {
                     }
                 } else if (constructor != null) {
                     Element declared = ti.trees().getElement(TreePath.getPath(p, constructor));
-                    boolean explicit =
-                            declared != null && ti.elements().getOrigin(declared) == Elements.Origin.EXPLICIT;
+                    boolean explicit = declared != null
+                            && ti.elements().getOrigin(declared) == Elements.Origin.EXPLICIT;
                     at = explicit ? declaredName(constructor, name) : declaredName(c, name);
                 }
                 if (at != null) used(e, at[0], at[1]);
@@ -327,8 +327,9 @@ public final class Deprecation implements Lint {
          * What the annotation of {@code e} and its Javadoc say, for the end of the message.
          */
         String details(Element e) {
-            String reason =
-                    DeprecationReason.of(ctx instanceof FileContext f ? f.javadoc(e) : ti.elements().getDocComment(e));
+            String reason = DeprecationReason.of(
+                    ctx instanceof FileContext f ? f.javadoc(e) : ti.elements().getDocComment(e)
+            );
             return since(argument(e, "since"))
                     + (forRemoval(e) ? " and marked for removal" : "")
                     + (reason.isEmpty() ? "" : ": " + reason);
