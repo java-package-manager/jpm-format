@@ -1,7 +1,7 @@
 # IntelliJ inspections
 
 IntelliJ IDEA's Java inspections that are on by default, and a few that are not, reimplemented on javac's syntax
-tree: 317 of them.
+tree: 318 of them.
 Each id is IntelliJ's short name, so `@SuppressWarnings("<id>")` and `//noinspection <id>` written for
 IntelliJ suppress it here too, as `// jpm-ignore lint/<category>/<id>: <reason>` does. They run with
 `linter.recommended` (the default) and are configured like the other rules, under
@@ -40,6 +40,10 @@ A `serialVersionUID` field that is not `static final` (or not `long`), which ser
 ### EqualsWhichDoesntCheckParameterClass
 
 An `equals(Object)` that never checks the class of its argument (with `instanceof`, `getClass()` or a cast in a `try`), so it can throw `ClassCastException`.
+
+### ImpureEqualsOrHashCode
+
+An `equals(Object)` or `hashCode()` that does more than compute its result: it assigns a field or an array element of this or the other object, or a static one, changes a collection in one, or prints to `System.out` or `System.err`, itself or in a method of the same file that it calls and that cannot be overridden. Collections call both at any time and as often as they like. A private field that only keeps a result (`if (hash == 0) hash = …`) may be assigned. If an `@Contract` says that the method is pure, `Contract` reports it instead. **Needs types.** **Not in IntelliJ.**
 
 ### IteratorHasNextCallsIteratorNext
 

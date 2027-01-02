@@ -2,18 +2,22 @@ package dev.jpm.format.inspections;
 
 import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.BindingPatternTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.IfTree;
+import com.sun.source.tree.InstanceOfTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.TypeCastTree;
 import com.sun.source.tree.UnaryTree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import dev.jpm.format.api.Context;
@@ -24,8 +28,10 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,6 +43,14 @@ public final class Effects {
      * null, {@code at} is the method of a call, and {@code call} says what that does; {@code owner} is {@code io} if it prints.
      */
     record Change(ExpressionTree at, String owner, String call) {
+        /**
+         * What the method does here, to go after "it".
+         */
+        String what(Scan s) {
+            return call == null
+                    ? "changes '" + s.text(at) + "'"
+                    : "calls '" + s.text(at) + "()', which " + call;
+        }
     }
 
     /**
@@ -103,10 +117,14 @@ public final class Effects {
     private static List<Change> of(Scan s, MethodTree m, ExecutableElement e, Set<ExecutableElement> above) {
         List<Change> out = new ArrayList<>();
         Set<String> conditions = new HashSet<>(), assigned = new HashSet<>();
+        Map<Element, String> aliases = new HashMap<>();
         new TreeScanner<Void, Void>() {
             private void target(ExpressionTree t) {
                 ExpressionTree x = Scan.strip(t);
-                if (x instanceof IdentifierTree i) assigned.add(i.getName().toString());
+                if (x instanceof IdentifierTree i) {
+                    assigned.add(i.getName().toString());
+                    aliases.remove(s.element(i));
+                }
                 String owner = owner(x);
                 if (owner != null) out.add(new Change(x, owner, null));
             }
@@ -125,10 +143,34 @@ public final class Effects {
                 if (el != null && el.getKind().isField() && el.getModifiers().contains(Modifier.STATIC))
                     return "static";
                 if (x instanceof MemberSelectTree a) return root(a.getExpression());
+                if (x instanceof TypeCastTree c) return root(c.getExpression());
                 if (!(x instanceof IdentifierTree i) || el == null) return null;
                 if (i.getName().contentEquals("this") || el.getKind().isField()) return "this";
                 int k = e.getParameters().indexOf(el);
-                return k < 0 ? null : "param" + (k + 1);
+                return k < 0 ? aliases.get(el) : "param" + (k + 1);
+            }
+
+            /**
+             * Remembers that {@code variable} is the parameter {@code value}, if it is one, also if that is cast.
+             */
+            private void alias(Tree variable, ExpressionTree value) {
+                ExpressionTree x = Scan.strip(value);
+                while (x instanceof TypeCastTree c) x = Scan.strip(c.getExpression());
+                Element el = s.element(variable);
+                String owner = x instanceof IdentifierTree ? root(x) : null;
+                if (el != null && owner != null && owner.startsWith("param")) aliases.put(el, owner);
+            }
+
+            @Override
+            public Void visitInstanceOf(InstanceOfTree t, Void v) {
+                if (t.getPattern() instanceof BindingPatternTree b) alias(b.getVariable(), t.getExpression());
+                return super.visitInstanceOf(t, v);
+            }
+
+            @Override
+            public Void visitVariable(VariableTree t, Void v) {
+                if (t.getInitializer() != null) alias(t, t.getInitializer());
+                return super.visitVariable(t, v);
             }
 
             @Override
@@ -253,11 +295,12 @@ public final class Effects {
         }.scan(m.getBody(), null);
         out.removeIf(c -> {
             Element f = s.element(c.at());
-            if (c.owner().startsWith("param"))
-                return assigned.contains(e.getParameters()
-                        .get(Integer.parseInt(c.owner().substring(5)) - 1)
-                        .getSimpleName()
-                        .toString());
+            if (c.owner().startsWith("param")
+                    && assigned.contains(e.getParameters()
+                            .get(Integer.parseInt(c.owner().substring(5)) - 1)
+                            .getSimpleName()
+                            .toString()))
+                return true;
             return f != null
                     && f.getKind().isField()
                     && f.getModifiers().contains(Modifier.PRIVATE)

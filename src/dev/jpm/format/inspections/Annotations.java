@@ -193,10 +193,7 @@ final class Annotations {
                         s.report(
                                 c.at(),
                                 "The contract says that the method " + (pure ? "is pure" : "only changes " + mutates)
-                                        + ", but it "
-                                        + (c.call() == null
-                                                ? "changes '" + s.text(c.at()) + "'"
-                                                : "calls '" + s.text(c.at()) + "()', which " + c.call())
+                                        + ", but it " + c.what(s)
                         );
                     }
                 }

@@ -2,12 +2,15 @@ package dev.jpm.format.rules;
 
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ThrowTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.TreeScanner;
 import dev.jpm.format.FileContext;
 import dev.jpm.format.ModuleApi;
 import dev.jpm.format.api.Context;
@@ -38,6 +41,7 @@ import java.util.stream.Collectors;
  * too little or the body certainly breaks it, that is reported and the fix offered. Those that are wrong are reported
  * everywhere. Else only where that is on the class or module path, for methods that cannot be overridden and that a module
  * exports. Where there is no {@code module-info.java} but the config turns the rule on, all that are not private count. Needs types.
+ * {@code equals(Object)} and {@code hashCode()} count also if they can be overridden, and as pure unless they show otherwise.
  */
 public final class MissingContract implements Lint {
     public static final String ID = "MissingContract";
@@ -101,7 +105,7 @@ public final class MissingContract implements Lint {
                 Contracts.Known known = contracts.of(e);
                 if (known.explicit() || known.ends() || isStub(m)) return;
                 List<Clause> clauses = known.clauses().stream().filter(c -> says(c, e)).toList();
-                boolean pure = known.pure()
+                boolean pure = (known.pure() || isAssumedPure(m, e))
                         && !known.fails()
                         && e.getKind() == ElementKind.METHOD
                         && e.getReturnType().getKind() != TypeKind.VOID;
@@ -130,7 +134,11 @@ public final class MissingContract implements Lint {
                 } catch (IllegalArgumentException x) {
                     return;
                 }
-                Contracts.Known shown = contracts.shown(e);
+                Contracts.Known body = contracts.shown(e);
+                boolean open = body == null, assumed = isAssumedPure(m, e);
+                Contracts.Known shown = open && assumed && pureValue == null
+                        ? new Contracts.Known(List.of(), false, true, List.of(), false, null)
+                        : body;
                 if (shown == null || shown.ends() || isStub(m)) return;
                 List<Clause> right = new ArrayList<>(clauses);
                 right.removeIf(c -> Violations.problem(c, e) != null);
@@ -140,7 +148,7 @@ public final class MissingContract implements Lint {
                 boolean wrong = right.size() < clauses.size();
                 List<Clause> now = clauses;
                 boolean known = right.stream().allMatch(c -> implied(c, shown.clauses()));
-                if (wrong && !known) return;
+                if (wrong && (open || !known)) return;
                 if (wrong || asked && known) {
                     List<Clause> better = shown.clauses()
                             .stream()
@@ -152,7 +160,7 @@ public final class MissingContract implements Lint {
                 if (e.getKind() == ElementKind.METHOD) {
                     boolean returns = e.getReturnType().getKind() != TypeKind.VOID;
                     if (isPure) pure = returns && !Effects.any(ctx, m, e);
-                    else pure = returns && shown.pure() && !shown.fails() && (asked || wrong);
+                    else pure = returns && (shown.pure() || assumed) && !shown.fails() && (asked || wrong);
                 }
                 if (now.equals(clauses) && pure == isPure) return;
                 int from = (int) at.getStartPosition(ti.tree(), tree), to = (int) at.getEndPosition(ti.tree(), tree);
@@ -175,6 +183,29 @@ public final class MissingContract implements Lint {
                                 : Fix.replace("Change to " + better, from, to, "@" + name + text))
                                 .ifAsked()
                 );
+            }
+
+            /**
+             * True if {@code m} is an {@code equals(Object)} or {@code hashCode()}, also one that can be overridden, that
+             * shows no sign of doing more than it should: compute its result.
+             */
+            private boolean isAssumedPure(MethodTree m, ExecutableElement e) {
+                if (!Contracts.isEqualsOrHashCode(e) || Effects.any(ctx, m, e)) return false;
+                boolean[] acts = {false};
+                new TreeScanner<Void, Void>() {
+                    @Override
+                    public Void visitThrow(ThrowTree t, Void v) {
+                        acts[0] = true;
+                        return null;
+                    }
+
+                    @Override
+                    public Void visitExpressionStatement(ExpressionStatementTree t, Void v) {
+                        acts[0] |= t.getExpression() instanceof MethodInvocationTree;
+                        return super.visitExpressionStatement(t, v);
+                    }
+                }.scan(m.getBody(), null);
+                return !acts[0];
             }
 
             private AnnotationTree written(MethodTree m) {

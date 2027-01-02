@@ -410,7 +410,7 @@ imports it. `jpm format` applies the fix without `linter.quickFix`; turn the rul
 - Where: only if `org.jetbrains.annotations.Contract` is on the class or module path. By default, the `public` and `protected`
   methods in the packages that the `module-info.java` exports to everyone, but not tests. In code without a `module-info.java`
   the rule reports nothing, unless the config turns it on: then all that are not private count there.
-- Counted: methods and constructors that cannot be overridden. One whose body only throws an `UnsupportedOperationException` is
+- Counted: methods and constructors that cannot be overridden, and every `equals(Object)` and `hashCode()`. One whose body only throws an `UnsupportedOperationException` is
   still to be written, and left alone.
 - `jpm format` never changes an `@Contract` that is there: it may say what a person knows better. What follows is reported, with
   a fix that is offered, and applied only if the rule is in `linter.quickFix`.
@@ -422,6 +422,9 @@ imports it. `jpm format` applies the fix without `linter.quickFix`; turn the rul
   [Contract](inspections.md#contract) reports it, as it does for methods that can be overridden.
 - Pure: a method that returns something and whose body provably only computes it, so a getter is, too. It assigns nothing but
   its own variables, throws nothing, does not synchronize or read `volatile` fields, and calls only methods that are pure.
+- `equals(Object)` and `hashCode()` should be pure, so they get `pure = true` without that proof, also if they can be
+  overridden, unless the body changes something, throws, or calls a method and ignores its result. What it changes is
+  reported by [ImpureEqualsOrHashCode](inspections.md#impureequalsorhashcode).
 - What nullness annotations say already is left out. The numbers for which a method throws cannot be written as a contract.
 
 ### MissingUnmodifiable

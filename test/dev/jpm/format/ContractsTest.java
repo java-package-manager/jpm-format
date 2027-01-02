@@ -1428,6 +1428,45 @@ class ContractsTest {
     }
 
     @Test
+    void equalsAndHashCodeArePureUnlessTheyShowOtherwise() throws IOException {
+        String written = "The contract can be written as @Contract(%s), so that callers know it";
+        assertEquals(
+                List.of(
+                        written.formatted("value = \"null -> false\", pure = true"),
+                        written.formatted("pure = true"),
+                        written.formatted("\"null -> false\""),
+                        "The contract can be completed to @Contract(value = \"null -> false\", pure = true), so that "
+                                + "callers know it",
+                        written.formatted("pure = true")
+                ),
+                marked("MissingContract", "style", """
+                        class Use {
+                            List<String> l; int n;
+                            »public boolean equals(Object o) { return o instanceof Use u && l.equals(u.l); }
+                            »public int hashCode() { return l.hashCode(); }
+                        }
+                        class Impure {
+                            int n;
+                            »public boolean equals(Object o) { n++; return o == this; }
+                            public int hashCode() { return n++; }
+                        }
+                        class Written {
+                            List<String> l;
+                            »@Contract("null -> false") public boolean equals(Object o) { return o instanceof Written w && l.equals(w.l); }
+                            public int hashCode() { l.forEach(s -> {}); return 1; }
+                        }
+                        class Kept {
+                            @Contract(pure = false) public boolean equals(Object o) { return o == this; }
+                            public int hashCode() { throw new IllegalStateException(); }
+                        }
+                        final class Last {
+                            List<String> l;
+                            »public int hashCode() { return l.hashCode(); }
+                        }""")
+        );
+    }
+
+    @Test
     void contractsThatAreWrongOrSayTooLittle() throws IOException {
         String body = """
                 public final class Use {

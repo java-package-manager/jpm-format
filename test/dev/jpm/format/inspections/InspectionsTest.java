@@ -242,6 +242,13 @@ class InspectionsTest {
         CASES.put("EqualsWhichDoesntCheckParameterClass", """
                 class A { int x; public boolean »equals(Object o) { return x == ((A) o).x; } }
                 class B { int x; public boolean equals(Object o) { return o instanceof B b && x == b.x; } }""");
+        CASES.put("ImpureEqualsOrHashCode", """
+                typed:import java.util.*;
+                class A { int n; static int calls; private int hash; final List<Object> seen = new ArrayList<>(); private int next() { return ++n; }
+                  public int hashCode() { »calls++; »seen.add(this); »System.out.println(); return »next(); }
+                  public boolean equals(Object o) { if (!(o instanceof A a)) return false; »a.n = n; A b = (A) o; »b.seen.clear(); »((A) o).n++; b = new A(); b.n = 1; return a.n == n; } }
+                class B { private int hash; int n; public int hashCode() { int h = hash; if (hash == 0) hash = h = n * 31; return h; } public boolean equals(B o) { n++; return true; } public int hashCode(int k) { return n++; }
+                  public boolean equals(Object o) { if (!(o instanceof B b)) return false; if (b.hash == 0) b.hash = 1; List<Object> own = new ArrayList<>(); own.add(o); return b.n == n; } int f() { return n++; } }""");
         CASES.put("IteratorHasNextCallsIteratorNext", """
                 abstract class A implements java.util.Iterator<String> { public boolean hasNext() { return »next() != null; } }""");
         CASES.put("ComparatorMethodParameterNotUsed", """

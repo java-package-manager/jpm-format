@@ -487,7 +487,22 @@ public final class Contracts {
         return null;
     }
 
-    private boolean explicitlyPure(ExecutableElement m) {
+    /**
+     * True if {@code m} is an {@code equals(Object)} or {@code hashCode()}, which should only compute their result.
+     */
+    public static boolean isEqualsOrHashCode(ExecutableElement m) {
+        if (m.getKind() != ElementKind.METHOD || m.getModifiers().contains(Modifier.STATIC)) return false;
+        if (m.getSimpleName().contentEquals("hashCode")) return m.getParameters().isEmpty();
+        return m.getSimpleName().contentEquals("equals")
+                && m.getParameters().size() == 1
+                && m.getParameters().getFirst().asType() instanceof DeclaredType d
+                && d.asElement().toString().equals("java.lang.Object");
+    }
+
+    /**
+     * True if the {@code @Contract} of {@code m}, or else of the nearest method it overrides that has one, says it is pure.
+     */
+    public boolean explicitlyPure(ExecutableElement m) {
         AnnotationMirror own = contract(m);
         if (own != null) return Boolean.TRUE.equals(NullAnnotations.value(own, "pure"));
         for (ExecutableElement o : overridden(ti, m)) {

@@ -35,6 +35,7 @@ import com.sun.source.util.TreeScanner;
 import dev.jpm.format.Comments;
 import dev.jpm.format.api.Fix;
 import dev.jpm.format.api.Severity;
+import dev.jpm.format.nullness.Contracts;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
@@ -78,6 +79,7 @@ final class Declarations {
                 new ConfusingMainMethod(),
                 new CloneableImplementsClone(),
                 new EqualsWhichDoesntCheckParameterClass(),
+                new ImpureEqualsOrHashCode(),
                 new IteratorHasNextCallsIteratorNext(),
                 new ComparatorMethodParameterNotUsed(),
                 new RedundantMethodOverride(),
@@ -974,6 +976,48 @@ final class Declarations {
                             s.report(at, at + 6, "'equals()' does not check the class of its parameter", null);
                         }
                     }
+                    return super.visitMethod(m, v);
+                }
+            }.run();
+        }
+    }
+
+    static final class ImpureEqualsOrHashCode extends Inspection {
+        ImpureEqualsOrHashCode() {
+            super(
+                    "ImpureEqualsOrHashCode",
+                    "correctness",
+                    Types.REQUIRED,
+                    "An `equals(Object)` or `hashCode()` that does more than compute its result: it assigns a field or "
+                            + "an array element of this or the other object, or a static one, changes a collection in "
+                            + "one, or prints to `System.out` or `System.err`, itself or in a method of the same file "
+                            + "that it calls and that cannot be overridden. Collections call both at any time and as often as they like. A private "
+                            + "field that only keeps a result (`if (hash == 0) hash = …`) may be assigned. If an "
+                            + "`@Contract` says that the method is pure, `Contract` reports it instead."
+            );
+        }
+
+        @Override
+        public boolean own() {
+            return true;
+        }
+
+        @Override
+        protected void run(Scan s) {
+            if (!s.mentions("equals", "hashCode")) return;
+            new Visitor(s) {
+                @Override
+                public Void visitMethod(MethodTree m, Void v) {
+                    if (m.getBody() != null
+                            && s.element(getCurrentPath()) instanceof ExecutableElement e
+                            && Contracts.isEqualsOrHashCode(e)
+                            && !Contracts.of(s.types()).explicitlyPure(e))
+                        for (Effects.Change c : Effects.withCalls(s, m, e)) {
+                            s.report(
+                                    c.at(),
+                                    "'" + m.getName() + "()' should only compute its result, but it " + c.what(s)
+                            );
+                        }
                     return super.visitMethod(m, v);
                 }
             }.run();
