@@ -1,5 +1,41 @@
 # jpm-format
 
+## 0.26.0
+
+### Minor Changes
+
+- Keep line breaks between arguments, operators, `? :`, the parts of a `for` and resources, and before the statement after an `if`, also where it would all fit on one line
+- Adopt what open-java-format lays out better: arguments that fit together on the next line go there, all start below the call if the first is broken itself, a lambda stays whole if its call fits on a line of its own, and `.stream()` stays with what it streams
+- Start a value after its `=` and break inside it, a `new` or single call with its arguments on the next line, instead of moving all of it below
+- Do not leave a short last argument on a line of its own, move a chain that starts better there to the next line, drop line breaks after `->` and before a call that do not help, start a line after a `? :` on several lines, keep the keys of `Map.of` with their values, and keep the only component of a record on its line
+- Add `MissingUnmodifiable`: methods that always return a collection or map which cannot be modified get JetBrains' `@Unmodifiable` or `@UnmodifiableView`, if these are on the class or module path
+
+### Patch Changes
+
+- Break a long `case` whose guard ends with a record pattern inside that pattern's parentheses
+- `RedundantTypeArguments` also finds type arguments for which javac infers `? extends Object` instead of `?`
+- Keep `when` on the line of its `case` if the guard fits there, and a space between `when` and `(`
+- Start a line with the only call after one with arguments if it fits there, instead of breaking its arguments
+- Keep a `switch` on the line of its `if`, `else` or loop if its first line fits there
+- Keep the keys of `Map.of` with their values also if those do not fit on the line, and leave no short line before an argument that is broken inside
+- Keep `a && switch (b) {` on one line if it fits, instead of breaking before every operator because of the lines of the `switch`
+- Never split strings, also if they end past the line width
+- Keep the interfaces of a record after its `)` if they fit within the line width, and else fill the lines with them, instead of giving each a line past 75% of the width
+- Do not leave short lines among parameters and `case` labels, and keep what follows a `)` that starts a line after it
+- Keep the only call of a chain after its start if its own line does not make it fit, put the values of a `? :` in another further in than those of the outer one, and write no space after the type arguments of a method reference
+- Start a line after an argument that is a chain or a call on several lines, so that what follows does not read as a part of it
+- Start interfaces on a second line in the column of `implements`, `extends` or `permits`, wrap the labels of a `case` before its `->` ends past the line width, and in Javadoc put a space before `</pre>` and the text of a longer comment on the line after `/**` and its `*/` on its own
+- Measure what follows a text block from the line it starts on, so a call after it that fits is not split
+- Put `@Override`, `@Deprecated` and `@Contract` in this order
+- In a `case X:` that starts with a block, line up what follows the block with its `}`
+- Indent an `else` block after a body without braces as its `if`, and line up the types of a `catch` after an empty block
+- Move a Javadoc description after an empty line up to its tag, instead of writing a `<p>` that moved on the next run
+- Move a call with a lambda to the next line as a whole if its line is too long, instead of the lambda alone
+- Fix a crash of `InnerClassReferencedViaSubclass` in files that use types which cannot be found
+- Apply the quick fixes before lines are broken, so that a line they shorten is not left broken
+- Keep `).key(key)` after a `)` that starts a line, a `try` or loop on the line of its `if`, and a line for each of a long chain of `? :`; formatting a chain after such a `)` twice no longer changes it
+- Report arguments of `List.of`, `Set.of`, `Map.of`, `Map.entry`, `ofEntries` and `copyOf` that may be `null`, also among varargs, and name the argument that is always `null`
+
 ## 0.25.0
 
 ### Minor Changes
