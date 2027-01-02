@@ -103,7 +103,9 @@ public record Range(long from, long to) {
                                 : new Range(from < 0 ? 1 - o.from : 0, to > 0 ? o.from - 1 : 0);
                 case AND, AND_ASSIGNMENT -> from >= 0 && o.from >= 0
                         ? new Range(0, Math.min(to, o.to))
-                        : from >= 0 ? new Range(0, to) : o.from >= 0 ? new Range(0, o.to) : null;
+                        : from >= 0 ? new Range(0, to)
+                        : o.from >= 0 ? new Range(0, o.to)
+                        : null;
                 default -> null;
             };
         } catch (ArithmeticException e) {

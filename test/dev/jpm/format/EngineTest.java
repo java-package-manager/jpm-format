@@ -756,10 +756,12 @@ class EngineTest {
         );
         assertEquals(
                 Map.of(
-                        "test/a/Factories.java",
-                        List.of("8:42 correctness/UnusedDeclaration Method 'unused()' is never used"),
-                        "test/a/OldTest.java",
-                        List.of("7:17 correctness/UnusedDeclaration Method 'helper()' is never used")
+                        "test/a/Factories.java", List.of(
+                                "8:42 correctness/UnusedDeclaration Method 'unused()' is never used"
+                        ),
+                        "test/a/OldTest.java", List.of(
+                                "7:17 correctness/UnusedDeclaration Method 'helper()' is never used"
+                        )
                 ),
                 found.entrySet().stream().collect(
                         Collectors.toMap(Map.Entry::getKey, e -> e.getValue().stream().map(Finding::brief).toList())
@@ -2111,10 +2113,8 @@ class EngineTest {
         }
         Map<String, Object> expected = Map.of(
                 "uri", uri,
-                "diagnostics",
-                List.of(Map.of(
-                        "range",
-                        Map.of(
+                "diagnostics", List.of(Map.of(
+                        "range", Map.of(
                                 "start", Map.of("line", 2L, "character", 2L),
                                 "end", Map.of("line", 2L, "character", 32L)
                         ),
@@ -2177,8 +2177,7 @@ class EngineTest {
         assertEquals(
                 List.of(Map.of(
                         "uri", uri,
-                        "diagnostics",
-                        List.of(Map.of(
+                        "diagnostics", List.of(Map.of(
                                 "range", line2,
                                 "severity", 1L,
                                 "source", "jpm-format",
@@ -2194,8 +2193,7 @@ class EngineTest {
             if (m.containsKey("id")) results.put(m.get("id"), m.get("result"));
         assertEquals(
                 List.of(Map.of(
-                        "range",
-                        Map.of(
+                        "range", Map.of(
                                 "start", Map.of("line", 0L, "character", 0L),
                                 "end", Map.of("line", 3L, "character", 0L)
                         ),

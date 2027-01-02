@@ -1152,7 +1152,9 @@ final class Declarations {
     private static int visibility(Set<Modifier> m) {
         return m.contains(Modifier.PUBLIC)
                 ? 3
-                : m.contains(Modifier.PROTECTED) ? 2 : m.contains(Modifier.PRIVATE) ? 0 : 1;
+                : m.contains(Modifier.PROTECTED) ? 2
+                : m.contains(Modifier.PRIVATE) ? 0
+                : 1;
     }
 
     static final class RedundantRecordConstructor extends Inspection {

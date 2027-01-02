@@ -23,7 +23,7 @@ These differences are on purpose:
   a `)` starts a line if the first argument does; a value starts after its `=`; a break after `->` stays; a comment after an
   annotation stays on its line; lambda bodies are one indent in.
 - A line break inside a part that is itself on a continuation line goes one step further in: the `&&` in the parentheses of an `||`, or
-  the arguments of a call after a `:`. IntelliJ has both in one column, which hides what belongs together.
+  the arguments of a call after a `:`, with their `)`. IntelliJ has both in one column, which hides what belongs together.
 - `/** Text. */` stays on one line. IntelliJ writes it on three.
 - Blank lines in text blocks are empty. IntelliJ indents them, which leaves spaces at the end of the line.
 

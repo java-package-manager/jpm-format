@@ -4,10 +4,9 @@ class A {
             if (dancing) allay.startDancing();
             else allay.stopDancing();
         });
-        for (var x = 1; x <= 4; x++)
-            for (var z = -10; z <= 10; z++) {
-                foo(x, z);
-            }
+        for (var x = 1; x <= 4; x++) for (var z = -10; z <= 10; z++) {
+            foo(x, z);
+        }
         for (var x = 1; x <= 4; x++) if (x > 2) foo(x, x);
         for (var x : list)
             for (var y : x) foo(x, y);
@@ -30,33 +29,29 @@ class A {
         do foo(x, y); while (a);
         do
             for (var y : x) foo(x, y); while (a);
-        for (var x : list)
-            try {
-                foo(x, x);
-            } finally {
-                bar();
-            }
+        for (var x : list) try {
+            foo(x, x);
+        } finally {
+            bar();
+        }
         for (var x : list) switch (x) {
             default -> foo(x, x);
         }
-        for (var x : list)
-            synchronized (x) {
-                foo(x, x);
-            }
+        for (var x : list) synchronized (x) {
+            foo(x, x);
+        }
         for (var x : list)
             do foo(x, x); while (a);
         if (a) {
             foo(x, y);
-        } else
-            for (var y : x) {
-                foo(x, y);
-            }
-        if (a)
-            try {
-                foo(x, x);
-            } finally {
-                bar();
-            }
+        } else for (var y : x) {
+            foo(x, y);
+        }
+        if (a) try {
+            foo(x, x);
+        } finally {
+            bar();
+        }
         label:
         for (var x : list)
             for (var y : x) foo(x, y);
@@ -69,18 +64,16 @@ class A {
 
 class B {
     void a() {
-        while (a)
-            for (var y : x) {
-                foo(x, y);
-            }
+        while (a) for (var y : x) {
+            foo(x, y);
+        }
         while (a)
             if (b) {
                 foo(x, y);
             }
-        do
-            for (var y : x) {
-                foo(x, y);
-            } while (a);
+        do for (var y : x) {
+            foo(x, y);
+        } while (a);
         for (var x : list)
             if (a) {
                 foo(x, y);
@@ -94,19 +87,17 @@ class B {
         for (var x : list)
             if (a) foo(x, y);
             else bar();
-        for (var x : list)
-            while (a) {
-                foo(x, y);
-            }
+        for (var x : list) while (a) {
+            foo(x, y);
+        }
         for (var x : list)
             do {
                 foo(x, x);
             } while (a);
         for (var x : list)
-            for (var y : x)
-                for (var z : y) {
-                    foo(x, y);
-                }
+            for (var y : x) for (var z : y) {
+                foo(x, y);
+            }
         for (var x : list)
             for (var y : x)
                 for (var z : y) foo(x, y);
@@ -132,37 +123,31 @@ class B {
         });
         for (int i = 0; i < 3; i++) x.y()
                 .z();
-        for (var x : list)
-            for (var y : x) {
-            }
-        for (var x : list)
-            for (var y : x) {
-            }
-        for (var x : list)
-            for (var y : x) {
-            }
+        for (var x : list) for (var y : x) {
+        }
+        for (var x : list) for (var y : x) {
+        }
+        for (var x : list) for (var y : x) {
+        }
         for (var x : list)
             while (a)
                 if (b) {
                     foo();
                 }
         while (a)
-            for (var y : x)
-                for (var z : y) {
-                    foo();
-                }
+            for (var y : x) for (var z : y) {
+                foo();
+            }
         if (a)
-            for (var y : x)
-                for (var z : y) {
-                    foo();
-                }
+            for (var y : x) for (var z : y) {
+                foo();
+            }
         if (a) {
             foo();
         } else
-            for (var y : x)
-                for (var z : y) {
-                    foo();
-                }
+            for (var y : x) for (var z : y) {
+                foo();
+            }
         for (var x : list) return new Object() {
             int a;
         };
@@ -225,18 +210,16 @@ class B {
     }
 
     void f() {
-        for (var x : l)
-            for (var y : x) {
-                foo();
-            }
+        for (var x : l) for (var y : x) {
+            foo();
+        }
     }
 
     void g() {
-        for (var x = 1; x <= 4; x++)
-            for (var z = -10; z <= 10; z++) {
-                foo(x, z);
-                bar();
-            }
+        for (var x = 1; x <= 4; x++) for (var z = -10; z <= 10; z++) {
+            foo(x, z);
+            bar();
+        }
     }
 }
 
@@ -252,10 +235,9 @@ class C {
             callSomethingWithLongName(
                     argumentNumberOne, argumentTwo, argumentNumberThree, argumentNumberFour, fiveeeeeeeeeeeeee
             );
-        for (var someLongVariable : someLongListName)
-            for (var anotherLongVariable : someLongVariable) {
-                callSomething(someLongVariable, a);
-            }
+        for (var someLongVariable : someLongListName) for (var anotherLongVariable : someLongVariable) {
+            callSomething(someLongVariable, a);
+        }
         for (var someLongVariable : someLongListName)
             for (var anotherLongVariable : someLongVariable) callSomething(someLongVariable, abcd);
         for (var someLongVariable : someLongListName)
@@ -266,18 +248,16 @@ class C {
         for (var someLongVariable : someLongListName)
             if (someLongVariable) callSomething(someLongVariable, abcd);
             else callSomethingElse(someLong);
-        while (someLongVariable)
-            for (var anotherLongVariable : someLongVariable) {
-                callSomething(someLongVariable, abcdefghijkl, aaaaaaaaaa);
-            }
+        while (someLongVariable) for (var anotherLongVariable : someLongVariable) {
+            callSomething(someLongVariable, abcdefghijkl, aaaaaaaaaa);
+        }
         if (a)
             for (var x : y) b();
         else if (c) {
             d();
-        } else
-            for (var x : y) {
-                e();
-            }
+        } else for (var x : y) {
+            e();
+        }
         while (a)
             for (var y : x)
                 foo();
@@ -303,18 +283,15 @@ class D {
         for (var x : y)
             if (x) {
             } else foo();
-        for (var x : y)
-            try {
-            } finally {
-            }
-        for (var x : y)
-            synchronized (x) {
-            }
+        for (var x : y) try {
+        } finally {
+        }
+        for (var x : y) synchronized (x) {
+        }
         for (var x : y)
             do {
             } while (x);
-        for (var x : y)
-            while (x) {
-            }
+        for (var x : y) while (x) {
+        }
     }
 }

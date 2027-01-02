@@ -75,11 +75,6 @@ import java.util.stream.Stream;
  * those of a statement with a comment in the middle. {@link Layout} indents the lines.
  */
 final class Breaks {
-    /**
-     * How much of the line width, in percent, the line of a record's {@code )} may take with the interfaces after it.
-     */
-    private static final int SHARED = 75;
-
     private static final int NEVER = 1_000_000;
 
     /**
@@ -107,10 +102,6 @@ final class Breaks {
      * A place for a value in a format string: {@code %s}, {@code %,.2f} or {@code {}}.
      */
     private static final Pattern FORMAT = Pattern.compile("%[-#+ 0,(\\d.$]*[a-zA-Z]|\\{\\d*}");
-    /**
-     * How wide an argument is at most that is not left on a line of its own.
-     */
-    private static final int SHORT = 20;
     private static final Set<String> STREAMS = Set.of("stream", "parallelStream", "lines", "chars");
 
     private final Context ctx;
@@ -460,10 +451,10 @@ final class Breaks {
             boolean one = components.size() == 1
                     && !isListed(components)
                     && in + flat(head, close) <= width
-                    && !fitsAfter(c.getImplementsClause(), close, open, in);
+                    && (c.getImplementsClause().size() > 1 || !fitsAfter(close, open, in));
             if (!components.isEmpty() && !one && (tooLong || isListed(components))) {
                 parameters(components, paren, in + flat(head, paren), in, NEVER);
-                interfaces(c.getImplementsClause(), syn.match[paren], open, in);
+                interfaces(close, open, in);
                 return;
             }
             k = syn.match[paren];
@@ -490,16 +481,25 @@ final class Breaks {
     }
 
     /**
-     * The breaks of what a record implements, after the {@code )} that starts a line: on that line while it ends within
-     * {@link #SHARED} percent of the width, or if it is one that fits, else each on a line of its own.
+     * The breaks of what a record implements, after the {@code )} that starts a line: on that line if it fits, else they fill the
+     * lines as those of a class do.
      */
-    private void interfaces(List<? extends Tree> all, int close, int open, int in) {
-        if (fitsAfter(all, close, open, in)) return;
-        for (Tree t : all) line(first(t), in + continuation);
+    private void interfaces(int close, int open, int in) {
+        if (fitsAfter(close, open, in)) return;
+        int column = in;
+        for (int k = close; k < open; k++) {
+            if (toks.get(k - 1).op(",")
+                    && !inTypeArguments(k, close)
+                    && (written[k] > 0 || column + typeWidth(k, open) > width)) {
+                line(k, in + continuation);
+                column = in + continuation;
+            } else if (k > close) column += space(k);
+            column += toks.get(k).text().length();
+        }
     }
 
-    private boolean fitsAfter(List<? extends Tree> interfaces, int close, int open, int in) {
-        return in + flat(close, open - 1) + 2 <= (interfaces.size() > 1 ? width * SHARED / 100 : width);
+    private boolean fitsAfter(int close, int open, int in) {
+        return in + flat(close, open - 1) + 2 <= width;
     }
 
     private boolean inTypeArguments(int k, int from) {
@@ -769,8 +769,28 @@ final class Breaks {
             cases(s.getCases(), in);
             return;
         }
+        if (!comment && written[i] == 0 && follows(b, from, in)) {
+            statement(b, in);
+            return;
+        }
         lines[i] = Math.max(1, lines[i]);
         statement(b, in + indent);
+    }
+
+    /**
+     * Whether {@code b}, a {@code try}, a loop or a {@code synchronized} with a block, fits up to its <code>{</code> on the line of the
+     * {@code if}, {@code else} or loop at token {@code from}. If so, it is put there.
+     */
+    private boolean follows(StatementTree b, int from, int in) {
+        StatementTree body = switch (b) {
+            case TryTree t -> t.getBlock();
+            case ForLoopTree f -> f.getStatement();
+            case EnhancedForLoopTree f -> f.getStatement();
+            case WhileLoopTree w -> w.getStatement();
+            case SynchronizedTree y -> y.getBlock();
+            default -> null;
+        };
+        return body instanceof BlockTree block && known(block) && follows(from, first(b), first(block), in);
     }
 
     /**
@@ -778,8 +798,11 @@ final class Breaks {
      * it: if that line fits up to its <code>{</code>. If so, it is put there.
      */
     private boolean follows(SwitchTree s, int from, int in) {
-        int open = last(s.getExpression()) + 1;
-        for (int k = from + 1; k < first(s); k++)
+        return follows(from, first(s), last(s.getExpression()) + 1, in);
+    }
+
+    private boolean follows(int from, int start, int open, int in) {
+        for (int k = from + 1; k < start; k++)
             if (lines[k] > 0) return false;
         int prefix = toks.get(from).word("else") && from > 0 && toks.get(from - 1).op("}") && lines[from] == 0 ? 2 : 0;
         return toks.get(open).op("{")
@@ -1352,7 +1375,9 @@ final class Breaks {
             signs[k] = signBefore(all, k);
             kept |= isWritten(signs[k]);
         }
-        boolean every = condition && column + flat(all.getFirst().from, all.getLast().to) + rest > width;
+        boolean every = condition
+                && column + flat(all.getFirst().from, all.getLast().to) + rest > width
+                && !opensSwitch(all, column);
         for (int k = 0; k < all.size(); k++) {
             Operand e = all.get(k);
             int after = k == all.size() - 1 ? rest : 0;
@@ -1378,6 +1403,16 @@ final class Breaks {
                 at = end(e.from, e.to, next + w, next);
             }
         }
+    }
+
+    /**
+     * Whether {@code all} ends in a {@code switch} and fits on the line up to its <code>{</code>.
+     */
+    private boolean opensSwitch(List<Operand> all, int column) {
+        ExpressionTree last = all.getLast().tree;
+        while (last instanceof BinaryTree b) last = b.getRightOperand();
+        if (!(last instanceof SwitchExpressionTree s)) return false;
+        return column + flat(all.getFirst().from, first(s) - 1) + 1 + head(s, 0) <= width;
     }
 
     /**
@@ -1486,13 +1521,18 @@ final class Breaks {
         }
         expression(yes, at, from, 0);
         at = end(yes, at, from) + 3;
-        if (atColon || tooLong) {
+        if (atColon || tooLong || chained) {
             line(colon, next);
             at = next + 2;
             from = next;
         }
         boolean chain = from == next && lines[colon] > 0 && no instanceof ConditionalExpressionTree;
-        if (chain && (at + flat(no) + rest > width || keeps(no)) && follows((ConditionalExpressionTree) no, at))
+        boolean listed = chained
+                || at + flat(no) + rest > width
+                || keeps(no)
+                || no instanceof ConditionalExpressionTree other
+                        && other.getFalseExpression() instanceof ConditionalExpressionTree;
+        if (chain && listed && follows((ConditionalExpressionTree) no, at))
             conditional((ConditionalExpressionTree) no, at, in, rest, true);
         else expression(no, at, from, rest);
     }
@@ -1541,14 +1581,15 @@ final class Breaks {
                 && !all.isEmpty()
                 && toks.get(all.getLast().name).word("log")
                 && all.stream().allMatch(c -> FLOGGER.contains(toks.get(c.name).text()));
-        int start = 0;
-        if (isName(e) && !all.isEmpty()) {
-            start = 1;
-            for (int k = 0; k < all.size() && all.get(k).arguments.isEmpty(); k++) {
-                if (STREAMS.contains(toks.get(all.get(k).name).text())) start = k + 1;
-            }
+        int start = isName(e) && !all.isEmpty() ? 1 : 0;
+        for (int k = 0; k < all.size() && all.get(k).arguments.isEmpty(); k++) {
+            if (isStream(all.get(k))) start = k + 1;
         }
         return new Chain(e, all.subList(0, start), all.subList(start, all.size()), phrase);
+    }
+
+    private boolean isStream(Call c) {
+        return c.arguments.isEmpty() && STREAMS.contains(toks.get(c.name).text());
     }
 
     private int open(MethodInvocationTree call) {
@@ -1579,13 +1620,18 @@ final class Breaks {
         if (flat(c.root) >= NEVER) return false;
         int at = column + flat(c.root);
         boolean block = false;
+        if (closesBelow(c.root)) {
+            if (column + head(c.root, 0) > width) return false;
+            at = in + 1;
+            block = true;
+        }
         for (Call s : c.all()) {
             int w = flat(s.dot, syn.match[s.open]);
             if (w >= NEVER) {
-                if (at + flat(s.dot, s.open) + head(s.arguments.getFirst(), 1) > width) return false;
+                if (!opensAt(s, at + flat(s.dot, s.open))) return false;
                 at = in + 2;
                 block = true;
-            } else if (at + w > width && !s.arguments.isEmpty() && written[first(s.arguments.getFirst())] > 0) {
+            } else if (closesBelow(s.arguments)) {
                 if (at + flat(s.dot, s.open) > width) return false;
                 at = in + 1;
                 block = true;
@@ -1593,6 +1639,23 @@ final class Breaks {
             if (at > width) return false;
         }
         return block;
+    }
+
+    /**
+     * Whether the code starts a line with the first argument of {@code e}, a {@code new} or a call that is not part of a chain, or of
+     * its last argument, so that a line starts with its <code>)</code>.
+     */
+    private boolean closesBelow(ExpressionTree e) {
+        return switch (e) {
+            case NewClassTree n -> n.getClassBody() == null && closesBelow(n.getArguments());
+            case MethodInvocationTree m -> chain(m).calls.isEmpty() && closesBelow(m.getArguments());
+            default -> false;
+        };
+    }
+
+    private boolean closesBelow(List<? extends ExpressionTree> arguments) {
+        return !arguments.isEmpty()
+                && (written[first(arguments.getFirst())] > 0 || closesBelow(arguments.getLast()));
     }
 
     /**
@@ -1650,14 +1713,17 @@ final class Breaks {
     private void calls(MethodInvocationTree m, int column, int in, int rest) {
         Chain c = chain(m);
         int i = first(m);
+        boolean overflows = false;
         if (!c.phrase && !c.all().isEmpty() && !isWasted(c, column, in, rest)) {
             boolean flows = !isWritten(c) && flows(c, column, in);
             if (flows || isWritten(c) || column + flat(m) + rest <= width) {
                 keep(c, column, in, rest, !flows);
-                return;
+                overflows = flows && !c.calls.isEmpty() && c.all().stream().anyMatch(s -> lines[s.dot] > 0);
+                if (!overflows) return;
+                join(i, last(m));
             }
         }
-        if (c.calls.isEmpty() || c.phrase || !splits(c, column, in, rest)) {
+        if (c.calls.isEmpty() || c.phrase || !overflows && !splits(c, column, in, rest)) {
             int open = open(m);
             if (open < 0) return;
             boolean before = flat(i, open) >= NEVER;
@@ -1679,12 +1745,17 @@ final class Breaks {
             arguments(s.arguments, s.open, at + w, next, 0);
             at += flat(s.dot, syn.match[s.open]);
         }
+        Call last = c.calls.getLast();
+        boolean only = movesWhole(c, next, rest);
         for (Call s : c.calls) {
-            line(s.dot, next);
-            boolean end = s == c.calls.getLast();
-            int after = end ? rest : 0;
-            int w = next + flat(s.dot, s.open);
-            arguments(s.arguments, s.open, w, next, after);
+            int w = flat(s.dot, syn.match[s.open]);
+            boolean stays = s != last && (only || isStream(s) && at + w <= width);
+            if (!stays) {
+                line(s.dot, next);
+                at = next;
+            }
+            arguments(s.arguments, s.open, at + flat(s.dot, s.open), next, s == last ? rest : 0);
+            at = end(s.dot, syn.match[s.open], at, next);
         }
     }
 
@@ -1712,7 +1783,10 @@ final class Breaks {
     private boolean opensAt(Call c, int column) {
         for (ExpressionTree a : c.arguments)
             if (written[first(a)] > 0) return true;
-            else if (flat(a) >= NEVER) return column + flat(c.open + 1, first(a) - 1) + 1 + head(a, 1) <= width;
+            else if (flat(a) >= NEVER) {
+                int others = a == c.arguments.getFirst() ? 0 : flat(c.open + 1, first(a) - 1) + 1;
+                return column + others + head(a, 1) <= width;
+            }
         return true;
     }
 
@@ -1738,8 +1812,27 @@ final class Breaks {
                     || last.arguments.getFirst() instanceof LambdaExpressionTree l && own + head(l, 1) <= width
                             && (isBroken(l) || next + flat(l) > width);
         }
-        if (c.calls.stream().filter(s -> !s.arguments.isEmpty()).count() < 2) return false;
-        return c.calls.size() > 2 || c.calls.stream().allMatch(s -> next + flat(s.dot, syn.match[s.open]) + 1 <= width);
+        boolean fit = c.calls.stream().allMatch(s -> next + flat(s.dot, syn.match[s.open]) + 1 <= width);
+        if (c.calls.stream().filter(s -> !s.arguments.isEmpty()).count() < 2) {
+            return movesWhole(c, next, rest)
+                    || fit
+                            && c.start.stream().anyMatch(s -> !s.arguments.isEmpty())
+                            && next + flat(last.dot, syn.match[last.open]) + rest <= width
+                            && !keeps(last.open, syn.match[last.open]);
+        }
+        return fit || c.calls.size() > 2;
+    }
+
+    /**
+     * Whether the last call of a chain, the only one with arguments, stays whole if it starts a line.
+     */
+    private boolean movesWhole(Chain c, int next, int rest) {
+        Call last = c.calls.getLast();
+        int close = syn.match[last.open];
+        return !last.arguments.isEmpty()
+                && c.all().stream().allMatch(s -> s == last || s.arguments.isEmpty())
+                && next + flat(last.dot, close) + rest <= width
+                && !keeps(last.open, close);
     }
 
     private boolean holds(List<? extends ExpressionTree> arguments) {
@@ -1855,9 +1948,11 @@ final class Breaks {
             expression(stays, at, in, stays == all.getLast() ? 1 + rest : flat(last(stays) + 1, close));
             return;
         }
-        if (fill(all, open, column, in, rest, kept, false)) return;
+        if (fill(all, open, column, in, rest, kept, false, false)) return;
+        ExpressionTree first = all.getFirst();
+        boolean below = !isBlock(first) && lineOf(last(first)) > first(first);
         join(open + 1, close - 1);
-        fill(all, open, column, in, rest, kept, true);
+        fill(all, open, column, in, rest, kept, true, below);
     }
 
     /**
@@ -1895,10 +1990,12 @@ final class Breaks {
      * those that do not fit. The <code>)</code> is on a line of its own if the first argument starts one, else after the last.
      *
      * <p>An argument on the line of the call that goes on below it is indented further than those that start a line after it,
-     * if it is known to be {@code followed} by one. False if that turns out only then.
+     * if it is known to be {@code followed} by one. False if that turns out only then. All of them start below the call if it
+     * {@code startsNext}.
      */
     private boolean fill(
-            List<? extends ExpressionTree> all, int open, int column, int in, int rest, boolean kept, boolean followed
+            List<? extends ExpressionTree> all, int open, int column, int in,
+            int rest, boolean kept, boolean followed, boolean startsNext
     ) {
         int close = syn.match[open], next = in + continuation;
         boolean closes = false;
@@ -1906,7 +2003,7 @@ final class Breaks {
         boolean pairs = tooLong && all.size() > 2 && all.size() % 2 == 0 && isMap(open);
         int format = kept || !tooLong ? -1 : format(all);
         if (format >= 0 && next + flat(first(all.get(format + 1)), close) + rest > width) format = -1;
-        if (!kept && format < 0 && tooLong && isLastLeftOver(all, open, column, next)) {
+        if (!kept && format < 0 && tooLong && fitBelow(all, open, next)) {
             line(open + 1, next);
             line(close, in);
             return true;
@@ -1923,11 +2020,22 @@ final class Breaks {
                     && (isText(i) && i == last(a) && k == 0 && next + w + below > width
                             || at + 1 + head(a, after) <= width
                                     && (isBroken(a)
+                                            || pairs && k % 2 == 1
                                             || next + w + below > width
                                                     && (k == 0 || k == all.size() - 1 || opens(a))));
-            boolean pair = pairs && k % 2 == 0 && k > 0 && at + 2 + w + flat(all.get(k + 1)) + 2 > width;
-            boolean own = pair || kept && written[i] > 0 && !(flows && fits) && !(pairs && k % 2 == 1 && fits);
-            if (own || format >= 0 && k == format + 1 || followed && broken || signed || !fits && !opens) {
+            int both = pairs && k % 2 == 0 ? w + 2 + flat(all.get(k + 1)) + 1 : 0;
+            boolean pair = at + 1 + both > width && (k > 0 || next + both <= width);
+            boolean own = pair
+                    || kept
+                            && written[i] > 0
+                            && !(flows && (fits || opens))
+                            && !(pairs && k % 2 == 1 && (fits || opens));
+            if (own
+                    || startsNext && k == 0
+                    || format >= 0 && k == format + 1
+                    || followed && broken
+                    || signed
+                    || !fits && !opens) {
                 flows = kept && k > 0 && written[i] == 0;
                 if (broken && !followed) return false;
                 line(i, next);
@@ -1941,8 +2049,9 @@ final class Breaks {
             int inner = (goesOn || followed) && from == in && !isBlock(a) ? next : from;
             expression(a, at + 1, inner, after);
             broken |= from == in && (inner == in || followed) && !isBlock(a) && lineOf(last(a)) > i;
-            signed = k < all.size() - 1 && endsInValue(a);
-            if (signed && from == in && !followed) return false;
+            signed = k < all.size() - 1 && (endsInPart(a) || startsNext && k == 0);
+            boolean hangs = k == 0 && goesOn && !isBlock(a) && lineOf(last(a)) > i;
+            if ((signed || hangs) && from == in && !followed) return false;
             at = end(a, at + 1, inner) + 1;
         }
         if (closes) line(close, in);
@@ -1950,14 +2059,12 @@ final class Breaks {
     }
 
     /**
-     * Whether only the last of {@code all}, a short one, does not fit from {@code column} on, but all of them on the next line.
+     * Whether all of {@code all}, more than one and none with line breaks in the code, fit together on the line after the call.
      */
-    private boolean isLastLeftOver(List<? extends ExpressionTree> all, int open, int column, int next) {
-        ExpressionTree last = all.getLast();
+    private boolean fitBelow(List<? extends ExpressionTree> all, int open, int next) {
         return all.size() > 1
-                && flat(last) <= SHORT
-                && column + flat(open + 1, first(last) - 1) <= width
-                && next + flat(open + 1, last(last)) <= width;
+                && all.stream().noneMatch(this::isBroken)
+                && next + flat(open + 1, last(all.getLast())) <= width;
     }
 
     /**
@@ -1972,12 +2079,16 @@ final class Breaks {
     }
 
     /**
-     * Whether the last line of {@code e} starts with a {@code :}, so that what follows would read as a part of the value after it.
+     * Whether the last line of {@code e} starts with a part of it, as the {@code :} of a {@code ? :}, a call of a chain or an
+     * argument, so that what follows would read as belonging to that part. Not if {@code e} is a text over several lines.
      */
-    private boolean endsInValue(ExpressionTree e) {
-        if (!(e instanceof ConditionalExpressionTree)) return false;
+    private boolean endsInPart(ExpressionTree e) {
         int k = lineOf(last(e));
-        return k > first(e) && !toks.get(k).op(")") && !toks.get(k).op("}");
+        return k > first(e)
+                && !(e instanceof BinaryTree)
+                && !(e instanceof LiteralTree)
+                && !toks.get(k).op(")")
+                && !toks.get(k).op("}");
     }
 
     /**

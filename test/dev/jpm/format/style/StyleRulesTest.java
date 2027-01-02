@@ -631,8 +631,9 @@ class StyleRulesTest {
                             public CharacterDamageEvent(
                                     final Character character, final Player viewer, final DamageSource source, final double damage
                             ) {
-                                Preconditions.checkArgument(points.stream().map(Location::getWorld).allMatch(Objects::nonNull),
-                                        "World cannot be null");
+                                Preconditions.checkArgument(
+                                        points.stream().map(Location::getWorld).allMatch(Objects::nonNull), "World cannot be null"
+                                );
                             }
 
                             <T> ClickAction<T> create(
@@ -852,11 +853,7 @@ class StyleRulesTest {
 
                             record Three(
                                     NotificationTrigger trigger, String input
-                            ) implements
-                                    Notification<String>,
-                                    Comparable<Three>,
-                                    java.io.Serializable,
-                                    java.util.concurrent.Callable<String> {
+                            ) implements Notification<String>, Comparable<Three>, java.io.Serializable, java.util.concurrent.Callable<String> {
                             }
 
                             record Fits(String input) implements Notification<String>, Comparable<Fits> {

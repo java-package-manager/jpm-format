@@ -24,26 +24,22 @@ final class Dockerfmt {
             VERSION,
             "https://github.com/reteps/dockerfmt/releases/download/v" + VERSION + "/",
             Map.of(
-                    "linux-x64",
-                    new NativeTools.Asset(
+                    "linux-x64", new NativeTools.Asset(
                             "dockerfmt-v1.0.0-linux-amd64.tar.gz",
                             "da0cd8bbb3f1b6cdbe0bc16d4e762ffb2351a69eb259d84a7ddc35bcf156e1f7",
                             "dockerfmt"
                     ),
-                    "linux-arm64",
-                    new NativeTools.Asset(
+                    "linux-arm64", new NativeTools.Asset(
                             "dockerfmt-v1.0.0-linux-arm64.tar.gz",
                             "fb361d10597b998766c72db47c4a70350832860571bb772a8b8cfc780377b7c9",
                             "dockerfmt"
                     ),
-                    "macos-x64",
-                    new NativeTools.Asset(
+                    "macos-x64", new NativeTools.Asset(
                             "dockerfmt-v1.0.0-darwin-amd64.tar.gz",
                             "a0d6dc8d1b9bbb65a54b4070a18c33396896b325639e7a4baf11fb90f2a7d972",
                             "dockerfmt"
                     ),
-                    "macos-arm64",
-                    new NativeTools.Asset(
+                    "macos-arm64", new NativeTools.Asset(
                             "dockerfmt-v1.0.0-darwin-arm64.tar.gz",
                             "69239cf26188c206def08f2b9867da63af53336224f58faf05eb4df3562e5467",
                             "dockerfmt"

@@ -1,13 +1,17 @@
 class Args {
     void a() {
-        throw new E(String.format(
+        throw new E(
+                String.format(
                         "a", b,
                         c
                 ),
-                d);
-        throw new E(String.format("a",
+                d
+        );
+        throw new E(
+                String.format("a",
                         b),
-                d);
+                d
+        );
         throw new E(String.format(
                 "a", b, c
         ));
@@ -17,9 +21,11 @@ class Args {
         throw new E(String.format(
                 "a", b, c
         ));
-        throw new E(String.format("a",
+        throw new E(
+                String.format("a",
                         b),
-                d);
+                d
+        );
         throw E(format(
                 "a", b, c
         ));
@@ -29,32 +35,46 @@ class Args {
         E(format(
                 "a", b, c
         ));
-        E(format(
+        E(
+                format(
                         "a", b, c
                 ),
-                d);
-        E(format(
+                d
+        );
+        E(
+                format(
                         "a", b, c
                 ),
-                d);
-        E(String.format(
+                d
+        );
+        E(
+                String.format(
                         "a", b, c
                 ),
-                d);
-        E(new E(
+                d
+        );
+        E(
+                new E(
                         "a", b, c
                 ),
-                d);
-        E(new E(
+                d
+        );
+        E(
+                new E(
                         "a", b, c
                 ),
-                d);
-        E(new E("a",
+                d
+        );
+        E(
+                new E("a",
                         c),
-                d);
-        E(new E("a",
+                d
+        );
+        E(
+                new E("a",
                         c),
-                d);
+                d
+        );
         E(x, format(
                         "a", b, c
                 ),
@@ -78,7 +98,8 @@ class Args {
                         c)),
                 d);
         E(x, format(1, format("a",
-                        c), 2),
+                                c),
+                        2),
                 d);
         E(format(() -> {
             x();
@@ -86,57 +107,81 @@ class Args {
         E(format(new int[]{
             1
         }), d);
-        E(format(a ? b
+        E(
+                format(a ? b
                         : c),
-                d);
-        E(format(a
+                d
+        );
+        E(
+                format(a
                         + c),
-                d);
-        E(a.b().format(
+                d
+        );
+        E(
+                a.b().format(
                         c
                 ),
-                d);
-        E(a.b(
+                d
+        );
+        E(
+                a.b(
                         x
                 ).format(
                         c
                 ),
-                d);
-        E(a.b(
+                d
+        );
+        E(
+                a.b(
                                 x
                         )
                         .format(
                                 c
                         ),
-                d);
-        E(format(
+                d
+        );
+        E(
+                format(
                         c
                 ).a(),
-                d);
-        E(format(
+                d
+        );
+        E(
+                format(
                         c
                 )[0],
-                d);
-        E((format(
+                d
+        );
+        E(
+                (format(
                         c
                 )),
-                d);
-        E((X) format(
+                d
+        );
+        E(
+                (X) format(
                         c
                 ),
-                d);
-        E(!format(
+                d
+        );
+        E(
+                !format(
                         c
                 ),
-                d);
-        E(format(
+                d
+        );
+        E(
+                format(
                         c
                 ) + 1,
-                d);
-        E(1 + format(
+                d
+        );
+        E(
+                1 + format(
                         c
                 ),
-                d);
+                d
+        );
         E(a.b(new B(
                 x,
                 f(
@@ -201,8 +246,11 @@ class Args {
         x = s.b(
                 c
         ).index;
-        throw new P(String.format("a",
-                d, e), 1);
+        throw new P(
+                String.format("a",
+                        d, e),
+                1
+        );
         throw new P(1,
                 d, e);
         throw new P(
@@ -226,7 +274,8 @@ class Args {
         W(a.b(), W(g.h(),
                 W(t, i)));
         W(a.b(), c, W(g.h(),
-                W(t, i)), d);
+                        W(t, i)),
+                d);
         x.t(e -> e instanceof P p
                         ? Math.max(0, p.w().g(p.i()
                                 ? A
@@ -237,8 +286,9 @@ class Args {
                 ? A
                 : B));
         x.t(0, p.g(p.i()
-                ? A
-                : B), 3);
+                        ? A
+                        : B),
+                3);
         x = p.g(p.i()
                 ? A
                 : B);

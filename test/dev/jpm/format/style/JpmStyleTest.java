@@ -688,10 +688,12 @@ class JpmStyleTest {
                         var player = Requirement.of("unused player",
                                 Effect.async(() -> server.getPlayer(name()))
                                         .flatMap(this::account));
-                        use(isEmpty && isPresent
+                        use(
+                                isEmpty && isPresent
                                         ? permissions(provider)
                                         : first.getProvider(),
-                                service, provider);
+                                service, provider
+                        );
                         var m = Map.of("offset", first.withOffset(0, 1),
                                 "permission", first.withPermission("x"),
                                 "style", first.withStyle(shadowed));
@@ -990,6 +992,456 @@ class JpmStyleTest {
                         Instant time, Actor actor, LogAction action, Location location, boolean rolledBack,
                         BlockData block
                 ) {
+                }
+                """;
+        formats(code, code);
+    }
+
+    @Test
+    void nothingFollowsAnArgumentThatEndsInAPartOfIt() {
+        formats(
+                """
+                        class A {
+                            Object f() {
+                                return data(group, group.getFeature(Inheritance.class).map(Inheritance::getParents).orElseGet(() -> Effect.succeed(Set.of())), one, two);
+                            }
+
+                            Object g() {
+                                return add(plan(Economy.class, registration, () -> new EconomyServiceWrapper(controller,
+                                        new OtherServiceWrapper(hook, provider), provider), hook));
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            Object f() {
+                                return data(group,
+                                        group.getFeature(Inheritance.class)
+                                                .map(Inheritance::getParents)
+                                                .orElseGet(() -> Effect.succeed(Set.of())),
+                                        one, two);
+                            }
+
+                            Object g() {
+                                return add(plan(Economy.class, registration, () -> new EconomyServiceWrapper(controller,
+                                                new OtherServiceWrapper(hook, provider), provider),
+                                        hook));
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void aCallAfterOneWithArgumentsStartsALineIfItFitsThere() {
+        formats(
+                """
+                        class A {
+                            Object f() {
+                                return Effect.fromFuture(() -> chat().getPrefixAsync(context, subject)).map(prefix -> present(prefix.orElse(null)));
+                            }
+
+                            Object g() {
+                                return Services.find(RegionManagerService.class).orElseThrow(() ->
+                                        new IllegalStateException("SuperiorSkyblock2 is not enabled"));
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            Object f() {
+                                return Effect.fromFuture(() -> chat().getPrefixAsync(context, subject))
+                                        .map(prefix -> present(prefix.orElse(null)));
+                            }
+
+                            Object g() {
+                                return Services.find(RegionManagerService.class).orElseThrow(() ->
+                                        new IllegalStateException("SuperiorSkyblock2 is not enabled"));
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void theKeysOfAMapStayWithValuesThatDoNotFit() {
+        formats(
+                """
+                        class A {
+                            Object a = Fakes.fake(User.class, "permanent user of a group", Map.of("in", arguments -> user.in((World) arguments[0]),
+                                    "getWorld", arguments -> Optional.empty()));
+                            Object b = Map.of(
+                                    "getServer", arguments -> server,
+                                    "getPluginManager", arguments -> fake(PluginManager.class, "plugins of the server", Map.of("registerEvents", no -> null)));
+                        }
+                        """,
+                """
+                        class A {
+                            Object a = Fakes.fake(User.class, "permanent user of a group", Map.of(
+                                    "in", arguments -> user.in((World) arguments[0]),
+                                    "getWorld", arguments -> Optional.empty()
+                            ));
+                            Object b = Map.of(
+                                    "getServer", arguments -> server,
+                                    "getPluginManager", arguments -> fake(
+                                            PluginManager.class, "plugins of the server", Map.of("registerEvents", no -> null)
+                                    )
+                            );
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void aLambdaFollowsAnArgumentThatMovedToTheNextLine() {
+        formats(
+                """
+                        class A {
+                            void f() {
+                                planned.add(plan(net.milkbowl.vault2.chat.Chat.class, "vault to vault unlocked chats, prefixes", registration, name,
+                                        () -> new VaultUnlockedChatServiceWrapper(permissions(provider, Permission.class), service.get(), provider)));
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            void f() {
+                                planned.add(plan(net.milkbowl.vault2.chat.Chat.class, "vault to vault unlocked chats, prefixes", registration,
+                                        name, () -> new VaultUnlockedChatServiceWrapper(
+                                                permissions(provider, Permission.class), service.get(), provider
+                                        )));
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void aSwitchStaysAfterAnOperatorIfItsFirstLineFits() {
+        String code = """
+                class A {
+                    boolean f() {
+                        return lines.stream().allMatch(TextLine.class::isInstance) || lines.size() == 1 && switch (lines.getFirst()) {
+                            case PagedLine paged -> paged.isText();
+                            default -> true;
+                        };
+                    }
+
+                    boolean g() {
+                        return player != null && switch (flag) {
+                            case button -> true;
+                            default -> false;
+                        };
+                    }
+                }
+                """;
+        formats(code, code);
+        formats(
+                """
+                        class A {
+                            boolean f() {
+                                return lines.stream().allMatch(AnotherLineWithALongName.class::isInstance) || lines.size() == 1 && switch (lines.getFirst()) {
+                                    default -> true;
+                                };
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            boolean f() {
+                                return lines.stream().allMatch(AnotherLineWithALongName.class::isInstance)
+                                        || lines.size() == 1 && switch (lines.getFirst()) {
+                                            default -> true;
+                                        };
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void theInterfacesOfARecordFillTheLineAfterItsParenthesis() {
+        formats(
+                """
+                        record ZNpcCharacter(NpcEntry entry)
+                                implements Character, Persistence, ViewPermission, ViewDistance, Skinnable,
+                                Equipment, Glowing, LookAtPlayers, Scale {
+                        }
+
+                        record DecentHologram(
+                                eu.decentsoftware.holograms.api.holograms.Hologram hologram) implements Hologram, Persistence, Viewers, ViewPermission, Pages, Clickable, ClickActions {
+                        }
+
+                        record NpcPluginCharacters(NPC npc, UUID id) implements Characters, Persistence, Viewers, Skinnable, Equipment, Glowing, LookAtPlayers, Collision, TabList, ScaleOfTheNpc {
+                        }
+                        """,
+                """
+                        record ZNpcCharacter(NpcEntry entry)
+                                implements Character, Persistence, ViewPermission, ViewDistance, Skinnable,
+                                Equipment, Glowing, LookAtPlayers, Scale {
+                        }
+
+                        record DecentHologram(
+                                eu.decentsoftware.holograms.api.holograms.Hologram hologram
+                        ) implements Hologram, Persistence, Viewers, ViewPermission, Pages, Clickable, ClickActions {
+                        }
+
+                        record NpcPluginCharacters(
+                                NPC npc, UUID id
+                        ) implements Characters, Persistence, Viewers, Skinnable, Equipment, Glowing, LookAtPlayers, Collision, TabList,
+                                ScaleOfTheNpc {
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void argumentsThatFitTogetherOnTheNextLineAreNotSplit() {
+        formats(
+                """
+                        class A {
+                            void f() {
+                                hookService(plugin, ProtectionController.class, () -> new LandClaimPluginController(plugin), ServicePriority.Normal);
+                                Expect.that(entries.size() <= query.limit(), entries.size() + " entries are more than the limit of this big query");
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            void f() {
+                                hookService(
+                                        plugin, ProtectionController.class, () -> new LandClaimPluginController(plugin), ServicePriority.Normal
+                                );
+                                Expect.that(
+                                        entries.size() <= query.limit(), entries.size() + " entries are more than the limit of this big query"
+                                );
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void whatFollowsAFirstArgumentOnSeveralLinesStartsInItsColumn() {
+        formats(
+                """
+                        class A {
+                            Object f() {
+                                return transactions(Scenario.builder(subject, "bank lifecycle")
+                                        .mutating()
+                                        .requires(player),
+                                        BANK);
+                            }
+
+                            void g() {
+                                Expect.that(banks.stream().anyMatch(bank -> bank.getId().equals(scope.get(BANK).getId()) && bank.isOpenToEveryone()),
+                                        "getBanks(player) does not contain the new bank");
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            Object f() {
+                                return transactions(
+                                        Scenario.builder(subject, "bank lifecycle")
+                                                .mutating()
+                                                .requires(player),
+                                        BANK
+                                );
+                            }
+
+                            void g() {
+                                Expect.that(
+                                        banks.stream()
+                                                .anyMatch(bank -> bank.getId().equals(scope.get(BANK).getId()) && bank.isOpenToEveryone()),
+                                        "getBanks(player) does not contain the new bank"
+                                );
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void aLambdaStaysWholeIfItsCallFitsOnALineOfItsOwn() {
+        formats(
+                """
+                        class A {
+                            boolean f() {
+                                return holder.data().toCollection().stream().anyMatch(node -> node.getContexts().equals(context) && filter.test(node));
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            boolean f() {
+                                return holder.data().toCollection().stream()
+                                        .anyMatch(node -> node.getContexts().equals(context) && filter.test(node));
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void streamStaysWithWhatItStreams() {
+        formats(
+                """
+                        class A {
+                            Object f() {
+                                return manager().getHolograms().stream().filter(HologramLibController::isSupported).map(HologramLibHologram::new).toList();
+                            }
+
+                            Object g() {
+                                return page.getActions(decent(type), firstOfAll).stream().filter(action -> isSupported(action)).flatMap(action -> read(action).stream());
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            Object f() {
+                                return manager().getHolograms().stream()
+                                        .filter(HologramLibController::isSupported)
+                                        .map(HologramLibHologram::new)
+                                        .toList();
+                            }
+
+                            Object g() {
+                                return page.getActions(decent(type), firstOfAll).stream()
+                                        .filter(action -> isSupported(action))
+                                        .flatMap(action -> read(action).stream());
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void whatFollowsAParenthesisOnItsOwnLineStaysThereIfAllOfItFits() {
+        String code = """
+                class A {
+                    void f() {
+                        throw new WorldOperationException(
+                                WorldOperationException.Reason.WORLD_NOT_FOUND
+                        ).key(world.key()).path(source);
+                    }
+
+                    Object g() {
+                        return Commands.argument("options", new CommandOptionsArgument(Map.of(
+                                "full", BoolArgumentType.bool(),
+                                "key", new KeyArgument()
+                        ))).executes(this);
+                    }
+                }
+                """;
+        formats(code, code);
+        formats(
+                """
+                        class A {
+                            void f() {
+                                CompletableFuture.allOf(world.getPlayers().stream()
+                                        .map(player -> player.teleportAsync(fallbackSpawn, COMMAND))
+                                        .toArray(CompletableFuture[]::new)
+                                ).thenCompose(ignored -> plugin.unload(world, true)).thenAccept(success -> {
+                                    done(success);
+                                });
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            void f() {
+                                CompletableFuture.allOf(world.getPlayers().stream()
+                                                .map(player -> player.teleportAsync(fallbackSpawn, COMMAND))
+                                                .toArray(CompletableFuture[]::new))
+                                        .thenCompose(ignored -> plugin.unload(world, true))
+                                        .thenAccept(success -> {
+                                            done(success);
+                                        });
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void aTryOrLoopWithABlockStaysOnTheLineOfItsIf() {
+        String code = """
+                class A {
+                    void f() {
+                        if (Files.isRegularFile(path)) try (final var input = NBTInputStream.create(path)) {
+                            input.readTag().forEach(root::put);
+                        }
+                        if (legacyName != null) try {
+                            migrate();
+                        } catch (final IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                        if (provider != null) for (final var entry : resolvers.entrySet()) {
+                            resolve(entry);
+                        }
+                        if (provider != null)
+                            for (final var entry : resolvers.entrySet()) {
+                                resolve(entry);
+                            }
+                    }
+                }
+                """;
+        formats(code, code);
+    }
+
+    @Test
+    void theLastCallOfAChainMovesAsAWholeIfItFitsOnALineOfItsOwn() {
+        formats(
+                """
+                        class A {
+                            void f() {
+                                plugin.getWorldRegistry().registerIfAbsent(build.key(), build.getDimension(), true, build.getGenerator().orElse(null));
+                            }
+                        }
+                        """,
+                """
+                        class A {
+                            void f() {
+                                plugin.getWorldRegistry()
+                                        .registerIfAbsent(build.key(), build.getDimension(), true, build.getGenerator().orElse(null));
+                            }
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void aLongChainOfConditionalsHasALineForEach() {
+        formats(
+                """
+                        class A {
+                            long time = years >= 1 ? years : months >= 1 ? months : weeks >= 1 ? weeks : days >= 1 ? days : hours >= 1 ? hours : minutes;
+                        }
+                        """,
+                """
+                        class A {
+                            long time = years >= 1
+                                    ? years
+                                    : months >= 1 ? months
+                                    : weeks >= 1 ? weeks
+                                    : days >= 1 ? days
+                                    : hours >= 1 ? hours
+                                    : minutes;
+                        }
+                        """
+        );
+    }
+
+    @Test
+    void lineBreaksInsideArgumentsStay() {
+        String code = """
+                class A {
+                    void f() {
+                        handle(plugin, sender, new WorldOperationException(
+                                WorldOperationException.Reason.EVENT_CANCELLED
+                        ));
+                    }
                 }
                 """;
         formats(code, code);

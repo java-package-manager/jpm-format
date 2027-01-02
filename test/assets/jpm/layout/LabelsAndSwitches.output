@@ -154,34 +154,29 @@ class E {
 
 class F {
     void a() {
-        if (a)
-            for (var x : y) {
-                b();
-            }
+        if (a) for (var x : y) {
+            b();
+        }
         else c();
-        if (a)
-            try {
-                b();
-            } finally {
-                c();
-            }
+        if (a) try {
+            b();
+        } finally {
+            c();
+        }
         else d();
-        if (a)
-            synchronized (b) {
-                c();
-            }
+        if (a) synchronized (b) {
+            c();
+        }
         else {
             d();
         }
-        if (a)
-            while (b) {
-                c();
-            }
+        if (a) while (b) {
+            c();
+        }
         else d();
-        if (a)
-            while (b) {
-                c();
-            } /* c */
+        if (a) while (b) {
+            c();
+        } /* c */
         else d();
         if (a)
             l:{

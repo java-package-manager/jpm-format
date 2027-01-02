@@ -23,34 +23,36 @@ A line break shows the structure of what it breaks. Lines are up to `java.lineWi
   `->`. Others are joined. A line that does not fit gets as few more as it needs, the outermost first.
 - **Chains** of calls stay on the lines they have. One without line breaks that does not fit gets one
   call per line, unless only one of its calls has arguments. A single call after a short start, as in `getLogger().warn(…)`, keeps its place
-  if a line of its own does not make it fit. A fluent logger's `log.atInfo()` stays together.
+  if a line of its own does not make it fit. One after a call with arguments, as in `Effect.of(…).map(…)`, starts a line if all of it fits there. A `.stream()` stays with what it streams, and a fluent logger's `log.atInfo()` together.
 - **Lambdas**, anonymous classes, switches and text blocks stay on the line of their call, with only their body below it.
 - **`->`**: a line break after it goes if the body does not fit on the next line either, if it is a `switch`, or if the line goes on after the lambda.
-- **Arguments** that do not fit fill the lines from the call on, and the `)` follows the last. If the first starts a line, the `)` always
-  gets a line of its own. If only a short last one is left over, all go on the next line, if they fit there, and one that is a chain with line breaks
-  starts a line if its first line fits only there. The keys of a `Map.of` stay with their values, and nothing follows a `? :` on several lines. The values of a format string go together on the line after it if they
+- **Arguments** that do not fit go on the next line together, if they fit there and have no line breaks, with the `)` on a line of its own; else they fill the lines from
+  the call on, and the `)` follows the last. If the first starts a line, the `)` always gets its own. If the first is broken itself and another
+  starts a line after it, all of them start below the call, and the last call of a chain, if only it has arguments, moves to a line of its own if it fits there as a whole. What follows a `)` that starts a line stays
+  after it if all of it fits, else each call gets a line. One that is a chain with line breaks
+  starts a line if its first line fits only there. The keys of a `Map.of` stay with their values, which are broken inside if they do not fit, and nothing follows a `? :`, a chain or a call on several lines, unless it ends in a line that starts with its `)` or `}`. The values of a format string go together on the line after it if they
   fit there.
 - **Parameters** and record components that do not fit start on a line of their own, as few and as even lines as possible, and the
   `)` after them gets its own. Those already grouped or listed one per line stay so.
 - **Values** start on the line of the `=`, also when the code has them on the next, and are broken inside if they do not fit. Only one
   whose first part does not fit there, as a long string, goes on the next line. A `new` or a call that is not part of a chain gets
   its arguments on the next line, if they fit there, and the `)` on its own.
-- **`&&` and `||`** without line breaks break before every operator of a condition, **`+`** only where the line is full, with a label and its value
+- **`&&` and `||`** without line breaks break before every operator of a condition, unless it ends in a `switch` whose first line fits, **`+`** only where the line is full, with a label and its value
   kept together, and **`? :`** before both. One in the last value of another stays in line with it if its condition and first value fit on the
-  line of the `:`; else its values are further in.
+  line of the `:`; else its values are further in. A chain of three or more that does not fit has a line for each.
 - **Strings** are never split, also if they end past the width. `//` comments on a line of their own are, at a space.
 - **A lambda with a block** stays on the line of its call, also with short arguments after it. If that line is too long, the call moves to the
   next one as a whole, if it is not the first argument: `g("…",⏎ h((a, b) -> {`.
 - **Headers**: `extends` stays while it fits, `implements` and `permits` go on a line of their own when the header does not fit. In a
-  record the components break first, and `implements` stays after the `)`; several interfaces get a line each when that
-  line ends past 75% of the width. If the record has only one component, that stays, and they fill the lines as those of a class do. Those that go on a second line start in the column
+  record the components break first, and `implements` stays after the `)`; interfaces that do not fit there
+  fill the lines as those of a class do. An only component stays on its line if several interfaces follow, or one that does not fit after its `)`. Those that go on a second line start in the column
   of the keyword.
 - **`when`** stays on the line of its `case` if the guard fits there, also when the code has it on the next line; else it starts one.
   If the guard ends with a record pattern that is all that does not fit, only the components go on the next line: `case A a when b instanceof C(⏎…⏎) -> {`.
 - **`for` and `try`**: the parts of a `for` and the resources of a `try` that start a line, or do not fit on one, line up under the first.
   If the first resource starts a line, they are 8 in and the `)` gets its own line.
 - `if (x) return;` stays on one line, and so does a `return;` on the line after its `if (x)`. A `switch` follows its `if (x)`, `else` or loop
-  if its first line fits there. In a `case X:` that starts with a block, what follows the block is in the column of its `}`. Empty bodies take two lines (`EmptyBodies`), and one blank line in a
+  if its first line fits there, and so does a `try`, loop or `synchronized` with a block that the code has there. In a `case X:` that starts with a block, what follows the block is in the column of its `}`. Empty bodies take two lines (`EmptyBodies`), and one blank line in a
   row is kept at most (`java.maxBlankLines`), also at the start and the end of a block (`KeepBlankLines`).
 - Enum constants and the rows of an array keep their lines, and a statement with a comment in the middle stays as written.
 - Modifiers are in the usual order (`ModifierOrder`).

@@ -52,8 +52,7 @@ public final class AutoCloseableResource implements Lint {
      * Methods of the JDK that open something, by class.
      */
     private static final Map<String, Set<String>> OPENERS = Map.of(
-            "java.nio.file.Files",
-            Set.of(
+            "java.nio.file.Files", Set.of(
                     "find",
                     "lines",
                     "list",
@@ -67,8 +66,7 @@ public final class AutoCloseableResource implements Lint {
             ),
             "java.nio.channels.FileChannel", Set.of("open"),
             "java.lang.foreign.Arena", Set.of("ofConfined", "ofShared"),
-            "java.util.concurrent.Executors",
-            Set.of(
+            "java.util.concurrent.Executors", Set.of(
                     "newFixedThreadPool",
                     "newScheduledThreadPool",
                     "newSingleThreadExecutor",
