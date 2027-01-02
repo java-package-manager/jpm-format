@@ -1,5 +1,11 @@
 # jpm-format
 
+## 0.27.0
+
+### Minor Changes
+
+- Report an `equals(Object)` or `hashCode()` that changes something (`ImpureEqualsOrHashCode`), and write `pure = true` into the contracts of those that do not
+
 ## 0.26.0
 
 ### Minor Changes
