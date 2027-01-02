@@ -194,6 +194,22 @@ class ProjectTest {
                 .containsKey(test.toAbsolutePath().normalize()));
     }
 
+    @Test
+    void aFileOutsideTheSourceFoldersOfANamedModuleIsAttributed() throws IOException {
+        write("src/module-info.java", "module com.acme {\n    exports com.acme;\n}\n");
+        write("src/com/acme/Shape.java", "package com.acme;\n\npublic class Shape {\n}\n");
+        Path shared = write("versions/1/src/com/acme/v1/Shared.java", """
+                package com.acme.v1;
+
+                class Shared {
+                    String name = "shared";
+                }
+                """);
+        Project p = new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        assertTrue(p.attributeAll(Map.of(shared, Files.readString(shared)), true)
+                .containsKey(shared.toAbsolutePath().normalize()));
+    }
+
     /**
      * A jar of the classes {@code sources} compile to, by class name, at {@code rel}.
      */

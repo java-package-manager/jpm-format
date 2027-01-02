@@ -905,7 +905,7 @@ public final class Project {
             path.addAll(plain);
             opts.add("-sourcepath");
             opts.add(join(path));
-        } else if (patchedModule(srcs) instanceof Map.Entry<Path, String> main) {
+        } else if (!plain.isEmpty() && patchedModule(srcs) instanceof Map.Entry<Path, String> main) {
             String name = m.split() != null && m.split().name() != null ? m.split().name() : main.getValue();
             modulePaths(opts, m, name, true);
             opts.add("-sourcepath");
