@@ -14,11 +14,11 @@ public class CaseBlocks {
             case 3: {
                 g();
             }
-                break;
+            break;
             case 4: {
                 g();
             }
-                break;
+            break;
             case 5:
                 g();
                 {
@@ -41,9 +41,9 @@ public class CaseBlocks {
                 return 10;
             }
             case 11: // a comment
-                {
-                    return 11;
-                }
+            {
+                return 11;
+            }
             default: {
                 return -1;
             }

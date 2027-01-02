@@ -72,8 +72,9 @@ final class ProjectRules {
     /**
      * The annotations that do not tell of a framework that finds a member by reflection.
      */
-    private static final Set<String> PLAIN_ANNOTATIONS =
-            Set.of("java.lang.Override", "java.lang.Deprecated", "java.lang.SuppressWarnings", "java.lang.SafeVarargs");
+    private static final Set<String> PLAIN_ANNOTATIONS = Set.of(
+            "java.lang.Override", "java.lang.Deprecated", "java.lang.SuppressWarnings", "java.lang.SafeVarargs"
+    );
 
     private static final Set<String> SERIAL = Set.of(
             "serialVersionUID",
@@ -91,14 +92,10 @@ final class ProjectRules {
      * {@code @DisabledIf}.
      */
     private static final Map<String, Boolean> JUNIT_REFERENCES = Map.of(
-            "org.junit.jupiter.params.provider.MethodSource",
-            false,
-            "org.junit.jupiter.params.provider.FieldSource",
-            true,
-            "org.junit.jupiter.api.condition.EnabledIf",
-            false,
-            "org.junit.jupiter.api.condition.DisabledIf",
-            false
+            "org.junit.jupiter.params.provider.MethodSource", false,
+            "org.junit.jupiter.params.provider.FieldSource", true,
+            "org.junit.jupiter.api.condition.EnabledIf", false,
+            "org.junit.jupiter.api.condition.DisabledIf", false
     );
 
     private static final Pattern ACCESS = Pattern.compile("\\b(public|protected)\\b\\s*");

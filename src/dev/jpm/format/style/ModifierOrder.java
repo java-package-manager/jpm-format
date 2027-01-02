@@ -7,13 +7,15 @@ import dev.jpm.format.api.Context;
 import dev.jpm.format.api.Fix;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * The modifiers in the order the Java Language Specification recommends: {@code public static final}, not
- * {@code final static public}. Annotations between them stay where they are. A part of the {@code jpm} style only.
+ * {@code final static public}. Annotations between them stay where they are, but {@code @Override},
+ * {@code @Deprecated} and {@code @Contract} come in this order. A part of the {@code jpm} style only.
  */
 public final class ModifierOrder implements StyleRule {
     public static final String ID = "ModifierOrder";
@@ -34,6 +36,7 @@ public final class ModifierOrder implements StyleRule {
             "native",
             "strictfp"
     );
+    private static final List<String> ANNOTATIONS = List.of("Override", "Deprecated", "Contract");
     private static final Pattern MODIFIER = Pattern.compile("non-sealed|[a-z]+");
 
     @Override
@@ -48,11 +51,38 @@ public final class ModifierOrder implements StyleRule {
         new TreeScanner<Void, Void>() {
             @Override
             public Void visitModifiers(ModifiersTree m, Void v) {
-                if (m.getFlags().size() > 1 && ctx.start(m) >= 0) order(ctx, m, src, edits);
+                if (ctx.start(m) >= 0 && !hasComment(src, ctx.start(m), ctx.end(m))) {
+                    if (m.getFlags().size() > 1) order(ctx, m, src, edits);
+                    annotations(m, ctx, src, edits);
+                }
                 return super.visitModifiers(m, v);
             }
         }.scan(ctx.tree(), null);
         return edits.isEmpty() ? src : Fix.apply(src, edits);
+    }
+
+    private static boolean hasComment(String src, int from, int to) {
+        String text = src.substring(from, to);
+        return text.contains("/*") || text.contains("//");
+    }
+
+    /**
+     * Sorts the annotations of {@link #ANNOTATIONS} among the places they have; others stay where they are.
+     */
+    private static void annotations(ModifiersTree m, Context ctx, String src, List<Fix.Edit> edits) {
+        List<AnnotationTree> now = new ArrayList<>();
+        for (AnnotationTree a : m.getAnnotations())
+            if (rank(a) >= 0) now.add(a);
+        List<AnnotationTree> sorted = now.stream().sorted(Comparator.comparingInt(ModifierOrder::rank)).toList();
+        for (int k = 0; k < now.size(); k++) {
+            AnnotationTree a = now.get(k), b = sorted.get(k);
+            if (a != b) edits.add(new Fix.Edit(ctx.start(a), ctx.end(a), src.substring(ctx.start(b), ctx.end(b))));
+        }
+    }
+
+    private static int rank(AnnotationTree a) {
+        String name = a.getAnnotationType().toString();
+        return ANNOTATIONS.indexOf(name.substring(name.lastIndexOf('.') + 1));
     }
 
     private static void order(Context ctx, ModifiersTree m, String src, List<Fix.Edit> edits) {
@@ -64,9 +94,6 @@ public final class ModifierOrder implements StyleRule {
             from = ctx.end(a);
         }
         find(src, from, ctx.end(m), at);
-        if (src.substring(ctx.start(m), ctx.end(m)).contains("/*")
-                || src.substring(ctx.start(m), ctx.end(m)).contains("//"))
-            return;
         List<String> now = at.stream().map(p -> src.substring(p[0], p[1])).toList();
         if (!ORDER.containsAll(now)) return;
         List<String> sorted = now.stream()

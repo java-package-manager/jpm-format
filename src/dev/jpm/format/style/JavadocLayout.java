@@ -208,12 +208,11 @@ public final class JavadocLayout implements StyleRule {
         List<String> body = body(raw);
         if (body.stream().allMatch(String::isBlank)) return null;
         StringBuilder out = new StringBuilder("/**");
-        for (int k = 0; k < body.size(); k++) {
-            String l = body.get(k);
-            if (k > 0 || first.isBlank()) out.append(nl).append(margin).append("*");
+        for (String l : body) {
+            out.append(nl).append(margin).append("*");
             if (!l.isEmpty()) out.append(l.charAt(0) == TIGHT ? l.substring(1) : " " + l);
         }
-        out.append(ends ? nl + margin + last : " */");
+        out.append(nl).append(margin).append(ends ? last : "*/");
         return changed(text, out.toString());
     }
 
@@ -225,7 +224,8 @@ public final class JavadocLayout implements StyleRule {
         List<List<String>> tags = new ArrayList<>();
         Code code = new Code();
         for (String r : raw) {
-            String l = r.startsWith(" ") ? r.substring(1) : code.kept() && !r.isEmpty() ? TIGHT + r : r;
+            boolean tight = code.kept() && !r.isEmpty() && !r.contains("</pre>");
+            String l = r.startsWith(" ") ? r.substring(1) : tight ? TIGHT + r : r;
             if (!code.open() && BLOCK_TAG.matcher(l.strip()).lookingAt()) {
                 l = WIDE_TAG.matcher(l.strip()).replaceFirst("$1 ");
                 tags.add(new ArrayList<>());
@@ -273,20 +273,23 @@ public final class JavadocLayout implements StyleRule {
     }
 
     /**
-     * Moves a description that starts on the line after its tag up to it.
+     * Moves a description that starts on a line after its tag up to it, also over empty lines between them.
      */
     private static void join(List<String> tag) {
         Matcher named = NAMED.matcher(tag.getFirst());
         boolean empty = named.matches() ? named.group(3) == null : tag.getFirst().indexOf(' ') < 0;
         if (!empty || tag.size() < 2) return;
-        String next = tag.get(1).strip();
+        int text = 1;
+        while (text < tag.size() - 1 && tag.get(text).isBlank()) text++;
+        String next = tag.get(text).strip();
         if (next.isEmpty()
+                || text > 1 && next.startsWith("<")
                 || LIST.matcher(next).find()
                 || PRE_START.matcher(next).find()
                 || next.startsWith("{@snippet"))
             return;
         tag.set(0, tag.getFirst().stripTrailing() + " " + next);
-        tag.remove(1);
+        tag.subList(1, text + 1).clear();
     }
 
     /**
@@ -364,9 +367,11 @@ public final class JavadocLayout implements StyleRule {
      */
     private static void references(List<String> lines) {
         Code code = new Code();
+        boolean link = false;
         for (int k = 0; k < lines.size(); k++) {
             String l = lines.get(k);
-            if (!code.open()) lines.set(k, spaced(SEE, spaced(LINK, l)));
+            if (!code.open()) lines.set(k, spaced(SEE, spaced(LINK, link ? spaced(LINKED, l) : l)));
+            link = OPEN_LINK.matcher(l).find();
             code.read(l);
         }
     }
@@ -445,5 +450,10 @@ public final class JavadocLayout implements StyleRule {
     private static final Pattern PRE_START = Pattern.compile("<pre\\s*(\\w+\\s*=.*)?>");
     private static final Pattern INLINE_CODE = Pattern.compile("\\{@(?:snippet|code|literal)\\b");
     private static final Pattern LINK = Pattern.compile("(\\{@link(?:plain)?\\s+[^}\\s(]*\\()([^)}]*)(\\))");
+    /**
+     * A tag at the end of a line whose method is on the next, and that method.
+     */
+    private static final Pattern OPEN_LINK = Pattern.compile("\\{@link(?:plain)?$");
+    private static final Pattern LINKED = Pattern.compile("^([^}\\s(]*\\()([^)}]*)(\\))");
     private static final Pattern SEE = Pattern.compile("^(@see\\s+[^\\s(\"<]*\\()([^)]*)(\\))");
 }

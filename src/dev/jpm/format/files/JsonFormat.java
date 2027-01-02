@@ -97,8 +97,9 @@ public final class JsonFormat {
             boolean firstOnItsLine = lineBreaks(text.substring(tokens.get(o).end(), first.start())) == 0;
             boolean broken = lineBreaks(text.substring(tokens.get(i).end(), tokens.get(i + 1).start())) > 0
                     || lineBreaks(text.substring(tokens.get(i - 1).end(), tokens.get(i).start())) > 0;
-            boolean lastOnItsLine =
-                    lineBreaks(text.substring(tokens.get(close[o] - 1).end(), tokens.get(close[o]).start())) == 0;
+            boolean lastOnItsLine = lineBreaks(
+                    text.substring(tokens.get(close[o] - 1).end(), tokens.get(close[o]).start())
+            ) == 0;
             if (tokens.get(o).is('{') && firstOnItsLine && lastOnItsLine && broken) chopped[o] = true;
         }
         int[] lineOf = new int[n];
@@ -209,8 +210,9 @@ public final class JsonFormat {
             }
             lineOf[i] = row;
             int column = out.length() - lineStart;
-            String written =
-                    t.kind() == Kind.BLOCK_COMMENT ? shift(t.text(), column - column(text, t.start())) : t.text();
+            String written = t.kind() == Kind.BLOCK_COMMENT
+                    ? shift(t.text(), column - column(text, t.start()))
+                    : t.text();
             out.append(written);
             int nl = written.lastIndexOf('\n');
             if (nl >= 0) lineStart = out.length() - written.length() + nl + 1;

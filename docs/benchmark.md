@@ -32,7 +32,7 @@ Comments and imports aside, 1.2 % of 192,704 lines of code differ between the tw
 
 - a chain of calls gets a line per call once its last call starts past column 80, where OJF decides by how complex its parts are;
 - jpm-format puts a format string's values together on the line after it;
-- jpm-format splits strings and `//` comments past the width. Outside Javadoc and imports it leaves 26 lines longer than 120
+- jpm-format splits `//` comments past the width, and split strings, too, when this was measured. Outside Javadoc and imports it leaves 26 lines longer than 120
   columns (names, URLs and comments that cannot be broken), OJF 3;
 - jpm-format sorts imports into groups and does not re-wrap Javadoc.
 

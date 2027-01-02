@@ -142,8 +142,9 @@ final class Strings {
     }
 
     static final class SizeReplaceableByIsEmpty extends Inspection {
-        private static final List<String> CONTAINERS =
-                List.of("java.util.Collection", "java.util.Map", "java.lang.CharSequence");
+        private static final List<String> CONTAINERS = List.of(
+                "java.util.Collection", "java.util.Map", "java.lang.CharSequence"
+        );
         private static final Pattern COLLECTION = Pattern.compile(
                 "(Sequenced)?Collection|(Abstract|Array|Linked|CopyOnWriteArray)?List|Vector|Stack"
                         + "|(Hash|LinkedHash|Tree|Enum|Sorted|Navigable|Sequenced|CopyOnWriteArray|ConcurrentSkipList)?Set"
@@ -270,8 +271,8 @@ final class Strings {
                                 contains = false;
                             if (contains != null) {
                                 String arg = s.text(m.getArguments().getFirst());
-                                String repl =
-                                        (contains ? "" : "!") + Expressions.operand(s, r) + ".contains(" + arg + ")";
+                                String repl = (contains ? "" : "!") + Expressions.operand(s, r) + ".contains(" + arg
+                                        + ")";
                                 s.report(
                                         b,
                                         "'" + s.text(b) + "' can be '" + repl + "'",
@@ -386,8 +387,9 @@ final class Strings {
                     TreePath p = getCurrentPath().getParentPath();
                     while (p.getLeaf() instanceof ParenthesizedTree) p = p.getParentPath();
                     BinaryTree b = (BinaryTree) p.getLeaf();
-                    ExpressionTree other =
-                            Scan.strip(b.getLeftOperand()) == call ? b.getRightOperand() : b.getLeftOperand();
+                    ExpressionTree other = Scan.strip(b.getLeftOperand()) == call
+                            ? b.getRightOperand()
+                            : b.getLeftOperand();
                     if (s.typed()) return s.is(other, "java.lang.String") || Scan.strip(b.getLeftOperand()) != call;
                     return hasStringLiteral(other) || Scan.strip(b.getLeftOperand()) != call;
                 }
@@ -432,8 +434,9 @@ final class Strings {
                     if (pp.getLeaf() instanceof BinaryTree b
                             && b.getKind() == Tree.Kind.PLUS
                             && s.is(b, "java.lang.String")) {
-                        ExpressionTree other =
-                                Scan.strip(b.getLeftOperand()) == call ? b.getRightOperand() : b.getLeftOperand();
+                        ExpressionTree other = Scan.strip(b.getLeftOperand()) == call
+                                ? b.getRightOperand()
+                                : b.getLeftOperand();
                         return s.is(other, "java.lang.String")
                                 && !(s.primitive(call.getArguments().getFirst()) == TypeKind.CHAR
                                         && s.primitive(other) == TypeKind.CHAR);
@@ -816,18 +819,12 @@ final class Strings {
     }
 
     private static final Map<String, String> CHARSETS = Map.of(
-            "UTF-8",
-            "UTF_8",
-            "US-ASCII",
-            "US_ASCII",
-            "ISO-8859-1",
-            "ISO_8859_1",
-            "UTF-16",
-            "UTF_16",
-            "UTF-16BE",
-            "UTF_16BE",
-            "UTF-16LE",
-            "UTF_16LE"
+            "UTF-8", "UTF_8",
+            "US-ASCII", "US_ASCII",
+            "ISO-8859-1", "ISO_8859_1",
+            "UTF-16", "UTF_16",
+            "UTF-16BE", "UTF_16BE",
+            "UTF-16LE", "UTF_16LE"
     );
 
     static final class CharsetObjectCanBeUsed extends Inspection {
@@ -891,14 +888,10 @@ final class Strings {
 
     static final class SystemGetProperty extends Inspection {
         private static final Map<String, String> PROPERTIES = Map.of(
-                "line.separator",
-                "System.lineSeparator()",
-                "file.separator",
-                "java.io.File.separator",
-                "path.separator",
-                "java.io.File.pathSeparator",
-                "file.encoding",
-                "java.nio.charset.Charset.defaultCharset().name()"
+                "line.separator", "System.lineSeparator()",
+                "file.separator", "java.io.File.separator",
+                "path.separator", "java.io.File.pathSeparator",
+                "file.encoding", "java.nio.charset.Charset.defaultCharset().name()"
         );
 
         SystemGetProperty() {
@@ -985,8 +978,8 @@ final class Strings {
                         f = Scan.string(args.getFirst()) != null
                                 ? 0
                                 : args.size() > 1 && Scan.string(args.get(1)) != null && locale(args.getFirst())
-                                ? 1
-                                : -1;
+                                        ? 1
+                                        : -1;
                     }
                     if (f >= 0) {
                         check(args.get(f), args.subList(f + 1, args.size()));
@@ -1060,20 +1053,13 @@ final class Strings {
     }
 
     private static final Map<String, String> PARSE = Map.of(
-            "Integer",
-            "parseInt",
-            "Long",
-            "parseLong",
-            "Short",
-            "parseShort",
-            "Byte",
-            "parseByte",
-            "Double",
-            "parseDouble",
-            "Float",
-            "parseFloat",
-            "Boolean",
-            "parseBoolean"
+            "Integer", "parseInt",
+            "Long", "parseLong",
+            "Short", "parseShort",
+            "Byte", "parseByte",
+            "Double", "parseDouble",
+            "Float", "parseFloat",
+            "Boolean", "parseBoolean"
     );
 
     /**
@@ -1152,8 +1138,8 @@ final class Strings {
                         ExpressionTree arg = t == null
                                 ? null
                                 : r instanceof NewClassTree nc
-                                ? nc.getArguments().getFirst()
-                                : ((MethodInvocationTree) r).getArguments().getFirst();
+                                        ? nc.getArguments().getFirst()
+                                        : ((MethodInvocationTree) r).getArguments().getFirst();
                         boolean string = arg != null && (Scan.string(arg) != null || s.is(arg, "java.lang.String"));
                         if (t != null
                                 && PARSE.containsKey(t[0])

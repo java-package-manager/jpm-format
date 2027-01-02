@@ -146,8 +146,8 @@ final class Library {
                 public Void visitMethodInvocation(MethodInvocationTree m, Void v) {
                     String n = Scan.name(m);
                     List<? extends ExpressionTree> a = m.getArguments();
-                    String prefix =
-                            s.text(m.getMethodSelect()).substring(0, s.text(m.getMethodSelect()).length() - n.length());
+                    String prefix = s.text(m.getMethodSelect()).substring(0,
+                            s.text(m.getMethodSelect()).length() - n.length());
                     String repl = null;
                     if ((n.equals("assertTrue") || n.equals("assertFalse")) && a.size() == 1) {
                         boolean t = n.equals("assertTrue");
@@ -157,8 +157,9 @@ final class Library {
                         } else if (c instanceof BinaryTree b
                                 && (b.getKind() == Tree.Kind.EQUAL_TO || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
                                 && (Scan.isNull(b.getLeftOperand()) || Scan.isNull(b.getRightOperand()))) {
-                            ExpressionTree x =
-                                    Scan.isNull(b.getRightOperand()) ? b.getLeftOperand() : b.getRightOperand();
+                            ExpressionTree x = Scan.isNull(b.getRightOperand())
+                                    ? b.getLeftOperand()
+                                    : b.getRightOperand();
                             boolean isNull = (b.getKind() == Tree.Kind.EQUAL_TO) == t;
                             repl = (isNull ? "assertNull(" : "assertNotNull(") + s.text(x) + ")";
                         } else if (t
@@ -383,8 +384,9 @@ final class Library {
         /**
          * Methods of {@code Optional} that only compute their result.
          */
-        static final Set<String> OPTIONAL =
-                Set.of("map", "flatMap", "filter", "or", "isPresent", "isEmpty", "orElse", "stream");
+        static final Set<String> OPTIONAL = Set.of(
+                "map", "flatMap", "filter", "or", "isPresent", "isEmpty", "orElse", "stream"
+        );
 
         ResultOfMethodCallIgnored() {
             super(

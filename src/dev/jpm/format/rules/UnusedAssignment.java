@@ -77,8 +77,8 @@ public final class UnusedAssignment implements Lint {
                         }
                         continue;
                     }
-                    boolean reads =
-                            !(write instanceof AssignmentTree a) || Trees2.usesIdentifier(a.getExpression(), name);
+                    boolean reads = !(write instanceof AssignmentTree a)
+                            || Trees2.usesIdentifier(a.getExpression(), name);
                     if (reads) read = true;
                     if (pending != null && !reads) report(pending, name, true);
                     pending = s;

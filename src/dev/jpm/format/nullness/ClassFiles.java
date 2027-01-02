@@ -61,15 +61,18 @@ final class ClassFiles {
     /**
      * What makes lambdas and joins strings.
      */
-    private static final Set<String> FACTORIES =
-            Set.of("Ljava/lang/invoke/LambdaMetafactory;", "Ljava/lang/invoke/StringConcatFactory;");
+    private static final Set<String> FACTORIES = Set.of(
+            "Ljava/lang/invoke/LambdaMetafactory;", "Ljava/lang/invoke/StringConcatFactory;"
+    );
 
     /**
      * The code of a static method of {@code owner}, or of its {@code initializer}. {@code targets} are the labels something
      * jumps to; the variables before {@code parameters} are the method's parameters, of which nothing is known.
      */
-    private record Body(String owner, boolean initializer, List<CodeElement> code, Set<Label> targets,
-            int parameters) {
+    private record Body(
+            String owner, boolean initializer, List<CodeElement> code, Set<Label> targets,
+            int parameters
+    ) {
     }
 
     private final TypeInfo ti;

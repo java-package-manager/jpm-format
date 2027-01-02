@@ -90,8 +90,9 @@ public enum Trait {
             "java.util.zip.ZipFile",
             "java.util.jar.JarFile"
     );
-    private static final Pattern USES =
-            Pattern.compile("read\\w*|write\\w*|append|newLine|ready|skip|seek|next\\w*|hasNext\\w*|getEntry|entries");
+    private static final Pattern USES = Pattern.compile(
+            "read\\w*|write\\w*|append|newLine|ready|skip|seek|next\\w*|hasNext\\w*|getEntry|entries"
+    );
 
     private static String owner(ExecutableElement e) {
         return e.getEnclosingElement().toString();
@@ -134,8 +135,8 @@ public enum Trait {
             case "java.util.Collections" -> name.startsWith("unmodifiable")
                     ? Set.of(UNMODIFIABLE)
                     : EMPTY_ONES.contains(name)
-                    ? Set.of(FIXED_SIZE, EMPTY)
-                    : name.startsWith("singleton") ? Set.of(FIXED_SIZE) : Set.of();
+                            ? Set.of(FIXED_SIZE, EMPTY)
+                            : name.startsWith("singleton") ? Set.of(FIXED_SIZE) : Set.of();
             case "java.util.Arrays" -> name.equals("asList") ? Set.of(FIXED_SIZE) : Set.of();
             case "java.util.stream.Stream" -> name.equals("toList") ? Set.of(UNMODIFIABLE) : Set.of();
             case "java.util.Optional", "java.util.OptionalInt", "java.util.OptionalLong", "java.util.OptionalDouble" ->

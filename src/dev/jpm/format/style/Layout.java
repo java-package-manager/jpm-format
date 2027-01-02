@@ -3,6 +3,7 @@ package dev.jpm.format.style;
 import dev.jpm.format.FileContext;
 import dev.jpm.format.FormatException;
 import dev.jpm.format.Source;
+import dev.jpm.format.api.Severity;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -23,8 +24,9 @@ import java.util.Set;
  * {@code maxBlankLines}.
  */
 public final class Layout {
-    private static final Set<String> SPACED_KEYWORDS =
-            Set.of("if", "for", "while", "switch", "catch", "synchronized", "try");
+    private static final Set<String> SPACED_KEYWORDS = Set.of(
+            "if", "for", "while", "switch", "catch", "synchronized", "try"
+    );
 
     private static final int ROOT = 0, BLOCK = 1, SWITCH = 2, ARRAY = 3, PAREN = 4, BRACKET = 5;
 
@@ -77,7 +79,7 @@ public final class Layout {
         );
         String out = run.format();
         if (start > 0 || end < text.length()) return out;
-        String texts = LongText.format(out, s.lineWidth(), s.continuationIndentWidth());
+        String texts = LongText.format(out, s.lineWidth());
         return passes > 0 && (run.moved() || !texts.equals(out)) ? format(ctx.with(texts), passes - 1) : texts;
     }
 
@@ -116,6 +118,7 @@ public final class Layout {
         private final int[] tokenLine;
         private final int from;
         private final int to;
+        private final boolean emptyBodies;
 
         Run(
                 FileContext ctx,
@@ -132,6 +135,7 @@ public final class Layout {
             this.ctx = ctx;
             this.from = from;
             this.to = to;
+            this.emptyBodies = ctx.settings().level(new EmptyBodies(), true) != Severity.OFF;
             this.width = width;
             this.text = text;
             this.syn = syn;
@@ -224,9 +228,8 @@ public final class Layout {
         /**
          * Whether a record component that starts at {@code i} moves to the next line:
          * when the line would end past the line width before the next place it can wrap, after the
-         * component's comma. For the last component that is the end of the line, with what follows its
-         * parenthesis and a comment at the end of the line. A record pattern's components wrap only once the pattern
-         * is wrapped after its {@code (}.
+         * component's comma. For the last component that is the end of the line, or the body's
+         * <code>{</code>. A record pattern's components wrap only once the pattern is wrapped after its {@code (}.
          */
         private boolean wrapsHere(int i, Frame f) {
             if (f.kind != PAREN || !syn.wrapIfLong[f.opener]) return false;
@@ -242,6 +245,7 @@ public final class Layout {
                 if (x.text().indexOf('\n') >= 0) break;
                 w += gap(k) + x.text().length();
                 boolean typeArgs = syn.role[k] != Syntax.BIN;
+                if (k > close && x.op("{")) break;
                 if (x.op("(") || x.op("[") || x.op("{") || x.op("<") && typeArgs) depth++;
                 else if (x.op(")") || x.op("]") || x.op("}") || x.op(">") && typeArgs) depth--;
                 if (depth == 0 && (x.op(",") || x.op("|")) && k < close) break;
@@ -272,6 +276,23 @@ public final class Layout {
                 w += gap(k) + x.text().length();
             }
             return column + w <= width;
+        }
+
+        /**
+         * Whether token {@code i} is a {@code &&} or {@code ||} that the code does not start a line with, and all that is left of the
+         * condition fits after the <code>)</code> before it, which starts a line as it closes a record pattern.
+         */
+        private boolean goesOnAfterPattern(int i) {
+            if (i < 2 || !isAndOr(i) || lines[i] == 0 || written[i] > 0 || written[i + 1] > 0) return false;
+            int open = toks.get(i - 1).op(")") && lines[i - 1] > 0 ? syn.match[i - 1] : -1;
+            if (open < 0 || !syn.patternWrap[open] || !patternFits(i)) return false;
+            int k = i + 1;
+            while (k < toks.size() && lines[k] == 0) k++;
+            return k >= toks.size() || !isAndOr(k);
+        }
+
+        private boolean isAndOr(int i) {
+            return toks.get(i).op("&&") || toks.get(i).op("||");
         }
 
         /**
@@ -344,6 +365,7 @@ public final class Layout {
             } else if (i > 0 && lines[i] == 0 && !fits(i)) {
                 boolean body = syn.start[i] == Syntax.BODY
                         && syn.owner[i] >= 0
+                        && !t.word("switch")
                         && !(t.word("if") && toks.get(before(i)).word("else"));
                 if (body || syn.joinIfFits[i] && !t.op("{")) lines[i] = 1;
             }
@@ -356,6 +378,7 @@ public final class Layout {
                 if (syn.match[i - 1] > i) lines[syn.match[i - 1]] = 1;
             }
             if (!outside && i > 0 && lines[i] == 0 && wrapsHere(i, f)) lines[i] = 1;
+            if (!outside && goesOnAfterPattern(i)) lines[i] = 0;
             if (!outside
                     && i > 0
                     && lines[i] == 0
@@ -411,7 +434,10 @@ public final class Layout {
                         p.expectItem = true;
                         frames.push(p);
                     }
-                    case "}" -> close(BLOCK, SWITCH, ARRAY);
+                    case "}" -> {
+                        if (splitLater(i)) column = f.base + 1;
+                        close(BLOCK, SWITCH, ARRAY);
+                    }
                     case ")" -> close(PAREN, PAREN, PAREN);
                     case "]" -> close(BRACKET, BRACKET, BRACKET);
                     default -> {
@@ -419,6 +445,15 @@ public final class Layout {
                 }
             }
             prevCode = i;
+        }
+
+        /**
+         * Whether {@link EmptyBodies} moves the <code>}</code> at {@code i} to a line of its own, with what follows on it.
+         */
+        private boolean splitLater(int i) {
+            if (!emptyBodies || i == 0 || syn.match[i] != i - 1 || i + 1 >= toks.size()) return false;
+            Tokens.Token next = toks.get(i + 1);
+            return next.word("catch") || next.word("finally") || next.word("else");
         }
 
         private int lineStartingAncestor(int i, int after) {
@@ -500,10 +535,12 @@ public final class Layout {
                     || f.kind == PAREN
                     || f.kind == BRACKET
                     || f.kind == ARRAY;
-            n.base = expression ? current : f.itemIndent;
+            int k = before(i);
+            boolean otherwise = k >= 0 && toks.get(k).word("else");
+            n.base = expression || otherwise ? current : f.itemIndent;
             if (b == Syntax.ANONYMOUS) {
-                int k = newOf(i);
-                if (k >= 0) n.base = lineIndent[k];
+                int created = newOf(i);
+                if (created >= 0) n.base = lineIndent[created];
             }
             n.itemIndent = n.base + indent;
             n.expectItem = true;
@@ -578,7 +615,7 @@ public final class Layout {
             if (syn.alignTo[i] >= 0 && columns[syn.alignTo[i]] >= 0) return columns[syn.alignTo[i]];
             return switch (f.kind) {
                 case ROOT, BLOCK, SWITCH -> switch (syn.start[i]) {
-                    case Syntax.CASE -> f.base + indent;
+                    case Syntax.CASE, Syntax.CASE_LEVEL -> f.base + indent;
                     case Syntax.CASE_STATEMENT -> f.base + 2 * indent;
                     case Syntax.STATEMENT, Syntax.ENUM_CONSTANT -> f.kind == SWITCH
                             ? f.base + 2 * indent
@@ -791,6 +828,7 @@ public final class Layout {
                 return 0;
             }
             if (bop && y.equals("(") && syn.start[ib] == Syntax.BODY) return 1;
+            if ((syn.flags[ib] & Syntax.GUARD) != 0) return 1;
             if (bop && y.equals("(")) {
                 if (a.kind() == Tokens.Kind.WORD) {
                     if (SPACED_KEYWORDS.contains(x)) return 1;

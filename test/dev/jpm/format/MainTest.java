@@ -51,8 +51,9 @@ class MainTest {
     @Test
     void typedFilesAreChunkedSoThatEveryThreadHasOne() throws IOException {
         Files.createDirectories(dir.resolve("src"));
-        Project typed =
-                new Project(dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null);
+        Project typed = new Project(
+                dir, List.of(new Project.Module(dir, List.of(dir.resolve("src")), List.of())), null
+        );
         Workspace ws = Workspace.open(dir, typed, false, w -> {
         });
         List<Path> files = new ArrayList<>();

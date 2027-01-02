@@ -17,8 +17,9 @@ import java.util.regex.Pattern;
  * {@code maxBlankLines} in a row. Text that does not parse as XML is left as it is. Text has {@code \n} line ends.
  */
 public final class XmlFormat {
-    private static final Pattern ATTRIBUTE =
-            Pattern.compile("(\\s*)([^\\s=/>]+)\\s*=\\s*(\"[^\"]*\"|'[^']*')|(\\s*)([^\\s=/>]+)");
+    private static final Pattern ATTRIBUTE = Pattern.compile(
+            "(\\s*)([^\\s=/>]+)\\s*=\\s*(\"[^\"]*\"|'[^']*')|(\\s*)([^\\s=/>]+)"
+    );
 
     private sealed interface Node permits Text, Markup, Element {
     }

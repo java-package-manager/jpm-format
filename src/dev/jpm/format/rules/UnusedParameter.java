@@ -39,8 +39,9 @@ import java.util.regex.Pattern;
  * {@code unused}.
  */
 public final class UnusedParameter implements Lint {
-    static final Set<String> SERIALIZATION =
-            Set.of("writeObject", "readObject", "readObjectNoData", "writeReplace", "readResolve");
+    static final Set<String> SERIALIZATION = Set.of(
+            "writeObject", "readObject", "readObjectNoData", "writeReplace", "readResolve"
+    );
 
     @Override
     public String id() {

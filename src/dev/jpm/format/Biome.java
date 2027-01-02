@@ -25,38 +25,32 @@ final class Biome {
             VERSION,
             "https://github.com/biomejs/biome/releases/download/%40biomejs%2Fbiome%40" + VERSION + "/",
             Map.of(
-                    "linux-x64",
-                    new NativeTools.Asset(
+                    "linux-x64", new NativeTools.Asset(
                             "biome-linux-x64-musl",
                             "dea43130fb7ac4e1e9621b1d351b24eaf3edd2d93ead8ed0f979a829495404aa",
                             "biome-linux-x64-musl"
                     ),
-                    "linux-arm64",
-                    new NativeTools.Asset(
+                    "linux-arm64", new NativeTools.Asset(
                             "biome-linux-arm64-musl",
                             "2007083abcbb83453f8c3c9c9e31441741863b1f5167588e542b92425a9f1af7",
                             "biome-linux-arm64-musl"
                     ),
-                    "macos-x64",
-                    new NativeTools.Asset(
+                    "macos-x64", new NativeTools.Asset(
                             "biome-darwin-x64",
                             "1212a6891e8437f231862df52036447e2e91315cfa2adc8e6f8905205bdd7c5d",
                             "biome-darwin-x64"
                     ),
-                    "macos-arm64",
-                    new NativeTools.Asset(
+                    "macos-arm64", new NativeTools.Asset(
                             "biome-darwin-arm64",
                             "5cbf5433d99a00f836d6082067acd1d39a973a12fb726617e4e28756ad0d93ff",
                             "biome-darwin-arm64"
                     ),
-                    "windows-x64",
-                    new NativeTools.Asset(
+                    "windows-x64", new NativeTools.Asset(
                             "biome-win32-x64.exe",
                             "4079a3bdc2b0eac898ac626831b779bd8547236a10cbbbe2138a005b2e9f3ecd",
                             "biome-win32-x64.exe"
                     ),
-                    "windows-arm64",
-                    new NativeTools.Asset(
+                    "windows-arm64", new NativeTools.Asset(
                             "biome-win32-arm64.exe",
                             "e142f515dc5fa87abb97a115b12e593dd651a73456dfd3b7a2b38271f392e61b",
                             "biome-win32-arm64.exe"
@@ -64,8 +58,9 @@ final class Biome {
             )
     );
 
-    private static final Pattern ERROR =
-            Pattern.compile(":(?<line>\\d+):(?<column>\\d+) parse .*\\R\\s*[×x] (?<message>.+)");
+    private static final Pattern ERROR = Pattern.compile(
+            ":(?<line>\\d+):(?<column>\\d+) parse .*\\R\\s*[×x] (?<message>.+)"
+    );
 
     private Biome() {
     }

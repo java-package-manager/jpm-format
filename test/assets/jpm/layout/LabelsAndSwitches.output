@@ -82,7 +82,8 @@ class E {
                     }
         for (var x : y)
             e:
-                    foo(a, b);
+                    foo(a,
+                            b);
         for (var x : y)
             e:{
                 foo();
@@ -117,24 +118,23 @@ class E {
         }
         switch (x) {
         }
-        if (x)
-            switch (x) {
-            }
-        if (x)
-            switch (x) {
-            }
+        if (x) switch (x) {
+        }
+        if (x) switch (x) {
+        }
         else foo();
-        for (var x : y)
-            switch (x) {
-            }
+        for (var x : y) switch (x) {
+        }
         int i = switch (x) {
         };
         foo(switch (x) {
         }, 1);
-        foo(a, switch (x) {
-        });
-        var longer = a + switch (x) {
-        };
+        foo(a,
+                switch (x) {
+                });
+        var longer = a
+                + switch (x) {
+                };
         Runnable r = () -> {
             switch (x) {
             }
@@ -144,7 +144,8 @@ class E {
         l:
         switch (x) {
         }
-        switch (foo(a, b)) {
+        switch (foo(a,
+                b)) {
         }
         for (var x : y) v = switch (x) {
         };
@@ -153,34 +154,29 @@ class E {
 
 class F {
     void a() {
-        if (a)
-            for (var x : y) {
-                b();
-            }
+        if (a) for (var x : y) {
+            b();
+        }
         else c();
-        if (a)
-            try {
-                b();
-            } finally {
-                c();
-            }
+        if (a) try {
+            b();
+        } finally {
+            c();
+        }
         else d();
-        if (a)
-            synchronized (b) {
-                c();
-            }
+        if (a) synchronized (b) {
+            c();
+        }
         else {
-                d();
-            }
-        if (a)
-            while (b) {
-                c();
-            }
+            d();
+        }
+        if (a) while (b) {
+            c();
+        }
         else d();
-        if (a)
-            while (b) {
-                c();
-            } /* c */
+        if (a) while (b) {
+            c();
+        } /* c */
         else d();
         if (a)
             l:{
@@ -197,17 +193,15 @@ class F {
                     {
                         b();
                     }
-        if (a)
-            switch (b) {
-                case 1:
-                    c();
-            }
+        if (a) switch (b) {
+            case 1:
+                c();
+        }
         else d();
-        do
-            switch (b) {
-                case 1:
-                    c();
-            } while (a);
+        do switch (b) {
+            case 1:
+                c();
+        } while (a);
         do
             l:{
                 b();

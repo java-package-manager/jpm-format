@@ -11,31 +11,48 @@ text. Lint rules only report.
 
 The layout of the code: indentation, line breaks, spacing. `java.style` picks it:
 
-- `"jpm"`, the default: the style below (ADR 0012, ADR 0014);
+- `"jpm"`, the default: the style below (ADR 0012, ADR 0014, ADR 0018);
 - another formatter, see [Other formatters](#other-formatters).
 
 #### The jpm style
 
 A line break shows the structure of what it breaks. Lines are up to `java.lineWidth` (120), blocks 4 in and wrapped lines 8.
 
-- **What fits on a line is on one.** What does not keeps the line breaks it has between its parts, as long as the lines fit, and gets
-  as few more as it needs, the outermost first.
-- **Chains** of calls stay on the lines they have, also when they would fit on one. One without line breaks that does not fit gets one
-  call per line, unless only one of its calls has arguments. A fluent logger's `log.atInfo()` stays together.
+- **Line breaks stay** where they are between the parts of a statement or a declaration, also when it would fit on a line: between
+  arguments, parameters, operators, `? :`, the calls of a chain, the parts of a `for` and the resources of a `try`, and after
+  `->`. Others are joined. A line that does not fit gets as few more as it needs, the outermost first.
+- **Chains** of calls stay on the lines they have. One without line breaks that does not fit gets one
+  call per line, unless only one of its calls has arguments. A single call after a short start, as in `getLogger().warn(…)`, keeps its place
+  if a line of its own does not make it fit. One after a call with arguments, as in `Effect.of(…).map(…)`, starts a line if all of it fits there. A `.stream()` stays with what it streams, and a fluent logger's `log.atInfo()` together.
 - **Lambdas**, anonymous classes, switches and text blocks stay on the line of their call, with only their body below it.
-- **Arguments** that do not fit fill the lines from the call on, and the `)` follows the last. If the first starts a line, the `)` always
-  gets a line of its own. The values of a format string go together on the line after it if they
+- **`->`**: a line break after it goes if the body does not fit on the next line either, if it is a `switch`, or if the line goes on after the lambda.
+- **Arguments** that do not fit go on the next line together, if they fit there and have no line breaks, with the `)` on a line of its own; else they fill the lines from
+  the call on, and the `)` follows the last. If the first starts a line, the `)` always gets its own. If the first is broken itself and another
+  starts a line after it, all of them start below the call, and the last call of a chain, if only it has arguments, moves to a line of its own if it fits there as a whole. What follows a `)` that starts a line stays
+  after it if all of it fits, else each call gets a line. One that is a chain with line breaks
+  starts a line if its first line fits only there. The keys of a `Map.of` stay with their values, which are broken inside if they do not fit, and nothing follows a `? :`, a chain or a call on several lines, unless it ends in a line that starts with its `)` or `}`. The values of a format string go together on the line after it if they
   fit there.
 - **Parameters** and record components that do not fit start on a line of their own, as few and as even lines as possible, and the
   `)` after them gets its own. Those already grouped or listed one per line stay so.
-- **Values** move after the `=` as a whole when that is all it takes.
-- **`&&` and `||`** without line breaks break before every operator of a condition, **`+`** only where the line is full, with a label and its value
-  kept together, and **`? :`** before both.
-- **Strings** too long for a line are split at a space, and so are `//` comments on a line of their own.
+- **Values** start on the line of the `=`, also when the code has them on the next, and are broken inside if they do not fit. Only one
+  whose first part does not fit there, as a long string, goes on the next line. A `new` or a call that is not part of a chain gets
+  its arguments on the next line, if they fit there, and the `)` on its own.
+- **`&&` and `||`** without line breaks break before every operator of a condition, unless it ends in a `switch` whose first line fits, **`+`** only where the line is full, with a label and its value
+  kept together, and **`? :`** before both. One in the last value of another stays in line with it if its condition and first value fit on the
+  line of the `:`; else its values are further in. A chain of three or more that does not fit has a line for each.
+- **Strings** are never split, also if they end past the width. `//` comments on a line of their own are, at a space.
+- **A lambda with a block** stays on the line of its call, also with short arguments after it. If that line is too long, the call moves to the
+  next one as a whole, if it is not the first argument: `g("…",⏎ h((a, b) -> {`.
 - **Headers**: `extends` stays while it fits, `implements` and `permits` go on a line of their own when the header does not fit. In a
-  record the components break first, and `implements` stays after the `)`; several interfaces get a line each when that
-  line ends past 75% of the width.
-- A short `if (x) return;` stays on one line, empty bodies take two lines (`EmptyBodies`), and one blank line in a
+  record the components break first, and `implements` stays after the `)`; interfaces that do not fit there
+  fill the lines as those of a class do. An only component stays on its line if several interfaces follow, or one that does not fit after its `)`. Those that go on a second line start in the column
+  of the keyword.
+- **`when`** stays on the line of its `case` if the guard fits there, also when the code has it on the next line; else it starts one.
+  If the guard ends with a record pattern that is all that does not fit, only the components go on the next line: `case A a when b instanceof C(⏎…⏎) -> {`.
+- **`for` and `try`**: the parts of a `for` and the resources of a `try` that start a line, or do not fit on one, line up under the first.
+  If the first resource starts a line, they are 8 in and the `)` gets its own line.
+- `if (x) return;` stays on one line, and so does a `return;` on the line after its `if (x)`. A `switch` follows its `if (x)`, `else` or loop
+  if its first line fits there, and so does a `try`, loop or `synchronized` with a block that the code has there. In a `case X:` that starts with a block, what follows the block is in the column of its `}`. Empty bodies take two lines (`EmptyBodies`), and one blank line in a
   row is kept at most (`java.maxBlankLines`), also at the start and the end of a block (`KeepBlankLines`).
 - Enum constants and the rows of an array keep their lines, and a statement with a comment in the middle stays as written.
 - Modifiers are in the usual order (`ModifierOrder`).
@@ -79,7 +96,8 @@ the layout engine, in the order they register, each on the previous one's output
 ### ModifierOrder
 
 Modifiers in the order the Java Language Specification lists them: `public static final`, not `final static public`.
-Annotations between them stay where they are.
+Annotations between them stay where they are, except that `@Override`, `@Deprecated` and `@Contract` come in
+this order.
 
 ### EmptyBodies
 
@@ -126,7 +144,7 @@ Javadoc keeps its text and its line breaks, and gets one form:
 - The parameter types in `{@link}`, `{@linkplain}` and `@see` have a space after each comma.
 - Lines lose their extra indentation; from a list or a table on they keep it to each other.
 
-A `<pre>` and a `{@snippet}` stay as they are, `/** Text. */` stays on one line, Markdown comments are otherwise left as written,
+A `<pre>` and a `{@snippet}` stay as they are, `/** Text. */` stays on one line, the text of a longer one starts on the line after `/**` and its `*/` has a line of its own, Markdown comments are otherwise left as written,
 and so are comments without a `*` at the start of every line.
 
 Only the Javadoc of the package, the module, top-level types and the fields, methods and classes of the classes among them is
@@ -359,6 +377,8 @@ says so. Values are followed through assignments, branches, loops, `switch`, `tr
   final classes) and whose source is in the project, what their body shows: `null -> fail`, `null -> true`, `_ -> !null`,
   `!null -> param1`. After `if (isBlank(s)) return;`, `s` is not `null`. The assertions of test and validation libraries, such
   as `assertNotNull` and `checkArgument`, are known by their names.
+- **Collections without nulls**: `of`, `copyOf` and `ofEntries` of `List`, `Set` and `Map`, and `Map.entry`, throw for `null`, so
+  an argument that may be `null` is reported, and is not `null` after the call.
 - **Constants of libraries and the JDK**: a `static final` field that its class file shows to be set to an object, such as a new
   one, a lambda, or the result of a static method that always returns one, is not `null`: so is `Locale.US`.
 - **The JDK**: `System.getProperty` (but not of the properties every JVM has), `getenv` and `console`, `File.listFiles`, `list`,
@@ -403,6 +423,30 @@ imports it. `jpm format` applies the fix without `linter.quickFix`; turn the rul
 - Pure: a method that returns something and whose body provably only computes it, so a getter is, too. It assigns nothing but
   its own variables, throws nothing, does not synchronize or read `volatile` fields, and calls only methods that are pure.
 - What nullness annotations say already is left out. The numbers for which a method throws cannot be written as a contract.
+
+### MissingUnmodifiable
+
+_Needs types._ A warning by default. A method that always returns a `Collection` or `Map` which cannot be modified, but does not
+say so. The fix writes JetBrains' `@Unmodifiable` before the type and imports it, or `@UnmodifiableView` if the result shows the
+changes of another collection, as that of `Collections.unmodifiableList(field)` does. `jpm format` applies it without
+`linter.quickFix`; turn the rule off to write them by hand.
+
+```java
+public @Unmodifiable List<String> names() { return List.copyOf(names); }
+public @UnmodifiableView Map<String, Bank> banks() { return Collections.unmodifiableMap(banks); }
+```
+
+- Where: only if `org.jetbrains.annotations.Unmodifiable` and `UnmodifiableView` are on the class or module path, for all
+  methods that are not `private`, whether or not a module exports them.
+- Counted: methods that cannot be overridden (`static` or `final`, or in a `final` class, record or enum), since an override may return any
+  collection. A `default` method that returns `List.of()` is therefore left alone.
+- Unmodifiable: `of`, `copyOf` and `ofEntries` of `List`, `Set` and `Map`, `Stream.toList()`, the collectors `toUnmodifiableList`,
+  `toUnmodifiableSet` and `toUnmodifiableMap`, `collectingAndThen` with `List::copyOf` and the like, `empty…`, `singleton…` and
+  `nCopies` of `Collections`, and `unmodifiable…` around one of these or around a new collection that the method keeps to itself.
+- Every `return` has to be one, also through `? :`, `switch`, local variables, `private` or `final` fields that are only ever
+  assigned such collections, `subList`, `reversed`, `keySet`, `values` and `entrySet`, and calls of methods that are
+  annotated or whose body shows it. `null` does not count against it. If some are views, the method returns a view.
+- An annotation that is there is never changed.
 
 ### LocalCanBeFinal
 

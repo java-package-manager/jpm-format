@@ -179,8 +179,9 @@ final class Annotations {
                     }
                     if (contract == null) return;
                     boolean pure = Boolean.TRUE.equals(NullAnnotations.value(contract, "pure"));
-                    String mutates =
-                            NullAnnotations.value(contract, "mutates") instanceof String x && !x.isBlank() ? x : null;
+                    String mutates = NullAnnotations.value(contract, "mutates") instanceof String x && !x.isBlank()
+                            ? x
+                            : null;
                     if (!pure && mutates == null) return;
                     Set<String> allowed = new HashSet<>();
                     if (mutates != null)
@@ -539,10 +540,10 @@ final class Annotations {
                     if (all.isEmpty() || !(Constants.of(s.types(), e) instanceof String text)) return;
                     for (AnnotationMirror a : all) {
                         if (NullAnnotations.qualified(a).equals("org.intellij.lang.annotations.RegExp")) {
-                            String prefix =
-                                    Objects.requireNonNullElse(NullAnnotations.value(a, "prefix"), "").toString();
-                            String suffix =
-                                    Objects.requireNonNullElse(NullAnnotations.value(a, "suffix"), "").toString();
+                            String prefix = Objects.requireNonNullElse(NullAnnotations.value(a, "prefix"), "")
+                                    .toString();
+                            String suffix = Objects.requireNonNullElse(NullAnnotations.value(a, "suffix"), "")
+                                    .toString();
                             if (compiled(prefix + text + suffix) == null) {
                                 s.report(e, "Not a regular expression, which " + describe(target) + " has to be");
                                 return;

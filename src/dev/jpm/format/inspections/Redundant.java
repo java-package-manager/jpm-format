@@ -43,22 +43,14 @@ final class Redundant {
     private static final String STRING = "java.lang.String";
 
     private static final Map<String, TypeKind> BOXES = Map.of(
-            "java.lang.Integer",
-            TypeKind.INT,
-            "java.lang.Long",
-            TypeKind.LONG,
-            "java.lang.Short",
-            TypeKind.SHORT,
-            "java.lang.Byte",
-            TypeKind.BYTE,
-            "java.lang.Character",
-            TypeKind.CHAR,
-            "java.lang.Boolean",
-            TypeKind.BOOLEAN,
-            "java.lang.Double",
-            TypeKind.DOUBLE,
-            "java.lang.Float",
-            TypeKind.FLOAT
+            "java.lang.Integer", TypeKind.INT,
+            "java.lang.Long", TypeKind.LONG,
+            "java.lang.Short", TypeKind.SHORT,
+            "java.lang.Byte", TypeKind.BYTE,
+            "java.lang.Character", TypeKind.CHAR,
+            "java.lang.Boolean", TypeKind.BOOLEAN,
+            "java.lang.Double", TypeKind.DOUBLE,
+            "java.lang.Float", TypeKind.FLOAT
     );
 
     /**
@@ -127,8 +119,9 @@ final class Redundant {
     }
 
     static final class StringOperationCanBeSimplified extends Inspection {
-        private static final Set<String> SAME_ON_BUILDERS =
-                Set.of("substring", "charAt", "length", "indexOf", "lastIndexOf");
+        private static final Set<String> SAME_ON_BUILDERS = Set.of(
+                "substring", "charAt", "length", "indexOf", "lastIndexOf"
+        );
 
         StringOperationCanBeSimplified() {
             super(
@@ -217,8 +210,8 @@ final class Redundant {
                         String to = args.isEmpty()
                                 ? "\"\""
                                 : args.size() == 1 && s.is(args.getFirst(), STRING)
-                                ? inPlaceOf(n, args.getFirst())
-                                : null;
+                                        ? inPlaceOf(n, args.getFirst())
+                                        : null;
                         if (to != null)
                             shorter(n, to, s.type(n), s.start(n), "A string needs no copy", "Remove 'new String()'");
                     }
@@ -699,8 +692,9 @@ final class Redundant {
                         case ReturnTree _ -> function(up) instanceof MethodTree f
                                 && s.primitive(f.getReturnType()) != null;
                         case BinaryTree b -> {
-                            ExpressionTree other =
-                                    Scan.strip(b.getLeftOperand() == e ? b.getRightOperand() : b.getLeftOperand());
+                            ExpressionTree other = Scan.strip(
+                                    b.getLeftOperand() == e ? b.getRightOperand() : b.getLeftOperand()
+                            );
                             boolean objects = (b.getKind() == Tree.Kind.EQUAL_TO
                                     || b.getKind() == Tree.Kind.NOT_EQUAL_TO)
                                     && other instanceof MethodInvocationTree o

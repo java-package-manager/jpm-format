@@ -417,8 +417,9 @@ final class Mistakes {
     }
 
     static final class SerializableRecordContainsIgnoredMembers extends Inspection {
-        private static final Set<String> IGNORED =
-                Set.of("writeObject", "readObject", "readObjectNoData", "writeExternal", "readExternal");
+        private static final Set<String> IGNORED = Set.of(
+                "writeObject", "readObject", "readObjectNoData", "writeExternal", "readExternal"
+        );
 
         SerializableRecordContainsIgnoredMembers() {
             super(
@@ -720,6 +721,8 @@ final class Mistakes {
                             && e.getEnclosingElement() instanceof TypeElement owner
                             && s.element(m.getExpression()) instanceof TypeElement via
                             && !via.equals(owner)
+                            && owner.asType().getKind() != TypeKind.ERROR
+                            && via.asType().getKind() != TypeKind.ERROR
                             && (owner.getModifiers().contains(Modifier.PUBLIC)
                                     || here(owner) && !owner.getModifiers().contains(Modifier.PRIVATE))
                             && s.start(m.getExpression()) >= 0)
@@ -830,8 +833,8 @@ final class Mistakes {
                     Fix.Edit edit = args.size() == 1
                             ? new Fix.Edit(s.end(a.getAnnotationType()), s.end(a), "")
                             : i == 0
-                            ? new Fix.Edit(from, s.start(args.get(1)), "")
-                            : new Fix.Edit(s.end(args.get(i - 1)), to, "");
+                                    ? new Fix.Edit(from, s.start(args.get(1)), "")
+                                    : new Fix.Edit(s.end(args.get(i - 1)), to, "");
                     s.report(
                             from,
                             to,
@@ -863,8 +866,9 @@ final class Mistakes {
     }
 
     static final class MismatchedJavadocCode extends Inspection {
-        private static final Pattern RETURNS =
-                Pattern.compile("@return\\s+(?:\\{@code\\s+|<code>|<tt>)?(true|false|null)\\b");
+        private static final Pattern RETURNS = Pattern.compile(
+                "@return\\s+(?:\\{@code\\s+|<code>|<tt>)?(true|false|null)\\b"
+        );
 
         MismatchedJavadocCode() {
             super(

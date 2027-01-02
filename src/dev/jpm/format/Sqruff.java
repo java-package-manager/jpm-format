@@ -24,32 +24,27 @@ final class Sqruff {
             VERSION,
             "https://github.com/quarylabs/sqruff/releases/download/v" + VERSION + "/",
             Map.of(
-                    "linux-x64",
-                    new NativeTools.Asset(
+                    "linux-x64", new NativeTools.Asset(
                             "sqruff-linux-x86_64-musl.tar.gz",
                             "3d0dd223770e99fb17199c16327bdf15bf238261a001815aa172f140817d7e9a",
                             "sqruff"
                     ),
-                    "linux-arm64",
-                    new NativeTools.Asset(
+                    "linux-arm64", new NativeTools.Asset(
                             "sqruff-linux-aarch64-musl.tar.gz",
                             "51f7be35efb9585aafd9240323792bedef7e5bd3dd48bcc686c7b7b60be4cc32",
                             "sqruff"
                     ),
-                    "macos-x64",
-                    new NativeTools.Asset(
+                    "macos-x64", new NativeTools.Asset(
                             "sqruff-darwin-x86_64.tar.gz",
                             "ebc6c05781c2144cf581549ee9288138401a9df94162117d0d96554c23dbc7a7",
                             "sqruff"
                     ),
-                    "macos-arm64",
-                    new NativeTools.Asset(
+                    "macos-arm64", new NativeTools.Asset(
                             "sqruff-darwin-aarch64.tar.gz",
                             "a4246a192080b9d9d6ef3a747fce3cba4daed42da3c80a097670cd4ed4c4fa41",
                             "sqruff"
                     ),
-                    "windows-x64",
-                    new NativeTools.Asset(
+                    "windows-x64", new NativeTools.Asset(
                             "sqruff-windows-x86_64.zip",
                             "cc560417978ef4f170a84449b68b92f9bdfc990041728c8d724bf98ecce8725d",
                             "sqruff.exe"
@@ -57,8 +52,9 @@ final class Sqruff {
             )
     );
 
-    private static final Pattern ERROR =
-            Pattern.compile("(?m)^L: *(?<line>\\d+) \\| P: *(?<column>\\d+) \\| *(?:\\?{4}|LXR) \\| (?<message>.+)");
+    private static final Pattern ERROR = Pattern.compile(
+            "(?m)^L: *(?<line>\\d+) \\| P: *(?<column>\\d+) \\| *(?:\\?{4}|LXR) \\| (?<message>.+)"
+    );
 
     private Sqruff() {
     }

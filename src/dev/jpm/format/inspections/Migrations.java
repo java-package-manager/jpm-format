@@ -75,6 +75,10 @@ final class Migrations {
     private Migrations() {
     }
 
+    private static final Pattern OBJECT_BOUND = Pattern.compile(
+            "\\? extends (?:@[\\w.]+ )*java\\.lang\\.(?:@[\\w.]+ )*Object(?=[,>])"
+    );
+
     static List<Inspection> all() {
         return List.of(
                 new PatternVariableCanBeUsed(),
@@ -158,7 +162,7 @@ final class Migrations {
             TreePath p = find(after, start, start + c.replacement().length());
             if (p == null) return false;
             TypeMirror t = after.typeOf(p.getLeaf());
-            if (t == null || !t.toString().equals(c.type())) return false;
+            if (t == null || !unbounded(t.toString()).equals(unbounded(c.type()))) return false;
             TreePath before = TreePath.getPath(s.root(), c.node());
             if (before == null || sameCall && !sameCall(s, before, after, p)) return false;
             Tree call = before.getParentPath().getLeaf();
@@ -167,6 +171,13 @@ final class Migrations {
                 return false;
         }
         return true;
+    }
+
+    /**
+     * The type {@code type} with {@code ? extends Object}, which javac infers for {@code ?}, written as that: they are the same.
+     */
+    private static String unbounded(String type) {
+        return OBJECT_BOUND.matcher(type).replaceAll("?");
     }
 
     private static boolean sameCall(Scan s, TreePath before, TypeInfo after, TreePath p) {
@@ -180,7 +191,7 @@ final class Migrations {
                 || !(p.getLeaf() instanceof MethodInvocationTree is))
             return true;
         TypeMirror a = s.type(was.getMethodSelect()), b = after.typeOf(is.getMethodSelect());
-        return a != null && b != null && a.toString().equals(b.toString());
+        return a != null && b != null && unbounded(a.toString()).equals(unbounded(b.toString()));
     }
 
     /**
@@ -255,8 +266,8 @@ final class Migrations {
         String src = s.source();
         while ((i = src.indexOf(name, i)) >= 0 && i < to) {
             boolean before = i == 0 || !Character.isJavaIdentifierPart(src.charAt(i - 1));
-            boolean after =
-                    i + name.length() >= src.length() || !Character.isJavaIdentifierPart(src.charAt(i + name.length()));
+            boolean after = i + name.length() >= src.length()
+                    || !Character.isJavaIdentifierPart(src.charAt(i + name.length()));
             if (before && after) return i;
             i += name.length();
         }
@@ -856,8 +867,8 @@ final class Migrations {
                         return;
                     }
                     String src = s.source();
-                    String text =
-                            src.substring(s.start(nc), s.end(p.getType())) + "<>" + src.substring(s.end(p), s.end(nc));
+                    String text = src.substring(s.start(nc), s.end(p.getType()))
+                            + "<>" + src.substring(s.end(p), s.end(nc));
                     Change c = new Change(
                             nc,
                             text,
@@ -956,8 +967,9 @@ final class Migrations {
         return found;
     }
 
-    private static final Set<String> OBJECT_METHODS =
-            Set.of("equals", "hashCode", "toString", "getClass", "notify", "notifyAll", "wait", "clone", "finalize");
+    private static final Set<String> OBJECT_METHODS = Set.of(
+            "equals", "hashCode", "toString", "getClass", "notify", "notifyAll", "wait", "clone", "finalize"
+    );
 
     private static boolean objectMethod(ExecutableElement m) {
         String n = m.getSimpleName().toString();

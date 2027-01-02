@@ -851,6 +851,15 @@
           ],
           "default": "warn"
         },
+        "MissingUnmodifiable": {
+          "description": "Methods that return a collection no one can modify, without `@Unmodifiable` or `@UnmodifiableView` https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#missingunmodifiable",
+          "allOf": [
+            {
+              "$ref": "#/definitions/rule"
+            }
+          ],
+          "default": "warn"
+        },
         "WeakerAccess": {
           "description": "Members whose uses are all in their class or package, project-wide https://github.com/java-package-manager/jpm-format/blob/main/docs/rules.md#weakeraccess",
           "allOf": [

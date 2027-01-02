@@ -19,9 +19,12 @@ class Comments {
         foo("x", """
                 arg
                 """);
-        if (a) b();
-        else if (c) d();
-        else e();
+        if (a)
+            b();
+        else if (c)
+            d();
+        else
+            e();
         x = y /*c*/ + z;
         Collections.<String>emptyList();
         int arr[] = null;
@@ -52,7 +55,9 @@ class Comments {
             case 3:
                 baz();
         }
-        return a ? b : c ? d : e;
+        return a ? b
+                : c ? d
+                : e;
     }
 
     /*public*/ void n() {

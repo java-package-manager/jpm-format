@@ -133,24 +133,15 @@ final class SpotlessSteps {
      * the names of the {@code formatter} settings.
      */
     static final Map<String, Set<String>> FORMAT_OPTIONS = Map.of(
-            "kotlin",
-            Set.of("indentWidth", "lineWidth"),
-            "groovy",
-            Set.of("indentWidth", "lineWidth", "useTabs"),
-            "properties",
-            Set.of("maxBlankLines", "lineWidth", "indentWidth", "wrap", "encoding"),
-            "json",
-            Set.of("indentWidth", "maxBlankLines", "lineWidth", "style"),
-            "xml",
-            Set.of("indentWidth", "maxBlankLines"),
-            "toml",
-            Set.of("indentWidth", "lineWidth", "useTabs"),
-            "yaml",
-            Set.of("indentWidth", "lineWidth", "useTabs"),
-            "shell",
-            Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"),
-            "dockerfile",
-            Set.of("indentWidth", "useTabs", "spaceRedirects")
+            "kotlin", Set.of("indentWidth", "lineWidth"),
+            "groovy", Set.of("indentWidth", "lineWidth", "useTabs"),
+            "properties", Set.of("maxBlankLines", "lineWidth", "indentWidth", "wrap", "encoding"),
+            "json", Set.of("indentWidth", "maxBlankLines", "lineWidth", "style"),
+            "xml", Set.of("indentWidth", "maxBlankLines"),
+            "toml", Set.of("indentWidth", "lineWidth", "useTabs"),
+            "yaml", Set.of("indentWidth", "lineWidth", "useTabs"),
+            "shell", Set.of("indentWidth", "useTabs", "binaryNextLine", "caseIndent", "spaceRedirects"),
+            "dockerfile", Set.of("indentWidth", "useTabs", "spaceRedirects")
     );
 
     /**
@@ -658,8 +649,9 @@ final class SpotlessSteps {
         for (String line : message.split("\\R")) {
             Matcher m = AT_LINE.matcher(line.strip());
             if (!m.matches()) continue;
-            int start =
-                    offset(text, Integer.parseInt(m.group(1)), m.group(2) == null ? 1 : Integer.parseInt(m.group(2)));
+            int start = offset(
+                    text, Integer.parseInt(m.group(1)), m.group(2) == null ? 1 : Integer.parseInt(m.group(2))
+            );
             int[] at = position(text, start);
             out.add(new Finding(
                     RULE,
@@ -957,10 +949,9 @@ final class SpotlessSteps {
                 }
                 case "greclipse", "groovy" -> {
                     Class<?> p2 = loader.loadClass("com.diffplug.spotless.extra.P2Provisioner");
-                    Object builder =
-                            loader.loadClass("com.diffplug.spotless.extra.groovy.GrEclipseFormatterStep")
-                                    .getMethod("createBuilder", prov, p2)
-                                    .invoke(null, provisioner, p2.getMethod("createDefault").invoke(null));
+                    Object builder = loader.loadClass("com.diffplug.spotless.extra.groovy.GrEclipseFormatterStep")
+                            .getMethod("createBuilder", prov, p2)
+                            .invoke(null, provisioner, p2.getMethod("createDefault").invoke(null));
                     Class<?> b = loader.loadClass("com.diffplug.spotless.extra.EquoBasedStepBuilder");
                     if (s.version() != null) b.getMethod("setVersion", String.class).invoke(builder, s.version());
                     File config = configFile(root, s);

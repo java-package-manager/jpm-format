@@ -29,7 +29,8 @@ class A extends Base implements One, Two {
     }
 
     void g(String a, int b) {
-        if (a == null) return;
+        if (a == null)
+            return;
 
         run(() -> {
             a.trim();

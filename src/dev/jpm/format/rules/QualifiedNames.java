@@ -159,6 +159,23 @@ final class QualifiedNames {
     }
 
     /**
+     * How the class {@code qualified} is written in {@code ti}: by its simple name, for which an import is added to
+     * {@code edits} if there is none, or as it is if the file imports another class of that name.
+     */
+    static String imported(String source, TypeInfo ti, String qualified, List<Fix.Edit> edits) {
+        String pkg = qualified.substring(0, qualified.lastIndexOf('.')), simple = qualified.substring(pkg.length() + 1);
+        boolean imported = false;
+        for (ImportTree i : ti.tree().getImports()) {
+            String n = i.getQualifiedIdentifier().toString();
+            if (i.isStatic()) continue;
+            if (n.endsWith("." + simple) && !n.equals(qualified)) return qualified;
+            imported |= n.equals(qualified) || n.equals(pkg + ".*");
+        }
+        if (!imported) edits.add(importEdit(source, ti, Set.of(qualified)));
+        return simple;
+    }
+
+    /**
      * Where {@code offset} of the source is once {@code edits} are applied; those that end at or before it move it.
      */
     private static int shifted(List<Fix.Edit> edits, int offset) {

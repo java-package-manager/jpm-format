@@ -208,8 +208,8 @@ class ProjectTest {
         assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new)));
         Path jar = dir.resolve(rel);
         try (OutputStream os = Files.newOutputStream(jar);
-                JarOutputStream jo = new JarOutputStream(os);
-                Stream<Path> files = Files.walk(out)) {
+             JarOutputStream jo = new JarOutputStream(os);
+             Stream<Path> files = Files.walk(out)) {
             for (Path f : files.filter(Files::isRegularFile).toList()) {
                 jo.putNextEntry(new JarEntry(out.relativize(f).toString().replace('\\', '/')));
                 jo.write(Files.readAllBytes(f));

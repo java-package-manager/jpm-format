@@ -306,8 +306,9 @@ public final class Project {
      * graph options and {@code --enable-preview}. The rest (lint, {@code -Werror}, annotation processing, output
      * folders) would make attribution report what is not an error, run what it should not, or write files.
      */
-    private static final List<String> RESOLVING =
-            List.of("--add-reads", "--add-exports", "--add-modules", "--limit-modules");
+    private static final List<String> RESOLVING = List.of(
+            "--add-reads", "--add-exports", "--add-modules", "--limit-modules"
+    );
 
     /**
      * Of {@code args}, those of {@link #RESOLVING}, as separate option and value; {@code --enable-preview} with
@@ -623,8 +624,9 @@ public final class Project {
     /**
      * The files javac reported an error in when it attributed them.
      */
-    private final Set<CompilationUnitTree> withErrors =
-            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private final Set<CompilationUnitTree> withErrors = Collections.synchronizedSet(
+            Collections.newSetFromMap(new WeakHashMap<>())
+    );
 
     /**
      * True if javac reported an error in a file when it attributed it for {@code types}.

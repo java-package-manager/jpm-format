@@ -416,8 +416,8 @@ public final class Main {
                     .get();
             results = files.stream().map(byFile::get).toList();
             List<String> rels = results.stream().map(Engine.Result::path).toList();
-            Map<String, List<Finding>> project =
-                    pool.submit(() -> ws.engine.projectFindings(rels, index, Map.of())).get();
+            Map<String, List<Finding>> project = pool.submit(() -> ws.engine.projectFindings(rels, index, Map.of()))
+                    .get();
             if (!project.isEmpty())
                 results = results.stream().map(r -> withFindings(r, project.get(r.path()))).toList();
             if (lines != null)

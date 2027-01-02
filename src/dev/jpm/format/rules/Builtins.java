@@ -30,7 +30,8 @@ public final class Builtins {
             "MissingSinceTag",
             ObsoleteApiUsage.ID,
             Nullability.ID,
-            MissingContract.ID
+            MissingContract.ID,
+            MissingUnmodifiable.ID
     );
 
     /**
@@ -90,6 +91,7 @@ public final class Builtins {
         rules.add(new NullnessAnnotations());
         rules.add(new Nullability());
         rules.add(new MissingContract());
+        rules.add(new MissingUnmodifiable());
         rules.add(new WeakerAccess());
         rules.add(new UnusedDeclaration());
         for (Inspection i : Inspections.all()) rules.add(i);

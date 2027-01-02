@@ -22,3 +22,6 @@ have no comments (see [0001](0001-decisions-live-in-adrs.md)).
 | [0015](0015-what-a-full-run-waits-for.md)                    | What a full run waits for: the project load and the collector             |
 | [0016](0016-prettier-and-eslint-from-npm.md)                 | Prettier and ESLint are the project's own, from npm                       |
 | [0017](0017-formatters-from-a-branch.md)                     | A formatter from a branch is built with its own build                     |
+| [0018](0018-line-breaks-stay-in-what-fits.md)                | Line breaks stay in what fits on a line, too                              |
+| [0019](0019-compared-with-intellij.md)                       | Compared with IntelliJ again, and what differs on purpose                 |
+| [0020](0020-what-open-java-format-does-better.md)            | What open-java-format does better, and what it does not                   |

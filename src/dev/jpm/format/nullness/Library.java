@@ -95,16 +95,11 @@ final class Library {
     );
 
     private static final Map<String, Order> ORDERS = Map.of(
-            "java.lang.String.substring/2",
-            new Order(0, 1, true),
-            "java.util.List.subList/2",
-            new Order(0, 1, true),
-            "java.util.Arrays.copyOfRange/3",
-            new Order(1, 2, true),
-            "java.lang.Math.clamp/3",
-            new Order(1, 2, true),
-            "java.util.concurrent.ThreadLocalRandom.nextInt/2",
-            new Order(0, 1, false)
+            "java.lang.String.substring/2", new Order(0, 1, true),
+            "java.util.List.subList/2", new Order(0, 1, true),
+            "java.util.Arrays.copyOfRange/3", new Order(1, 2, true),
+            "java.lang.Math.clamp/3", new Order(1, 2, true),
+            "java.util.concurrent.ThreadLocalRandom.nextInt/2", new Order(0, 1, false)
     );
 
     private static final Set<String> NULLABLE = Set.of(
@@ -135,11 +130,13 @@ final class Library {
     /**
      * System properties that every JVM has.
      */
-    static final Pattern ALWAYS_SET =
-            Pattern.compile("(java|os|user)\\.\\w+(\\.\\w+)*|(file|path|line)\\.separator|native\\.encoding");
+    static final Pattern ALWAYS_SET = Pattern.compile(
+            "(java|os|user)\\.\\w+(\\.\\w+)*|(file|path|line)\\.separator|native\\.encoding"
+    );
 
-    private static final Set<String> LISTS =
-            Set.of("java.util.List", "java.util.ArrayList", "java.util.LinkedList", "java.util.Vector");
+    private static final Set<String> LISTS = Set.of(
+            "java.util.List", "java.util.ArrayList", "java.util.LinkedList", "java.util.Vector"
+    );
     private static final Set<String> TEXTS = Set.of(
             "java.lang.CharSequence",
             "java.lang.AbstractStringBuilder",
@@ -187,8 +184,8 @@ final class Library {
         String owner = m.getEnclosingElement().toString(), name = m.getSimpleName().toString();
         String call = name + "/" + m.getParameters().size();
         if (LISTS.contains(owner)) {
-            boolean number =
-                    !m.getParameters().isEmpty() && m.getParameters().getFirst().asType().getKind() == TypeKind.INT;
+            boolean number = !m.getParameters().isEmpty()
+                    && m.getParameters().getFirst().asType().getKind() == TypeKind.INT;
             if (name.equals("of") && owner.equals("java.util.List"))
                 return new Lengths(Returned.LIST_OF_ARGUMENTS, List.of(), -1, "size", true);
             return switch (call) {
@@ -351,13 +348,24 @@ final class Library {
     }
 
     /**
+     * True if {@code m} is the collections' {@code of}, {@code copyOf}, {@code entry} or {@code ofEntries}: they throw if an
+     * argument is null, also one of those that a parameter such as {@code E...} takes.
+     */
+    static boolean refusesNull(ExecutableElement m) {
+        return switch (m.getSimpleName().toString()) {
+            case "of", "copyOf", "entry", "ofEntries" -> switch (m.getEnclosingElement().toString()) {
+                case "java.util.List", "java.util.Set", "java.util.Map" -> true;
+                default -> false;
+            };
+            default -> false;
+        };
+    }
+
+    /**
      * The contract of the collections' {@code of}, {@code copyOf} and {@code entry}, which take no null; else none.
      */
     static List<Clause> withoutNulls(ExecutableElement m) {
-        String owner = m.getEnclosingElement().toString(), name = m.getSimpleName().toString();
-        if (!owner.equals("java.util.List") && !owner.equals("java.util.Set") && !owner.equals("java.util.Map")
-                || !name.equals("of") && !name.equals("copyOf") && !name.equals("entry") && !name.equals("ofEntries"))
-            return List.of();
+        if (!refusesNull(m)) return List.of();
         int n = m.getParameters().size();
         List<Clause.Arg> any = Collections.nCopies(n, Clause.Arg.ANY);
         List<Clause> out = new ArrayList<>();

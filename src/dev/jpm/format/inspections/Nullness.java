@@ -355,9 +355,12 @@ final class Nullness {
                         VariableElement p = params.get(k);
                         String why = nonNull(p);
                         if (why != null) {
+                            String refusing = NullAnnotations.refusing(p);
                             report(
                                     args.get(k),
-                                    "Passing 'null' argument to parameter '" + p.getSimpleName() + "' " + why
+                                    refusing != null
+                                            ? "Passing 'null' to '" + refusing + "', which throws for it"
+                                            : "Passing 'null' argument to parameter '" + p.getSimpleName() + "' " + why
                             );
                         }
                     }
@@ -409,8 +412,11 @@ final class Nullness {
                         case UNBOXING -> "Unboxing of '" + s.text(at) + "' will produce 'NullPointerException'";
                         case ARGUMENT -> nonNull(e.target()) == null
                                 ? null
-                                : "Passing a value that is always null to parameter '" + e.target().getSimpleName()
-                                        + "' " + nonNull(e.target());
+                                : NullAnnotations.refusing(e.target()) != null
+                                        ? "Passing a value that is always null to '"
+                                                + NullAnnotations.refusing(e.target()) + "', which throws for it"
+                                        : "Passing a value that is always null to parameter '"
+                                                + e.target().getSimpleName() + "' " + nonNull(e.target());
                         case RETURN -> nonNull(e.target()) == null
                                 ? null
                                 : "Always null, but returned by a method whose return type is " + nonNull(e.target());

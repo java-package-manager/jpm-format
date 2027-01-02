@@ -89,8 +89,8 @@ class ObsoleteApiUsageTest {
         write("src/q/Use.java", USE);
         Project project = new Project(src, List.of(new Project.Module(src, List.of(src), libraries)), null);
         Registry registry = Registry.builtins();
-        Engine engine =
-                new Engine(project, Config.of(src, Json.object("{}", "test"), registry.rules), registry, true, w -> {
+        Engine engine = new Engine(project, Config.of(src, Json.object("{}", "test"), registry.rules), registry, true,
+                w -> {
                 });
         String rule = "suspicious/ObsoleteApiUsage ";
         return engine.run("q/Use.java", USE, Engine.Mode.CHECK)

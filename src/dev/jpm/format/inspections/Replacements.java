@@ -541,8 +541,8 @@ final class Replacements {
          */
         private static boolean standsAlone(Scan s, ExpressionTree e) {
             return switch (e) {
-                case LambdaExpressionTree _, MemberReferenceTree _, ConditionalExpressionTree _, SwitchExpressionTree _ ->
-                        false;
+                case LambdaExpressionTree _, MemberReferenceTree _, ConditionalExpressionTree _,
+                        SwitchExpressionTree _ -> false;
                 case NewClassTree n -> !s.text(n.getIdentifier()).endsWith("<>");
                 case NewArrayTree n -> n.getType() != null;
                 case MethodInvocationTree m -> s.element(m) instanceof ExecutableElement x

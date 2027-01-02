@@ -54,7 +54,7 @@ class Js {
             case 15: {
                 f();
             }
-                f();
+            f();
             // c
             case 16:
                 while (x) {
@@ -168,7 +168,7 @@ class Js {
             case 1: {
                 f();
             }
-                f();
+            f();
             // c
         }
         switch (x) {

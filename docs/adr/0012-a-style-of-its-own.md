@@ -1,6 +1,7 @@
 # 0012. A style of its own
 
-Status: accepted; which line breaks stay is amended by [0014](0014-sensible-line-breaks-stay.md)
+Status: accepted; which line breaks stay is amended by [0014](0014-sensible-line-breaks-stay.md), and
+the comparison with IntelliJ is back ([0019](0019-compared-with-intellij.md))
 
 ## Context
 
@@ -30,8 +31,8 @@ breaks works, but they cannot be built on: they need javac's internals and a sec
   switching changes as little as possible.
 - What a person wrote as a table or a list stays one: enum constants and the rows of an array keep their lines. A statement
   with a comment in the middle is left as written, as the comment belongs to a place in it.
-- Strings and `//` comments past the width are split at a space (`LongText`); those already split are not joined, as a break in
-  them can mean something. Modifiers are sorted (`ModifierOrder`). Javadoc's lines are not wrapped anew, but its tags are sorted
+- `//` comments past the width are split at a space (`LongText`). Strings are not, however long they are: splitting them left short
+  pieces in strings that somebody had already split, and a string in one piece can be searched for. Modifiers are sorted (`ModifierOrder`). Javadoc's lines are not wrapped anew, but its tags are sorted
   and lined up, and its paragraphs separated by `<p>`, which HTML needs (`JavadocLayout`).
 - The layout runs until its output no longer changes, at most twice more, so that formatting twice gives what formatting once
   gives.
@@ -41,6 +42,9 @@ breaks works, but they cannot be built on: they need javac's internals and a sec
 - `MissingContract` is applied, too: it adds an `@Contract` where there is none. One that is there is only reported if it is wrong or
   says too little, and never changed unless asked: formatting would undo what a person corrected, or hide that the body is
   what is wrong.
+- `MissingUnmodifiable` is applied in the same way. It looks at every method that is not private and cannot be overridden, not
+  only at those a module exports: `@Unmodifiable` is part of the type a caller works with, also within a module. A method that can
+  be overridden is left alone, as nothing binds the override to what this body returns.
 
 ## Consequences
 

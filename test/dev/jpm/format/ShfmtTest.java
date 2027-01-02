@@ -64,16 +64,11 @@ class ShfmtTest {
                         "shell",
                         null,
                         Map.of(
-                                "indent",
-                                4,
-                                "useTabs",
-                                true,
-                                "binaryNextLine",
-                                true,
-                                "caseIndent",
-                                true,
-                                "spaceRedirects",
-                                true
+                                "indent", 4,
+                                "useTabs", true,
+                                "binaryNextLine", true,
+                                "caseIndent", true,
+                                "spaceRedirects", true
                         )
                 ))
         );

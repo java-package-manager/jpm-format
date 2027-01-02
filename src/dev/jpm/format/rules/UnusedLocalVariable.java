@@ -100,8 +100,8 @@ public final class UnusedLocalVariable implements Lint {
         int i = from;
         while ((i = src.indexOf(w, i)) >= 0 && i < to) {
             boolean before = i == 0 || !Character.isJavaIdentifierPart(src.charAt(i - 1));
-            boolean after =
-                    i + w.length() >= src.length() || !Character.isJavaIdentifierPart(src.charAt(i + w.length()));
+            boolean after = i + w.length() >= src.length()
+                    || !Character.isJavaIdentifierPart(src.charAt(i + w.length()));
             if (before && after) return i;
             i += w.length();
         }

@@ -267,8 +267,9 @@ class NativeFormattersTest {
             };
         });
         for (int i = 0; i < 2; i++) {
-            NativeTools.Unavailable e =
-                    assertThrows(NativeTools.Unavailable.class, () -> fn.format("a", new File("a.kt")));
+            NativeTools.Unavailable e = assertThrows(
+                    NativeTools.Unavailable.class, () -> fn.format("a", new File("a.kt"))
+            );
             assertEquals("jpm could not resolve ktfmt", e.getMessage());
         }
         assertEquals(List.of("made"), asked);
@@ -345,9 +346,8 @@ class NativeFormattersTest {
     private void fake(NativeTools.Tool tool, String script) throws IOException {
         NativeTools.home = dir.resolve("tools");
         NativeTools.platform = "linux-x64";
-        Path bin =
-                Files.createDirectories(dir.resolve("tools/" + tool.name() + "/" + tool.version() + "-linux-x64"))
-                        .resolve(tool.name());
+        Path bin = Files.createDirectories(dir.resolve("tools/" + tool.name() + "/" + tool.version() + "-linux-x64"))
+                .resolve(tool.name());
         Files.writeString(bin, script);
         assertTrue(bin.toFile().setExecutable(true));
     }

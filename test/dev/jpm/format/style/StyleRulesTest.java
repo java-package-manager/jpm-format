@@ -28,8 +28,9 @@ class StyleRulesTest {
         }
         in.append("}\n");
         out.append("}\n");
-        String formatted =
-                assertTimeout(Duration.ofSeconds(5), () -> RuleTester.of(new MemberBlankLines()).format(in.toString()));
+        String formatted = assertTimeout(
+                Duration.ofSeconds(5), () -> RuleTester.of(new MemberBlankLines()).format(in.toString())
+        );
         assertEquals(out.toString(), formatted);
     }
 
@@ -84,11 +85,13 @@ class StyleRulesTest {
                         }
                         """,
                 """
-                        public record R(int a) implements Runnable {
+                        public record R(int a)
+                                implements Runnable {
                             public static final class Two {
                             }
 
-                            static final int A = 1, B = 2;
+                            static final int A = 1,
+                                    B = 2;
 
                             void run() {
                                 final var x = 1;
@@ -600,13 +603,13 @@ class StyleRulesTest {
     @Test
     void blankLinesAtTheStartAndTheEndOfABlockStayAlsoNextToDividedText() {
         String words = "some words of text ".repeat(8);
-        String in =
-                "class A {\n    void f() {\n\n\n        //%s\n        g(\"%s\");\n\n    }\n}\n".formatted(words, words);
+        String in = "class A {\n    void f() {\n\n\n        //%s\n        g(\"%s\");\n\n    }\n}\n".formatted(words,
+                words);
         String out = jpm().format(in);
         assertEquals(out, jpm().format(out));
         assertTrue(out.startsWith("class A {\n    void f() {\n\n        //some words"), out);
         assertTrue(out.contains("\n        //") && !out.contains("// "), out);
-        assertTrue(out.contains("\" + \"") || out.contains("+ \""), out);
+        assertTrue(out.contains("g(\"" + words + "\");"), out);
         assertTrue(out.endsWith(";\n\n    }\n}\n"), out);
         String more = "class A {\n    void f() {\n\n\n        g();\n    }\n}\n";
         JpmStyleTest.jpm("{\"java\": {\"maxBlankLines\": 2}}").assertFormats(more, more);
@@ -628,8 +631,9 @@ class StyleRulesTest {
                             public CharacterDamageEvent(
                                     final Character character, final Player viewer, final DamageSource source, final double damage
                             ) {
-                                Preconditions.checkArgument(points.stream().map(Location::getWorld).allMatch(Objects::nonNull),
-                                        "World cannot be null");
+                                Preconditions.checkArgument(
+                                        points.stream().map(Location::getWorld).allMatch(Objects::nonNull), "World cannot be null"
+                                );
                             }
 
                             <T> ClickAction<T> create(
@@ -708,7 +712,7 @@ class StyleRulesTest {
     }
 
     @Test
-    void whatFitsOnALineIsJoined() {
+    void lineBreaksStayAlsoInWhatFitsOnALine() {
         jpm().assertFormats(
                 """
                         class A {
@@ -730,10 +734,17 @@ class StyleRulesTest {
                         """,
                 """
                         class A {
-                            void f(int a, int b) {
-                                call(a, b);
-                                g(a, bar(b));
-                                boolean c = a > 1 && b > 1;
+                            void f(
+                                    int a,
+                                    int b
+                            ) {
+                                call(a,
+                                        b);
+                                g(a, bar(
+                                        b
+                                ));
+                                boolean c = a > 1
+                                        && b > 1;
                                 call(a, () -> {
                                     g();
                                 });
@@ -811,7 +822,8 @@ class StyleRulesTest {
                              * @return the result, also
                              * continued
                              * @throws IllegalArgumentException if a is negative
-                             * @throws NullPointerException     if total is null */
+                             * @throws NullPointerException     if total is null
+                             */
                             <T> int add(int a, int total, T code, int none) {
                                 return a + total;
                             }
@@ -841,11 +853,7 @@ class StyleRulesTest {
 
                             record Three(
                                     NotificationTrigger trigger, String input
-                            ) implements
-                                    Notification<String>,
-                                    Comparable<Three>,
-                                    java.io.Serializable,
-                                    java.util.concurrent.Callable<String> {
+                            ) implements Notification<String>, Comparable<Three>, java.io.Serializable, java.util.concurrent.Callable<String> {
                             }
 
                             record Fits(String input) implements Notification<String>, Comparable<Fits> {

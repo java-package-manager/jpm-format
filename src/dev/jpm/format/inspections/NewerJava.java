@@ -1075,11 +1075,12 @@ final class NewerJava {
                     String text = s.is(what, "java.lang.String")
                             ? Expressions.operand(s, what)
                             : what instanceof LiteralTree l && l.getValue() instanceof Character x
-                            ? literal(x)
-                            : s.type(what) == null ? null : "String.valueOf(" + s.text(what) + ")";
+                                    ? literal(x)
+                                    : s.type(what) == null ? null : "String.valueOf(" + s.text(what) + ")";
                     if (text == null) return;
-                    boolean positive =
-                            length || Scan.integer(n) instanceof Long k && k >= 0 || s.text(n).endsWith(".length");
+                    boolean positive = length
+                            || Scan.integer(n) instanceof Long k && k >= 0
+                            || s.text(n).endsWith(".length");
                     String times = positive ? s.text(n) : "Math.max(0, " + s.text(n) + ")";
                     List<Fix.Edit> edits = List.of(new Fix.Edit(
                             s.start(f),
@@ -1246,8 +1247,9 @@ final class NewerJava {
                             || !d.getTypeArguments().isEmpty()
                             || record.getRecordComponents().isEmpty())
                         return;
-                    List<String> names =
-                            record.getRecordComponents().stream().map(c -> c.getSimpleName().toString()).toList();
+                    List<String> names = record.getRecordComponents().stream()
+                            .map(c -> c.getSimpleName().toString())
+                            .toList();
                     String[] parts = new String[names.size()];
                     List<Fix.Edit> edits = new ArrayList<>();
                     for (StatementTree t : then.getStatements()

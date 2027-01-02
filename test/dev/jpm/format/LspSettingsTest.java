@@ -82,8 +82,9 @@ class LspSettingsTest {
             StringBuilder head = new StringBuilder();
             while (!head.toString().endsWith("\r\n\r\n")) head.append((char) fromServer.read());
             int length = Integer.parseInt(head.substring(head.indexOf(":") + 1).strip());
-            Map<String, Object> m =
-                    Json.object(new String(fromServer.readNBytes(length), StandardCharsets.UTF_8), "test");
+            Map<String, Object> m = Json.object(
+                    new String(fromServer.readNBytes(length), StandardCharsets.UTF_8), "test"
+            );
             if (!"textDocument/publishDiagnostics".equals(m.get("method"))) continue;
             Map<?, ?> params = (Map<?, ?>) m.get("params");
             if (!java.equals(params.get("uri"))) continue;

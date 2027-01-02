@@ -11,8 +11,9 @@ final class DeprecationReason {
     /**
      * What ends the tag's first paragraph: a blank line, a paragraph or list in HTML, or the next tag.
      */
-    private static final Pattern END =
-            Pattern.compile("\\R[ \\t]*\\R|\\R[ \\t]*@\\w|(?i)</?(p|ul|ol|dl|pre|table|h\\d|blockquote)\\b[^>]*>");
+    private static final Pattern END = Pattern.compile(
+            "\\R[ \\t]*\\R|\\R[ \\t]*@\\w|(?i)</?(p|ul|ol|dl|pre|table|h\\d|blockquote)\\b[^>]*>"
+    );
     private static final Pattern HTML = Pattern.compile("</?[A-Za-z][^>]*>");
 
     private DeprecationReason() {

@@ -1,6 +1,7 @@
 # 0014. Sensible line breaks stay
 
-Status: accepted; amends [0012](0012-a-style-of-its-own.md)
+Status: accepted; amends [0012](0012-a-style-of-its-own.md); what fits on a line is amended by
+[0018](0018-line-breaks-stay-in-what-fits.md)
 
 ## Context
 

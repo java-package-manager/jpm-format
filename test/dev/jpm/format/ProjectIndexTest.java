@@ -337,14 +337,10 @@ class ProjectIndexTest {
     @Test
     void resultsDependOnWhatAFileCallsButNotOnOverridableBodies() {
         Map<String, String> before = new HashMap<>(Map.of(
-                "A.java",
-                "final class A { static String name(boolean b) { return B.name(); } }",
-                "B.java",
-                "class B { static String name() { return \"x\"; } int size() { return 1; } }",
-                "C.java",
-                "class C { int f() { return A.name(true).length(); } }",
-                "D.java",
-                "class D { }"
+                "A.java", "final class A { static String name(boolean b) { return B.name(); } }",
+                "B.java", "class B { static String name() { return \"x\"; } int size() { return 1; } }",
+                "C.java", "class C { int f() { return A.name(true).length(); } }",
+                "D.java", "class D { }"
         ));
         assertEquals(Set.of(), changed(before, "D.java", "class D {  }"));
         assertEquals(Set.of("D.java"), changed(before, "D.java", "class D { int x; }"));
@@ -389,14 +385,10 @@ class ProjectIndexTest {
     void aNameMeansOnlyTypesOfPackagesTheFileNames() {
         String user = "package b;\nclass User { Shape s; }\n";
         Map<String, String> texts = new HashMap<>(Map.of(
-                "a/Shape.java",
-                "package a;\npublic class Shape { Color c; }\n",
-                "a/Color.java",
-                "package a;\npublic class Color { }\n",
-                "b/Shape.java",
-                "package b;\nclass Shape { }\n",
-                "b/User.java",
-                user
+                "a/Shape.java", "package a;\npublic class Shape { Color c; }\n",
+                "a/Color.java", "package a;\npublic class Color { }\n",
+                "b/Shape.java", "package b;\nclass Shape { }\n",
+                "b/User.java", user
         ));
         Map<String, String> changed = new HashMap<>(texts);
         changed.put("a/Color.java", "package a;\npublic class Color { int x; }\n");

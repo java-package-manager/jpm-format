@@ -38,38 +38,32 @@ final class Oxfmt implements SpotlessSteps.Batch {
             VERSION,
             "https://github.com/oxc-project/oxc/releases/download/oxfmt_v" + VERSION + "/",
             Map.of(
-                    "linux-x64",
-                    new NativeTools.Asset(
+                    "linux-x64", new NativeTools.Asset(
                             "oxfmt-x86_64-unknown-linux-musl.tar.gz",
                             "78f20c52eb6ba580fe856c7aef8a8f4778971137a315c6338e9b271e437d9579",
                             "oxfmt-x86_64-unknown-linux-musl"
                     ),
-                    "linux-arm64",
-                    new NativeTools.Asset(
+                    "linux-arm64", new NativeTools.Asset(
                             "oxfmt-aarch64-unknown-linux-musl.tar.gz",
                             "f0f95c0c93e498eda6455ac73a96266b6db5d54d05f2e1e4010736f8b7537b24",
                             "oxfmt-aarch64-unknown-linux-musl"
                     ),
-                    "macos-x64",
-                    new NativeTools.Asset(
+                    "macos-x64", new NativeTools.Asset(
                             "oxfmt-x86_64-apple-darwin.tar.gz",
                             "f024ea7e6137012938af8253cca16e0ae6bc7cac710c018d6b48c67f263881cb",
                             "oxfmt-x86_64-apple-darwin"
                     ),
-                    "macos-arm64",
-                    new NativeTools.Asset(
+                    "macos-arm64", new NativeTools.Asset(
                             "oxfmt-aarch64-apple-darwin.tar.gz",
                             "cf2e332a6b53b981ca48e568c9f3891dc607d6dec1e60cb1b7a5404f68b89866",
                             "oxfmt-aarch64-apple-darwin"
                     ),
-                    "windows-x64",
-                    new NativeTools.Asset(
+                    "windows-x64", new NativeTools.Asset(
                             "oxfmt-x86_64-pc-windows-msvc.zip",
                             "526ed71867d29e5cc6548872a19576fa7d37b65e2c181628a923ad36d75a4b62",
                             "oxfmt-x86_64-pc-windows-msvc.exe"
                     ),
-                    "windows-arm64",
-                    new NativeTools.Asset(
+                    "windows-arm64", new NativeTools.Asset(
                             "oxfmt-aarch64-pc-windows-msvc.zip",
                             "42ab816284cd3a748c96eb11d2d786f64dd6ee2ebcf4a598e165a84d78f50870",
                             "oxfmt-aarch64-pc-windows-msvc.exe"

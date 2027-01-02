@@ -50,9 +50,9 @@ public final class Exports {
             Field impl = MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP");
             Object base = unsafeClass.getMethod("staticFieldBase", Field.class).invoke(unsafe, impl);
             long offset = (long) unsafeClass.getMethod("staticFieldOffset", Field.class).invoke(unsafe, impl);
-            MethodHandles.Lookup lookup =
-                    (MethodHandles.Lookup) unsafeClass.getMethod("getObject", Object.class, long.class)
-                            .invoke(unsafe, base, offset);
+            MethodHandles.Lookup lookup = (MethodHandles.Lookup) unsafeClass.getMethod("getObject", Object.class,
+                            long.class)
+                    .invoke(unsafe, base, offset);
             MethodHandle add = lookup.findVirtual(
                     Module.class,
                     "implAddExportsToAllUnnamed",

@@ -29,8 +29,9 @@ public final class TrailingComma implements Lint {
      * Files named {@code .json} that are JSONC by convention: the tools that read them accept comments and trailing
      * commas.
      */
-    static final List<String> JSONC_NAMES =
-            List.of(".devcontainer.json", ".eslintrc.json", ".babelrc.json", "turbo.json");
+    static final List<String> JSONC_NAMES = List.of(
+            ".devcontainer.json", ".eslintrc.json", ".babelrc.json", "turbo.json"
+    );
 
     @Override
     public String id() {

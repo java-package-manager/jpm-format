@@ -166,8 +166,9 @@ final class CustomRules {
                     out.resolveSibling(out.getFileName() + ".tmp" + ProcessHandle.current().pid())
             );
             DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
-            try (StandardJavaFileManager fm =
-                    Source.JAVAC.getStandardFileManager(diags, Locale.ROOT, StandardCharsets.UTF_8)) {
+            try (StandardJavaFileManager fm = Source.JAVAC.getStandardFileManager(
+                    diags, Locale.ROOT, StandardCharsets.UTF_8
+            )) {
                 List<String> opts = List.of(
                         "-proc:none",
                         "-d",
@@ -178,8 +179,8 @@ final class CustomRules {
                         "UTF-8",
                         "-Xlint:none"
                 );
-                boolean ok =
-                        Source.JAVAC.getTask(null, fm, diags, opts, null, fm.getJavaFileObjectsFromPaths(srcs)).call();
+                boolean ok = Source.JAVAC.getTask(null, fm, diags, opts, null, fm.getJavaFileObjectsFromPaths(srcs))
+                        .call();
                 if (!ok) {
                     StringBuilder sb = new StringBuilder("Could not compile the custom rules:");
                     for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {

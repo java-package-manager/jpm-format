@@ -76,8 +76,8 @@ log.info(
 );
 ```
 
-What fits in 120 columns stays on one line. A longer chain gets one call per line, a lambda stays on the line of its call, and
-parameters and arguments that do not fit get a line each, with the `)` on its own. Long strings and comments are split, modifiers are sorted, and
+Your line breaks between arguments, operators, calls and the like stay, and what does not fit in 120 columns gets more: a chain one
+call per line, parameters lines of their own with the `)` below them, while a lambda stays on the line of its call. Long comments are split, modifiers are sorted, and
 there is one blank line at most. [docs/rules.md](docs/rules.md#the-jpm-style) has the whole style, and
 [ADR 0012](docs/adr/0012-a-style-of-its-own.md) why it is the default.
 
@@ -146,7 +146,7 @@ code is laid out like the rest. A rule must be on to have findings to fix, a sup
 formatter such as `UnusedImport` always applies its changes, so naming it changes nothing. The fixes of
 `TrailingComma` (a trailing comma in a JSON file), `UnnecessaryFullyQualifiedName`, `FullyQualifiedNameCanBeImported`,
 `MissingOverrideAnnotation`, `RedundantSuppression`, `RedundantTypeArguments`,
-`Convert2Diamond`, `RedundantCast`, `UnnecessarySemicolon` and `MissingContract` are
+`Convert2Diamond`, `RedundantCast`, `UnnecessarySemicolon`, `MissingContract` and `MissingUnmodifiable` are
 applied without being named, since they cannot change what the file means; turn the rule off to keep what they
 remove. `MissingContract` only adds annotations that way: it reports an `@Contract` that is there and wrong, but leaves it.
 `--check` applies no fixes; it reports the findings. `wildcardThreshold` is off by default because
@@ -188,6 +188,7 @@ line.
 | `MissingSerialAnnotation`            | style       | lint                    | Serialization members without `@Serial`                                                              |
 | `Nullability`                        | correctness | lint, needs types, warn | Values that may be `null` where `null` fails or is not allowed, and needless nullness annotations    |
 | `MissingContract`                    | style       | lint, types             | Methods whose body shows a contract that `@Contract` could tell their callers                        |
+| `MissingUnmodifiable`                | style       | lint, types             | Methods that return a collection no one can modify, without `@Unmodifiable` or `@UnmodifiableView`   |
 | `StringEquality`                     | correctness | lint, needs types       | Strings compared with `==`                                                                           |
 | `UnusedLocalVariable`                | correctness | lint                    | Unused local variables                                                                               |
 | `UnusedParameter`                    | correctness | lint                    | Unused parameters of private methods and constructors                                                |

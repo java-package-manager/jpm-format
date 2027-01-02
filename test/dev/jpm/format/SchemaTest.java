@@ -331,8 +331,9 @@ class SchemaTest {
             "items",
             "minItems"
     );
-    private static final Set<String> ANNOTATIONS =
-            Set.of("$schema", "$id", "title", "description", "default", "definitions");
+    private static final Set<String> ANNOTATIONS = Set.of(
+            "$schema", "$id", "title", "description", "default", "definitions"
+    );
 
     private static void keywords(Map<String, Object> s, String at, List<String> unknown) {
         if (s.containsKey("$ref") && s.size() > 1)
